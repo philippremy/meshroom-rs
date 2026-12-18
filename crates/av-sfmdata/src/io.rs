@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use av_core::Version;
 
-use crate::{Parts, SfmData, baf, folders, gt, json, ply, usd};
+use crate::{Parts, SfmData, View, baf, folders, gt, json, ply, usd};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -64,6 +64,24 @@ fn format_of(path: &Path) -> Result<Format, Error> {
         Some("ply") => Ok(Format::Ply),
         Some("baf") => Ok(Format::Baf),
         other => Err(Error::Extension(other.unwrap_or_default().to_owned())),
+    }
+}
+
+/// Reads a `.sfm` file whose views are still to be completed, as `cameraInit` takes it: the
+/// views are returned apart, since they may have no identifier yet.
+pub fn load_incomplete(path: &Path) -> Result<(SfmData, Vec<View>), Error> {
+    match format_of(path)? {
+        Format::Json => {
+            let bytes = fs::read(path).map_err(Error::io(path))?;
+            let base = folders::base_of(path).map_err(Error::io(path))?;
+            json::partial_from_value(&serde_json::from_slice(&bytes)?, &base)
+        }
+        _ => Err(Error::Extension(
+            path.extension()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned(),
+        )),
     }
 }
 

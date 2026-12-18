@@ -183,7 +183,7 @@ fn metadata(object: &Value) -> Result<BTreeMap<String, String>, Error> {
     Ok(result)
 }
 
-fn view(object: &Value) -> Result<View, Error> {
+fn view(object: &Value, incomplete: bool) -> Result<View, Error> {
     let rig = match index(object, "rigId")? {
         Some(rig) => Some(RigMember {
             rig,
@@ -192,7 +192,11 @@ fn view(object: &Value) -> Result<View, Error> {
         None => None,
     };
     Ok(View {
-        id: get(object, "viewId")?,
+        id: if incomplete {
+            get_or(object, "viewId", UNDEFINED_INDEX)?
+        } else {
+            get(object, "viewId")?
+        },
         pose: index(object, "poseId")?,
         rig,
         frame: index(object, "frameId")?,
@@ -426,6 +430,17 @@ fn survey_point(object: &Value) -> Result<SurveyPoint, Error> {
 
 /// Reads a scene. `base` is the directory of the file.
 pub fn from_value(file: &Value, base: &Path) -> Result<SfmData, Error> {
+    Ok(scene(file, base, false)?.0)
+}
+
+/// Reads a scene whose views are still to be completed: they may have no identifier and no
+/// size, and so are returned apart, in the order of the file. Landmarks and surveys, which
+/// refer to views, are left out.
+pub fn partial_from_value(file: &Value, base: &Path) -> Result<(SfmData, Vec<View>), Error> {
+    scene(file, base, true)
+}
+
+fn scene(file: &Value, base: &Path, incomplete: bool) -> Result<(SfmData, Vec<View>), Error> {
     let [major, minor, revision] = array(file, "version")?;
     let version = Version::new(major, minor, revision);
     if version > VERSION {
@@ -457,9 +472,14 @@ pub fn from_value(file: &Value, base: &Path) -> Result<SfmData, Error> {
         };
         data.ancestors.insert(get(item, "ancestorId")?, info);
     }
+    let mut incomplete_views = Vec::new();
     for item in items_of(file, "views")? {
-        let view = view(item)?;
-        data.views.insert(view.id, view);
+        let view = view(item, incomplete)?;
+        if incomplete {
+            incomplete_views.push(view);
+        } else {
+            data.views.insert(view.id, view);
+        }
     }
     for item in items_of(file, "imageGroups")? {
         data.image_groups
@@ -471,6 +491,9 @@ pub fn from_value(file: &Value, base: &Path) -> Result<SfmData, Error> {
     }
     for item in items_of(file, "rigs")? {
         data.rigs.insert(get(item, "rigId")?, rig(item)?);
+    }
+    if incomplete {
+        return Ok((data, incomplete_views));
     }
     for item in items_of(file, "structure")? {
         let id: IndexT = get(item, "landmarkId")?;
@@ -494,5 +517,5 @@ pub fn from_value(file: &Value, base: &Path) -> Result<SfmData, Error> {
             .or_default()
             .extend(points);
     }
-    Ok(data)
+    Ok((data, incomplete_views))
 }

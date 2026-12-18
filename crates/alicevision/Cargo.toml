@@ -8,10 +8,14 @@ publish = false
 
 [dependencies]
 anyhow.workspace = true
+av-camera.workspace = true
 av-cli.workspace = true
 av-core.workspace = true
 av-features.workspace = true
+av-image.workspace = true
+av-ingest.workspace = true
 av-sfmdata.workspace = true
 clap.workspace = true
+nalgebra.workspace = true
 regex.workspace = true
 tracing.workspace = true

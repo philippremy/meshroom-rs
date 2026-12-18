@@ -5,6 +5,7 @@
 mod baf;
 mod folders;
 mod gt;
+mod image_info;
 mod io;
 mod json;
 mod ply;
@@ -18,7 +19,7 @@ use av_core::IndexT;
 use av_features::DescriberType;
 use nalgebra::{Matrix3, Vector2, Vector3};
 
-pub use io::{Error, load, save};
+pub use io::{Error, load, load_incomplete, save};
 
 /// A reconstruction: images, cameras and the points seen by them.
 #[derive(Clone, Debug, Default, PartialEq)]

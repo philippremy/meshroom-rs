@@ -61,7 +61,8 @@ After `cargo build --release`:
 
 ```sh
 cargo build --release --bins --examples
-python3 -I baseline/compare_convert.py   # convertSfMFormat against upstream's
+python3 -I baseline/compare_convert.py       # convertSfMFormat against upstream's
+python3 -I baseline/compare_camera_init.py   # cameraInit against upstream's (uses macOS's sips)
 ```
 
 Exact bit equality with the port should not be assumed. AppleClang fuses `a*b+c` into one instruction on arm64 and Rust doesn't, upstream tunes for the build machine's CPU, and OpenMP and randomised estimators can change the order of operations. Tolerances still have to be agreed.

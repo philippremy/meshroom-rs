@@ -49,7 +49,11 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
 | Assimp, for PLY point clouds | `ply-rs-bw` |
-| OpenImageIO, for image sizes | `imagesize`, checked on JPEG and PNG. RAW and HEIC are not checked and need their own answer with `cameraInit`. Decoding pixels and reading metadata are not decided. |
+| OpenImageIO, for image sizes | `imagesize`, the same as upstream on JPEG, PNG and TIFF. Decoding pixels is not decided. |
+| OpenImageIO, for metadata | `kamadak-exif` for EXIF, `exr` for EXR headers; the JFIF and PNG resolution fields are read by hand |
+| Camera RAW | later, with its own decoder; `cameraInit` refuses RAW files until then |
+| Expat, for lens correction profiles | later; `cameraInit` refuses `--lensCorrectionProfileInfo` until then |
+| `std::hash`, for IDs | `xxhash-rust` (XXH64) |
 | Boost.Log | `tracing` with `tracing-subscriber` |
 | Boost.JSON, PropertyTree | `serde_json` |
 | `std::regex` | `regex` |
@@ -66,7 +70,7 @@ The rest of this section lists candidates.
 | TBB, OpenMP | `rayon` |
 | nanoflann | `kiddo` |
 | E57Format | `e57` |
-| Expat | `quick-xml` |
+| Expat | `roxmltree`, `quick-xml` |
 
 ### To discuss: the choice changes the numbers or the files
 
@@ -106,7 +110,7 @@ Crate versions and download counts were checked on crates.io on 2026-12-18. That
 - **Compare in two tiers:** math we port within tolerances; where a crate replaces a C++ library, by quality (cameras reconstructed, reprojection error).
 - **Bit equality is not realistic.** AppleClang fuses multiply-add on arm64 and Rust doesn't. We need tolerances per algorithm.
 - **Random sampling can match.** Seeds default to a fixed value, and `mt19937` is fully specified. `std::uniform_int_distribution` and `std::shuffle` are not, so we would port libc++'s versions.
-- **IDs.** Upstream builds view and intrinsic IDs with `std::hash`, which differs between platforms, and on macOS `cameraInit` merges different focal lengths into one intrinsic (see `baseline/README.md`). The port uses its own stable hash, so comparisons match views by image path.
+- **IDs.** Upstream builds view, intrinsic, rig and image group IDs with `std::hash`, which differs between platforms. The port's are XXH64 over an encoding of its own (`av_core::IdHasher`), so comparisons match views by image path and intrinsics by content.
 
 ## Upstream behaviour the port changes
 
@@ -154,7 +158,6 @@ In ground truth datasets:
 - **Image paths.** Upstream keeps them relative if the folder was given that way. The port makes them absolute.
 - **Two images with one number.** Upstream silently gives one view both. The port fails.
 - **Long numbers.** A view ID is the first number in the image's name. One that does not fit 32 bits is cut off upstream; the port fails.
-- **Image metadata** is not read yet; it comes with the port of `cameraInit`.
 
 In `.sfm` output, a landmark of uninitialised type is written as `unknown`. Upstream fails on such a landmark, which it can get from a `.ply` or `.usd` input, because it has no name for the type.
 
@@ -162,13 +165,32 @@ Kept as upstream does it, though surprising: without `--describerTypes`, every l
 
 Also kept, in both formats: with `--extrinsics false` rigs are not written, but views still name them, so a scene with rigs cannot be read back.
 
+Found while reading `cameraInit`:
+
+- **Intrinsics.** Upstream gives views one intrinsic if a 32-bit hash of their camera is equal. On macOS it is equal for focal lengths such as 24, 35, 50 and 70 mm, and for pixel aspect ratios such as 0.5, 1 and 2. The port compares the values.
+- **IDs** differ (see above). A view ID still depends on what upstream's depends on: file type and name, serial numbers, date, image size, and the folder or the file's modification time when the metadata says too little.
+- **Equal view IDs.** Upstream silently keeps one of the images. The port gives the second another ID and warns.
+- **Sensor database.** For an image with a make and no model, upstream takes the first sensor of that make. The port finds none.
+
+What the port does not do yet:
+
+- **Metadata** is EXIF, the resolution of JPEG, PNG and TIFF files, and EXR attributes. XMP, IPTC, maker notes, ICC profiles and text comments are not read, so these are missing: keys OpenImageIO derives itself (`ICCProfile:*`, `jpeg:subsampling`, `oiio:ColorSpace`); the body serial number that older Canon cameras put only in maker notes; anything that only XMP holds; metadata in PNG text chunks.
+- **Formats.** JPEG, PNG, TIFF, EXR and WebP (WebP is untested). Camera RAW is refused. Other formats that upstream reads, such as BMP, are left out with a warning. Upstream cannot read HEIC either.
+- **Lens correction profiles** are refused. **DNG color profiles** apply to RAW only.
+
 ## First port
 
 `convertSfMFormat`. It exercises `av-core`, `av-cli`, `av-camera` and `av-sfmdata` and involves no numeric solver.
 
 - **Done:** `.sfm` and `.json`, including older format versions, `.usda`, `.usdc` and `.usd` (Meshroom's default output is `.usda`, with the landmarks in a `.usdc` layer next to it), `.ply` and `.baf`, and reading ground truth datasets.
-- **Missing:** `.abc` (deferred), and the image metadata of ground truth datasets (with `cameraInit`).
+- **Missing:** `.abc` (deferred).
 
 `baseline/compare_convert.py` compares it with upstream: apart from the changes above, the numbers are identical, except what upstream recomputes from a pose (within 1e-12).
 
 `baseline/reference.sh` produces examples of the formats.
+
+## Second port
+
+`cameraInit`, in `av-image` (metadata, sensor database), `av-ingest` and the program.
+
+`baseline/compare_camera_init.py` compares it with upstream: apart from the changes above, views, metadata and intrinsics are the same. The sensor database is upstream's `cameraSensors.db`, which the baseline downloads; the port does not ship it.

@@ -12,10 +12,13 @@ av-cli = { path = "crates/av-cli" }
 av-core = { path = "crates/av-core" }
 av-features = { path = "crates/av-features" }
 av-image = { path = "crates/av-image" }
+av-ingest = { path = "crates/av-ingest" }
 av-sfmdata = { path = "crates/av-sfmdata" }
 
 anyhow = "1"
 clap = { version = "4", features = ["string"] }
+exr = "1.74"
+kamadak-exif = "0.6"
 nalgebra = "0.35"
 imagesize = "0.15"
 openusd = "0.9"
@@ -25,3 +28,4 @@ serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = "0.3"
+xxhash-rust = { version = "0.8", features = ["xxh64"] }

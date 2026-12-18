@@ -8,7 +8,7 @@ mod write;
 
 use av_core::Version;
 
-pub use read::from_value;
+pub use read::{from_value, partial_from_value};
 pub use write::{to_value, write};
 
 /// The newest version of the format, which is the one written.

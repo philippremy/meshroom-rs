@@ -17,10 +17,16 @@ struct Program {
 }
 
 /// The ported programs.
-const PROGRAMS: &[Program] = &[Program {
-    name: "convertSfMFormat",
-    run: programs::convert_sfm_format::run,
-}];
+const PROGRAMS: &[Program] = &[
+    Program {
+        name: "cameraInit",
+        run: programs::camera_init::run,
+    },
+    Program {
+        name: "convertSfMFormat",
+        run: programs::convert_sfm_format::run,
+    },
+];
 
 /// Splits a command line into the requested program and that program's arguments.
 fn split_invocation(mut args: Vec<OsString>) -> Option<(String, Vec<OsString>)> {

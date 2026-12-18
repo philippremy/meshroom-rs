@@ -2,7 +2,11 @@
 //!
 //! Ports the upstream modules: system, stl, utils, numeric.
 
+mod hash;
+
 use std::fmt;
+
+pub use hash::IdHasher;
 
 /// Identifier of a view, pose, intrinsic, landmark and so on.
 pub type IndexT = u32;

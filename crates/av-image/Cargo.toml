@@ -9,3 +9,6 @@ publish = false
 [dependencies]
 imagesize.workspace = true
 thiserror.workspace = true
+exr.workspace = true
+kamadak-exif.workspace = true
+tracing.workspace = true

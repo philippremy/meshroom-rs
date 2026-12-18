@@ -855,9 +855,13 @@ def read_gt(program, directory):
     target = directory.parent / f"{directory.name}_{'port' if program == PORT else 'upstream'}.sfm"
     convert(program, directory, target, [])
     content = json.loads(target.read_text())
-    # The port leaves the image metadata to the port of cameraInit.
+    # What only OpenImageIO derives from an image is not ported.
+    unported = ("ICCProfile", "jpeg:", "oiio:", "png:")
     for item in content.get("views", []):
-        item.pop("metadata", None)
+        metadata = {k: v for k, v in (item.pop("metadata", None) or {}).items()
+                    if not k.startswith(unported)}
+        if metadata:
+            item["metadata"] = metadata
     return content
 
 

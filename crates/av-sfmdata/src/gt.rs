@@ -138,7 +138,22 @@ pub fn read(root: &Path) -> Result<SfmData, Error> {
         };
         let name = file.file_stem().unwrap_or_default();
         let image = root.join(IMAGES).join(name);
-        let (width, height) = av_image::dimensions(&image)?;
+        let av_image::ImageSpec {
+            width,
+            height,
+            metadata,
+        } = match av_image::read_spec(&image) {
+            // The size is known of more formats than the metadata is.
+            Err(av_image::Error::Unsupported(_)) => {
+                let (width, height) = av_image::dimensions(&image)?;
+                av_image::ImageSpec {
+                    width,
+                    height,
+                    ..Default::default()
+                }
+            }
+            spec => spec?,
+        };
         let id = view_id(&image)
             .ok_or_else(|| failure(&image, "the name has no number small enough for a view ID"))?;
 
@@ -168,7 +183,7 @@ pub fn read(root: &Path) -> Result<SfmData, Error> {
                 path: image.to_string_lossy().into_owned(),
                 width,
                 height,
-                metadata: Default::default(),
+                metadata,
             },
             ancestors: Vec::new(),
         };
