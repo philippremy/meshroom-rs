@@ -27,6 +27,10 @@ const PROGRAMS: &[Program] = &[
         run: programs::feature_extraction::run,
     },
     Program {
+        name: "featureMatching",
+        run: programs::feature_matching::run,
+    },
+    Program {
         name: "imageMatching",
         run: programs::image_matching::run,
     },

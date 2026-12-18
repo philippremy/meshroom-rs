@@ -29,6 +29,7 @@ dependencies = [
  "av-image",
  "av-ingest",
  "av-matching",
+ "av-robust",
  "av-sfmdata",
  "clap",
  "nalgebra",
@@ -184,8 +185,14 @@ dependencies = [
 name = "av-matching"
 version = "0.0.0"
 dependencies = [
+ "av-camera",
  "av-core",
+ "av-features",
+ "av-multiview",
+ "av-robust",
  "av-sfmdata",
+ "nalgebra",
+ "rayon",
  "thiserror",
 ]
 
@@ -196,6 +203,10 @@ version = "0.0.0"
 [[package]]
 name = "av-multiview"
 version = "0.0.0"
+dependencies = [
+ "av-robust",
+ "nalgebra",
+]
 
 [[package]]
 name = "av-panorama"

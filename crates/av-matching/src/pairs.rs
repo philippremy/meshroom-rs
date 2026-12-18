@@ -1,7 +1,7 @@
 //! Lists of image pairs to match, as `imageMatching` writes them.
 
 use std::collections::BTreeSet;
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
 use std::path::Path;
 
@@ -9,6 +9,36 @@ use av_core::IndexT;
 
 /// Pairs of views. The order within a pair is kept: it need not be ascending.
 pub type Pairs = BTreeSet<(IndexT, IndexT)>;
+
+/// Adds the pairs of a list: lines of a view followed by the views it is paired with. Each
+/// pair is stored with the lower id first.
+pub fn read(path: &Path, pairs: &mut Pairs) -> io::Result<()> {
+    parse(&fs::read_to_string(path)?, pairs)
+}
+
+fn parse(text: &str, pairs: &mut Pairs) -> io::Result<()> {
+    for (number, line) in text.lines().enumerate() {
+        let invalid = || {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("line {} is not a list of views", number + 1),
+            )
+        };
+        let views: Vec<IndexT> = line
+            .split_ascii_whitespace()
+            .map(str::parse)
+            .collect::<Result<_, _>>()
+            .map_err(|_| invalid())?;
+        let Some((&first, rest)) = views.split_first().filter(|(_, rest)| !rest.is_empty()) else {
+            return Err(invalid());
+        };
+        pairs.extend(
+            rest.iter()
+                .map(|&other| (first.min(other), first.max(other))),
+        );
+    }
+    Ok(())
+}
 
 /// Writes one line for each first view, followed by all the views it is paired with.
 pub fn write(path: &Path, pairs: &Pairs) -> io::Result<()> {
@@ -43,6 +73,15 @@ mod tests {
         let mut out = Vec::new();
         write_to(&mut out, pairs).unwrap();
         String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn lists_read_back_with_the_lower_id_first() {
+        let mut pairs = Pairs::new();
+        parse("3 1\t2\r\n1  2\n", &mut pairs).unwrap();
+        assert_eq!(pairs, Pairs::from([(1, 3), (2, 3), (1, 2)]));
+        assert!(parse("7\n", &mut pairs).is_err());
+        assert!(parse("7 x\n", &mut pairs).is_err());
     }
 
     #[test]

@@ -5,6 +5,7 @@
 mod distortion;
 mod intrinsic;
 pub mod projection;
+mod undistort;
 
 pub use distortion::{Distortion, DistortionKind, Undistortion, UndistortionKind};
 pub use intrinsic::{CameraModel, FisheyeCircle, FocalAxis, InitMode, Intrinsic, Projection};

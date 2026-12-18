@@ -61,6 +61,8 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | `std::regex` | `regex` |
 | Exceptions | `thiserror` in the libraries, `anyhow` in the programs |
 | TBB, OpenMP | `rayon` |
+| FLANN | our own randomised k-d forest, built the same way as FLANN's; matches differ, recall is about the same |
+| SIMD | `std::arch`, picked at run time: dot products on arm64, AVX2 on x86_64 |
 | `system::MemoryInfo` | `sysinfo` |
 | Alembic | deferred. Later: compile it from source (it needs Imath, also compiled; HDF5 is not needed) and reach it through a C++ bridge crate or a small C API covering what AliceVision uses. |
 
@@ -79,11 +81,18 @@ The rest of this section lists candidates.
 
 | Upstream | Options | Concern |
 | --- | --- | --- |
-| Ceres | `ceres-solver` (bindings), or `apex-solver` / `tiny-solver` (Rust) | A different solver gives different bundle adjustment results. |
+| Ceres | `ceres-solver` (bindings), or `apex-solver` / `tiny-solver` (Rust) | A different solver gives different bundle adjustment results. See "To revisit" below. |
 | Geogram (3D Delaunay) | C++ shim, or a Rust crate such as `axiolid-tetrahedralize` (two months old) | A different tetrahedralisation gives a different mesh. |
 | Clp / Osi | `highs`, `clarabel`, `good_lp` | Another solver can return another optimum. |
-| FLANN | bind it (it has a C API), or `hnsw_rs` | Approximate search: matches would differ. |
 | LibRaw | bind its C API, or `rawler` | Raw development differs a lot between decoders. |
+
+### To revisit
+
+Provisional code that stands in until a choice above is made.
+
+| When | What | Where |
+| --- | --- | --- |
+| The solver for bundle adjustment is chosen | Replace our own small Levenberg-Marquardt, which refines the homographies of `homography_growing` in upstream's place for Ceres, or decide to keep it | `av-matching/src/geometry/provisional_lm.rs` |
 
 ### No good crate
 
@@ -153,3 +162,31 @@ It differs from upstream in how it works, besides the fixes:
 
 `baseline/compare_image_matching.py` compares it with upstream on the same scenes: apart from the fixes, the pair files are identical, and combined scenes hold the same values.
 
+## Fifth port
+
+`featureMatching`: the search and the geometric filtering in `av-matching`, solvers and kernels in `av-multiview`, AC-RANSAC, LO-RANSAC and libc++'s random numbers in `av-robust`, undistortion in `av-camera`.
+
+- **Search.** `BRUTE_FORCE_L2` is exact and compares four queries with four descriptors at a time; upstream adds up distances in single precision, about ten times slower. `ANN_L2` builds four randomised k-d trees for each image, seeded by the view, and compares 128 descriptors per query, as upstream sets FLANN up. Both cascade hashing methods are upstream's.
+- **Repeatable.** The results do not depend on the number of threads, nor on how the pairs are split into chunks, except for `FAST_CASCADE_HASHING_L2` (see [upstream-quirks.md](upstream-quirks.md)). Each pair's geometry is seeded as upstream seeds it.
+- **Numbers.** The random numbers are upstream's, so both sample the same points from the same matches. The results still part: the errors of the sampled points are rounding noise, their order decides which points later samples take, and a change in the 13th digit of the input moves the port's own inliers by as much as they differ from upstream's.
+
+`baseline/compare_matching.py` compares it with upstream, option by option, and runs the geometric filtering on upstream's own putative matches through the `filter_matches` example. On the six Monstree images:
+
+| Stage | Agreement |
+| --- | --- |
+| Exact search | the same search, but the duplicate filters keep different matches: 95% shared |
+| `ANN_L2` | finds 92% of the port's exact matches; upstream's finds 93% of upstream's |
+| Cascade hashing | likewise 69%; upstream 68% |
+| Fundamental and homography filters, same input | 97 to 99% of the matches shared |
+| Homography growing, upstream's putative matches | 80% shared, as many matches; not quite the same input, as match files hold no distance ratios and the seeds grow in another order |
+
+On 149 pairs of `dspsift` features (20,000 per image, Apple M4 Pro), a run with an approximate method takes about half of upstream's time, with about the same memory or less; the exact search takes 8 s, upstream's 93 s.
+
+Upstream's `incrementalSfM` reads the port's match files, in one file or one for each view, and places all six cameras. Its landmarks:
+
+| Matches from | `ANN_L2` | Exact search |
+| --- | --- | --- |
+| upstream | 8435 | 8483 |
+| the port | 8446 | 8528 |
+
+The duplicate filter matters here. Dropping only matches identical in both points, as the port first did, leaves one point matched to two places, and 2% of the landmarks were lost to the contradictory tracks.

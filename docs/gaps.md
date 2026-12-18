@@ -47,6 +47,18 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | No vocabulary tree: `VocabularyTree` and `SequentialAndVocabularyTree`, Meshroom's default, fail from `--minNbImages` (200) images on. Below that they pair every image with every other, as upstream does | Not ported; upstream's bugs in it are listed in [upstream-quirks.md](upstream-quirks.md) | `av-matching` |
 | No `Frustum` method, nor `FrustumOrVocabularyTree` on scenes with all poses known | Upstream tests whether two view cones meet with a linear programming solver, not yet chosen | `av-matching` |
 
+## featureMatching
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Only `sift`, `sift_float`, `sift_upright` and `dspsift` features are matched | As featureExtraction | `av-features/src/regions.rs` |
+| `BRUTE_FORCE_HAMMING` is refused | It compares binary descriptors (AKAZE MLDB), which are not ported | `av-matching/src/photometric.rs` |
+| `--matchFromKnownCameraPoses` can match one point to two places | Its matches do not pass the duplicate filter, as upstream. Proposed: the same one-match-per-position rule, ranked by distance ratio; not measured | `av-matching/src/known_poses.rs` |
+| `--guidedMatching` with `fundamental_matrix`, `fundamental_with_distortion` or `essential_matrix` can match one point to two places | The same | `av-matching/src/geometry/guided.rs` |
+| `--matchFromKnownCameraPoses` takes time in proportion to the product of the two feature counts | Every feature is tested against every epipolar line; upstream's shortcut misses matches | `av-matching/src/known_poses.rs` |
+| The speed on x86_64 is not measured, and processors without AVX2 use much slower code | Only run under Rosetta; no kernel for SSE | `av-matching/src/search` |
+| Pairs of equidistant (fisheye) cameras are not compared with upstream | No test images | `baseline/compare_matching.py` |
+
 ## Scenes
 
 | Gap | Why | Where |
@@ -57,9 +69,9 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
-| `--maxCoresAvailable` and `--maxMemoryAvailable` only affect `featureExtraction` | Nothing else runs in parallel or uses much memory yet | `av-cli` |
-| Only built and tested on macOS (arm64) | No other machine or baseline | whole workspace |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
+| `--maxCoresAvailable` only affects `featureExtraction` and `featureMatching`, `--maxMemoryAvailable` only the former | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
+| Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
 
 ## Deferred by decision
@@ -77,4 +89,5 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | --- | --- | --- |
 | JPEG-compressed TIFFs cannot be compared | The baseline's libtiff has no JPEG support | `baseline/` |
 | Gray values, color conversion and VLFeat are bit-exact against the arm64 baseline only; another upstream build may round differently | Its compiler decides what is fused, its math library rounds its own way | `av-image/src/pixels.rs`, `av-features/src/vlfeat` |
-| The JPEG decoder's AVX2 code is not compared | No x86_64 machine; Rosetta does not offer AVX2 | `baseline/compare_decode.py` |
+| The geometric matches of arm64 and x86_64 builds differ in about one match of a thousand | Their math libraries round differently | `av-robust`, `av-multiview` |
+| The JPEG decoder's AVX2 code is not compared | No x86_64 machine; Rosetta offers AVX2 only with `ROSETTA_ADVERTISE_AVX=1`, and it has not been compared that way | `baseline/compare_decode.py` |

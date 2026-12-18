@@ -25,6 +25,20 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | With `--removeDuplicates false`, images are paired with themselves, and pairs appear in both orders | A view in both scenes counts for each | `av-matching/src/image_matching.rs` |
 | `--outputCombinedSfM` has no landmarks, even if a scene had them | Only views, intrinsics, poses and surveys are read | `crates/alicevision` |
 
+### featureMatching
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| `FAST_CASCADE_HASHING_L2` gives other matches when the pairs are split into other chunks | It subtracts the mean of the views it has loaded | `av-matching/src/photometric.rs` |
+| `--minRequired2DMotion` drops far more than it says: features of scale 10 must move 1024 times the value | The value is multiplied by 2 to the power of the scale | `av-matching/src/filtering.rs` |
+| `homography_matrix` with `--guidedMatching` gives many more matches than there were: 80,000 from 14,000 on six Monstree images (upstream gives 150,000, matching many features to one) | Each feature takes the nearest one to where the homography puts it, whatever it looks like | `av-matching/src/geometry/guided.rs` |
+| `--guidedMatching` with the other filters, and `--matchFromKnownCameraPoses`, can match one point to two places | Their matches do not pass the duplicate filter | `av-matching/src/geometry/guided.rs`, `known_poses.rs` |
+| `homography_growing` lists pairs with no matches | A pair is kept whether a plane is found or not | `av-matching/src/geometry/growing.rs` |
+| `--geometricEstimator loransac` only applies to `fundamental_matrix`; the other filters still use AC-RANSAC, now bounded to 20 pixels | The default bound is set for all | `crates/alicevision` |
+| `fundamental_with_distortion` solves for the distortion and then ignores it | The errors are measured without it | `av-multiview/src/fundamental.rs` |
+| Between equidistant cameras, the probability of a chance match is not a probability (π is used as its logarithm) | No value was derived | `av-multiview/src/kernels.rs` |
+| On images of odd width or height, undistortion is centred half a pixel off the middle | The centre is computed in whole pixels, and calibrations may rely on it | `av-camera/src/undistort.rs` |
+
 ### Scenes and convertSfMFormat
 
 | What happens | Cause | Where |
@@ -57,6 +71,22 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 - **`Mirror`** needs no features. Upstream stops without them, though it does not use them.
 - **A list that cannot be written** is a failure. Upstream reports success.
 - **Folders in the combined file** are relative to it. Upstream leaves them relative to the folder of B, so they break if the file is written elsewhere.
+
+### featureMatching
+
+- **Duplicate matches.** A point with several orientations is several features. Upstream means to drop matches between the same two points, but its ordering looks at the first image's point only and treats two that share x or y as equal: it drops matches between unrelated points (1 to 3% of them on Monstree), and by the same accident most of those that match one point to two places. The port keeps one match for each position in each image, the one with the best distance ratio (for guided homography matching, the closest to where the homography puts it).
+- **`fundamental_with_distortion`.** Upstream's ten point solver returns the transpose of the matrix, so errors are measured against the wrong lines.
+- **`fundamental_matrix`** takes each image's width for its height, when normalising points and weighing errors.
+- **`essential_matrix`** counts a distance to a line with half its dimension, so large errors pass as significant: on six Monstree images upstream keeps every match of three pairs that the fundamental filter rejects. The port keeps fewer matches and pairs.
+- **`--geometricError` with `essential_matrix`** is squared twice upstream.
+- **Grid filtering** (`--useGridSort`) limits the cell number to 2 instead of 8, so the 3×3 grid is in effect three cells, two of them in the top row.
+- **Matching from known poses** misses matches: it sorts epipolar lines into buckets along the image border, where a line crosses twice and a range of buckets cannot wrap around. It also checks the first camera's type twice and the second's never.
+- **Equidistant cameras** have their distortion removed twice before the geometric filter. Guided matching then applies their ray geometry to pixels; the port does not guide those pairs.
+- **A cubic with no constant term**, as the seven point solver can meet, gives upstream no root.
+- **Chunks.** `ANN_L2` results depend on which pairs a process matches (FLANN's random trees are not seeded), and so do `CASCADE_HASHING_L2`'s (each first image draws new projections).
+- **Threads.** `homography_growing` results vary from run to run with more than one.
+- **`--savePutativeMatches`** crashes unless the folder `putativeMatches` exists. The port creates it.
+- **`--exportDebugFiles`** looks views up by position as if it were their ID, so the picture stays empty.
 
 ### convertSfMFormat
 

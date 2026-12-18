@@ -30,6 +30,40 @@ pub struct Regions {
 }
 
 impl Regions {
+    /// Reads a `.feat` and a `.desc` file. `floats` says what the descriptors are stored as,
+    /// which the file does not.
+    pub fn load(features: &Path, descriptors: &Path, floats: bool) -> io::Result<Self> {
+        let features = read_features(features)?;
+        let data = fs::read(descriptors)?;
+        let invalid = |what: &str| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{}: {what}", descriptors.display()),
+            )
+        };
+        let (count, values) = data
+            .split_first_chunk::<8>()
+            .ok_or_else(|| invalid("too short"))?;
+        if u64::from_le_bytes(*count) != features.len() as u64 {
+            return Err(invalid("not one descriptor for each feature"));
+        }
+        let size = if floats { 512 } else { 128 };
+        if values.len() != features.len() * size {
+            return Err(invalid("unexpected descriptor size"));
+        }
+        let descriptors = if floats {
+            let (values, _) = values.as_chunks::<4>();
+            let (rows, _) = values.as_chunks::<128>();
+            Descriptors::Floats(rows.iter().map(|r| r.map(f32::from_le_bytes)).collect())
+        } else {
+            Descriptors::Bytes(values.as_chunks::<128>().0.to_vec())
+        };
+        Ok(Self {
+            features,
+            descriptors,
+        })
+    }
+
     /// Keeps the features for which `keep` is true, with their descriptors.
     pub fn retain(&mut self, keep: impl Fn(&PointFeature) -> bool) {
         let kept: Vec<bool> = self.features.iter().map(keep).collect();
@@ -76,6 +110,36 @@ impl Regions {
             }
         })
     }
+}
+
+fn read_features(path: &Path) -> io::Result<Vec<PointFeature>> {
+    let text = fs::read_to_string(path)?;
+    let values: Vec<f32> = text
+        .split_ascii_whitespace()
+        .map(str::parse)
+        .collect::<Result<_, _>>()
+        .map_err(|e| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{}: {e}", path.display()),
+            )
+        })?;
+    let (features, rest) = values.as_chunks::<4>();
+    if !rest.is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{}: incomplete feature", path.display()),
+        ));
+    }
+    Ok(features
+        .iter()
+        .map(|&[x, y, scale, orientation]| PointFeature {
+            x,
+            y,
+            scale,
+            orientation,
+        })
+        .collect())
 }
 
 /// Writes a file under another name, then renames it, so that `path` is never half written.
@@ -142,6 +206,29 @@ fn push_general(out: &mut String, value: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn written_files_read_back() {
+        let folder = std::env::current_dir()
+            .unwrap()
+            .join("../../tmp/test-regions");
+        fs::create_dir_all(&folder).unwrap();
+        let (feat, desc) = (folder.join("1.sift.feat"), folder.join("1.sift.desc"));
+        let regions = Regions {
+            features: vec![PointFeature {
+                x: 1.5,
+                y: 2.0,
+                scale: 3.25,
+                orientation: -0.5,
+            }],
+            descriptors: Descriptors::Floats(vec![[0.25; 128]]),
+        };
+        regions.write_features(&feat).unwrap();
+        regions.write_descriptors(&desc).unwrap();
+        assert_eq!(Regions::load(&feat, &desc, true).unwrap(), regions);
+        assert!(Regions::load(&feat, &desc, false).is_err());
+        fs::remove_dir_all(&folder).unwrap();
+    }
 
     #[test]
     fn numbers_print_as_in_cpp() {

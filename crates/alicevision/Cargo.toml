@@ -15,6 +15,7 @@ av-features.workspace = true
 av-image.workspace = true
 av-ingest.workspace = true
 av-matching.workspace = true
+av-robust.workspace = true
 av-sfmdata.workspace = true
 clap.workspace = true
 rayon.workspace = true
