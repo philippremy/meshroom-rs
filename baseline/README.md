@@ -65,6 +65,7 @@ python3 -I baseline/compare_convert.py       # convertSfMFormat against upstream
 python3 -I baseline/compare_camera_init.py   # cameraInit against upstream's (uses macOS's sips)
 python3 -I baseline/compare_decode.py        # decoded gray values (--full after a decoder upgrade)
 python3 -I baseline/compare_sift.py          # every stage of the VLFeat port (--full: a whole photo too)
+python3 -I baseline/compare_features.py      # featureExtraction against upstream's, feature by feature
 ```
 
 The VLFeat port and the decoded gray values are bit-exact against this build; elsewhere exact equality should not be assumed: AppleClang fuses `a*b+c` into one instruction on arm64 and Rust doesn't, upstream tunes for the build machine's CPU, and OpenMP and randomised estimators can change the order of operations. Tolerances still have to be agreed.

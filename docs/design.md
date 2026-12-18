@@ -60,6 +60,8 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | Boost.JSON, PropertyTree | `serde_json` |
 | `std::regex` | `regex` |
 | Exceptions | `thiserror` in the libraries, `anyhow` in the programs |
+| TBB, OpenMP | `rayon` |
+| `system::MemoryInfo` | `sysinfo` |
 | Alembic | deferred. Later: compile it from source (it needs Imath, also compiled; HDF5 is not needed) and reach it through a C++ bridge crate or a small C API covering what AliceVision uses. |
 
 The rest of this section lists candidates.
@@ -69,7 +71,6 @@ The rest of this section lists candidates.
 | Upstream | Crate |
 | --- | --- |
 | Boost.Graph, LEMON | `petgraph` |
-| TBB, OpenMP | `rayon` |
 | nanoflann | `kiddo` |
 | E57Format | `e57` |
 | Expat | `roxmltree`, `quick-xml` |
@@ -112,67 +113,9 @@ Crate versions and download counts were checked on crates.io on 2026-12-18. That
 - **Random sampling can match.** Seeds default to a fixed value, and `mt19937` is fully specified. `std::uniform_int_distribution` and `std::shuffle` are not, so we would port libc++'s versions.
 - **IDs.** Upstream builds view, intrinsic, rig and image group IDs with `std::hash`, which differs between platforms. The port's are XXH64 over an encoding of its own (`av_core::IdHasher`), so comparisons match views by image path and intrinsics by content.
 
-## Upstream behaviour the port changes
+## Upstream bugs and quirks
 
-Found while reading `convertSfMFormat`:
-
-- **Relative folders.** `featuresFolders` and `matchesFolders` are written relative to the input file, even when the output is in another directory. The port makes them relative to the output.
-- **Ancestors.** `convertSfMFormat` drops them even with every part enabled, because it never passes the `ANCESTORS` flag.
-- **Camera centres.** Upstream stores rotation and translation and recomputes the centre when saving, which moves it by about 1e-14 (relative). The port keeps the centre as read.
-- **Dots in metadata keys.** Upstream writes such a key as nested objects and reads it back as an empty value. The port writes it as it is, and joins nested ones again.
-- **Unreadable output.** With `--observations false`, upstream writes a `.sfm` file that it cannot read. The port writes an empty entry, which both can read.
-- **White list.** The port keeps a removed view's pose if a kept view uses it, and drops landmark references to removed views.
-
-In the USD format:
-
-- **Rig views.** Upstream does not store whether a rig view's pose is independent, and reads every view back as independent. The port adds `av:isPoseIndependant`, which upstream ignores.
-- **Distortion initialisation mode.** Upstream loses it; the port adds `av:distortionInitializationMode`.
-- **Equidistant cameras.** Upstream's reader gives them the focal length of x for both axes. The port keeps both.
-- **Observations.** Upstream writes them even with `--observations false`. The port leaves them out.
-- **Constraints and ancestors.** `convertSfMFormat` drops both (it passes neither flag). The port keeps constraints with `--structure`, filtered like landmarks by view and describer type, and ancestors with `--views`.
-- **Pose matrices.** Upstream inverts a general 4×4 matrix when writing and reading. The port transposes the rotation, which is exact; the two differ in the last bits.
-- **Missing landmark layer.** The port fails rather than loading a scene without its landmarks.
-
-In the PLY format:
-
-- **Precision.** Upstream writes text files with six significant digits. The port writes as many as the `float` values need, so text and binary files hold the same numbers. Its reader also keeps `double` coordinates, which upstream rounds to `float`.
-- **Input to `convertSfMFormat`.** Upstream drops every point of a `.ply` input: they have no describer type, and `--describerTypes` cannot name that. The port keeps them, without filtering, as type `unknown`, which upstream can read.
-- **Colours out of range.** Upstream's reader lets them wrap around; the port clamps them.
-- **Binary output** is asked for by `.bin.` in the file name. Upstream looks for it in the whole path.
-
-Kept: reading flips the sign of y and z, writing does not. A scene written to `.ply` and read back is turned by half a turn about the x axis.
-
-In the `.baf` format, which upstream writes and nothing reads:
-
-- **Precision.** Upstream writes six significant digits. The port writes every number in full.
-- **Image list.** Upstream names `<name>_imgList.txt` after the temporary file it renames the scene from, so the list is left under a random name.
-- **Rig views.** Upstream gives a view that depends on its rig the rig's pose. The port gives it that camera's own pose.
-- **Parts.** Upstream ignores which parts are selected. The port leaves out what is not.
-- **Failures** to write the main file are reported; upstream reports only those of the image list.
-
-The layout is upstream's, which has no distortion and names poses, not views, in observations. The views of a rig share a pose ID, so an observation cannot say which view's line it belongs to: the format does not describe rigs.
-
-In ground truth datasets:
-
-- **Projection matrices (`.bin`).** Upstream computes the pose as `Kᵀ P` where it needs `K⁻¹ P`, and leaves the camera 0×0 pixels, so the pose is wrong and the focal length infinite. The port gives the camera the size of the image.
-- **Image paths.** Upstream keeps them relative if the folder was given that way. The port makes them absolute.
-- **Two images with one number.** Upstream silently gives one view both. The port fails.
-- **Long numbers.** A view ID is the first number in the image's name. One that does not fit 32 bits is cut off upstream; the port fails.
-
-In `.sfm` output, a landmark of uninitialised type is written as `unknown`. Upstream fails on such a landmark, which it can get from a `.ply` or `.usd` input, because it has no name for the type.
-
-Kept as upstream does it, though surprising: without `--describerTypes`, every landmark is dropped. The port warns. Meshroom passes the option unless no type is selected.
-
-Also kept, in both formats: with `--extrinsics false` rigs are not written, but views still name them, so a scene with rigs cannot be read back.
-
-Found while reading `cameraInit`:
-
-- **Intrinsics.** Upstream gives views one intrinsic if a 32-bit hash of their camera is equal. On macOS it is equal for focal lengths such as 24, 35, 50 and 70 mm, and for pixel aspect ratios such as 0.5, 1 and 2. The port compares the values.
-- **IDs** differ (see above). A view ID still depends on what upstream's depends on: file type and name, serial numbers, date, image size, and the folder or the file's modification time when the metadata says too little.
-- **Equal view IDs.** Upstream silently keeps one of the images. The port gives the second another ID and warns.
-- **Sensor database.** For an image with a make and no model, upstream takes the first sensor of that make. The port finds none.
-
-What the port cannot do yet is listed in [gaps.md](gaps.md).
+Upstream's bugs are fixed in the port unless we decide to keep one. Both kinds are listed in [upstream-quirks.md](upstream-quirks.md). What the port cannot do yet is listed in [gaps.md](gaps.md).
 
 ## First port
 
@@ -181,7 +124,7 @@ What the port cannot do yet is listed in [gaps.md](gaps.md).
 - **Done:** `.sfm` and `.json`, including older format versions, `.usda`, `.usdc` and `.usd` (Meshroom's default output is `.usda`, with the landmarks in a `.usdc` layer next to it), `.ply` and `.baf`, and reading ground truth datasets.
 - **Missing:** `.abc` (see [gaps.md](gaps.md)).
 
-`baseline/compare_convert.py` compares it with upstream: apart from the changes above, the numbers are identical, except what upstream recomputes from a pose (within 1e-12).
+`baseline/compare_convert.py` compares it with upstream: apart from the fixes in [upstream-quirks.md](upstream-quirks.md), the numbers are identical, except what upstream recomputes from a pose (within 1e-12).
 
 `baseline/reference.sh` produces examples of the formats.
 
@@ -189,4 +132,17 @@ What the port cannot do yet is listed in [gaps.md](gaps.md).
 
 `cameraInit`, in `av-image` (metadata, sensor database), `av-ingest` and the program.
 
-`baseline/compare_camera_init.py` compares it with upstream: apart from the changes above, views, metadata and intrinsics are the same. The sensor database is upstream's `cameraSensors.db`, which the baseline downloads; the port does not ship it.
+View and intrinsic IDs differ from upstream's (see above). A view ID still depends on what upstream's depends on: file type and name, serial numbers, date, image size, and the folder or the file's modification time when the metadata says too little.
+
+`baseline/compare_camera_init.py` compares it with upstream: apart from the fixes, views, metadata and intrinsics are the same. The sensor database is upstream's `cameraSensors.db`, which the baseline downloads; the port does not ship it.
+
+## Third port
+
+`featureExtraction`, in `av-features` (describers, `.feat` and `.desc` files), `av-ingest` (masks, fisheye circles, scheduling) and the program.
+
+It differs from upstream in how it works, besides the fixes:
+
+- **Equal ranks** keep their order, where upstream's sorting is arbitrary. Files list such features in another order, and at a limit another orientation of a point may be kept.
+- **Memory and threads.** As many images are processed at once as fit in half of the installed memory, or in `--maxMemoryAvailable`; upstream asks what is free, which on macOS is very little. `--parallelImages` sets the number instead. The work within an image is also shared between threads, and the results do not depend on how many there are. The large buffers are reused from one image to the next: macOS's allocator does not reuse freed blocks of that size well, and memory grew with every image.
+
+`baseline/compare_features.py` compares it with upstream. Features are matched by their `.feat` line and descriptor, since the order within equal ranks differs (upstream's comes from libc++'s `std::sort`, so a Linux build would differ too). Matched features are the same byte for byte. Per case, up to 8 are not matched: another orientation of a point kept at a limit, and keypoints on the last row. `AdaptiveToMedianVariance` matches in the same way.

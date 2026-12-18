@@ -1,12 +1,12 @@
 //! `sift.c`: Lowe's SIFT, one octave at a time.
 
 use std::f64::consts::PI;
-use std::sync::OnceLock;
 
-use super::Descriptor;
 use super::covdet::{histogram_peaks, smooth_circular};
 use super::imopv::{self, Gradient};
 use super::math;
+use super::parallel::{PARALLEL_PIXELS, collect_rows};
+use super::{Buffers, Descriptor};
 
 /// Orientation bins of a descriptor.
 const NBO: usize = 8;
@@ -54,12 +54,22 @@ pub struct Sift {
     octave_height: usize,
     /// The Gaussian levels `-1..=levels + 1` of the current octave.
     gaussians: Vec<f32>,
-    gradients: OnceLock<Vec<Gradient>>,
+    /// Of the levels `0..levels`, filled when the octave has keypoints.
+    gradients: Vec<Gradient>,
+    /// For the convolutions.
+    columns: Vec<f32>,
 }
 
 impl Sift {
-    /// `levels` is the number of scales per octave.
-    pub fn new(width: usize, height: usize, levels: usize, first_octave: i32) -> Sift {
+    /// `levels` is the number of scales per octave. The buffers are taken until
+    /// [`Sift::recycle`].
+    pub fn new(
+        width: usize,
+        height: usize,
+        levels: usize,
+        first_octave: i32,
+        buffers: &mut Buffers,
+    ) -> Sift {
         let log2 = (width.min(height) as f64).log2();
         let octaves = (log2 - f64::from(first_octave) - 3.0).floor().max(1.0) as i32;
         Sift {
@@ -73,9 +83,17 @@ impl Sift {
             octave: first_octave,
             octave_width: 0,
             octave_height: 0,
-            gaussians: Vec::new(),
-            gradients: OnceLock::new(),
+            gaussians: std::mem::take(&mut buffers.gaussians),
+            gradients: std::mem::take(&mut buffers.gradients),
+            columns: std::mem::take(&mut buffers.columns),
         }
+    }
+
+    /// Gives the buffers back, for the next image.
+    pub fn recycle(self, buffers: &mut Buffers) {
+        buffers.gaussians = self.gaussians;
+        buffers.gradients = self.gradients;
+        buffers.columns = self.columns;
     }
 
     fn last_level(&self) -> i32 {
@@ -101,7 +119,7 @@ impl Sift {
         self.octave = octave;
         self.octave_width = scaled(self.width);
         self.octave_height = scaled(self.height);
-        self.gradients = OnceLock::new();
+        self.gradients.clear();
     }
 
     fn level(&self, s: i32) -> &[f32] {
@@ -113,18 +131,36 @@ impl Sift {
     pub fn first_octave(&mut self, image: &[f32]) -> bool {
         self.set_octave(self.first_octave);
         let image = &image[..self.width * self.height];
-        let base = if self.first_octave < 0 {
-            let mut base = upsample(image, self.width, self.height);
-            for o in 1..-self.first_octave {
-                base = upsample(&base, self.width << o, self.height << o);
+        if !self.size_octave() {
+            return false;
+        }
+        let size = self.octave_width * self.octave_height;
+        let level = &mut self.gaussians[..size];
+        if self.first_octave < 0 {
+            // Only for more than one doubling does this need memory of its own.
+            let mut smaller = Vec::new();
+            for o in 0..-self.first_octave - 1 {
+                let mut larger = vec![0.0; (4 * self.width * self.height) << (2 * o)];
+                let source = if o == 0 { image } else { &smaller };
+                upsample(source, self.width << o, self.height << o, &mut larger);
+                smaller = larger;
             }
-            base
+            let o = -self.first_octave - 1;
+            let source = if o == 0 { image } else { &smaller };
+            upsample(source, self.width << o, self.height << o, level);
         } else {
-            downsample(image, self.width, self.height, 1 << self.first_octave)
-        };
+            downsample(
+                image,
+                self.width,
+                self.height,
+                1 << self.first_octave,
+                level,
+            );
+        }
         let sigma = self.base_sigma() * self.scale_ratio().powf(f64::from(FIRST_LEVEL));
         let nominal = NOMINAL_SIGMA * f64::from(-self.first_octave).exp2();
-        self.fill_octave(base, sigma, nominal)
+        self.fill_octave(sigma, nominal);
+        true
     }
 
     /// Computes the octave after the current one, if there is one.
@@ -133,66 +169,82 @@ impl Sift {
             return false;
         }
         let best = (FIRST_LEVEL + self.levels).min(self.last_level());
-        let base = downsample(self.level(best), self.octave_width, self.octave_height, 2);
+        let (width, height) = (self.octave_width, self.octave_height);
+        let from = (best - FIRST_LEVEL) as usize * width * height;
         // In single precision, as upstream has it.
         let ratio = self.scale_ratio() as f32;
         let sa = self.base_sigma() * f64::from(ratio.powf(FIRST_LEVEL as f32));
         let sb = self.base_sigma() * f64::from(ratio.powf((best - self.levels) as f32));
         self.set_octave(self.octave + 1);
-        self.fill_octave(base, sa, sb)
-    }
-
-    /// Smooths `base` from `from` to `to`, then computes the other levels.
-    fn fill_octave(&mut self, base: Vec<f32>, to: f64, from: f64) -> bool {
-        let (width, height) = (self.octave_width, self.octave_height);
-        let size = width * height;
-        if size == 0 {
+        if self.octave_width * self.octave_height == 0 {
             return false;
         }
-        let ratio = self.scale_ratio();
-        let delta0 = self.base_sigma() * (1.0 - 1.0 / (ratio * ratio)).sqrt();
-        // Each octave is smaller than the one before: keep the first one's memory.
-        let count = (self.last_level() - FIRST_LEVEL + 1) as usize;
-        let mut gaussians = std::mem::take(&mut self.gaussians);
-        gaussians.clear();
-        gaussians.reserve_exact(size * count);
-        gaussians.extend_from_slice(&base);
-        drop(base);
-        if to > from {
-            smooth(
-                &mut gaussians,
-                width,
-                height,
-                to.mul_add(to, -(from * from)).sqrt(),
-            );
-        }
-        gaussians.resize(size * count, 0.0);
-        for (index, s) in (FIRST_LEVEL + 1..=self.last_level()).enumerate() {
-            let (done, rest) = gaussians.split_at_mut((index + 1) * size);
-            let level = &mut rest[..size];
-            level.copy_from_slice(&done[index * size..]);
-            smooth(level, width, height, delta0 * ratio.powf(f64::from(s)));
-        }
-        self.gaussians = gaussians;
+        // The new first level lies before the level it is taken from.
+        let (before, after) = self.gaussians.split_at_mut(from);
+        downsample(&after[..width * height], width, height, 2, before);
+        self.size_octave();
+        self.fill_octave(sa, sb);
         true
     }
 
-    /// The gradients of the levels `0..levels`.
-    fn gradients(&self, s: i32) -> &[Gradient] {
-        let (width, height) = (self.octave_width, self.octave_height);
-        let size = width * height;
-        let all = self.gradients.get_or_init(|| {
-            let mut all = vec![Gradient::default(); size * self.levels as usize];
-            for (s, out) in all.chunks_exact_mut(size).enumerate() {
-                imopv::polar_gradient(self.level(s as i32), width, height, out);
-            }
-            all
-        });
-        &all[s as usize * size..][..size]
+    /// Makes room for the levels of the current octave. `false` if it is empty.
+    fn size_octave(&mut self) -> bool {
+        let size = self.octave_width * self.octave_height;
+        let count = (self.last_level() - FIRST_LEVEL + 1) as usize;
+        // Each octave is smaller than the one before, so this keeps the memory.
+        self.gaussians.resize(size * count, 0.0);
+        size > 0
     }
 
-    /// The keypoints of the current octave.
-    pub fn detect(&self) -> Vec<Keypoint> {
+    /// Smooths the first level from `from` to `to`, then computes the other levels.
+    fn fill_octave(&mut self, to: f64, from: f64) {
+        let (width, height) = (self.octave_width, self.octave_height);
+        let size = width * height;
+        let ratio = self.scale_ratio();
+        let delta0 = self.base_sigma() * (1.0 - 1.0 / (ratio * ratio)).sqrt();
+        if to > from {
+            smooth(
+                &mut self.gaussians[..size],
+                width,
+                height,
+                to.mul_add(to, -(from * from)).sqrt(),
+                &mut self.columns,
+            );
+        }
+        for (index, s) in (FIRST_LEVEL + 1..=self.last_level()).enumerate() {
+            let (done, rest) = self.gaussians.split_at_mut((index + 1) * size);
+            let level = &mut rest[..size];
+            level.copy_from_slice(&done[index * size..]);
+            smooth(
+                level,
+                width,
+                height,
+                delta0 * ratio.powf(f64::from(s)),
+                &mut self.columns,
+            );
+        }
+    }
+
+    /// The gradients of the levels `0..levels`.
+    fn update_gradients(&mut self) {
+        let (width, height) = (self.octave_width, self.octave_height);
+        let size = width * height;
+        let mut gradients = std::mem::take(&mut self.gradients);
+        gradients.resize(size * self.levels as usize, [0.0; 2]);
+        for (s, out) in gradients.chunks_exact_mut(size).enumerate() {
+            imopv::polar_gradient(self.level(s as i32), width, height, out);
+        }
+        self.gradients = gradients;
+    }
+
+    fn gradients(&self, s: i32) -> &[Gradient] {
+        let size = self.octave_width * self.octave_height;
+        &self.gradients[s as usize * size..][..size]
+    }
+
+    /// The keypoints of the current octave. Their orientations and descriptors can then
+    /// be computed, from several threads if wanted.
+    pub fn detect(&mut self) -> Vec<Keypoint> {
         let (width, height) = (self.octave_width, self.octave_height);
         let neighbours: Vec<(isize, isize)> = (-1..=1)
             .flat_map(|s| (-1..=1).flat_map(move |y| (-1..=1).map(move |x| (x, y, s))))
@@ -205,7 +257,10 @@ impl Sift {
         // The levels that have a difference below and above them.
         for level in FIRST_LEVEL + 1..=self.last_level() - 2 {
             let dog = self.difference_of_gaussians(level);
-            for y in 1..height.saturating_sub(1) {
+            let parallel = width * height >= PARALLEL_PIXELS;
+            let rows = height.saturating_sub(2);
+            collect_rows(&mut keypoints, rows, parallel, |row, found| {
+                let y = 1 + row;
                 for x in 1..width.saturating_sub(1) {
                     let index = y * width + x;
                     let value = dog.at(index, 0);
@@ -217,10 +272,13 @@ impl Sift {
                     if (f64::from(value) >= threshold && others().all(|other| value > other))
                         || (f64::from(value) <= -threshold && others().all(|other| value < other))
                     {
-                        keypoints.extend(self.refine(&dog, x, y, level));
+                        found.extend(self.refine(&dog, x, y, level));
                     }
                 }
-            }
+            });
+        }
+        if !keypoints.is_empty() {
+            self.update_gradients();
         }
         keypoints
     }
@@ -510,7 +568,7 @@ fn normalize(values: &mut Descriptor) {
 }
 
 /// The smoothing of `sift.c`, with its own Gaussian.
-fn smooth(image: &mut [f32], width: usize, height: usize, sigma: f64) {
+fn smooth(image: &mut [f32], width: usize, height: usize, sigma: f64, columns: &mut Vec<f32>) {
     let radius = (4.0 * sigma).ceil().max(1.0) as usize;
     let mut filter: Vec<f32> = (0..2 * radius + 1)
         .map(|j| {
@@ -522,12 +580,11 @@ fn smooth(image: &mut [f32], width: usize, height: usize, sigma: f64) {
     for value in &mut filter {
         *value /= sum;
     }
-    imopv::convolve(image, width, height, &filter, &filter);
+    imopv::convolve(image, width, height, &filter, &filter, columns);
 }
 
 /// Doubles the size: first along the rows, then along the columns.
-fn upsample(source: &[f32], width: usize, height: usize) -> Vec<f32> {
-    let mut out = vec![0.0; 4 * width * height];
+fn upsample(source: &[f32], width: usize, height: usize, out: &mut [f32]) {
     for (row, out) in source
         .chunks_exact(width)
         .zip(out.chunks_exact_mut(4 * width))
@@ -544,15 +601,18 @@ fn upsample(source: &[f32], width: usize, height: usize) -> Vec<f32> {
             out[4 * width * y + 2 * width + x] = 0.5 * (value + out[4 * width * below + x]);
         }
     }
-    out
 }
 
 /// Keeps every `step`-th pixel of every `step`-th row.
-fn downsample(source: &[f32], width: usize, height: usize, step: usize) -> Vec<f32> {
-    let mut out = Vec::with_capacity((width / step) * (height / step));
-    for y in 0..height / step {
-        let row = &source[y * step * width..][..width];
-        out.extend((0..width / step).map(|x| row[x * step]));
+fn downsample(source: &[f32], width: usize, height: usize, step: usize, out: &mut [f32]) {
+    let (columns, rows) = (width / step, height / step);
+    if columns == 0 {
+        return;
     }
-    out
+    for (y, out) in out.chunks_exact_mut(columns).take(rows).enumerate() {
+        let row = &source[y * step * width..][..width];
+        for (x, out) in out.iter_mut().enumerate() {
+            *out = row[x * step];
+        }
+    }
 }

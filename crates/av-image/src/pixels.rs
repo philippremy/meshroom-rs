@@ -39,13 +39,94 @@ pub fn read_gray(path: &Path, colors: &ColorConfig) -> Result<GrayImage, Error> 
     if is_raw(path) {
         return Err(Error::Raw(path.to_owned()));
     }
+    if is_exr(path)? {
+        return linear::read_gray(path, colors);
+    }
+    let (image, alpha) = decode(path)?;
+    gray(image, alpha).ok_or_else(|| Error::TwoChannels(path.to_owned()))
+}
+
+/// The pixels of a mask image that are not black.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Mask {
+    pub width: usize,
+    pub height: usize,
+    /// Row by row from the top.
+    pub set: Vec<bool>,
+}
+
+/// Reads a mask as upstream does: converted to linear color space and rounded to 8 bits,
+/// so that very dark pixels count as black.
+pub fn read_mask(path: &Path, colors: &ColorConfig) -> Result<Mask, Error> {
+    if is_raw(path) {
+        return Err(Error::Raw(path.to_owned()));
+    }
+    // Whether an 8-bit value of a linear gray rounds to more than zero.
+    let visible = |linear: f32| linear * 255.0 + 0.5 >= 1.0;
+    if is_exr(path)? {
+        let image = linear::read_gray(path, colors)?;
+        return Ok(Mask {
+            width: image.width,
+            height: image.height,
+            set: image
+                .pixels
+                .iter()
+                .map(|&v| visible(to_linear(v)))
+                .collect(),
+        });
+    }
+    let (image, alpha) = decode(path)?;
+    let channels = image.color().channel_count();
+    if channels == 2 {
+        return Err(Error::TwoChannels(path.to_owned()));
+    }
+    let set = image
+        .to_rgba32f()
+        .pixels()
+        .map(|pixel| {
+            let [r, g, b, a] = pixel.0;
+            let a = if channels == 4 && alpha != Alpha::Associated {
+                a
+            } else {
+                1.0
+            };
+            let linear = [r, g, b].map(|v| to_linear(v * a));
+            visible(if channels == 1 {
+                linear[0]
+            } else {
+                weigh(linear)
+            })
+        })
+        .collect();
+    Ok(Mask {
+        width: image.width() as usize,
+        height: image.height() as usize,
+        set,
+    })
+}
+
+/// The inverse of the sRGB transfer function.
+fn to_linear(v: f32) -> f32 {
+    if v <= 0.040_45 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn is_exr(path: &Path) -> Result<bool, Error> {
+    let reader = ImageReader::open(path)
+        .and_then(ImageReader::with_guessed_format)
+        .map_err(|source| Error::io(path, source))?;
+    Ok(reader.format() == Some(ImageFormat::OpenExr))
+}
+
+/// Decodes any format but EXR, and says how its colors relate to its alpha.
+fn decode(path: &Path) -> Result<(DynamicImage, Alpha), Error> {
     let mut reader = ImageReader::open(path)
         .and_then(ImageReader::with_guessed_format)
         .map_err(|source| Error::io(path, source))?;
     let format = reader.format();
-    if format == Some(ImageFormat::OpenExr) {
-        return linear::read_gray(path, colors);
-    }
     // Panoramas and large TIFFs exceed the default limit.
     reader.no_limits();
     let image = reader.decode().map_err(|source| Error::Decode {
@@ -59,7 +140,7 @@ pub fn read_gray(path: &Path, colors: &ColorConfig) -> Result<GrayImage, Error> 
         }
         _ => Alpha::Associated,
     };
-    gray(image, alpha).ok_or_else(|| Error::TwoChannels(path.to_owned()))
+    Ok((image, alpha))
 }
 
 /// Whether a TIFF file says that its colors are not multiplied by its alpha.

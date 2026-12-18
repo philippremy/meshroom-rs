@@ -4,8 +4,12 @@
 
 use std::f64::consts::PI;
 
+use rayon::prelude::*;
+
+use super::Buffers;
 use super::imopv::{self, Gradient};
 use super::math;
+use super::parallel::{PARALLEL_PIXELS, collect_rows, for_rows};
 use super::scalespace::{Geometry, ScaleSpace};
 
 /// The smoothing of the first level, before the factor of one level step.
@@ -70,7 +74,13 @@ pub struct Detector {
 
 impl Detector {
     /// `None` if the image is too small for a single octave.
-    pub fn new(image: &[f32], width: usize, height: usize, options: &Options) -> Option<Detector> {
+    pub fn new(
+        image: &[f32],
+        width: usize,
+        height: usize,
+        options: &Options,
+        buffers: &mut Buffers,
+    ) -> Option<Detector> {
         let smaller = width.min(height) as f64 - 1.0;
         let last_octave = (smaller / (MIN_OCTAVE_SIZE - 1.0)).log2().floor();
         let first_octave = options.first_octave;
@@ -89,16 +99,21 @@ impl Detector {
             base_sigma: BASE_SIGMA * (1.0 / resolution as f64).exp2(),
         };
         Some(Detector {
-            scales: ScaleSpace::new(geometry, image),
+            scales: ScaleSpace::new(geometry, image, buffers),
             peak_threshold: options.peak_threshold,
             edge_threshold: options.edge_threshold,
             mask: orientation_mask(),
         })
     }
 
+    /// Gives the buffers back, for the next image.
+    pub fn recycle(self, buffers: &mut Buffers) {
+        buffers.octaves = self.scales.into_octaves();
+    }
+
     /// The extrema of the Difference of Gaussians, without those that have a stronger
     /// neighbour. They have no orientation yet.
-    pub fn detect(&self) -> Vec<Feature> {
+    pub fn detect(&self, buffers: &mut Buffers) -> Vec<Feature> {
         let geometry = &self.scales.geometry;
         let resolution = geometry.resolution;
         let mut features = Vec::new();
@@ -110,50 +125,72 @@ impl Detector {
             }
             let step = f64::from(o).exp2();
             let depth = resolution + 2;
-            let mut dog = vec![0.0f32; size * depth];
+            let dog = &mut buffers.differences;
+            dog.resize(size * depth, 0.0);
             for (s, out) in dog.chunks_exact_mut(size).enumerate() {
                 let s = s as i32 + geometry.first_level;
-                let levels = self.scales.level(o, s + 1).iter();
-                for ((out, &upper), &lower) in
-                    out.iter_mut().zip(levels).zip(self.scales.level(o, s))
-                {
-                    // The other way around than in sift.c.
-                    *out = lower - upper;
-                }
+                let upper = self.scales.level(o, s + 1);
+                let lower = self.scales.level(o, s);
+                for_rows(
+                    out,
+                    width,
+                    || (),
+                    |(), y, out| {
+                        let range = y * width..(y + 1) * width;
+                        let levels = upper[range.clone()].iter().zip(&lower[range]);
+                        for (out, (&upper, &lower)) in out.iter_mut().zip(levels) {
+                            // The other way around than in sift.c.
+                            *out = lower - upper;
+                        }
+                    },
+                );
             }
             let cube = Cube {
-                values: &dog,
+                values: dog,
                 width,
                 height,
                 depth,
             };
-            cube.for_each_extremum(0.8 * self.peak_threshold, |x, y, z| {
-                let Some(refined) = cube.refine(x, y, z) else {
-                    return;
-                };
-                if f64::from(refined.peak_score.abs()) > self.peak_threshold
-                    && f64::from(refined.edge_score) < self.edge_threshold
-                {
-                    // In single precision, as upstream's types have it.
-                    let level = refined.z + geometry.first_level as f32;
-                    let exponent = o as f32 + level / resolution as f32;
-                    let sigma = (geometry.base_sigma * f64::from(exponent).exp2()) as f32;
-                    features.push(Feature {
-                        frame: Frame {
-                            x: (f64::from(refined.x) * step) as f32,
-                            y: (f64::from(refined.y) * step) as f32,
-                            a11: sigma,
-                            a12: 0.0,
-                            a21: 0.0,
-                            a22: sigma,
-                        },
-                        sigma,
-                        peak_score: refined.peak_score,
-                        edge_score: refined.edge_score,
-                        orientation_score: 0.0,
+            let neighbours = cube.neighbours();
+            let threshold = 0.8 * self.peak_threshold;
+            // Rows of all levels, in storage order.
+            let rows = (depth - 2) * height.saturating_sub(2);
+            collect_rows(
+                &mut features,
+                rows,
+                size >= PARALLEL_PIXELS,
+                |row, found| {
+                    let z = 1 + row / (height - 2);
+                    let y = 1 + row % (height - 2);
+                    cube.extrema_in_row(&neighbours, threshold, y, z, |x| {
+                        let Some(refined) = cube.refine(x, y, z) else {
+                            return;
+                        };
+                        if f64::from(refined.peak_score.abs()) > self.peak_threshold
+                            && f64::from(refined.edge_score) < self.edge_threshold
+                        {
+                            // In single precision, as upstream's types have it.
+                            let level = refined.z + geometry.first_level as f32;
+                            let exponent = o as f32 + level / resolution as f32;
+                            let sigma = (geometry.base_sigma * f64::from(exponent).exp2()) as f32;
+                            found.push(Feature {
+                                frame: Frame {
+                                    x: (f64::from(refined.x) * step) as f32,
+                                    y: (f64::from(refined.y) * step) as f32,
+                                    a11: sigma,
+                                    a12: 0.0,
+                                    a21: 0.0,
+                                    a22: sigma,
+                                },
+                                sigma,
+                                peak_score: refined.peak_score,
+                                edge_score: refined.edge_score,
+                                orientation_score: 0.0,
+                            });
+                        }
                     });
-                }
-            });
+                },
+            );
         }
         suppress_non_extrema(&mut features);
         features
@@ -177,9 +214,13 @@ impl Detector {
     /// Gives every feature its dominant orientation, and appends a copy for each
     /// further one (`vl_covdet_extract_orientations`).
     pub fn orient(&self, features: &mut Vec<Feature>) {
-        for i in 0..features.len() {
+        let found: Vec<Vec<Orientation>> = features
+            .par_iter()
+            .map(|feature| self.orientations(&feature.frame))
+            .collect();
+        for (i, orientations) in found.iter().enumerate() {
             let feature = features[i];
-            for (j, orientation) in self.orientations(&feature.frame).iter().enumerate() {
+            for (j, orientation) in orientations.iter().enumerate() {
                 let [a11, a21, a12, a22] = affine(&feature.frame);
                 let (r2, r1) = (orientation.angle.sin(), orientation.angle.cos());
                 let mut oriented = feature;
@@ -230,6 +271,7 @@ impl Detector {
             side,
             missing(sigma1) / stephat,
             missing(sigma2) / stephat,
+            &mut Vec::new(),
         );
         let mut gradient = vec![Gradient::default(); side * side];
         imopv::polar_gradient(&patch, side, side, &mut gradient);
@@ -362,7 +404,7 @@ fn bounding_box(a: [f64; 4], t: [f64; 2], extent: f64) -> [f64; 4] {
 /// The pixels `x0..=x1`, `y0..=y1` of a level, repeating its border outside of it.
 ///
 /// Upstream stops copying a column early on the right: a patch that reaches past the
-/// right border repeats the last column but one. Reproduced, see `docs/gaps.md`.
+/// right border repeats the last column but one. Reproduced, see `docs/upstream-quirks.md`.
 fn pad(level: &[f32], width: usize, height: usize, [x0, x1, y0, y1]: [isize; 4]) -> Vec<f32> {
     let (w, h) = (width as isize, height as isize);
     let patch_width = (x1 - x0 + 1) as usize;
@@ -519,32 +561,38 @@ struct Refined {
 }
 
 impl Cube<'_> {
-    /// Calls `found` for every value beyond `threshold` or `-threshold` that is
-    /// strictly larger or smaller than its 26 neighbours, in storage order.
-    fn for_each_extremum(&self, threshold: f64, mut found: impl FnMut(usize, usize, usize)) {
-        let (width, height) = (self.width, self.height);
-        let layer = width * height;
-        let neighbours: Vec<isize> = (-1..=1)
+    /// The offsets of the 26 samples around one.
+    fn neighbours(&self) -> Vec<isize> {
+        let (width, layer) = (self.width as isize, (self.width * self.height) as isize);
+        (-1..=1)
             .flat_map(|z| (-1..=1).flat_map(move |y| (-1..=1).map(move |x| (x, y, z))))
             .filter(|&offset| offset != (0, 0, 0))
-            .map(|(x, y, z)| x + y * width as isize + z * layer as isize)
-            .collect();
-        for z in 1..self.depth.saturating_sub(1) {
-            for y in 1..height.saturating_sub(1) {
-                for x in 1..width.saturating_sub(1) {
-                    let index = z * layer + y * width + x;
-                    let value = self.values[index];
-                    let others = || {
-                        neighbours
-                            .iter()
-                            .map(|&offset| self.values[index.wrapping_add_signed(offset)])
-                    };
-                    if (f64::from(value) >= threshold && others().all(|other| value > other))
-                        || (f64::from(value) <= -threshold && others().all(|other| value < other))
-                    {
-                        found(x, y, z);
-                    }
-                }
+            .map(|(x, y, z)| x + y * width + z * layer)
+            .collect()
+    }
+
+    /// Calls `found` for every value of an inner row beyond `threshold` or `-threshold`
+    /// that is strictly larger or smaller than its neighbours, from left to right.
+    fn extrema_in_row(
+        &self,
+        neighbours: &[isize],
+        threshold: f64,
+        y: usize,
+        z: usize,
+        mut found: impl FnMut(usize),
+    ) {
+        for x in 1..self.width.saturating_sub(1) {
+            let index = (z * self.height + y) * self.width + x;
+            let value = self.values[index];
+            let others = || {
+                neighbours
+                    .iter()
+                    .map(|&offset| self.values[index.wrapping_add_signed(offset)])
+            };
+            if (f64::from(value) >= threshold && others().all(|other| value > other))
+                || (f64::from(value) <= -threshold && others().all(|other| value < other))
+            {
+                found(x);
             }
         }
     }

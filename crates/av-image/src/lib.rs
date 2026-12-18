@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 pub use color::ColorConfig;
 pub use metadata::{ImageSpec, is_image, is_raw, is_unread_image, read as read_spec};
-pub use pixels::{GrayImage, read_gray};
+pub use pixels::{GrayImage, Mask, read_gray, read_mask};
 pub use sensor_db::{Sensor, SensorDatabase};
 
 #[derive(Debug, thiserror::Error)]

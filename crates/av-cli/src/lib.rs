@@ -6,6 +6,8 @@
 //! program describes its own options as a [`clap::Command`]; [`parse`] adds those that every
 //! program has.
 
+mod resources;
+
 use std::ffi::OsString;
 use std::io::IsTerminal;
 use std::process::ExitCode;
@@ -13,6 +15,8 @@ use std::process::ExitCode;
 use clap::error::ErrorKind;
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use tracing::Level;
+
+pub use resources::{memory_budget, threads};
 
 /// A boolean option that takes a value, in any spelling Boost accepts. Meshroom passes `True`
 /// and `False`.

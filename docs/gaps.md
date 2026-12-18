@@ -1,6 +1,6 @@
 # Known gaps
 
-What the port cannot do yet, or does worse than upstream. Add a line when a gap appears, remove it when it is closed. Deliberate fixes of upstream behaviour are not gaps; they are in [design.md](design.md).
+What the port cannot do yet, or does worse than upstream. Add a line when a gap appears, remove it when it is closed. Upstream's own bugs and quirks, kept or fixed, are not gaps; they are in [upstream-quirks.md](upstream-quirks.md).
 
 ## Images and metadata
 
@@ -30,12 +30,14 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | The sensor database is not shipped | Upstream downloads it at build time; packaging is undecided | packaging |
 | The color configuration (`config.ocio` and its tables) is not shipped; EXR needs it in `ALICEVISION_ROOT` or `ALICEVISION_OCIO` | Packaging is undecided | packaging |
 
-## featureExtraction (not ported yet)
+## featureExtraction
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Images with non-square pixels (`PixelAspectRatio` other than 1) need upstream's resize | OpenImageIO's resampling filter; the Monstree set does not need it | `av-image` |
-| A DSP-SIFT patch (for orientations or the descriptor) that reaches past the right image border repeats the last column but one | Off-by-one in VLFeat, kept so that results are bit-exact; can be fixed if wanted | `av-features/src/vlfeat/covdet.rs` (`pad`) |
+| On macOS memory still creeps up over long runs (one at a time, SIFT peaks at 0.75 GB for one 12 MP image and 1.3 GB after 164) | The system allocator keeps freed blocks; the largest buffers are reused, smaller ones are not. Setting `MallocLargeCache=0` avoids it | `av-ingest/src/features.rs` |
+| Only `sift`, `sift_float`, `sift_upright` and `dspsift`; AKAZE, CCTag, AprilTag, OpenCV and RoMa describers are refused | Not ported | `av-features` |
+| A `--workingColorSpace` other than sRGB is refused | Gray images are only converted to sRGB | `av-image` |
+| Images with non-square pixels (`PixelAspectRatio` other than 1) are refused | Needs OpenImageIO's resampling filter; the Monstree set does not need it | `av-image` |
 | VLFeat's affine shape adaptation, Hessian and Harris detectors and Laplacian scales are not ported | AliceVision's programs do not use them | `av-features/src/vlfeat/covdet.rs` |
 
 ## Scenes
@@ -43,14 +45,13 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Gap | Why | Where |
 | --- | --- | --- |
 | No Alembic (`.abc`); Meshroom's photogrammetry template does not need it | C++ only: to be compiled from source with a small bridge | `av-sfmdata` |
-| With `--extrinsics false`, views still name rigs that are not written, so the file cannot be read back | Kept as upstream does it | `av-sfmdata` |
 
 ## All programs
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
-| `--maxCoresAvailable` and `--maxMemoryAvailable` are ignored | Nothing runs in parallel or uses much memory yet | `av-cli` |
+| Only `cameraInit`, `featureExtraction` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
+| `--maxCoresAvailable` and `--maxMemoryAvailable` only affect `featureExtraction` | Nothing else runs in parallel or uses much memory yet | `av-cli` |
 | Only built and tested on macOS (arm64) | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
 

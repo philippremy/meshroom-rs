@@ -1,6 +1,7 @@
 //! `imopv.c`: separable convolution and image gradients.
 
 use super::math;
+use super::parallel::for_rows;
 
 /// Modulus and angle of the gradient at a pixel.
 pub type Gradient = [f32; 2];
@@ -16,6 +17,7 @@ pub(super) fn convolve(
     height: usize,
     filter_x: &[f32],
     filter_y: &[f32],
+    columns: &mut Vec<f32>,
 ) {
     if width == 0 || height == 0 {
         return;
@@ -23,20 +25,24 @@ pub(super) fn convolve(
     let image = &mut image[..width * height];
 
     let radius = filter_y.len() / 2;
-    let mut columns = vec![0.0f32; width * height];
-    for (y, out) in columns.chunks_exact_mut(width).enumerate() {
-        for (n, &weight) in filter_y.iter().rev().enumerate() {
-            let source = (y + n).saturating_sub(radius).min(height - 1);
-            accumulate(out, &image[source * width..][..width], weight);
-        }
-    }
+    columns.resize(width * height, 0.0);
+    for_rows(
+        columns,
+        width,
+        || (),
+        |(), y, out| {
+            out.fill(0.0);
+            for (n, &weight) in filter_y.iter().rev().enumerate() {
+                let source = (y + n).saturating_sub(radius).min(height - 1);
+                accumulate(out, &image[source * width..][..width], weight);
+            }
+        },
+    );
 
     let radius = filter_x.len() / 2;
-    let mut padded = vec![0.0f32; width + 2 * radius];
-    for (row, out) in columns
-        .chunks_exact(width)
-        .zip(image.chunks_exact_mut(width))
-    {
+    let padded = || vec![0.0f32; width + 2 * radius];
+    for_rows(image, width, padded, |padded, y, out| {
+        let row = &columns[y * width..][..width];
         padded[..radius].fill(row[0]);
         padded[radius..radius + width].copy_from_slice(row);
         padded[radius + width..].fill(row[width - 1]);
@@ -44,7 +50,7 @@ pub(super) fn convolve(
         for (n, &weight) in filter_x.iter().rev().enumerate() {
             accumulate(out, &padded[n..n + width], weight);
         }
-    }
+    });
 }
 
 fn accumulate(sums: &mut [f32], values: &[f32], weight: f32) {
@@ -72,12 +78,19 @@ fn gaussian(sigma: f64) -> Vec<f32> {
 }
 
 /// `vl_imsmooth_f`, in place.
-pub(super) fn smooth(image: &mut [f32], width: usize, height: usize, sigma_x: f64, sigma_y: f64) {
+pub(super) fn smooth(
+    image: &mut [f32],
+    width: usize,
+    height: usize,
+    sigma_x: f64,
+    sigma_y: f64,
+    columns: &mut Vec<f32>,
+) {
     let filter_x = gaussian(sigma_x);
     if sigma_x == sigma_y {
-        convolve(image, width, height, &filter_x, &filter_x);
+        convolve(image, width, height, &filter_x, &filter_x, columns);
     } else {
-        convolve(image, width, height, &filter_x, &gaussian(sigma_y));
+        convolve(image, width, height, &filter_x, &gaussian(sigma_y), columns);
     }
 }
 
@@ -92,21 +105,26 @@ pub fn polar_gradient(image: &[f32], width: usize, height: usize, out: &mut [Gra
         return;
     }
     let image = &image[..width * height];
-    for (y, out) in out.chunks_exact_mut(width).enumerate() {
-        let row = &image[y * width..][..width];
-        let above = &image[y.saturating_sub(1) * width..][..width];
-        let below = &image[(y + 1).min(height - 1) * width..][..width];
-        let scale_y = if y == 0 || y == height - 1 { 1.0 } else { 0.5 };
-        for (x, out) in out.iter_mut().enumerate() {
-            let gx = if x == 0 {
-                row[1] - row[0]
-            } else if x == width - 1 {
-                row[x] - row[x - 1]
-            } else {
-                0.5 * (row[x + 1] - row[x - 1])
-            };
-            let gy = scale_y * (below[x] - above[x]);
-            *out = math::polar(gx, gy);
-        }
-    }
+    for_rows(
+        out,
+        width,
+        || (),
+        |(), y, out| {
+            let row = &image[y * width..][..width];
+            let above = &image[y.saturating_sub(1) * width..][..width];
+            let below = &image[(y + 1).min(height - 1) * width..][..width];
+            let scale_y = if y == 0 || y == height - 1 { 1.0 } else { 0.5 };
+            for (x, out) in out.iter_mut().enumerate() {
+                let gx = if x == 0 {
+                    row[1] - row[0]
+                } else if x == width - 1 {
+                    row[x] - row[x - 1]
+                } else {
+                    0.5 * (row[x + 1] - row[x - 1])
+                };
+                let gy = scale_y * (below[x] - above[x]);
+                *out = math::polar(gx, gy);
+            }
+        },
+    );
 }

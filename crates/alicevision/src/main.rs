@@ -23,6 +23,10 @@ const PROGRAMS: &[Program] = &[
         run: programs::camera_init::run,
     },
     Program {
+        name: "featureExtraction",
+        run: programs::feature_extraction::run,
+    },
+    Program {
         name: "convertSfMFormat",
         run: programs::convert_sfm_format::run,
     },

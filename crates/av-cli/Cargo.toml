@@ -8,5 +8,6 @@ publish = false
 
 [dependencies]
 clap.workspace = true
+sysinfo.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

@@ -7,7 +7,7 @@ use std::io::Write;
 
 use av_features::vlfeat::covdet::{Detector, Feature, Frame, Options};
 use av_features::vlfeat::sift::{Sift, raw_descriptor};
-use av_features::vlfeat::{Gradient, polar_gradient};
+use av_features::vlfeat::{Buffers, Gradient, polar_gradient};
 
 const MAX_PATCH_DUMPS: usize = 100;
 const RESOLUTION: usize = 15;
@@ -69,8 +69,12 @@ fn dsp_sift(out: &mut Vec<u8>, image: &[f32], settings: &Settings) {
         peak_threshold: settings.peak,
         edge_threshold: settings.edge,
     };
-    let detector = Detector::new(image, settings.width, settings.height, &options);
-    let mut found = detector.as_ref().map_or_else(Vec::new, Detector::detect);
+    let mut buffers = Buffers::default();
+    let (width, height) = (settings.width, settings.height);
+    let detector = Detector::new(image, width, height, &options, &mut buffers);
+    let mut found = detector
+        .as_ref()
+        .map_or_else(Vec::new, |d| d.detect(&mut buffers));
     features(out, "detected", &found, false);
     if let Some(detector) = &detector {
         found.retain(|feature| detector.is_inside(&feature.frame, 2.0));
@@ -122,6 +126,7 @@ fn plain_sift(out: &mut Vec<u8>, image: &[f32], settings: &Settings) {
         settings.height,
         settings.levels,
         settings.first_octave,
+        &mut Buffers::default(),
     );
     sift.edge_threshold = settings.edge;
     sift.peak_threshold = settings.peak;

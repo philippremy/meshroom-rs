@@ -9,6 +9,7 @@ publish = false
 [dependencies]
 av-camera.workspace = true
 av-core.workspace = true
+av-features.workspace = true
 av-image.workspace = true
 av-sfmdata.workspace = true
 nalgebra.workspace = true
