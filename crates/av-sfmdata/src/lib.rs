@@ -2,6 +2,7 @@
 //!
 //! Ports the upstream modules: sfmData, sfmDataIO.
 
+mod baf;
 mod folders;
 mod io;
 mod json;

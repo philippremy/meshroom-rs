@@ -668,6 +668,141 @@ def ply_cases(everything):
     return results
 
 
+PARTS = ["views", "intrinsics", "extrinsics", "structure", "surveys", "observations"]
+NO_POSE = "1 0 0 0 1 0 0 0 1 0 0 0 ".split()
+
+
+def switched_off(options):
+    off = {o[2:] for o, v in zip(options, options[1:]) if v.lower() in ("0", "false")}
+    # With every part switched off, everything is written.
+    return set() if off >= set(PARTS) else off
+
+
+def baf_sections(path):
+    """The lines for intrinsics, views and landmarks, split into their values."""
+    lines = path.read_text().split("\n")
+    assert lines.pop() == "", "no final newline"
+    counts, rows = [int(n) for n in lines[:3]], lines[3:]
+    assert len(rows) == sum(counts), f"{counts} declared, {len(rows)} lines"
+    assert all(row.endswith(" ") for row in rows), "upstream ends each value with a space"
+    sections = []
+    for count in counts:
+        sections.append([row.split() for row in rows[:count]])
+        rows = rows[count:]
+    return sections
+
+
+def same_values(upstream, port):
+    """Upstream writes six significant digits; camera centres it also recomputes."""
+    return len(upstream) == len(port) and all(
+        a == b or rounds_to(float(a), float(b)) or math.isclose(float(a), float(b), abs_tol=1e-12)
+        for a, b in zip(upstream, port))
+
+
+def upstream_camera(source, view, options):
+    """The rotation, column by column, and centre of a view, from upstream's USD camera."""
+    target = source.parent / "cameras.usda"
+    convert(UPSTREAM, source, target, options)
+    line = dump(target)[f"/Cameras/camera_{view:06}.xformOp:transform"]
+    m = [float(x) for x in NUMBER.findall(line.split("Mat4d(")[1])]
+    sign = [1.0, -1.0, -1.0]
+    rotation = [sign[r] * sign[c] * m[r * 4 + c] for c in range(3) for r in range(3)]
+    return rotation + [sign[i] * m[12 + i] for i in range(3)]
+
+
+def compare_baf(name, source, options):
+    directory = source.parent
+    upstream, port = directory / "upstream.baf", directory / "port.baf"
+    convert(UPSTREAM, source, upstream, options)
+    convert(PORT, source, port, options)
+    intrinsics, views, landmarks = baf_sections(upstream)
+    # Upstream names the list after its temporary file.
+    [list_file] = directory.glob("upstream.*_imgList.txt")
+    images = list_file.read_text().splitlines()
+
+    # Upstream ignores which parts are selected; the port does not.
+    off = switched_off(options)
+    if "intrinsics" in off:
+        intrinsics = []
+    if "views" in off:
+        views, images = [], []
+    if "extrinsics" in off:
+        views = [NO_POSE for _ in views]
+    if "structure" in off:
+        landmarks = []
+    if "observations" in off:
+        landmarks = [row[:3] + ["0"] for row in landmarks]
+
+    found = []
+    written = baf_sections(port)
+    # Upstream gives a view that depends on its rig the pose of the rig, not its own.
+    content = json.loads(source.read_text())
+    dependent = []
+    if not off & {"views", "extrinsics"}:
+        # The image list has the kept views in order; a generated path carries its view's ID.
+        order = [int(n) for n in re.findall(r"IMG_(\d+)", "\n".join(images))]
+        statuses = {r["rigId"]: [p["status"] for p in r["subPoses"]]
+                    for r in content.get("rigs") or []}
+        for v in content["views"]:
+            if (v.get("isPoseIndependant") == "false"
+                    and statuses[v["rigId"]][int(v["subPoseId"])] != "uninitialized"
+                    and int(v["viewId"]) in order):
+                dependent.append((order.index(int(v["viewId"])), int(v["viewId"])))
+    if content.get("rigs") and not off & {"views", "extrinsics"}:
+        assert dependent, "no dependent rig view was checked"
+    for row, view_id in dependent:
+        expected = upstream_camera(source, view_id, ["--describerTypes", "sift"])
+        got = [float(x) for x in written[1][row]]
+        if not all(math.isclose(a, b, abs_tol=1e-12) for a, b in zip(expected, got)):
+            found.append(f"view {view_id}: its camera is {expected}, the port wrote {got}")
+        if same_values(views[row], written[1][row]):
+            found.append(f"view {view_id}: upstream wrote the same pose as the port")
+        views[row] = written[1][row]
+
+    for section, a, b in zip(["intrinsics", "views", "landmarks"],
+                             [intrinsics, views, landmarks], written):
+        if len(a) != len(b):
+            found.append(f"{section}: upstream has {len(a)} lines, the port {len(b)}")
+        found += [f"{section}[{i}]: upstream {x}, port {y}"
+                  for i, (x, y) in enumerate(zip(a, b)) if not same_values(x, y)]
+    ported = (directory / "port_imgList.txt").read_text().splitlines()
+    if ported != images:
+        found.append(f"image list: upstream {images[:3]}, port {ported[:3]}")
+    return report(name, found)
+
+
+def baf_cases(everything):
+    content = usd_scene()
+    unposed = s(view(53, 100))
+    del unposed["poseId"]
+    content["views"].append(unposed)
+    off = lambda *parts: [a for part in parts for a in (f"--{part}", "false")]
+    cases = [("baf", content, everything), ("baf, no describer types", content, []),
+             ("baf, white list", content,
+              everything + ["--imageWhiteList", "IMG_0002", "3", "*/IMG_005#.jpg"]),
+             ("baf, nothing selected", content, everything + off(*PARTS))]
+    cases += [(f"baf, without {part}", content, everything + off(part))
+              for part in ["views", "intrinsics", "extrinsics", "structure", "observations"]]
+    references = sorted((ROOT / "tmp/baseline/reference").glob("*/sfm.sfm"))
+    cases += [(f"baf, reference {r.parent.name}", r, ["--describerTypes", "sift"])
+              for r in references]
+
+    results = []
+    for number, (name, scene_or_file, options) in enumerate(cases):
+        directory = WORK / "baf" / str(number)
+        directory.mkdir(parents=True)
+        if isinstance(scene_or_file, Path):
+            shutil.copy(scene_or_file, directory / "in.sfm")
+        else:
+            (directory / "in.sfm").write_text(json.dumps(scene_or_file, indent=4))
+        try:
+            results.append(compare_baf(name, directory / "in.sfm", options))
+        except (RuntimeError, AssertionError, KeyError, ValueError) as error:
+            print(f"FAIL {name}\n{error!r}")
+            results.append(False)
+    return results
+
+
 def usd_cases(everything):
     rich = usd_scene()
     without_rigs = dict(rich, rigs="", views=[v for v in rich["views"] if "rigId" not in v])
@@ -758,6 +893,7 @@ def main():
     results.append(compare_moved(WORK / "0" / "in.sfm"))
     results += usd_cases(everything)
     results += ply_cases(everything)
+    results += baf_cases(everything)
     print(f"{sum(results)} of {len(results)} cases agree")
     return 0 if all(results) else 1
 

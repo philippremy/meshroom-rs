@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use av_core::Version;
 
-use crate::{Parts, SfmData, folders, json, ply, usd};
+use crate::{Parts, SfmData, baf, folders, json, ply, usd};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -22,6 +22,8 @@ pub enum Error {
     Usd(String),
     #[error("PLY: {0}")]
     Ply(String),
+    #[error(".baf files can only be written")]
+    BafInput,
     #[error("invalid scene: {0}")]
     Invalid(String),
     #[error("file version {0} is newer than the supported {supported}", supported = json::VERSION)]
@@ -46,6 +48,8 @@ enum Format {
         binary: bool,
     },
     Ply,
+    /// Written only.
+    Baf,
 }
 
 fn format_of(path: &Path) -> Result<Format, Error> {
@@ -54,6 +58,7 @@ fn format_of(path: &Path) -> Result<Format, Error> {
         Some("usda") => Ok(Format::Usd { binary: false }),
         Some("usd" | "usdc") => Ok(Format::Usd { binary: true }),
         Some("ply") => Ok(Format::Ply),
+        Some("baf") => Ok(Format::Baf),
         other => Err(Error::Extension(other.unwrap_or_default().to_owned())),
     }
 }
@@ -67,6 +72,7 @@ pub fn load(path: &Path) -> Result<SfmData, Error> {
         }
         Format::Usd { .. } => usd::read(path)?,
         Format::Ply => ply::read(path)?,
+        Format::Baf => return Err(Error::BafInput),
     };
     check_references(&data)?;
     Ok(data)
@@ -114,6 +120,14 @@ pub fn save(data: &SfmData, path: &Path, parts: Parts) -> Result<(), Error> {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
             let binary = name.contains(".bin.");
             replace(path, |file| ply::write(data, parts, file, binary))
+        }
+        Format::Baf => {
+            let mut name = path.file_stem().unwrap_or_default().to_os_string();
+            name.push("_imgList.txt");
+            replace(&path.with_file_name(name), |file| {
+                baf::write_image_list(data, parts, file)
+            })?;
+            replace(path, |file| baf::write(data, parts, file))
         }
         Format::Usd { binary } => {
             let stem = path

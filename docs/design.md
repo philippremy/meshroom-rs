@@ -137,6 +137,16 @@ In the PLY format:
 
 Kept: reading flips the sign of y and z, writing does not. A scene written to `.ply` and read back is turned by half a turn about the x axis.
 
+In the `.baf` format, which upstream writes and nothing reads:
+
+- **Precision.** Upstream writes six significant digits. The port writes every number in full.
+- **Image list.** Upstream names `<name>_imgList.txt` after the temporary file it renames the scene from, so the list is left under a random name.
+- **Rig views.** Upstream gives a view that depends on its rig the rig's pose. The port gives it that camera's own pose.
+- **Parts.** Upstream ignores which parts are selected. The port leaves out what is not.
+- **Failures** to write the main file are reported; upstream reports only those of the image list.
+
+The layout is upstream's, which has no distortion and names poses, not views, in observations. The views of a rig share a pose ID, so an observation cannot say which view's line it belongs to: the format does not describe rigs.
+
 In `.sfm` output, a landmark of uninitialised type is written as `unknown`. Upstream fails on such a landmark, which it can get from a `.ply` or `.usd` input, because it has no name for the type.
 
 Kept as upstream does it, though surprising: without `--describerTypes`, every landmark is dropped. The port warns. Meshroom passes the option unless no type is selected.
@@ -147,8 +157,8 @@ Also kept, in both formats: with `--extrinsics false` rigs are not written, but 
 
 `convertSfMFormat`. It exercises `av-core`, `av-cli`, `av-camera` and `av-sfmdata` and involves no numeric solver.
 
-- **Done:** `.sfm` and `.json`, including older format versions, `.usda`, `.usdc` and `.usd` (Meshroom's default output is `.usda`, with the landmarks in a `.usdc` layer next to it), and `.ply`.
-- **Missing:** `.baf` (an export that nothing reads), `.abc` (deferred), and reading a ground truth directory.
+- **Done:** `.sfm` and `.json`, including older format versions, `.usda`, `.usdc` and `.usd` (Meshroom's default output is `.usda`, with the landmarks in a `.usdc` layer next to it), `.ply` and `.baf`.
+- **Missing:** `.abc` (deferred) and reading a ground truth directory.
 
 `baseline/compare_convert.py` compares it with upstream: apart from the changes above, the numbers are identical, except what upstream recomputes from a pose (within 1e-12).
 
