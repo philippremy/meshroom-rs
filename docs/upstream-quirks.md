@@ -1,6 +1,6 @@
 # Upstream bugs and quirks
 
-Behaviour of upstream AliceVision that can give surprising results. **Kept** means the port does the same; **fixed** means it differs from upstream on purpose. What the port cannot do yet is in [gaps.md](gaps.md).
+Behaviour of upstream AliceVision that can give surprising results. **Kept** means the port does the same; **fixed** means it differs from upstream on purpose. Bugs in parts not ported yet are listed last. What the port cannot do yet is in [gaps.md](gaps.md).
 
 ## Kept
 
@@ -15,6 +15,15 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | Running again with other options into the same folder changes nothing | A view whose `.feat` and `.desc` exist is skipped | `av-ingest/src/features.rs` |
 | Mask pixels with gray values 1 to 6 (of 255) count as black | Masks are converted from sRGB to linear, then rounded to 8 bits | `av-image/src/pixels.rs` |
 | A DSP-SIFT patch that reaches past the right image border repeats the last column but one | Off by one in VLFeat | `av-features/src/vlfeat/covdet.rs` (`pad`) |
+
+### imageMatching
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| `Sequential` pairs images that are far apart in time if their names do not sort by number (`img10` comes before `img2`) | Views are sorted by image path as text; frame numbers are not used | `av-matching/src/image_matching.rs` |
+| With two scenes, `Sequential` only pairs images of A with each other, whatever `--matchingMode` says | B is not used | `crates/alicevision` |
+| With `--removeDuplicates false`, images are paired with themselves, and pairs appear in both orders | A view in both scenes counts for each | `av-matching/src/image_matching.rs` |
+| `--outputCombinedSfM` has no landmarks, even if a scene had them | Only views, intrinsics, poses and surveys are read | `crates/alicevision` |
 
 ### Scenes and convertSfMFormat
 
@@ -41,6 +50,13 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 - **Intrinsics.** Upstream gives views one intrinsic if a 32-bit hash of their camera is equal. On macOS it is equal for focal lengths such as 24, 35, 50 and 70 mm, and for pixel aspect ratios such as 0.5, 1 and 2. The port compares the values.
 - **Equal view IDs.** Upstream silently keeps one of the images. The port gives the second another ID and warns.
 - **Sensor database.** For an image with a make and no model, upstream takes the first sensor of that make. The port finds none.
+
+### imageMatching
+
+- **`--nbNeighbors 0`** pairs each image with all that follow it, as the help says. Upstream selects nothing.
+- **`Mirror`** needs no features. Upstream stops without them, though it does not use them.
+- **A list that cannot be written** is a failure. Upstream reports success.
+- **Folders in the combined file** are relative to it. Upstream leaves them relative to the folder of B, so they break if the file is written elsewhere.
 
 ### convertSfMFormat
 
@@ -86,3 +102,12 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 ### SfM JSON (`.sfm`)
 
 - **Uninitialised landmark type.** Upstream fails on such a landmark, which it can get from a `.ply` or `.usd` input, because it has no name for the type. The port writes `unknown`.
+
+## Not ported yet
+
+To be fixed when the vocabulary tree is ported (`imageMatching`):
+
+- **`SequentialAndVocabularyTree`**, Meshroom's default, gives no sequential pairs: converting the tree's matches empties the list first. From `--minNbImages` (200) images on, it selects what `VocabularyTree` alone does. Seen with the baseline.
+- **`--weights`** is ignored: the flag that would load the file is never set.
+- **`--nbMatches`** counts the image itself among its matches, so each gets one fewer than asked, and 1 selects nothing.
+- **Pairs are lost:** one that only the later view found is dropped if the earlier view has no pairs of its own.

@@ -201,6 +201,63 @@ impl SfmData {
     }
 }
 
+#[derive(Debug, thiserror::Error)]
+#[error("cannot combine two scenes that both have rigs")]
+pub struct BothHaveRigs;
+
+/// Adds what `from` has and `into` lacks.
+fn add<K: Ord, V>(into: &mut BTreeMap<K, V>, from: BTreeMap<K, V>) {
+    for (key, value) in from {
+        into.entry(key).or_insert(value);
+    }
+}
+
+impl SfmData {
+    /// Adds the contents of another scene. Where both have an entry with the same identifier,
+    /// this scene's is kept.
+    pub fn combine(&mut self, other: SfmData) -> Result<(), BothHaveRigs> {
+        if !self.rigs.is_empty() && !other.rigs.is_empty() {
+            return Err(BothHaveRigs);
+        }
+        for (mine, theirs) in [
+            (&mut self.features_folders, other.features_folders),
+            (&mut self.matches_folders, other.matches_folders),
+        ] {
+            for folder in theirs {
+                if !mine.contains(&folder) {
+                    mine.push(folder);
+                }
+            }
+        }
+        add(&mut self.views, other.views);
+        add(&mut self.ancestors, other.ancestors);
+        add(&mut self.intrinsics, other.intrinsics);
+        add(&mut self.poses, other.poses);
+        add(&mut self.rigs, other.rigs);
+        add(&mut self.landmarks, other.landmarks);
+        add(&mut self.constraint_points, other.constraint_points);
+        self.rotation_priors.extend(other.rotation_priors);
+        self.constraints_2d.extend(other.constraints_2d);
+        for (view, points) in other.survey_points {
+            let mine = self.survey_points.entry(view).or_default();
+            for point in points {
+                if !mine.contains(&point) {
+                    mine.push(point);
+                }
+            }
+        }
+        // A sequence says more than a set.
+        for (id, group) in other.image_groups {
+            if group == ImageGroupKind::Sequence {
+                self.image_groups.insert(id, group);
+            } else {
+                self.image_groups.entry(id).or_insert(group);
+            }
+        }
+        Ok(())
+    }
+}
+
 /// A known rotation between the cameras of two views.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RotationPrior {

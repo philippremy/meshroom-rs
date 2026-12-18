@@ -27,6 +27,10 @@ const PROGRAMS: &[Program] = &[
         run: programs::feature_extraction::run,
     },
     Program {
+        name: "imageMatching",
+        run: programs::image_matching::run,
+    },
+    Program {
         name: "convertSfMFormat",
         run: programs::convert_sfm_format::run,
     },

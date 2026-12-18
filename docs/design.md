@@ -146,3 +146,10 @@ It differs from upstream in how it works, besides the fixes:
 - **Memory and threads.** As many images are processed at once as fit in half of the installed memory, or in `--maxMemoryAvailable`; upstream asks what is free, which on macOS is very little. `--parallelImages` sets the number instead. The work within an image is also shared between threads, and the results do not depend on how many there are. The large buffers are reused from one image to the next: macOS's allocator does not reuse freed blocks of that size well, and memory grew with every image.
 
 `baseline/compare_features.py` compares it with upstream. Features are matched by their `.feat` line and descriptor, since the order within equal ranks differs (upstream's comes from libc++'s `std::sort`, so a Linux build would differ too). Matched features are the same byte for byte. Per case, up to 8 are not matched: another orientation of a point kept at a limit, and keypoints on the last row. `AdaptiveToMedianVariance` matches in the same way.
+
+## Fourth port
+
+`imageMatching`, in `av-matching` (selecting pairs, the pair file) and the program. The vocabulary tree and frustum methods are not ported (see [gaps.md](gaps.md)).
+
+`baseline/compare_image_matching.py` compares it with upstream on the same scenes: apart from the fixes, the pair files are identical, and combined scenes hold the same values.
+

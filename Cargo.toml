@@ -13,6 +13,7 @@ av-core = { path = "crates/av-core" }
 av-features = { path = "crates/av-features" }
 av-image = { path = "crates/av-image" }
 av-ingest = { path = "crates/av-ingest" }
+av-matching = { path = "crates/av-matching" }
 av-sfmdata = { path = "crates/av-sfmdata" }
 
 anyhow = "1"

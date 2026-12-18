@@ -40,6 +40,13 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Images with non-square pixels (`PixelAspectRatio` other than 1) are refused | Needs OpenImageIO's resampling filter; the Monstree set does not need it | `av-image` |
 | VLFeat's affine shape adaptation, Hessian and Harris detectors and Laplacian scales are not ported | AliceVision's programs do not use them | `av-features/src/vlfeat/covdet.rs` |
 
+## imageMatching
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| No vocabulary tree: `VocabularyTree` and `SequentialAndVocabularyTree`, Meshroom's default, fail from `--minNbImages` (200) images on. Below that they pair every image with every other, as upstream does | Not ported; upstream's bugs in it are listed in [upstream-quirks.md](upstream-quirks.md) | `av-matching` |
+| No `Frustum` method, nor `FrustumOrVocabularyTree` on scenes with all poses known | Upstream tests whether two view cones meet with a linear programming solver, not yet chosen | `av-matching` |
+
 ## Scenes
 
 | Gap | Why | Where |
@@ -50,7 +57,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
 | `--maxCoresAvailable` and `--maxMemoryAvailable` only affect `featureExtraction` | Nothing else runs in parallel or uses much memory yet | `av-cli` |
 | Only built and tested on macOS (arm64) | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |

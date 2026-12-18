@@ -28,6 +28,7 @@ dependencies = [
  "av-features",
  "av-image",
  "av-ingest",
+ "av-matching",
  "av-sfmdata",
  "clap",
  "nalgebra",
@@ -182,6 +183,11 @@ dependencies = [
 [[package]]
 name = "av-matching"
 version = "0.0.0"
+dependencies = [
+ "av-core",
+ "av-sfmdata",
+ "thiserror",
+]
 
 [[package]]
 name = "av-mesh"
