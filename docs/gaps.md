@@ -1,0 +1,70 @@
+# Known gaps
+
+What the port cannot do yet, or does worse than upstream. Add a line when a gap appears, remove it when it is closed. Deliberate fixes of upstream behaviour are not gaps; they are in [design.md](design.md).
+
+## Images and metadata
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Camera RAW is refused | Needs its own decoder (`rawler` or LibRaw), undecided | `av-image` |
+| BMP, TGA, HDR, PNM, PSD, GIF, JPEG 2000 and others are left out with a warning | Only common photo formats have a reader | `av-image` |
+| WebP metadata is untested (its pixels are compared) | No test file with metadata was made | `baseline/compare_camera_init.py` |
+| XMP is not read: serial numbers or lens names that only XMP has are lost | `kamadak-exif` reads EXIF only | `av-image/src/metadata.rs` |
+| Maker notes are not read: older Canon serial numbers and lens IDs, Sony effective sensor size | `kamadak-exif` does not decode them | `av-image/src/metadata.rs` |
+| IPTC, ICC profiles, JPEG comments and PNG text chunks are not read | Nothing uses them so far; PNG text matters for images written by other tools | `av-image/src/metadata.rs` |
+| Keys OpenImageIO derives (`jpeg:subsampling`, `oiio:ColorSpace`, ...) are not written | Specific to OpenImageIO | `av-image/src/metadata.rs` |
+| EXR with channels other than gray, RGB or RGBA (layers only, luminance/chroma) is refused | Only what photos and renders use is read | `av-image/src/linear.rs` |
+| A PNG that names another color space in its metadata is read as sRGB | PNG text chunks are not read | `av-image/src/pixels.rs` |
+| DWAA and DWAB EXR gray values differ very slightly | The `exr` crate decodes them a little differently | `av-image/src/linear.rs` |
+| EXR tagged rec709, Canon Log 2/3 or V-Log converts with differences in the last digits | The `ocio` crate | `av-image/src/color.rs` |
+| Arithmetic-coded JPEG and palette TIFF pixels are refused; upstream reads them | The `image` crate cannot | `av-image/src/pixels.rs` |
+| CMYK TIFF gray values differ by up to 1/255 | The `image` crate rounds differently | `av-image/src/pixels.rs` |
+| In a truncated JPEG the missing part is filled differently | Decoder behaviour | `av-image/src/pixels.rs` |
+
+## cameraInit
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| `--lensCorrectionProfileInfo` is refused | Profile (XML) reader and interpolation not ported; usually unset | `av-image` |
+| DNG color profiles (`--colorProfileDatabase`) do nothing | They apply to RAW only | `av-image`, with RAW |
+| The sensor database is not shipped | Upstream downloads it at build time; packaging is undecided | packaging |
+| The color configuration (`config.ocio` and its tables) is not shipped; EXR needs it in `ALICEVISION_ROOT` or `ALICEVISION_OCIO` | Packaging is undecided | packaging |
+
+## featureExtraction (not ported yet)
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Images with non-square pixels (`PixelAspectRatio` other than 1) need upstream's resize | OpenImageIO's resampling filter; the Monstree set does not need it | `av-image` |
+
+## Scenes
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| No Alembic (`.abc`); Meshroom's photogrammetry template does not need it | C++ only: to be compiled from source with a small bridge | `av-sfmdata` |
+| With `--extrinsics false`, views still name rigs that are not written, so the file cannot be read back | Kept as upstream does it | `av-sfmdata` |
+
+## All programs
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Only `cameraInit` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
+| `--maxCoresAvailable` and `--maxMemoryAvailable` are ignored | Nothing runs in parallel or uses much memory yet | `av-cli` |
+| Only built and tested on macOS (arm64) | No other machine or baseline | whole workspace |
+| Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
+
+## Deferred by decision
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Depth maps | CUDA only; upstream's macOS version has not landed | not started |
+| PopSift and other CUDA code | Optional in upstream | `av-features` |
+| GPU computing across platforms | To be discussed | not started |
+| C or C++ API | Executables first | not started |
+
+## Limits of the comparison
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| JPEG-compressed TIFFs cannot be compared | The baseline's libtiff has no JPEG support | `baseline/` |
+| Gray values and color conversion are bit-exact against the arm64 baseline only; an x86_64 upstream may round differently | Its compiler decides what is fused | `av-image/src/pixels.rs` |
+| The JPEG decoder's AVX2 code is not compared | No x86_64 machine; Rosetta does not offer AVX2 | `baseline/compare_decode.py` |

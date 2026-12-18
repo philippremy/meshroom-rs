@@ -2,13 +2,18 @@
 //!
 //! Ports the upstream modules: image, lensCorrectionProfile, sensorDB, imageMasking.
 
+mod color;
+mod linear;
 mod metadata;
+mod pixels;
 mod sensor_db;
 
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub use color::ColorConfig;
 pub use metadata::{ImageSpec, is_image, is_raw, is_unread_image, read as read_spec};
+pub use pixels::{GrayImage, read_gray};
 pub use sensor_db::{Sensor, SensorDatabase};
 
 #[derive(Debug, thiserror::Error)]
@@ -25,6 +30,23 @@ pub enum Error {
         path: PathBuf,
         source: exr::error::Error,
     },
+    #[error("cannot read the image '{path}': {source}")]
+    Decode {
+        path: PathBuf,
+        source: image::ImageError,
+    },
+    #[error("cannot read the image '{0}': images with two channels are not supported")]
+    TwoChannels(PathBuf),
+    #[error("cannot read the image '{0}': only gray, RGB and RGBA EXR images are supported")]
+    Channels(PathBuf),
+    #[error("cannot read the color configuration '{path}': {source}")]
+    ColorConfig { path: PathBuf, source: ocio::Error },
+    #[error(
+        "cannot convert the colors of '{0}': no color configuration, set ALICEVISION_ROOT or ALICEVISION_OCIO"
+    )]
+    NoColorConfig(PathBuf),
+    #[error("cannot convert the colors of '{path}': {source}")]
+    Color { path: PathBuf, source: ocio::Error },
     #[error("cannot read the image '{0}': camera RAW files are not supported yet")]
     Raw(PathBuf),
     #[error("cannot read the image '{0}': its format is not supported")]

@@ -11,6 +11,7 @@ A Rust rewrite of [AliceVision](https://github.com/alicevision/AliceVision). A v
 - **As few C/C++ dependencies as possible**, even if a Rust replacement gives different (possibly better) results.
 - **Dependencies:** prefer a crate that does the job correctly over writing our own. Ask the user about each dependency individually before choosing.
 - **Upstream bugs** get fixed in the port, not reproduced.
+- **Known gaps** are listed in `docs/gaps.md`, briefly, with why and where. Update it in the same change that opens or closes one.
 - **One binary** for all programs, run through `aliceVision_<name>` links.
 - **Temporary files** go in `./tmp`, including any scratch space agents use. Never the system temp directory or a session scratchpad: the project needs a lot of space and must stay on the external drive.
 - **Don't rebuild the baseline's dependencies** without asking: it takes very long. Upstream is a reference, not something to fix or polish.

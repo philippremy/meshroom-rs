@@ -20,7 +20,9 @@ clap = { version = "4", features = ["string"] }
 exr = "1.74"
 kamadak-exif = "0.6"
 nalgebra = "0.35"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }
 imagesize = "0.15"
+ocio = "=0.3.1"
 openusd = "0.9"
 ply-rs-bw = "4"
 regex = "1"

@@ -1,0 +1,97 @@
+//! Color conversion through AliceVision's OpenColorIO configuration, as upstream does it.
+
+use std::path::{Path, PathBuf};
+
+use crate::Error;
+
+/// The linear color space a configuration must use to replace the one AliceVision ships.
+const SCENE_LINEAR: &str = "scene-linear Rec.709-sRGB";
+
+/// The color configuration, if one is installed.
+pub struct ColorConfig {
+    config: Option<ocio::Config>,
+}
+
+impl ColorConfig {
+    /// The configuration named by `ALICEVISION_OCIO`, else the one installed in
+    /// `ALICEVISION_ROOT`.
+    pub fn from_environment() -> Result<Self, Error> {
+        let path = |name| std::env::var_os(name).map(PathBuf::from);
+        Self::find(
+            path("ALICEVISION_OCIO").as_deref(),
+            path("ALICEVISION_ROOT").as_deref(),
+        )
+    }
+
+    fn find(chosen: Option<&Path>, root: Option<&Path>) -> Result<Self, Error> {
+        if let Some(chosen) = chosen.filter(|p| p.is_file()) {
+            match load(chosen) {
+                Ok(config) if config.role_color_space("scene_linear") == SCENE_LINEAR => {
+                    return Ok(Self {
+                        config: Some(config),
+                    });
+                }
+                _ => tracing::warn!(
+                    "ALICEVISION_OCIO is ignored: '{}' is not a configuration whose scene_linear \
+                     role is '{SCENE_LINEAR}'",
+                    chosen.display()
+                ),
+            }
+        }
+        let installed = root
+            .map(|root| root.join("share/aliceVision/config.ocio"))
+            .filter(|p| p.is_file());
+        Ok(Self {
+            config: installed.as_deref().map(load).transpose()?,
+        })
+    }
+
+    /// Whether `name` is a color space of the configuration.
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.config
+            .as_ref()
+            .is_some_and(|c| c.get_color_space(name).is_some())
+    }
+
+    /// Converts the RGBA pixels of the image at `path` from the color space `source` to sRGB.
+    pub(crate) fn to_srgb(
+        &self,
+        path: &Path,
+        source: &str,
+        width: usize,
+        height: usize,
+        pixels: &mut [[f32; 4]],
+    ) -> Result<(), Error> {
+        let config = self
+            .config
+            .as_ref()
+            .ok_or_else(|| Error::NoColorConfig(path.to_owned()))?;
+        // OpenImageIO's name for the linear color space of the configuration.
+        let source = if source.eq_ignore_ascii_case("linear") {
+            "scene_linear"
+        } else {
+            source
+        };
+        let failed = |source| Error::Color {
+            path: path.to_owned(),
+            source,
+        };
+        let processor = config.get_processor(source, "sRGB").map_err(failed)?;
+        let data = ocio::ImageData::F32(pixels.as_flattened_mut());
+        let mut image = ocio::PackedImageDesc::new(data, width, height, 4).map_err(failed)?;
+        processor.default_cpu_processor().apply(&mut image);
+        Ok(())
+    }
+}
+
+fn load(path: &Path) -> Result<ocio::Config, Error> {
+    let failed = |source| Error::ColorConfig {
+        path: path.to_owned(),
+        source,
+    };
+    // `ocio` takes text paths only.
+    let text = path
+        .to_str()
+        .ok_or_else(|| failed(ocio::Error::msg("the path is not valid UTF-8")))?;
+    ocio::Config::create_from_file(text).map_err(failed)
+}

@@ -7,8 +7,10 @@ license.workspace = true
 publish = false
 
 [dependencies]
+image.workspace = true
 imagesize.workspace = true
 thiserror.workspace = true
 exr.workspace = true
 kamadak-exif.workspace = true
+ocio.workspace = true
 tracing.workspace = true

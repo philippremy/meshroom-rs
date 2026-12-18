@@ -49,7 +49,9 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
 | Assimp, for PLY point clouds | `ply-rs-bw` |
-| OpenImageIO, for image sizes | `imagesize`, the same as upstream on JPEG, PNG and TIFF. Decoding pixels is not decided. |
+| OpenImageIO, for image sizes | `imagesize`, the same as upstream on JPEG, PNG and TIFF |
+| OpenImageIO, for pixels | `image` (JPEG, PNG, TIFF, WebP; pure Rust), bit-exact with the baseline on photos: `baseline/compare_decode.py`, to be rerun after upgrading it. EXR through `exr`. |
+| OpenColorIO | `ocio`, pinned: a two months old Rust port, matching the baseline to the last bit for sRGB and linear. `opencolorio-rs` does not build on macOS. |
 | OpenImageIO, for metadata | `kamadak-exif` for EXIF, `exr` for EXR headers; the JFIF and PNG resolution fields are read by hand |
 | Camera RAW | later, with its own decoder; `cameraInit` refuses RAW files until then |
 | Expat, for lens correction profiles | later; `cameraInit` refuses `--lensCorrectionProfileInfo` until then |
@@ -80,9 +82,7 @@ The rest of this section lists candidates.
 | Geogram (3D Delaunay) | C++ shim, or a Rust crate such as `axiolid-tetrahedralize` (two months old) | A different tetrahedralisation gives a different mesh. |
 | Clp / Osi | `highs`, `clarabel`, `good_lp` | Another solver can return another optimum. |
 | FLANN | bind it (it has a C API), or `hnsw_rs` | Approximate search: matches would differ. |
-| OpenImageIO | `image`, `exr`, `tiff`, or a C++ shim | No C API. Resampling and colour handling would differ. |
 | LibRaw | bind its C API, or `rawler` | Raw development differs a lot between decoders. |
-| OpenColorIO | C++ shim, or `opencolorio-rs` | The Rust port is six weeks old with almost no users. |
 
 ### No good crate
 
@@ -172,18 +172,14 @@ Found while reading `cameraInit`:
 - **Equal view IDs.** Upstream silently keeps one of the images. The port gives the second another ID and warns.
 - **Sensor database.** For an image with a make and no model, upstream takes the first sensor of that make. The port finds none.
 
-What the port does not do yet:
-
-- **Metadata** is EXIF, the resolution of JPEG, PNG and TIFF files, and EXR attributes. XMP, IPTC, maker notes, ICC profiles and text comments are not read, so these are missing: keys OpenImageIO derives itself (`ICCProfile:*`, `jpeg:subsampling`, `oiio:ColorSpace`); the body serial number that older Canon cameras put only in maker notes; anything that only XMP holds; metadata in PNG text chunks.
-- **Formats.** JPEG, PNG, TIFF, EXR and WebP (WebP is untested). Camera RAW is refused. Other formats that upstream reads, such as BMP, are left out with a warning. Upstream cannot read HEIC either.
-- **Lens correction profiles** are refused. **DNG color profiles** apply to RAW only.
+What the port cannot do yet is listed in [gaps.md](gaps.md).
 
 ## First port
 
 `convertSfMFormat`. It exercises `av-core`, `av-cli`, `av-camera` and `av-sfmdata` and involves no numeric solver.
 
 - **Done:** `.sfm` and `.json`, including older format versions, `.usda`, `.usdc` and `.usd` (Meshroom's default output is `.usda`, with the landmarks in a `.usdc` layer next to it), `.ply` and `.baf`, and reading ground truth datasets.
-- **Missing:** `.abc` (deferred).
+- **Missing:** `.abc` (see [gaps.md](gaps.md)).
 
 `baseline/compare_convert.py` compares it with upstream: apart from the changes above, the numbers are identical, except what upstream recomputes from a pose (within 1e-12).
 
