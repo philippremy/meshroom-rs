@@ -4,6 +4,7 @@
 
 mod baf;
 mod folders;
+mod gt;
 mod io;
 mod json;
 mod ply;

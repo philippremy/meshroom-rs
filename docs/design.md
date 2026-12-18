@@ -49,6 +49,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
 | Assimp, for PLY point clouds | `ply-rs-bw` |
+| OpenImageIO, for image sizes | `imagesize`, checked on JPEG and PNG. RAW and HEIC are not checked and need their own answer with `cameraInit`. Decoding pixels and reading metadata are not decided. |
 | Boost.Log | `tracing` with `tracing-subscriber` |
 | Boost.JSON, PropertyTree | `serde_json` |
 | `std::regex` | `regex` |
@@ -147,6 +148,14 @@ In the `.baf` format, which upstream writes and nothing reads:
 
 The layout is upstream's, which has no distortion and names poses, not views, in observations. The views of a rig share a pose ID, so an observation cannot say which view's line it belongs to: the format does not describe rigs.
 
+In ground truth datasets:
+
+- **Projection matrices (`.bin`).** Upstream computes the pose as `Kᵀ P` where it needs `K⁻¹ P`, and leaves the camera 0×0 pixels, so the pose is wrong and the focal length infinite. The port gives the camera the size of the image.
+- **Image paths.** Upstream keeps them relative if the folder was given that way. The port makes them absolute.
+- **Two images with one number.** Upstream silently gives one view both. The port fails.
+- **Long numbers.** A view ID is the first number in the image's name. One that does not fit 32 bits is cut off upstream; the port fails.
+- **Image metadata** is not read yet; it comes with the port of `cameraInit`.
+
 In `.sfm` output, a landmark of uninitialised type is written as `unknown`. Upstream fails on such a landmark, which it can get from a `.ply` or `.usd` input, because it has no name for the type.
 
 Kept as upstream does it, though surprising: without `--describerTypes`, every landmark is dropped. The port warns. Meshroom passes the option unless no type is selected.
@@ -157,8 +166,8 @@ Also kept, in both formats: with `--extrinsics false` rigs are not written, but 
 
 `convertSfMFormat`. It exercises `av-core`, `av-cli`, `av-camera` and `av-sfmdata` and involves no numeric solver.
 
-- **Done:** `.sfm` and `.json`, including older format versions, `.usda`, `.usdc` and `.usd` (Meshroom's default output is `.usda`, with the landmarks in a `.usdc` layer next to it), `.ply` and `.baf`.
-- **Missing:** `.abc` (deferred) and reading a ground truth directory.
+- **Done:** `.sfm` and `.json`, including older format versions, `.usda`, `.usdc` and `.usd` (Meshroom's default output is `.usda`, with the landmarks in a `.usdc` layer next to it), `.ply` and `.baf`, and reading ground truth datasets.
+- **Missing:** `.abc` (deferred), and the image metadata of ground truth datasets (with `cameraInit`).
 
 `baseline/compare_convert.py` compares it with upstream: apart from the changes above, the numbers are identical, except what upstream recomputes from a pose (within 1e-12).
 

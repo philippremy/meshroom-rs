@@ -5,3 +5,7 @@ version = "0.0.0"
 edition.workspace = true
 license.workspace = true
 publish = false
+
+[dependencies]
+imagesize.workspace = true
+thiserror.workspace = true

@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use av_core::Version;
 
-use crate::{Parts, SfmData, baf, folders, json, ply, usd};
+use crate::{Parts, SfmData, baf, folders, gt, json, ply, usd};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -24,6 +24,10 @@ pub enum Error {
     Ply(String),
     #[error(".baf files can only be written")]
     BafInput,
+    #[error("{0}")]
+    GroundTruth(String),
+    #[error(transparent)]
+    Image(#[from] av_image::Error),
     #[error("invalid scene: {0}")]
     Invalid(String),
     #[error("file version {0} is newer than the supported {supported}", supported = json::VERSION)]
@@ -63,7 +67,13 @@ fn format_of(path: &Path) -> Result<Format, Error> {
     }
 }
 
+/// Reads a scene file, or the folder of a ground truth dataset.
 pub fn load(path: &Path) -> Result<SfmData, Error> {
+    if path.is_dir() {
+        let data = gt::read(path)?;
+        check_references(&data)?;
+        return Ok(data);
+    }
     let data = match format_of(path)? {
         Format::Json => {
             let bytes = fs::read(path).map_err(Error::io(path))?;

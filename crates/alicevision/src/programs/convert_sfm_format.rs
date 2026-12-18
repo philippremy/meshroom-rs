@@ -22,7 +22,7 @@ fn command() -> Command {
                 .short('i')
                 .required(true)
                 .value_parser(value_parser!(PathBuf))
-                .help("SfMData file."),
+                .help("SfMData file, or the folder of a ground truth dataset."),
         )
         .arg(
             Arg::new("output")

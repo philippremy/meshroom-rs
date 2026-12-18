@@ -13,6 +13,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -803,6 +804,122 @@ def baf_cases(everything):
     return results
 
 
+def png(width, height):
+    """A black greyscale image."""
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data)))
+    header = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    rows = (b"\0" + bytes(width)) * height
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows))
+            + chunk(b"IEND", b""))
+
+
+def gt_camera(number):
+    """A calibration, a camera to world rotation and a centre."""
+    a, b = 0.1 + 0.4 * number, 0.3 * number - 0.5
+    ca, sa, cb, sb = math.cos(a), math.sin(a), math.cos(b), math.sin(b)
+    calibration = [[2000.0 + number, 0.0, 33.5], [0.0, 2100.0, 19.25], [0.0, 0.0, 1.0]]
+    rotation = [[ca, -sa * cb, sa * sb], [sa, ca * cb, -ca * sb], [0.0, sb, cb]]
+    return calibration, rotation, [1.0 + number, -2.5, 3.0]
+
+
+def camera_text(number, width, height, extra=()):
+    calibration, rotation, center = gt_camera(number)
+    rows = [*calibration, [0, 0, 0], *rotation, center, [width, height], *extra]
+    return "".join(" ".join(map(repr, row)) + "\n" for row in rows)
+
+
+def camera_matrix(number, scale):
+    """The same camera as a projection matrix, column by column."""
+    calibration, rotation, center = gt_camera(number)
+    to_camera = [[rotation[j][i] for j in range(3)] for i in range(3)]
+    pose = [[*row, -sum(r * c for r, c in zip(row, center))] for row in to_camera]
+    matrix = [[sum(calibration[i][k] * pose[k][j] for k in range(3)) for j in range(4)]
+              for i in range(3)]
+    return struct.pack("<12d", *[scale * matrix[i][j] for j in range(4) for i in range(3)])
+
+
+def dataset(directory, images, files):
+    (directory / "images").mkdir(parents=True)
+    (directory / "gt_dense_cameras").mkdir()
+    for name, content in images.items():
+        (directory / "images" / name).write_bytes(content)
+    for name, content in files.items():
+        data = content if isinstance(content, bytes) else content.encode()
+        (directory / "gt_dense_cameras" / name).write_bytes(data)
+    return directory
+
+
+def read_gt(program, directory):
+    target = directory.parent / f"{directory.name}_{'port' if program == PORT else 'upstream'}.sfm"
+    convert(program, directory, target, [])
+    content = json.loads(target.read_text())
+    # The port leaves the image metadata to the port of cameraInit.
+    for item in content.get("views", []):
+        item.pop("metadata", None)
+    return content
+
+
+def rounded(value):
+    if isinstance(value, dict):
+        return {k: rounded(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [rounded(v) for v in value]
+    try:
+        return str(round(float(value), 7) + 0.0)
+    except ValueError:
+        return value
+
+
+def gt_cases():
+    work = WORK / "gt"
+    # Unsorted, to see that both take the files in the same order.
+    names = ["0007.png", "0002.png", "IMG_0005.png"]
+    images = {name: png(64, 40) for name in names}
+    cameras = {f"{name}.camera": camera_text(i, 64, 40) for i, name in enumerate(names)}
+    matrices = {f"{name}.bin": camera_matrix(i, [1.0, 2.5, -0.5][i])
+                for i, name in enumerate(names)}
+    same_size = dataset(work / "camera_files", images, cameras)
+    other_size = dataset(work / "other_size", images, {
+        f"{name}.camera": camera_text(i, 3072, 2048, [[1]] if i == 0 else [])
+        for i, name in enumerate(names)})
+    photos = sorted((ROOT / "tmp/datasets/monstree/mini3").glob("*.JPG"))
+    photographs = dataset(work / "photographs", {p.name: p.read_bytes() for p in photos},
+                          {f"{p.name}.camera": camera_text(i, 4032, 3024)
+                           for i, p in enumerate(photos)})
+
+    results = []
+    for name, directory in [("ground truth", same_size),
+                            ("ground truth, calibration for another size", other_size),
+                            ("ground truth, photographs", photographs)]:
+        try:
+            expected, actual = read_gt(UPSTREAM, directory), read_gt(PORT, directory)
+            results.append(report(name, list(differences(expected, actual))))
+        except RuntimeError as error:
+            print(f"FAIL {name}\n{error}")
+            results.append(False)
+
+    # Upstream misreads projection matrices, so its reading of the same cameras is the reference.
+    try:
+        both = dataset(work / "matrices", images, {**matrices, **cameras})
+        expected, actual = read_gt(UPSTREAM, same_size), read_gt(PORT, both)
+        for item in expected["views"]:
+            item["path"] = item["path"].replace("/camera_files/", "/matrices/")
+        found = list(differences(rounded(expected), rounded(actual)))
+        results.append(report("ground truth, projection matrices", found))
+
+        relative = os.path.relpath(same_size)
+        convert(PORT, relative, work / "relative.sfm", [])
+        paths = [v["path"] for v in json.loads((work / "relative.sfm").read_text())["views"]]
+        found = [p for p in paths if not os.path.isabs(p) or not os.path.exists(p)]
+        results.append(report("ground truth, given by a relative path", found))
+    except RuntimeError as error:
+        print(f"FAIL ground truth\n{error}")
+        results.append(False)
+    return results
+
+
 def usd_cases(everything):
     rich = usd_scene()
     without_rigs = dict(rich, rigs="", views=[v for v in rich["views"] if "rigId" not in v])
@@ -894,6 +1011,7 @@ def main():
     results += usd_cases(everything)
     results += ply_cases(everything)
     results += baf_cases(everything)
+    results += gt_cases()
     print(f"{sum(results)} of {len(results)} cases agree")
     return 0 if all(results) else 1
 

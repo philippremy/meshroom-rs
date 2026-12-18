@@ -11,11 +11,13 @@ av-camera = { path = "crates/av-camera" }
 av-cli = { path = "crates/av-cli" }
 av-core = { path = "crates/av-core" }
 av-features = { path = "crates/av-features" }
+av-image = { path = "crates/av-image" }
 av-sfmdata = { path = "crates/av-sfmdata" }
 
 anyhow = "1"
 clap = { version = "4", features = ["string"] }
 nalgebra = "0.35"
+imagesize = "0.15"
 openusd = "0.9"
 ply-rs-bw = "4"
 regex = "1"
