@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use av_camera::{Intrinsic, Projection};
 use av_core::IndexT;
+use av_features::DescriberType;
 use serde_json::{Map, Value};
 
 use super::VERSION;
@@ -184,7 +185,12 @@ fn landmark(id: IndexT, landmark: &Landmark, with_observations: bool) -> Value {
         "referenceViewIndex",
         landmark.reference_view.unwrap_or(av_core::UNDEFINED_INDEX),
     );
-    object.put("descType", landmark.describer);
+    // Upstream has no name for an uninitialised type, so it could not read one.
+    let describer = match landmark.describer {
+        DescriberType::Uninitialized => DescriberType::Unknown,
+        describer => describer,
+    };
+    object.put("descType", describer);
     object.put("isParallaxRobust", landmark.parallax_robust);
     object.put("isLocked", landmark.locked);
     object.add("color", texts(landmark.color));

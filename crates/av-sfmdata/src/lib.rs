@@ -5,6 +5,7 @@
 mod folders;
 mod io;
 mod json;
+mod ply;
 mod usd;
 
 use std::collections::BTreeMap;
@@ -168,6 +169,33 @@ pub struct SurveyPoint {
     pub position: Vector3<f64>,
     pub observed: Vector2<f64>,
     pub residual: Vector2<f64>,
+}
+
+impl SfmData {
+    /// The intrinsic of a view and where its camera is, which for a rig view combines the rig's
+    /// pose with the view's place in the rig. `None` if the view has no complete camera.
+    pub fn camera(&self, view: &View) -> Option<(&Intrinsic, Pose)> {
+        let intrinsic = self.intrinsics.get(&view.intrinsic?)?;
+        let pose = &self.poses.get(&view.pose?)?.pose;
+        let pose = match view.rig {
+            Some(member) if !view.is_pose_independent() => {
+                let sub_pose = self
+                    .rigs
+                    .get(&member.rig)?
+                    .sub_poses
+                    .get(member.sub_pose as usize)?;
+                if sub_pose.status == SubPoseStatus::Uninitialized {
+                    return None;
+                }
+                Pose {
+                    rotation: sub_pose.pose.rotation * pose.rotation,
+                    center: pose.center + pose.rotation.transpose() * sub_pose.pose.center,
+                }
+            }
+            _ => pose.clone(),
+        };
+        Some((intrinsic, pose))
+    }
 }
 
 /// A known rotation between the cameras of two views.

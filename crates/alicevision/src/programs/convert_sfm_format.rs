@@ -40,7 +40,8 @@ fn command() -> Command {
                 .value_name("types")
                 .help(format!(
                     "Comma separated describer types of the landmarks to keep. Without any, \
-                     all landmarks are dropped. Known types: {}.",
+                     all landmarks are dropped. Not applied to a .ply input, which has none. \
+                     Known types: {}.",
                     DescriberType::ALL
                         .iter()
                         .map(|t| t.name())
@@ -122,12 +123,15 @@ fn convert(matches: &ArgMatches) -> anyhow::Result<()> {
     if let Some(filters) = matches.get_many::<String>("imageWhiteList") {
         keep_views(&mut data, &filters.map(String::as_str).collect::<Vec<_>>());
     }
-    keep_describers(
-        &mut data,
-        matches
-            .get_one::<String>("describerTypes")
-            .map_or("", String::as_str),
-    )?;
+    // The points of a .ply file have no describer type to select them by.
+    if input.extension() != Some(OsStr::new("ply")) {
+        keep_describers(
+            &mut data,
+            matches
+                .get_one::<String>("describerTypes")
+                .map_or("", String::as_str),
+        )?;
+    }
 
     av_sfmdata::save(&data, output, parts(matches))
         .with_context(|| format!("cannot save '{}'", output.display()))

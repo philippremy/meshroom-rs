@@ -12,6 +12,7 @@ av-core.workspace = true
 av-features.workspace = true
 nalgebra.workspace = true
 openusd.workspace = true
+ply-rs-bw.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

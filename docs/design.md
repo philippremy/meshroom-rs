@@ -48,6 +48,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | Eigen | `nalgebra`; `faer` may be looked at later |
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
+| Assimp, for PLY point clouds | `ply-rs-bw` |
 | Boost.Log | `tracing` with `tracing-subscriber` |
 | Boost.JSON, PropertyTree | `serde_json` |
 | `std::regex` | `regex` |
@@ -127,6 +128,17 @@ In the USD format:
 - **Pose matrices.** Upstream inverts a general 4×4 matrix when writing and reading. The port transposes the rotation, which is exact; the two differ in the last bits.
 - **Missing landmark layer.** The port fails rather than loading a scene without its landmarks.
 
+In the PLY format:
+
+- **Precision.** Upstream writes text files with six significant digits. The port writes as many as the `float` values need, so text and binary files hold the same numbers. Its reader also keeps `double` coordinates, which upstream rounds to `float`.
+- **Input to `convertSfMFormat`.** Upstream drops every point of a `.ply` input: they have no describer type, and `--describerTypes` cannot name that. The port keeps them, without filtering, as type `unknown`, which upstream can read.
+- **Colours out of range.** Upstream's reader lets them wrap around; the port clamps them.
+- **Binary output** is asked for by `.bin.` in the file name. Upstream looks for it in the whole path.
+
+Kept: reading flips the sign of y and z, writing does not. A scene written to `.ply` and read back is turned by half a turn about the x axis.
+
+In `.sfm` output, a landmark of uninitialised type is written as `unknown`. Upstream fails on such a landmark, which it can get from a `.ply` or `.usd` input, because it has no name for the type.
+
 Kept as upstream does it, though surprising: without `--describerTypes`, every landmark is dropped. The port warns. Meshroom passes the option unless no type is selected.
 
 Also kept, in both formats: with `--extrinsics false` rigs are not written, but views still name them, so a scene with rigs cannot be read back.
@@ -135,8 +147,8 @@ Also kept, in both formats: with `--extrinsics false` rigs are not written, but 
 
 `convertSfMFormat`. It exercises `av-core`, `av-cli`, `av-camera` and `av-sfmdata` and involves no numeric solver.
 
-- **Done:** `.sfm` and `.json`, including older format versions, and `.usda`, `.usdc` and `.usd` (Meshroom's default output is `.usda`, with the landmarks in a `.usdc` layer next to it).
-- **Missing:** `.ply`, `.baf`, `.abc` (deferred), and reading a ground truth directory.
+- **Done:** `.sfm` and `.json`, including older format versions, `.usda`, `.usdc` and `.usd` (Meshroom's default output is `.usda`, with the landmarks in a `.usdc` layer next to it), and `.ply`.
+- **Missing:** `.baf` (an export that nothing reads), `.abc` (deferred), and reading a ground truth directory.
 
 `baseline/compare_convert.py` compares it with upstream: apart from the changes above, the numbers are identical, except what upstream recomputes from a pose (within 1e-12).
 

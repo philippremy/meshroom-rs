@@ -12,7 +12,7 @@ use openusd::vt::Value;
 
 use super::{LOCKED, PARALLAX_ROBUST, pose_matrix, rotation_matrix};
 use crate::json::VERSION;
-use crate::{ImageInfo, Observation, Parts, Pose, SfmData, SubPoseStatus, View, folders};
+use crate::{ImageInfo, Observation, Parts, SfmData, SubPoseStatus, folders};
 
 type Authored = Result<(), sdf::AuthoringError>;
 
@@ -315,36 +315,11 @@ fn extrinsics(stage: &mut sdf::Data, data: &SfmData) -> Authored {
     Ok(())
 }
 
-/// Where a view's camera is, which for a rig view combines the rig's pose and its own place in
-/// the rig. `None` if the view has no complete camera.
-fn view_camera<'a>(data: &'a SfmData, view: &View) -> Option<(&'a Intrinsic, Pose)> {
-    let camera = data.intrinsics.get(&view.intrinsic?)?;
-    let pose = &data.poses.get(&view.pose?)?.pose;
-    let pose = match view.rig {
-        Some(member) if !view.is_pose_independent() => {
-            let sub_pose = data
-                .rigs
-                .get(&member.rig)?
-                .sub_poses
-                .get(member.sub_pose as usize)?;
-            if sub_pose.status == SubPoseStatus::Uninitialized {
-                return None;
-            }
-            Pose {
-                rotation: sub_pose.pose.rotation * pose.rotation,
-                center: pose.center + pose.rotation.transpose() * sub_pose.pose.center,
-            }
-        }
-        _ => pose.clone(),
-    };
-    Some((camera, pose))
-}
-
 /// The cameras as USD's own, for other tools. Upstream never reads them back.
 fn cameras(stage: &mut sdf::Data, data: &SfmData) -> Authored {
     define(stage, "/Cameras", "Scope")?;
     for view in data.views.values() {
-        let Some((camera, pose)) = view_camera(data, view) else {
+        let Some((camera, pose)) = data.camera(view) else {
             continue;
         };
         let mut prim = define(stage, child("/Cameras", "camera", view.id), "Camera")?;

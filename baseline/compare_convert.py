@@ -10,6 +10,7 @@ import math
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -460,6 +461,213 @@ def compare_moved(source):
     return not found
 
 
+MERGE = ROOT / "tmp/baseline/install/bin/aliceVision_sfmMerge"
+VERTEX = struct.Struct("<fffBBB")
+
+
+def ply_parts(path):
+    """The header lines and the vertices."""
+    content = path.read_bytes()
+    end = content.index(b"end_header\n") + len(b"end_header\n")
+    header = [line.rstrip() for line in content[:end].decode().splitlines()]
+    body = content[end:]
+    if "format binary_little_endian 1.0" in header:
+        return header, list(VERTEX.iter_unpack(body))
+    rows = [line.split() for line in body.decode().splitlines()]
+    return header, [(*map(float, r[:3]), *map(int, r[3:])) for r in rows]
+
+
+def one_float_apart(a, b):
+    bits = [struct.unpack("<i", struct.pack("<f", v))[0] for v in (a, b)]
+    return abs(bits[0] - bits[1]) <= 1
+
+
+def rounds_to(six_digits, value):
+    """Whether `value`, a float, is what `six_digits`, rounded from a double, can stand for."""
+    unit = 10 ** (math.floor(math.log10(abs(six_digits))) - 5) if six_digits else 0
+    return abs(six_digits - value) <= unit / 2 + abs(value) * 2 ** -24
+
+
+def vertex_differences(upstream, port, ascii_format):
+    if len(upstream) != len(port):
+        yield f"upstream writes {len(upstream)} vertices, the port {len(port)}"
+        return
+    for i, (a, b) in enumerate(zip(upstream, port)):
+        camera = a[3:] == (0, 255, 0)
+        if ascii_format:
+            # Upstream writes six significant digits.
+            same = all(rounds_to(x, y) or (camera and math.isclose(x, y, rel_tol=1e-5))
+                       for x, y in zip(a[:3], b[:3]))
+        else:
+            # Upstream recomputes camera centres, which can change the last bit of a float.
+            same = a[:3] == b[:3] or (camera and all(map(one_float_apart, a[:3], b[:3])))
+        if not (same and a[3:] == b[3:]):
+            yield f"vertex {i}: upstream {a}, port {b}"
+
+
+def compare_ply(name, source, options):
+    directory = source.parent
+    found, written = [], {}
+    for suffix in ["ply", "bin.ply"]:
+        upstream, port = directory / f"upstream.{suffix}", directory / f"port.{suffix}"
+        refused = []
+        for program, target in [(UPSTREAM, upstream), (PORT, port)]:
+            try:
+                convert(program, source, target, options)
+            except RuntimeError:
+                refused.append("upstream" if program == UPSTREAM else "the port")
+        if refused:
+            if len(refused) == 1:
+                found.append(f"only {refused[0]} refuses to write {suffix}")
+            continue
+        (header, a), (port_header, b) = ply_parts(upstream), ply_parts(port)
+        if header != port_header:
+            found.append(f"{suffix} headers differ: {header} and {port_header}")
+        found += [f"{suffix} {d}" for d in vertex_differences(a, b, suffix == "ply")]
+        written[suffix] = b
+    if written:
+        # The port's text holds the same floats as its binary file.
+        exact = [(*(struct.unpack("<f", struct.pack("<f", v))[0] for v in row[:3]), *row[3:])
+                 for row in written["ply"]]
+        if exact != written["bin.ply"]:
+            found.append("the port's text and binary files hold different values")
+    return report(name, found)
+
+
+def upstream_landmarks(path):
+    """What upstream reads from a .ply file, by way of USD: its converter drops the points."""
+    target = path.with_suffix(".upstream.usda")
+    (path.parent / "empty.sfm").write_text('{"version": ["1", "2", "14"]}')
+    run = subprocess.run([MERGE, "--inputs", path.parent / "empty.sfm", path, "-o", target],
+                         capture_output=True, text=True,
+                         env={"ALICEVISION_ROOT": str(ROOT / "tmp/baseline/install")})
+    if run.returncode != 0:
+        raise RuntimeError((run.stdout + run.stderr)[-600:])
+    return dump(target)
+
+
+def colors(stage):
+    line = stage["/SfM/Landmarks.primvars:displayColor"].split("= ")[1]
+    return [round(float(v) * 255) for v in re.findall(r"[xyz]: ([-0-9.e]+)", line)]
+
+
+def compare_read(name, path, out_of_range=None):
+    """Reads a .ply file with both, and compares the points as USD holds them. With colours
+    `out_of_range`, the two must give what is listed for each instead."""
+    theirs = upstream_landmarks(path)
+    target = path.with_suffix(".port.usda")
+    convert(PORT, path, target, [])
+    ours = dump(target)
+    found = []
+    for attribute in ["points", "primvars:displayColor", "av:ids", "av:descType"]:
+        key = f"/SfM/Landmarks.{attribute}"
+        a, b = theirs.get(key), ours.get(key)
+        if attribute == "av:descType":
+            # Upstream leaves the type uninitialised (1), which .sfm cannot name.
+            a = a and a.replace("UcharVec", "#").replace("1", "0").replace("#", "UcharVec")
+        if out_of_range and attribute == "primvars:displayColor":
+            got = (colors(theirs), colors(ours))
+            if got != out_of_range:
+                found.append(f"colours: upstream and port gave {got}, not {out_of_range}")
+        elif a != b:
+            found.append(f"{attribute}: upstream {str(a)[-200:]} | port {str(b)[-200:]}")
+    return report(name, found)
+
+
+XYZ = [("float", "x"), ("float", "y"), ("float", "z")]
+
+
+def ply_text(properties, rows, extra=""):
+    declared = "".join(f"property {kind} {name}\n" for kind, name in properties)
+    return (f"ply\nformat ascii 1.0\nelement vertex {len(rows)}\n{declared}{extra}end_header\n"
+            + "".join(f"{row}\n" for row in rows))
+
+
+def channels(kind, names=("red", "green", "blue")):
+    return XYZ + [(kind, name) for name in names]
+
+
+def ply_inputs(directory):
+    """Files that exercise the reader. The name, the content and what may differ."""
+    points = ["0 1 2 0 1 2", "3 4 5 127 128 129", "6 7 8 253 254 255"]
+    files = {
+        "cloud": ply_text(channels("uchar"), points),
+        "every byte": ply_text(channels("uchar"), [f"1 2 3 {i} {i} {i}" for i in range(256)]),
+        "mesh": ply_text(channels("uchar"), points,
+                         "element face 1\nproperty list uchar int vertex_indices\n") + "3 0 1 2\n",
+        "no colour": ply_text([("double", a) for a in "xyz"], ["0.5 0.25 -2", "1e10 -2 3"]),
+        "short names": ply_text(channels("uchar", "rgb"), ["0 0 0 1 2 3"]),
+        "capitalised names": ply_text(channels("uchar", ("Red", "Green", "Blue")),
+                                      ["0 0 0 1 2 3"]),
+        "one channel": ply_text(channels("uchar", ("green",)), ["0 0 0 9"]),
+        "float colour": ply_text(channels("float"), ["0 0 0 0.5 1 0"]),
+        "ushort colour": ply_text(channels("ushort"), ["0 0 0 0 32768 65535",
+                                                       "0 0 0 257 514 51400"]),
+        "uint colour": ply_text(channels("uint"), ["0 0 0 0 32768 65535"]),
+        "short colour": ply_text(channels("short"), ["0 0 0 -32768 0 32767"]),
+        "int colour": ply_text(channels("int"), ["0 0 0 -1 0 100"]),
+        "colour out of range": ply_text(channels("double"), ["0 0 0 0.25 1.5 -1"]),
+        "integer coordinates": ply_text([("int", a) for a in "xyz"], ["1 -2 3"]),
+    }
+    for name, content in files.items():
+        path = directory / f"{name.replace(' ', '_')}.ply"
+        path.write_text(content)
+        yield name, path
+    header = ("ply\nformat binary_big_endian 1.0\ncomment c\nelement vertex 1\n"
+              + "".join(f"property {k} {n}\n" for k, n in channels("uchar"))
+              + "property uchar alpha\nend_header\n")
+    path = directory / "big_endian.ply"
+    path.write_bytes(header.encode() + struct.pack(">fffBBBB", 1.5, 2.5, -3.5, 10, 20, 30, 40))
+    yield "big endian", path
+
+
+def ply_cases(everything):
+    rich = usd_scene()
+    off = lambda *parts: [a for part in parts for a in (f"--{part}", "false")]
+    cases = [
+        ("ply", rich, everything),
+        ("ply, no structure", rich, everything + off("structure")),
+        ("ply, no extrinsics", rich, everything + off("extrinsics")),
+        ("ply, neither", rich, everything + off("structure", "extrinsics")),
+        ("ply, without views and intrinsics", rich, everything + off("views", "intrinsics")),
+        ("ply, no describer types", rich, []),
+    ]
+    references = sorted((ROOT / "tmp/baseline/reference").glob("*/sfm.sfm"))
+    cases += [(f"ply, reference {r.parent.name}", r, ["--describerTypes", "sift"])
+              for r in references]
+
+    results = []
+
+    def run(check, name):
+        try:
+            results.append(check())
+        except (RuntimeError, KeyError, ValueError) as error:
+            print(f"FAIL {name}\n{error}")
+            results.append(False)
+
+    for number, (name, content, options) in enumerate(cases):
+        directory = WORK / "ply" / str(number)
+        directory.mkdir(parents=True)
+        if isinstance(content, Path):
+            shutil.copy(content, directory / "in.sfm")
+        else:
+            (directory / "in.sfm").write_text(json.dumps(content, indent=4))
+        run(lambda: compare_ply(name, directory / "in.sfm", options), name)
+
+    directory = WORK / "ply" / "read"
+    directory.mkdir()
+    for name, path in ply_inputs(directory):
+        # Upstream lets colours out of range wrap around; the port clamps them.
+        wraps = ([63, 126, 1], [63, 255, 0]) if name == "colour out of range" else None
+        run(lambda: compare_read(f"read ply, {name}", path, wraps), name)
+    # What upstream writes, both read the same.
+    for source in sorted((WORK / "ply" / "0").glob("upstream*.ply")):
+        path = directory / f"written_{source.name}"
+        shutil.copy(source, path)
+        run(lambda: compare_read(f"read ply, upstream's {source.name}", path), source.name)
+    return results
+
+
 def usd_cases(everything):
     rich = usd_scene()
     without_rigs = dict(rich, rigs="", views=[v for v in rich["views"] if "rigId" not in v])
@@ -549,6 +757,7 @@ def main():
                                ["--describerTypes", "sift"]))
     results.append(compare_moved(WORK / "0" / "in.sfm"))
     results += usd_cases(everything)
+    results += ply_cases(everything)
     print(f"{sum(results)} of {len(results)} cases agree")
     return 0 if all(results) else 1
 
