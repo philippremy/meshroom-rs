@@ -5,6 +5,7 @@
 mod folders;
 mod io;
 mod json;
+mod usd;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -32,6 +33,10 @@ pub struct SfmData {
     pub landmarks: BTreeMap<IndexT, Landmark>,
     /// Manually surveyed points, by view.
     pub survey_points: BTreeMap<IndexT, Vec<SurveyPoint>>,
+    // The `.sfm` format holds none of the following.
+    pub rotation_priors: Vec<RotationPrior>,
+    pub constraints_2d: Vec<Constraint2d>,
+    pub constraint_points: BTreeMap<IndexT, ConstraintPoint>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -99,6 +104,8 @@ pub struct CameraPose {
     pub locked: bool,
     pub rotation_only: bool,
     pub removable: bool,
+    /// Uncertainty of the rotation and centre. Zero if unknown; `.sfm` files do not hold it.
+    pub uncertainty: [f64; 6],
 }
 
 av_core::named_enum! {
@@ -163,6 +170,32 @@ pub struct SurveyPoint {
     pub residual: Vector2<f64>,
 }
 
+/// A known rotation between the cameras of two views.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RotationPrior {
+    pub first: IndexT,
+    pub second: IndexT,
+    pub second_from_first: Matrix3<f64>,
+}
+
+/// Two observations, in two views, known to show the same point.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Constraint2d {
+    pub describer: DescriberType,
+    pub first_view: IndexT,
+    pub first: Observation,
+    pub second_view: IndexT,
+    pub second: Observation,
+}
+
+/// A surface point and normal that a landmark should lie on.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConstraintPoint {
+    pub landmark: IndexT,
+    pub normal: Vector3<f64>,
+    pub position: Vector3<f64>,
+}
+
 /// Which parts of a scene to write.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Parts {
@@ -174,6 +207,7 @@ pub struct Parts {
     /// Observations of landmarks, with their features.
     pub observations: bool,
     pub surveys: bool,
+    pub constraints: bool,
 }
 
 impl Parts {
@@ -185,5 +219,6 @@ impl Parts {
         structure: true,
         observations: true,
         surveys: true,
+        constraints: true,
     };
 }

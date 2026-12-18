@@ -90,6 +90,17 @@ impl Undistortion {
         undistortion
     }
 
+    /// Width and height of the image the parameters belong to.
+    pub fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+
+    pub fn set_size(&mut self, width: u32, height: u32) {
+        self.width = width;
+        self.height = height;
+        self.update_diagonal();
+    }
+
     pub fn pixel_aspect_ratio(&self) -> f64 {
         self.pixel_aspect_ratio
     }

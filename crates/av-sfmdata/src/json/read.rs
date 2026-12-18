@@ -374,6 +374,7 @@ fn camera_pose(object: &Value) -> Result<CameraPose, Error> {
         locked: get_or(object, "locked", false)?,
         rotation_only: get_or(object, "rotationOnly", false)?,
         removable: get_or(object, "removable", false)?,
+        uncertainty: [0.0; 6],
     })
 }
 

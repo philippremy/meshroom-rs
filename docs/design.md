@@ -30,7 +30,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-panorama` | panorama, colorHarmonization | matching and below |
 
 - One change from upstream is needed: `sfmData/MeshPointFetcher.hpp` moves into `av-mesh`. It causes the only cycle outside DepthMap, and only `sfmExpanding` and `sfmBootstrapping` use it.
-- Anything that needs a C or C++ library (Alembic, USD, OpenCV, ONNX, Embree, CCTag, AprilTag) goes behind a feature or into its own `-sys` crate, so the pure-Rust crates build without a C++ toolchain.
+- Anything that needs a C or C++ library (Alembic, OpenCV, ONNX, Embree, CCTag, AprilTag) goes behind a feature or into its own `-sys` crate, so the pure-Rust crates build without a C++ toolchain.
 
 ## Programs
 
@@ -47,7 +47,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | VLFeat SIFT | ported to Rust |
 | Eigen | `nalgebra`; `faer` may be looked at later |
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
-| USD | `openusd`, not yet tried on upstream's files |
+| USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
 | Boost.Log | `tracing` with `tracing-subscriber` |
 | Boost.JSON, PropertyTree | `serde_json` |
 | `std::regex` | `regex` |
@@ -117,13 +117,27 @@ Found while reading `convertSfMFormat`:
 - **Unreadable output.** With `--observations false`, upstream writes a `.sfm` file that it cannot read. The port writes an empty entry, which both can read.
 - **White list.** The port keeps a removed view's pose if a kept view uses it, and drops landmark references to removed views.
 
+In the USD format:
+
+- **Rig views.** Upstream does not store whether a rig view's pose is independent, and reads every view back as independent. The port adds `av:isPoseIndependant`, which upstream ignores.
+- **Distortion initialisation mode.** Upstream loses it; the port adds `av:distortionInitializationMode`.
+- **Equidistant cameras.** Upstream's reader gives them the focal length of x for both axes. The port keeps both.
+- **Observations.** Upstream writes them even with `--observations false`. The port leaves them out.
+- **Constraints and ancestors.** `convertSfMFormat` drops both (it passes neither flag). The port keeps constraints with `--structure`, filtered like landmarks by view and describer type, and ancestors with `--views`.
+- **Pose matrices.** Upstream inverts a general 4×4 matrix when writing and reading. The port transposes the rotation, which is exact; the two differ in the last bits.
+- **Missing landmark layer.** The port fails rather than loading a scene without its landmarks.
+
 Kept as upstream does it, though surprising: without `--describerTypes`, every landmark is dropped. The port warns. Meshroom passes the option unless no type is selected.
+
+Also kept, in both formats: with `--extrinsics false` rigs are not written, but views still name them, so a scene with rigs cannot be read back.
 
 ## First port
 
 `convertSfMFormat`. It exercises `av-core`, `av-cli`, `av-camera` and `av-sfmdata` and involves no numeric solver.
 
-- **Done:** `.sfm` and `.json`, including older format versions. `baseline/compare_convert.py` compares it with upstream: apart from the changes above, the numbers are identical, except camera centres (within 1e-12).
-- **Missing:** `.usda` and `.usdc` (Meshroom's default output; upstream writes the landmarks to a separate binary `.usdc` file, so both encodings are needed), `.ply`, `.baf`, `.abc` (deferred), and reading a ground truth directory.
+- **Done:** `.sfm` and `.json`, including older format versions, and `.usda`, `.usdc` and `.usd` (Meshroom's default output is `.usda`, with the landmarks in a `.usdc` layer next to it).
+- **Missing:** `.ply`, `.baf`, `.abc` (deferred), and reading a ground truth directory.
+
+`baseline/compare_convert.py` compares it with upstream: apart from the changes above, the numbers are identical, except what upstream recomputes from a pose (within 1e-12).
 
 `baseline/reference.sh` produces examples of the formats.

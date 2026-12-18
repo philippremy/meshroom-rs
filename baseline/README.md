@@ -60,6 +60,7 @@ Left unfixed in the baseline.
 After `cargo build --release`:
 
 ```sh
+cargo build --release --bins --examples
 python3 -I baseline/compare_convert.py   # convertSfMFormat against upstream's
 ```
 

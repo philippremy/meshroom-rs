@@ -3,7 +3,7 @@
 and on generated scenes that cover what those lack.
 
 Usage: python3 -I baseline/compare_convert.py    (after baseline/reference.sh and
-`cargo build --release`)
+`cargo build --release --bins --examples`)
 """
 import json
 import math
@@ -17,12 +17,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 UPSTREAM = ROOT / "tmp/baseline/install/bin/aliceVision_convertSfMFormat"
 PORT = ROOT / "tmp/target/release/alicevision"
+DUMP = ROOT / "tmp/target/release/examples/usd_dump"
 WORK = ROOT / "tmp/compare"
 # Numbers must be identical, except camera centres: upstream recomputes those from the rotation
 # and translation when saving, while the port keeps what it read.
 RECOMPUTED = re.compile(r"\.(poses\[\d+\]\.pose\.transform|rigs\[\d+\]\.subPoses\[\d+\]\.pose)"
                         r"\.center\[\d\]$")
 CENTER_TOLERANCE = 1e-12
+# USD stores a pose as a matrix, which upstream inverts as a general one when writing and when
+# reading. The port transposes the rotation, which is exact.
+FROM_USD = re.compile(r"\.(poses\[\d+\]\.pose\.transform|rigs\[\d+\]\.subPoses\[\d+\]\.pose)"
+                      r"\.(center|rotation)\[\d\]$")
+MATRICES = (".av:worldFromCamera", ".av:transform", ".xformOp:transform", ".av:secondRFirst")
+# What the port stores and upstream loses.
+PORT_ONLY = (".av:isPoseIndependant", ".av:distortionInitializationMode")
+# The landmark arrays that hold observations.
+OBSERVATIONS = re.compile(r"^/SfM/Landmarks\.av:(obs(?!Offsets)\w+|view\w+)$")
 
 
 def s(value):
@@ -144,20 +154,20 @@ def scene(version):
     })
 
 
-def differences(a, b, path=""):
+def differences(a, b, path="", recomputed=RECOMPUTED):
     if isinstance(a, dict) and isinstance(b, dict):
         for key in sorted(a.keys() | b.keys()):
             if key not in a or key not in b:
                 yield f"{path}.{key} only in {'upstream' if key in a else 'the port'}"
             else:
-                yield from differences(a[key], b[key], f"{path}.{key}")
+                yield from differences(a[key], b[key], f"{path}.{key}", recomputed)
     elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
         for i, (x, y) in enumerate(zip(a, b)):
-            yield from differences(x, y, f"{path}[{i}]")
+            yield from differences(x, y, f"{path}[{i}]", recomputed)
     elif a != b:
         try:
             error = abs(float(a) - float(b))
-            if error == 0 or (RECOMPUTED.search(path) and error <= CENTER_TOLERANCE):
+            if error == 0 or (recomputed.search(path) and error <= CENTER_TOLERANCE):
                 return
         except (TypeError, ValueError):
             pass
@@ -173,13 +183,9 @@ def convert(program, source, target, options):
         raise RuntimeError((run.stdout + run.stderr)[-600:])
 
 
-def compare(name, source, options):
-    """Converts next to the input, where upstream's relative folders are right."""
-    directory = source.parent
-    upstream, port = directory / "upstream.sfm", directory / "port.sfm"
-    convert(UPSTREAM, source, upstream, options)
-    convert(PORT, source, port, options)
-    expected, actual = json.loads(upstream.read_text()), json.loads(port.read_text())
+def as_upstream_writes(expected, actual):
+    """The port's file without the differences that are intended."""
+    actual = json.loads(json.dumps(actual))
     # Upstream drops ancestors even when everything is kept; the port does not.
     if "ancestors" not in expected:
         actual.pop("ancestors", None)
@@ -189,13 +195,233 @@ def compare(name, source, options):
             del other["observations"]
     # Upstream turns a metadata key with a dot into nested objects, which it cannot read back;
     # the port writes the key as it is.
-    actual_for_upstream = json.loads(json.dumps(actual))
-    for item in actual_for_upstream.get("views", []):
+    for item in actual.get("views", []):
         entries = item.get("metadata") or {}
         for key in [k for k in entries if "." in k]:
             outer, inner = key.split(".", 1)
             entries.setdefault(outer, {})[inner] = entries.pop(key)
-    found = list(differences(expected, actual_for_upstream))
+    return actual
+
+
+def report(name, found):
+    print(f"{'ok  ' if not found else 'DIFF'} {name}")
+    for difference in found[:12]:
+        print("       " + difference)
+    return not found
+
+
+def dump(path):
+    """The composed stage, by prim and property."""
+    run = subprocess.run([DUMP, path], capture_output=True, text=True)
+    if run.returncode != 0:
+        raise RuntimeError((run.stdout + run.stderr)[-600:])
+    return {line.split(" ")[0]: line for line in run.stdout.splitlines()}
+
+
+NUMBER = re.compile(r"-?(?:\d+(?:\.\d*)?(?:e-?\d+)?|inf)|NaN")
+
+
+def close(a, b):
+    x, y = NUMBER.findall(a), NUMBER.findall(b)
+    return (NUMBER.sub("#", a) == NUMBER.sub("#", b) and len(x) == len(y)
+            and all(abs(float(i) - float(j)) <= CENTER_TOLERANCE for i, j in zip(x, y)))
+
+
+def stage_differences(upstream, port):
+    a, b = dump(upstream), dump(port)
+    for key in sorted(a.keys() | b.keys()):
+        if key not in b:
+            yield f"{key} only in upstream's"
+        elif key not in a:
+            dropped_by_upstream = key.startswith("/SfM/Ancestors/")
+            if not (dropped_by_upstream or key.endswith(PORT_ONLY)):
+                yield f"{key} only in the port's"
+        elif a[key] != b[key] and not (key.endswith(MATRICES) and close(a[key], b[key])):
+            yield f"{a[key][:150]}  |  port: {b[key][:150]}"
+
+
+def upstream_reads(source, label, options):
+    target = source.parent / f"{label}.sfm"
+    convert(UPSTREAM, source, target, options)
+    return json.loads(target.read_text())
+
+
+def without_observations(options):
+    off = {o for o, v in zip(options, options[1:]) if v.lower() in ("0", "false")}
+    # With every part switched off, everything is written.
+    parts = {f"--{p}" for p in ["views", "intrinsics", "extrinsics", "structure", "surveys",
+                                "observations"]}
+    return "--observations" in off and not parts <= off
+
+
+def compare_usd(name, source, options, extension):
+    directory = source.parent
+    upstream, port = directory / f"upstream.{extension}", directory / f"port.{extension}"
+    convert(UPSTREAM, source, upstream, options)
+    convert(PORT, source, port, options)
+    found = list(stage_differences(upstream, port))
+    # Upstream's USD writer ignores --observations false. The port leaves them out.
+    unobserved = without_observations(options)
+    if unobserved:
+        found = [d for d in found
+                 if not (OBSERVATIONS.match(d.split(" ")[0]) or ".av:obsOffsets " in d)]
+        written = dump(port)
+        for key, line in written.items():
+            if OBSERVATIONS.match(key) and "Vec([])" not in line and "viewObsOffsets" not in key:
+                found.append(f"observations were written: {line[:100]}")
+    binary = [file.read_bytes()[:8] == b"PXR-USDC" for file in [upstream, port]]
+    if binary[0] != binary[1]:
+        found.append(f"upstream writes {'binary' if binary[0] else 'text'}, the port does not")
+
+    # Upstream reads the port's file as it reads its own.
+    own = upstream_reads(upstream, "upstream_from_upstream", options)
+    ported = upstream_reads(port, "upstream_from_port", options)
+    if unobserved:
+        for point in own.get("structure", []):
+            point.pop("observations", None)
+        for point in ported.get("structure", []):
+            if point.pop("observations", ""):
+                found.append("upstream reads observations from the port's file")
+    found += [f"upstream reads: {d}" for d in differences(own, ported, recomputed=FROM_USD)]
+    # The port reads upstream's file as upstream does.
+    mine = directory / "port_from_upstream.sfm"
+    convert(PORT, upstream, mine, options)
+    actual = as_upstream_writes(own, json.loads(mine.read_text()))
+    if unobserved:
+        for point in actual.get("structure", []):
+            point.pop("observations", None)
+    # Upstream's USD reader gives an equidistant camera the focal length of x for both axes.
+    # The port keeps both, which is checked against the input below.
+    for one, other in zip(own.get("intrinsics", []), actual.get("intrinsics", [])):
+        if one["type"] == "equidistant":
+            for key in ["focalLength", "initialFocalLength", "pixelRatio"]:
+                other[key] = one[key]
+    found += [f"port reads: {d}" for d in differences(own, actual, recomputed=FROM_USD)]
+    # What upstream loses survives the port alone.
+    if "--imageWhiteList" not in options and "views" in own:
+        again = directory / "port_from_port.sfm"
+        convert(PORT, port, again, options)
+        before, after = json.loads(source.read_text()), json.loads(again.read_text())
+        for section, key, default in [("views", "isPoseIndependant", "true"),
+                                      ("intrinsics", "distortionInitializationMode", "none")]:
+            kept = [item.get(key, default) for item in after.get(section, [])]
+            if kept and kept != [item.get(key, default) for item in before.get(section, [])]:
+                found.append(f"{key} was not kept")
+        by_id = {item["intrinsicId"]: item for item in before["intrinsics"]}
+        for camera in after.get("intrinsics", []):
+            for key in ["focalLength", "initialFocalLength", "pixelRatio"]:
+                given = float(by_id[camera["intrinsicId"]][key])
+                if not math.isclose(float(camera[key]), given, rel_tol=1e-12):
+                    found.append(f"{key} of a {camera['type']} camera became {camera[key]}")
+    return report(name, found)
+
+
+def compare_usd_only(source, options):
+    """What only USD holds: priors and uncertainty, which upstream keeps, and constraints and
+    ancestors, which upstream's converter drops."""
+    directory = source.parent
+    start = directory / "start.usda"
+    convert(UPSTREAM, source, start, options)
+    text = start.read_text()
+
+    def inside(scope, prims):
+        nonlocal text
+        pattern = re.compile(rf'(def Scope "{scope}"\s*\{{)')
+        assert pattern.search(text), scope
+        text = pattern.sub(lambda m: m.group(1) + prims, text, count=1)
+
+    inside("RotationPriors", """
+        def AvRotationPrior "rotationPrior_000000"
+        {
+            custom uint av:id = 0
+            custom matrix3d av:secondRFirst = ( (0.8, 0.6, 0), (-0.6, 0.8, 0), (0, 0, 1) )
+            custom uint av:viewFirst = 1
+            custom uint av:viewSecond = 2
+        }""")
+    sides = "".join(f"""
+            custom half av:observation{side}Depth = {depth}
+            custom uint av:observation{side}FeatureId = {feature}
+            custom half av:observation{side}Scale = {scale}
+            custom float2 av:observation{side}XY = ({x}, 20.25)""" for side, depth, feature, scale, x
+                    in [("First", -1, 7, 2.5, 10.5), ("Second", 12.5, 4294967295, 0.125, 11)])
+    inside("Constraints2D", f"""
+        def AvConstraint2D "constraint2D_000000"
+        {{
+            custom uchar av:descType = 13
+            custom uint av:viewFirst = 1
+            custom uint av:viewSecond = 2{sides}
+        }}""")
+    inside("ConstraintPoints", """
+        def AvConstraintPoint "constraintPoint_000005"
+        {
+            custom uint av:id = 5
+            custom uint av:landmarkId = 1
+            custom float3 av:normal = (0, 0.6, 0.8)
+            custom float3 av:point = (1.5, -2, 3)
+        }""")
+    zeros = "float[] av:uncertainty = [0, 0, 0, 0, 0, 0]"
+    assert zeros in text
+    text = text.replace(zeros, "float[] av:uncertainty = [0.1, 0.2, 0.3, 1.5, 2.5, 3.5]", 1)
+    start.write_text(text)
+
+    upstream, port = directory / "upstream.usda", directory / "port.usda"
+    convert(UPSTREAM, start, upstream, options)
+    convert(PORT, start, port, options)
+    given, expected, actual = dump(start), dump(upstream), dump(port)
+    found = []
+    constraints = ("/SfM/Constraints2D/", "/SfM/ConstraintPoints/")
+    for key in sorted(given.keys() | actual.keys()):
+        if key.startswith(constraints) and given.get(key) != actual.get(key):
+            found.append(f"constraint: {given.get(key)} | port: {actual.get(key)}")
+    for key in sorted(expected.keys()):
+        if (key.startswith("/SfM/RotationPriors/") or key.endswith(".av:uncertainty")):
+            a, b = expected[key], actual.get(key, "")
+            if a != b and not (key.endswith(MATRICES) and close(a, b)):
+                found.append(f"{a} | port: {b}")
+    assert any(k.startswith("/SfM/RotationPriors/") for k in expected), "upstream kept no prior"
+    return report("priors, uncertainty and constraints, USD to USD", found)
+
+
+def compare_moved_usd(source):
+    """A USD scene in another directory must name the same folders."""
+    target = source.parent / "sub" / "port.usda"
+    target.parent.mkdir()
+    options = ["--describerTypes", "sift,dspsift,akaze"]
+    convert(PORT, source, target, options)
+    back = upstream_reads(target, "from_moved", options)
+    before = json.loads(source.read_text())
+    found = []
+    for key in ["featuresFolders", "matchesFolders"]:
+        old = [os.path.realpath(os.path.normpath(source.parent / f)) for f in before[key]]
+        new = [os.path.realpath(os.path.normpath(target.parent / f)) for f in back.get(key, [])]
+        if old != new:
+            found.append(f"{key}: {before[key]} became {back.get(key)}")
+    return report("USD output in another directory", found)
+
+
+def usd_scene():
+    """The latest scene, with values that halves and floats cannot hold exactly."""
+    content = scene((1, 2, 14))
+    values = ["2.7182818", "1234.567", "1e-07", "70000", "1.0000001", "-1"]
+    observations = [o for point in content["structure"] for o in point["observations"]]
+    for i, observation in enumerate(observations):
+        observation["scale"] = values[i % len(values)]
+        observation["depth"] = values[(i + 1) % len(values)]
+    # A sub-pose that is not known yet, so that its view has no camera.
+    content["rigs"][0]["subPoses"].append(s({"status": "uninitialized", "pose": pose(0.9)}))
+    content["views"].append(s(view(52, 100, poseId=500, rigId=7, subPoseId=2,
+                                   isPoseIndependant=False)))
+    return content
+
+
+def compare(name, source, options):
+    """Converts next to the input, where upstream's relative folders are right."""
+    directory = source.parent
+    upstream, port = directory / "upstream.sfm", directory / "port.sfm"
+    convert(UPSTREAM, source, upstream, options)
+    convert(PORT, source, port, options)
+    expected, actual = json.loads(upstream.read_text()), json.loads(port.read_text())
+    found = list(differences(expected, as_upstream_writes(expected, actual)))
     # Upstream must read the port's files as it reads its own. Both sides go through upstream
     # once more, because each pass can move a focal length by one bit.
     own = json.loads(upstream.read_text())
@@ -213,10 +439,7 @@ def compare(name, source, options):
         if lost.get("smpte") == "" and kept.get("smpte") == {"TimeCode": "1"}:
             del lost["smpte"], kept["smpte"]
     found += [f"reread: {d}" for d in differences(*twice)]
-    print(f"{'ok  ' if not found else 'DIFF'} {name}")
-    for difference in found[:12]:
-        print("       " + difference)
-    return not found
+    return report(name, found)
 
 
 def compare_moved(source):
@@ -235,6 +458,54 @@ def compare_moved(source):
     for difference in found:
         print("       " + difference)
     return not found
+
+
+def usd_cases(everything):
+    rich = usd_scene()
+    without_rigs = dict(rich, rigs="", views=[v for v in rich["views"] if "rigId" not in v])
+    nothing = [a for part in ["views", "intrinsics", "extrinsics", "structure", "surveys",
+                              "observations"] for a in (f"--{part}", "false")]
+    cases = [
+        ("usda", rich, everything, "usda"),
+        ("usdc", rich, everything, "usdc"),
+        ("usd", rich, everything, "usd"),
+        ("usda, no describer types", rich, [], "usda"),
+        ("usda, cameras only", rich, everything + ["--structure", "False"], "usda"),
+        ("usda, no extrinsics", without_rigs, everything + ["--extrinsics", "False"], "usda"),
+        ("usda, without observations", rich,
+         ["--describerTypes", "sift", "--observations", "0"], "usda"),
+        ("usda, nothing selected", rich, everything + nothing, "usda"),
+        ("usda, white list", rich, everything + ["--imageWhiteList", "IMG_0002", "3"], "usda"),
+    ]
+    references = sorted((ROOT / "tmp/baseline/reference").glob("*/sfm.sfm"))
+    cases += [(f"usda, reference {r.parent.name}", r, ["--describerTypes", "sift"], "usda")
+              for r in references]
+
+    results = []
+    for number, (name, content, options, extension) in enumerate(cases):
+        directory = WORK / "usd" / str(number)
+        directory.mkdir(parents=True)
+        if isinstance(content, Path):
+            shutil.copy(content, directory / "in.sfm")
+        else:
+            (directory / "in.sfm").write_text(json.dumps(content, indent=4))
+        try:
+            results.append(compare_usd(name, directory / "in.sfm", options, extension))
+        except RuntimeError as error:
+            print(f"FAIL {name}\n{error}")
+            results.append(False)
+    first = WORK / "usd" / "0" / "in.sfm"
+    directory = WORK / "usd" / "only"
+    directory.mkdir()
+    shutil.copy(first, directory / "in.sfm")
+    for check in [lambda: compare_usd_only(directory / "in.sfm", everything),
+                  lambda: compare_moved_usd(first)]:
+        try:
+            results.append(check())
+        except RuntimeError as error:
+            print(f"FAIL\n{error}")
+            results.append(False)
+    return results
 
 
 def main():
@@ -277,6 +548,7 @@ def main():
         results.append(compare(f"reference {reference.parent.name}", directory / "in.sfm",
                                ["--describerTypes", "sift"]))
     results.append(compare_moved(WORK / "0" / "in.sfm"))
+    results += usd_cases(everything)
     print(f"{sum(results)} of {len(results)} cases agree")
     return 0 if all(results) else 1
 

@@ -63,6 +63,7 @@ fn scene() -> SfmData {
             locked: true,
             rotation_only: false,
             removable: true,
+            uncertainty: [0.0; 6],
         },
     );
     data.rigs.insert(

@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use av_core::Version;
 
-use crate::{Parts, SfmData, folders, json};
+use crate::{Parts, SfmData, folders, json, usd};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -18,6 +18,8 @@ pub enum Error {
     },
     #[error("{0}")]
     Json(#[from] serde_json::Error),
+    #[error("USD: {0}")]
+    Usd(String),
     #[error("invalid scene: {0}")]
     Invalid(String),
     #[error("file version {0} is newer than the supported {supported}", supported = json::VERSION)]
@@ -27,34 +29,46 @@ pub enum Error {
 }
 
 impl Error {
-    fn io(path: &Path) -> impl FnOnce(std::io::Error) -> Self {
+    pub(crate) fn io(path: &Path) -> impl FnOnce(std::io::Error) -> Self {
         let path = path.to_owned();
         |source| Self::Io { path, source }
     }
 }
 
-fn check_extension(path: &Path) -> Result<(), Error> {
+/// The formats, by file extension.
+#[derive(Clone, Copy)]
+enum Format {
+    Json,
+    /// `.usda` is text; `.usdc` and `.usd` are binary.
+    Usd {
+        binary: bool,
+    },
+}
+
+fn format_of(path: &Path) -> Result<Format, Error> {
     match path.extension().and_then(|e| e.to_str()) {
-        Some("sfm" | "json") => Ok(()),
+        Some("sfm" | "json") => Ok(Format::Json),
+        Some("usda") => Ok(Format::Usd { binary: false }),
+        Some("usd" | "usdc") => Ok(Format::Usd { binary: true }),
         other => Err(Error::Extension(other.unwrap_or_default().to_owned())),
     }
 }
 
 pub fn load(path: &Path) -> Result<SfmData, Error> {
-    check_extension(path)?;
-    let bytes = fs::read(path).map_err(Error::io(path))?;
-    let base = folders::base_of(path).map_err(Error::io(path))?;
-    let data = json::from_value(&serde_json::from_slice(&bytes)?, &base)?;
+    let data = match format_of(path)? {
+        Format::Json => {
+            let bytes = fs::read(path).map_err(Error::io(path))?;
+            let base = folders::base_of(path).map_err(Error::io(path))?;
+            json::from_value(&serde_json::from_slice(&bytes)?, &base)?
+        }
+        Format::Usd { .. } => usd::read(path)?,
+    };
     check_references(&data)?;
     Ok(data)
 }
 
-/// Writes `data` to `path`, which is replaced only once everything is written.
-pub fn save(data: &SfmData, path: &Path, parts: Parts) -> Result<(), Error> {
-    check_extension(path)?;
-    let base = folders::base_of(path).map_err(Error::io(path))?;
-    let value = json::to_value(data, parts, &base);
-
+/// Creates `path` with `write`, replacing it only once everything is written.
+fn replace(path: &Path, write: impl FnOnce(&Path) -> Result<(), Error>) -> Result<(), Error> {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -63,11 +77,50 @@ pub fn save(data: &SfmData, path: &Path, parts: Parts) -> Result<(), Error> {
     temporary.push(format!(".{}-{nanos:x}.tmp", std::process::id()));
     let temporary = PathBuf::from(temporary);
 
-    let written = json::write(&value, &temporary).and_then(|()| fs::rename(&temporary, path));
+    let written =
+        write(&temporary).and_then(|()| fs::rename(&temporary, path).map_err(Error::io(path)));
     if written.is_err() {
         let _ = fs::remove_file(&temporary);
     }
-    written.map_err(Error::io(path))
+    written
+}
+
+fn write_layer(data: &openusd::sdf::Data, path: &Path, binary: bool) -> Result<(), Error> {
+    let written = if binary {
+        openusd::usdc::CrateWriter::write_to_file(data, path)
+    } else {
+        openusd::usda::TextWriter::write_to_file(data, path)
+    };
+    written.map_err(|e| Error::Usd(e.to_string()))
+}
+
+pub fn save(data: &SfmData, path: &Path, parts: Parts) -> Result<(), Error> {
+    let format = format_of(path)?;
+    let base = folders::base_of(path).map_err(Error::io(path))?;
+    match format {
+        Format::Json => {
+            let value = json::to_value(data, parts, &base);
+            replace(path, |file| {
+                json::write(&value, file).map_err(Error::io(path))
+            })
+        }
+        Format::Usd { binary } => {
+            let stem = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or_default();
+            let payload_name = format!("{stem}_landmarks.usdc");
+            let layers = usd::layers(data, parts, &base, &payload_name)
+                .map_err(|e| Error::Usd(e.to_string()))?;
+            // The landmarks first, so that the scene never names a file that is not there.
+            if let Some(payload) = &layers.payload {
+                replace(&path.with_file_name(&payload_name), |file| {
+                    write_layer(payload, file, true)
+                })?;
+            }
+            replace(path, |file| write_layer(&layers.main, file, binary))
+        }
+    }
 }
 
 /// Every intrinsic and rig that a view names must exist.

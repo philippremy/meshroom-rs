@@ -16,6 +16,7 @@ av-sfmdata = { path = "crates/av-sfmdata" }
 anyhow = "1"
 clap = { version = "4", features = ["string"] }
 nalgebra = "0.35"
+openusd = "0.9"
 regex = "1"
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 thiserror = "2"

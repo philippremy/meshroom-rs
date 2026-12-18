@@ -91,6 +91,7 @@ fn parts(matches: &ArgMatches) -> Parts {
         structure: flag("structure"),
         observations: flag("observations"),
         surveys: flag("surveys"),
+        constraints: flag("structure"),
     };
     let none = Parts {
         views: false,
@@ -100,6 +101,7 @@ fn parts(matches: &ArgMatches) -> Parts {
         structure: false,
         observations: false,
         surveys: false,
+        constraints: false,
     };
     // Asking for nothing means asking for everything.
     if parts == none { Parts::ALL } else { parts }
@@ -186,25 +188,36 @@ fn keep_views(data: &mut SfmData, filters: &[&str]) {
             .filter(|id| data.views.contains_key(id));
         !landmark.observations.is_empty()
     });
+
+    let kept = |id: &IndexT| data.views.contains_key(id);
+    data.rotation_priors
+        .retain(|prior| kept(&prior.first) && kept(&prior.second));
+    data.constraints_2d
+        .retain(|c| kept(&c.first_view) && kept(&c.second_view));
 }
 
+/// Drops the landmarks and constraints of other describer types, and the constraints on the
+/// landmarks that are gone.
 fn keep_describers(data: &mut SfmData, types: &str) -> anyhow::Result<()> {
-    if types.is_empty() {
-        if !data.landmarks.is_empty() {
-            tracing::warn!(
-                "no describer types given: dropping all {} landmarks",
-                data.landmarks.len()
-            );
-            data.landmarks.clear();
-        }
-        return Ok(());
+    let types = match types {
+        "" => Vec::new(),
+        types => types
+            .split(',')
+            .map(str::parse)
+            .collect::<Result<Vec<DescriberType>, _>>()?,
+    };
+    if types.is_empty() && !data.landmarks.is_empty() {
+        tracing::warn!(
+            "no describer types given: dropping all {} landmarks",
+            data.landmarks.len()
+        );
     }
-    let types = types
-        .split(',')
-        .map(str::parse)
-        .collect::<Result<Vec<DescriberType>, _>>()?;
     data.landmarks
         .retain(|_, landmark| types.contains(&landmark.describer));
+    data.constraints_2d
+        .retain(|constraint| types.contains(&constraint.describer));
+    data.constraint_points
+        .retain(|_, point| data.landmarks.contains_key(&point.landmark));
     Ok(())
 }
 

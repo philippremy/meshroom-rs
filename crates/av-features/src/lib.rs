@@ -22,3 +22,53 @@ av_core::named_enum! {
         Roma = "roma",
     }
 }
+
+/// The numbers upstream's enum gives the types, which some file formats store.
+const CODES: &[(DescriberType, u8)] = {
+    use DescriberType::*;
+    &[
+        (Unknown, 0),
+        (Uninitialized, 1),
+        (Sift, 10),
+        (SiftFloat, 11),
+        (SiftUpright, 12),
+        (DspSift, 13),
+        (Akaze, 20),
+        (AkazeLiop, 21),
+        (AkazeMldb, 22),
+        (Cctag3, 30),
+        (Cctag4, 31),
+        (SiftOcv, 40),
+        (AkazeOcv, 41),
+        (AprilTag16h5, 50),
+        (Roma, 100),
+    ]
+};
+
+impl DescriberType {
+    pub fn code(self) -> u8 {
+        CODES
+            .iter()
+            .find(|(kind, _)| *kind == self)
+            .map_or(0, |&(_, code)| code)
+    }
+
+    pub fn from_code(code: u8) -> Option<Self> {
+        CODES
+            .iter()
+            .find(|&&(_, c)| c == code)
+            .map(|&(kind, _)| kind)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_type_has_its_own_code() {
+        for &kind in DescriberType::ALL {
+            assert_eq!(DescriberType::from_code(kind.code()), Some(kind));
+        }
+    }
+}
