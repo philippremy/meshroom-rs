@@ -65,6 +65,8 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | SIMD | `std::arch`, picked at run time: dot products on arm64, AVX2 on x86_64 |
 | LEMON, for tracks | our own union-find: the numbering of tracks comes from how LEMON's lists them, which no crate reproduces |
 | `system::MemoryInfo` | `sysinfo` |
+| Boost.Geometry, for the area of a convex hull | our own, some twenty lines |
+| Boost.JSON, for tracks files | `serde` derive over `serde_json`: they are large, and it needs no tree of generic values |
 | Alembic | deferred. Later: compile it from source (it needs Imath, also compiled; HDF5 is not needed) and reach it through a C++ bridge crate or a small C API covering what AliceVision uses. |
 
 The rest of this section lists candidates.
@@ -113,7 +115,7 @@ Crate versions and download counts were checked on crates.io on 2026-12-18. That
 
 - **Arguments.** Meshroom passes `--name value`. Strings are quoted, booleans are `True` or `False`, and lists are either several space-separated values or one joined string. Upstream parses with Boost.ProgramOptions defaults, which also accept `1`/`0` and abbreviated option names, and it has no `--help`.
 - **`clap` is enough for these.** Tried on `clap` 4: `infer_long_args`, `allow_negative_numbers` and a custom boolean parser cover the forms above. It doesn't recognise negative numbers with an exponent (`-1e-05`, as Python prints small values), so those must be rewritten without one before parsing. `allow_hyphen_values` is no substitute: list options then swallow the options after them.
-- **Pipeline.** `photogrammetry.mgt` runs TracksBuilding, RelativePoseEstimating, SfMBootStrapping and SfMExpanding rather than `incrementalSfM`, and passes its own node defaults. Ports after the first should follow that chain, and `baseline/reference.sh` will need a variant that does.
+- **Pipeline.** `photogrammetry.mgt` runs TracksBuilding, RelativePoseEstimating, SfMBootStrapping and SfMExpanding rather than `incrementalSfM`, and passes its own node defaults. Ports after the first should follow that chain; `baseline/reference_chain.sh` runs it, as far as it is ported, on the outputs of `baseline/reference.sh`.
 - **Python.** Many node files import `pyalicevision` at the top, mostly only `parallelization`, which is pure Python (`src/aliceVision/python/parallelization.py`). Real bindings are used inside `LdrToHdr*`, `SfMFilter`, `SfMChecking`, `SfMPoseFlattening`, `SfMRigApplying`, `IntrinsicsEditing` and `ExtractMetadata`; of these, the shipped templates use `LdrToHdr*` and `SfMFilter`. The baseline has no bindings (SWIG is off).
 
 ## Matching upstream's numbers
@@ -201,3 +203,15 @@ Later programs refer to tracks by number, so the tracks are numbered as upstream
 
 `baseline/compare_tracks.py` compares it with upstream on the same matches: every track has the same number, features, positions and scales, and upstream's `relativePoseEstimating` gives the same output from either file. On 41 views with 142,000 matches (65,600 tracks) it takes 0.65 s and 48 MB, upstream 1.2 s and 262 MB.
 
+## Seventh port
+
+`relativePoseEstimating`: the first of `av-sfm`, with the spherical kernels and solvers in `av-multiview` and the estimation on distances in `av-robust`.
+
+The estimation is random, and which sample wins depends on rounding, so it cannot match upstream pair for pair. `baseline/compare_relative_poses.py` therefore also runs the port on the same tracks with positions changed in the 13th digit. On six Monstree images, over six sets of options, the port differs from upstream in 36 pairs' rotations (by more than 0.0001°), and from itself moved in 30 to 36; the other pairs agree to about 1e-11. Those that differ do so by up to a few degrees. Rotation-only fits agree throughout. Upstream's `sfmBootstrapping` reads the port's file and starts from the same pair.
+
+The comparison of the models was made with upstream's two bugs reproduced, which were then fixed one at a time (see [upstream-quirks.md](upstream-quirks.md)):
+
+- The area fix changes scores by up to 0.05 and nothing else. In the Meshroom case another pair scores best; `sfmBootstrapping` does not read the score, so the start of a photogrammetry reconstruction is not affected.
+- The pixel probability fix changes nothing at the default threshold of 4 pixels, and 4 of 14 models with `--distanceThreshold 0`.
+
+On 41 views (298 pairs, 65,600 tracks) it takes 0.4 s and 80 MB, upstream 1.0 s and 404 MB.

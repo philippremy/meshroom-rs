@@ -45,7 +45,9 @@ impl Tables {
     }
 }
 
-struct Scorer<'a> {
+struct Scorer<'a, F: Fn(f64) -> f64> {
+    /// From an error to a distance.
+    distance: F,
     sample_size: usize,
     log_alpha0: f64,
     dimension: f64,
@@ -54,9 +56,9 @@ struct Scorer<'a> {
     tables: &'a Tables,
 }
 
-impl Scorer<'_> {
-    fn log_alpha(&self, squared: f64) -> f64 {
-        let residual = squared.sqrt() + f64::from(f32::EPSILON);
+impl<F: Fn(f64) -> f64> Scorer<'_, F> {
+    fn log_alpha(&self, error: f64) -> f64 {
+        let residual = (self.distance)(error) + f64::from(f32::EPSILON);
         self.log_alpha0 + self.dimension * residual.log10()
     }
 
@@ -143,8 +145,8 @@ impl Scorer<'_> {
     }
 }
 
-/// Finds the model with the fewest false alarms. `precision` bounds the threshold, in pixels;
-/// infinite leaves it to the estimation.
+/// Finds the model with the fewest false alarms. `precision` bounds the threshold, in the
+/// kernel's units of distance; infinite leaves it to the estimation.
 pub fn acransac<K: ContrarioKernel>(
     kernel: &K,
     generator: &mut Mt19937,
@@ -165,10 +167,11 @@ pub fn acransac<K: ContrarioKernel>(
     let max_threshold = if precision == f64::INFINITY {
         f64::INFINITY
     } else {
-        precision * precision * kernel.threshold_normalizer() * kernel.threshold_normalizer()
+        kernel.largest_error(precision)
     };
     let tables = Tables::new(sample_size, n);
     let scorer = Scorer {
+        distance: |error| kernel.distance(error),
         sample_size,
         log_alpha0: kernel.log_alpha0(),
         dimension: kernel.error_dimension(),
@@ -292,7 +295,10 @@ mod tests {
                 })
                 .collect();
             let tables = Tables::new(7, n);
+            // Errors are squared distances in half of the trials, distances in the other.
+            let squared = trial % 5 < 3;
             let scorer = Scorer {
+                distance: |e: f64| if squared { e.sqrt() } else { e },
                 sample_size: 7,
                 log_alpha0: -6.0,
                 dimension: if trial % 2 == 0 { 1.0 } else { 2.0 },

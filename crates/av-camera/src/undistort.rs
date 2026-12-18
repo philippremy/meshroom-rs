@@ -1,5 +1,6 @@
 //! From observed (distorted) positions to those of the ideal camera.
 
+use crate::Projection;
 use nalgebra::{Matrix2, Matrix3, Vector2, Vector3};
 
 use crate::{Distortion, DistortionKind, Intrinsic, Undistortion, UndistortionKind};
@@ -260,6 +261,51 @@ impl Intrinsic {
             0.0,
             1.0,
         )
+    }
+
+    /// The unit direction, in the camera's frame, along which a pixel is seen.
+    pub fn back_project(&self, pixel: Vector2<f64>) -> Vector3<f64> {
+        let p = self.remove_distortion(self.image_to_camera(pixel));
+        match self.projection {
+            Projection::Pinhole => Vector3::new(p.x, p.y, 1.0).normalize(),
+            Projection::Equidistant(_) => self.unit_sphere_ray(p),
+            // Longitude and latitude.
+            Projection::Equirectangular => {
+                let (longitude, latitude) = (p.x, p.y);
+                Vector3::new(
+                    latitude.cos() * longitude.sin(),
+                    latitude.sin(),
+                    latitude.cos() * longitude.cos(),
+                )
+            }
+        }
+    }
+
+    /// The angle that a distance of `pixels` at the middle of the image covers.
+    pub fn pixel_to_angle(&self, pixels: f64) -> f64 {
+        let center = Vector2::new(f64::from(self.width), f64::from(self.height)) * 0.5;
+        let middle = self.back_project(center);
+        [Vector2::new(pixels, 0.0), Vector2::new(0.0, pixels)]
+            .map(|offset| {
+                let other = self.back_project(center + offset);
+                middle.cross(&other).norm().atan2(middle.dot(&other))
+            })
+            .into_iter()
+            .fold(0.0, f64::max)
+    }
+
+    /// The probability that a random point of the image is within a pixel of a given one,
+    /// for the a-contrario estimation of poses.
+    pub fn pixel_probability(&self) -> f64 {
+        match self.projection {
+            // The angle of one pixel, as a share of the field of view.
+            Projection::Pinhole => {
+                let focal = self.sensor_height * self.scale.y / f64::from(self.height);
+                let field = 2.0 * (self.sensor_height / 2.0).atan2(focal);
+                (1.0 / self.scale.x).atan() / field
+            }
+            Projection::Equidistant(_) | Projection::Equirectangular => 1.0 / f64::from(self.width),
+        }
     }
 
     /// The direction an equidistant camera sees at a point of the camera plane.

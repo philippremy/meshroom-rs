@@ -3,6 +3,7 @@
 //! Points are in pixels, without distortion. Errors are squared distances, in the units each
 //! kernel states.
 
+use crate::{five_points_rays, rotation};
 use std::f64::consts::PI;
 
 use av_robust::{ContrarioKernel, Kernel, LeastSquaresKernel};
@@ -390,5 +391,98 @@ impl ContrarioKernel for SphericalKernel {
 
     fn unnormalize_error(&self, squared: f64) -> f64 {
         squared.sqrt()
+    }
+}
+
+/// The relative pose of two cameras from the rays they see points along, with angles as
+/// errors: the essential matrix, or the rotation alone.
+pub struct RayKernel {
+    x: Vec<Vector3<f64>>,
+    y: Vec<Vector3<f64>>,
+    rotation_only: bool,
+    log_alpha0: f64,
+}
+
+impl RayKernel {
+    /// `pixel_probability` is that of the second camera.
+    pub fn new(
+        x: Vec<Vector3<f64>>,
+        y: Vec<Vector3<f64>>,
+        rotation_only: bool,
+        pixel_probability: f64,
+    ) -> Self {
+        Self {
+            x,
+            y,
+            rotation_only,
+            log_alpha0: (pixel_probability * 2.0).log10(),
+        }
+    }
+}
+
+impl Kernel for RayKernel {
+    type Model = Matrix3<f64>;
+
+    fn min_samples(&self) -> usize {
+        if self.rotation_only { 3 } else { 5 }
+    }
+
+    fn max_models(&self) -> usize {
+        if self.rotation_only { 1 } else { 10 }
+    }
+
+    fn len(&self) -> usize {
+        self.x.len()
+    }
+
+    fn fit(&self, sample: &[usize], models: &mut Vec<Self::Model>) {
+        let (x, y): (Vec<_>, Vec<_>) = sample.iter().map(|&i| (self.x[i], self.y[i])).unzip();
+        if self.rotation_only {
+            models.extend(rotation(&x, &y));
+        } else {
+            five_points_rays(&x, &y, models);
+        }
+    }
+
+    /// The angle, in radians.
+    fn error(&self, index: usize, model: &Self::Model) -> f64 {
+        let (x, y) = (self.x[index], self.y[index]);
+        // Rounding can take the cosine or sine past 1.
+        if self.rotation_only {
+            y.dot(&(model * x)).clamp(-1.0, 1.0).acos()
+        } else {
+            y.dot(&(model * x).normalize())
+                .clamp(-1.0, 1.0)
+                .asin()
+                .abs()
+        }
+    }
+
+    fn unnormalize(&self, _: &mut Self::Model) {}
+}
+
+impl ContrarioKernel for RayKernel {
+    fn log_alpha0(&self) -> f64 {
+        self.log_alpha0
+    }
+
+    fn error_dimension(&self) -> f64 {
+        1.0
+    }
+
+    fn threshold_normalizer(&self) -> f64 {
+        1.0
+    }
+
+    fn unnormalize_error(&self, error: f64) -> f64 {
+        error
+    }
+
+    fn distance(&self, error: f64) -> f64 {
+        error
+    }
+
+    fn largest_error(&self, precision: f64) -> f64 {
+        precision
     }
 }

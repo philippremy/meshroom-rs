@@ -5,3 +5,12 @@ version = "0.0.0"
 edition.workspace = true
 license.workspace = true
 publish = false
+
+[dependencies]
+av-camera.workspace = true
+av-core.workspace = true
+av-multiview.workspace = true
+av-robust.workspace = true
+nalgebra.workspace = true
+serde.workspace = true
+serde_json.workspace = true

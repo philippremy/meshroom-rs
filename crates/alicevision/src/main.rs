@@ -42,6 +42,10 @@ const PROGRAMS: &[Program] = &[
         name: "tracksBuilding",
         run: programs::tracks_building::run,
     },
+    Program {
+        name: "relativePoseEstimating",
+        run: programs::relative_pose_estimating::run,
+    },
 ];
 
 /// Splits a command line into the requested program and that program's arguments.

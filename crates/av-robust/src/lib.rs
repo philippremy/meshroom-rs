@@ -43,8 +43,17 @@ pub trait ContrarioKernel: Kernel {
     fn error_dimension(&self) -> f64;
     /// The factor from pixels to the units of [`Kernel::error`].
     fn threshold_normalizer(&self) -> f64;
-    /// From a squared error to a distance in pixels.
-    fn unnormalize_error(&self, squared: f64) -> f64;
+    /// From an error of [`Kernel::errors`] back to the threshold reported.
+    fn unnormalize_error(&self, error: f64) -> f64;
+    /// The distance that an error stands for. Errors are squared distances unless a kernel
+    /// says otherwise.
+    fn distance(&self, error: f64) -> f64 {
+        error.sqrt()
+    }
+    /// The largest error that is within `precision`.
+    fn largest_error(&self, precision: f64) -> f64 {
+        precision * precision * self.threshold_normalizer() * self.threshold_normalizer()
+    }
 }
 
 /// A kernel that can also fit a model to many points by least squares.

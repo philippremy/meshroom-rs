@@ -16,6 +16,7 @@ av-ingest = { path = "crates/av-ingest" }
 av-matching = { path = "crates/av-matching" }
 av-multiview = { path = "crates/av-multiview" }
 av-robust = { path = "crates/av-robust" }
+av-sfm = { path = "crates/av-sfm" }
 av-sfmdata = { path = "crates/av-sfmdata" }
 
 anyhow = "1"
@@ -29,6 +30,7 @@ ocio = "=0.3.1"
 openusd = "0.9"
 ply-rs-bw = "4"
 rayon = "1.12"
+serde = { version = "1", features = ["derive"] }
 regex = "1"
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }

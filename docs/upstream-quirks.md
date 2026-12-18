@@ -45,6 +45,13 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | --- | --- | --- |
 | With `--filterTrackForks False`, which Meshroom passes, a track with two features in one image silently keeps one of them. The program's own default is `True`, which drops such tracks | The feature that was joined last wins, whatever its quality | `av-matching/src/tracks.rs` |
 
+### relativePoseEstimating
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| With `--imagePairsList`, which Meshroom passes, every pair is estimated twice, once in each direction, and the two results need not agree | The list is read as pairs in both orders | `crates/alicevision` |
+| A pure rotation (`--enforcePureRotation`) is written with a zero translation and scored like any other pair | There is none to estimate | `av-sfm/src/relative_pose.rs` |
+
 ### Scenes and convertSfMFormat
 
 | What happens | Cause | Where |
@@ -102,6 +109,14 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 - **`--minInputTrackLength`** below 0 drops every track. The port refuses it.
 - **A tracks file that cannot be written** is reported as a success.
 - **Features in several folders:** the alphabetically last folder wins, where `featureMatching` takes the last one given. The port takes the last given in both.
+
+### relativePoseEstimating
+
+- **Score.** The spread of the points is measured in the reference image twice and in the next image never. The port takes both, so its scores differ. `sfmBootstrapping` does not read them; `nodalSfM`, in Meshroom's nodal camera tracking, takes pairs in their order, and `globalRotationEstimating` weighs rotations by them.
+- **Pixel probability** of a pinhole camera, which the estimation uses to judge chance fits: upstream divides one over the focal length in pixels by the focal length in millimetres, so it is too small by a factor equal to the focal length in millimetres (4 for an iPhone 7). The port takes the angle of one pixel. It matters when the estimation chooses the threshold.
+- **A rotation that fits a point all but exactly** can give it an error that is not a number (the arc cosine of a number just past 1). Such a point is never an inlier, and can upset the ordering of the others. The port clamps the cosine.
+- **The pairs file** is several JSON lists one after another once there are more than 1000 pairs, which is not JSON. The port writes one list; upstream reads either.
+- **A pairs file that cannot be written** is reported as a success.
 
 ### convertSfMFormat
 

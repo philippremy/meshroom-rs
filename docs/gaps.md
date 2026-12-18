@@ -59,6 +59,12 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | The speed on x86_64 is not measured, and processors without AVX2 use much slower code | Only run under Rosetta; no kernel for SSE | `av-matching/src/search` |
 | Pairs of equidistant (fisheye) cameras are not compared with upstream | No test images | `baseline/compare_matching.py` |
 
+## relativePoseEstimating
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Equidistant (fisheye) and equirectangular (360°) cameras are not compared with upstream | No test images | `av-camera/src/undistort.rs` (`back_project`) |
+
 ## Scenes
 
 | Gap | Why | Where |
@@ -69,8 +75,8 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
-| `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching` and `tracksBuilding`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
+| `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding` and `relativePoseEstimating`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
 
@@ -90,4 +96,5 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | JPEG-compressed TIFFs cannot be compared | The baseline's libtiff has no JPEG support | `baseline/` |
 | Gray values, color conversion and VLFeat are bit-exact against the arm64 baseline only; another upstream build may round differently | Its compiler decides what is fused, its math library rounds its own way | `av-image/src/pixels.rs`, `av-features/src/vlfeat` |
 | The geometric matches of arm64 and x86_64 builds differ in about one match of a thousand | Their math libraries round differently | `av-robust`, `av-multiview` |
+| `relativePoseEstimating` differs from upstream on about half of the pairs of the test set, usually by less than a degree | Its random estimation is that sensitive to rounding: the port differs as much from itself with positions changed in the 13th digit | `baseline/compare_relative_poses.py` |
 | The JPEG decoder's AVX2 code is not compared | No x86_64 machine; Rosetta offers AVX2 only with `ROSETTA_ADVERTISE_AVX=1`, and it has not been compared that way | `baseline/compare_decode.py` |

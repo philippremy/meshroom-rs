@@ -4,12 +4,14 @@
 //! feature a track keeps where it has two of one view. Upstream takes both from the order
 //! of LEMON's union-find, which [`Sets`] reproduces.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
 
 use av_core::IndexT;
 use av_features::{DescriberType, PointFeature};
+use serde::Deserialize;
 
 use crate::matches::PairwiseMatches;
 
@@ -203,6 +205,128 @@ fn number_to(out: &mut impl Write, value: f32) -> io::Result<()> {
     serde_json::to_writer(out, &f64::from(value)).map_err(io::Error::from)
 }
 
+/// One view's sighting of a track, as a tracks file holds it.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Observation {
+    #[serde(rename = "featureId")]
+    pub feature: u32,
+    /// In pixels.
+    pub coords: [f64; 2],
+    #[serde(default = "unit_scale")]
+    pub scale: f64,
+    /// Negative where not known.
+    #[serde(default = "no_depth")]
+    pub depth: f64,
+}
+
+fn unit_scale() -> f64 {
+    1.0
+}
+
+fn no_depth() -> f64 {
+    -1.0
+}
+
+/// A track of a tracks file.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StoredTrack {
+    pub describer: DescriberType,
+    /// By view.
+    pub observations: Vec<(IndexT, Observation)>,
+}
+
+impl StoredTrack {
+    pub fn observation(&self, view: IndexT) -> Option<&Observation> {
+        let at = self.observations.binary_search_by_key(&view, |o| o.0);
+        at.ok().map(|at| &self.observations[at].1)
+    }
+}
+
+/// The tracks of a tracks file, by number.
+pub type StoredTracks = BTreeMap<usize, StoredTrack>;
+
+#[derive(Deserialize)]
+struct FileTrack {
+    #[serde(rename = "descType")]
+    describer: String,
+    #[serde(rename = "featPerView")]
+    observations: Vec<(IndexT, Observation)>,
+}
+
+/// Reads a tracks file.
+pub fn load(path: &Path) -> io::Result<StoredTracks> {
+    parse(&fs::read(path)?)
+}
+
+fn parse(data: &[u8]) -> io::Result<StoredTracks> {
+    let invalid = |what: String| io::Error::new(io::ErrorKind::InvalidData, what);
+    let listed: Vec<(usize, FileTrack)> = serde_json::from_slice(data)?;
+    listed
+        .into_iter()
+        .map(|(number, track)| {
+            let describer = track
+                .describer
+                .parse()
+                .map_err(|e| invalid(format!("track {number}: {e}")))?;
+            let mut observations = track.observations;
+            // As upstream's map holds them: by view, the first of two for one view.
+            observations.sort_by_key(|o| o.0);
+            observations.dedup_by_key(|o| o.0);
+            Ok((
+                number,
+                StoredTrack {
+                    describer,
+                    observations,
+                },
+            ))
+        })
+        .collect()
+}
+
+/// The numbers of the tracks each view sees, in order.
+pub fn per_view(tracks: &StoredTracks) -> BTreeMap<IndexT, Vec<usize>> {
+    let mut views: BTreeMap<IndexT, Vec<usize>> = BTreeMap::new();
+    for (&number, track) in tracks {
+        for &(view, _) in &track.observations {
+            views.entry(view).or_default().push(number);
+        }
+    }
+    views
+}
+
+/// The pairs of views that see a track together, the lower id first.
+pub fn covisible_pairs(tracks: &StoredTracks) -> BTreeSet<(IndexT, IndexT)> {
+    let mut pairs = BTreeSet::new();
+    for track in tracks.values() {
+        for (k, &(first, _)) in track.observations.iter().enumerate() {
+            pairs.extend(
+                track.observations[k + 1..]
+                    .iter()
+                    .map(|&(second, _)| (first, second)),
+            );
+        }
+    }
+    pairs
+}
+
+/// The values both ascending lists hold.
+pub fn common(a: &[usize], b: &[usize]) -> Vec<usize> {
+    let (mut a, mut b) = (a.iter().peekable(), b.iter().peekable());
+    let mut both = Vec::new();
+    while let (Some(&&x), Some(&&y)) = (a.peek(), b.peek()) {
+        if x == y {
+            both.push(x);
+        }
+        if x <= y {
+            a.next();
+        }
+        if y <= x {
+            b.next();
+        }
+    }
+    both
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -255,6 +379,20 @@ mod tests {
             [vec![(1, 1), (2, 1)], vec![(1, 0), (3, 9)]]
         );
         assert_eq!(build(&matches, true, 3).dropped, 2);
+    }
+
+    #[test]
+    fn a_tracks_file_is_read() {
+        let text = br#"[[4,{"descType":"sift","featPerView":[[7,{"featureId":1,"coords":[1.5,2.0]}],[3,{"featureId":0,"coords":[3.0,4.0],"scale":2.0,"depth":5.0}]]}],
+            [9,{"descType":"sift","featPerView":[[3,{"featureId":2,"coords":[0.0,0.0]}]]}]]"#;
+        let tracks = parse(text).unwrap();
+        assert_eq!(tracks[&4].observations[0].0, 3);
+        let plain = tracks[&4].observation(7).unwrap();
+        assert_eq!((plain.scale, plain.depth), (1.0, -1.0));
+        assert_eq!(covisible_pairs(&tracks), BTreeSet::from([(3, 7)]));
+        let views = per_view(&tracks);
+        assert_eq!(views[&3], [4, 9]);
+        assert_eq!(common(&views[&3], &views[&7]), [4]);
     }
 
     #[test]

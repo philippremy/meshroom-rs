@@ -9,6 +9,7 @@ baseline/build.sh build install      # or single steps
 baseline/build.sh test               # upstream's unit tests
 baseline/build.sh alicevision        # recompile AliceVision only, leaving the dependencies alone
 baseline/reference.sh                # run the pipeline on Monstree mini3 and mini6
+baseline/reference_chain.sh          # then Meshroom's chain of programs, as far as ported
 ```
 
 | What | Where |
@@ -69,6 +70,7 @@ python3 -I baseline/compare_features.py      # featureExtraction against upstrea
 python3 -I baseline/compare_image_matching.py  # imageMatching's pair files against upstream's
 python3 -I baseline/compare_matching.py  # featureMatching against upstream's, option by option
 python3 -I baseline/compare_tracks.py    # tracksBuilding against upstream's, track by track
+python3 -I baseline/compare_relative_poses.py  # relativePoseEstimating, against upstream and against rounding
 ```
 
 The VLFeat port and the decoded gray values are bit-exact against this build; elsewhere exact equality should not be assumed: AppleClang fuses `a*b+c` into one instruction on arm64 and Rust doesn't, upstream tunes for the build machine's CPU, and OpenMP and randomised estimators can change the order of operations. Tolerances still have to be agreed.

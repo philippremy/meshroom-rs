@@ -135,7 +135,13 @@ pub fn five_points(x: &[Vector2<f64>], y: &[Vector2<f64>], models: &mut Vec<Matr
     let homogeneous = |points: &[Vector2<f64>]| -> Vec<Vector3<f64>> {
         points.iter().map(|p| Vector3::new(p.x, p.y, 1.0)).collect()
     };
-    let system = epipolar_system(&homogeneous(x), &homogeneous(y), None);
+    five_points_rays(&homogeneous(x), &homogeneous(y), models);
+}
+
+/// Up to ten essential matrices from five or more correspondences given as rays from each
+/// camera, with `yᵀ E x = 0`.
+pub fn five_points_rays(x: &[Vector3<f64>], y: &[Vector3<f64>], models: &mut Vec<Matrix3<f64>>) {
+    let system = epipolar_system(x, y, None);
     let Some(v) = right_singular_vectors(system) else {
         return;
     };

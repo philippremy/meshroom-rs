@@ -185,21 +185,15 @@ fn paths(matches: &ArgMatches, name: &str) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The pairs of the range this process is to match, as upstream splits them.
+/// The pairs of the range this process is to match.
 fn range(pairs: &Pairs, iteration: i64, blocks: i64) -> Pairs {
-    let iteration = iteration.max(0) as usize;
-    let blocks = blocks.max(1) as usize;
-    let count = pairs.len();
-    let (start, length) = if count <= blocks {
-        (iteration, 1)
-    } else {
-        let (size, rest) = (count / blocks, count % blocks);
-        (
-            iteration.saturating_mul(size) + iteration.min(rest),
-            size + usize::from(iteration < rest),
-        )
-    };
-    pairs.iter().skip(start).take(length).copied().collect()
+    let part = super::part(pairs.len(), iteration, blocks);
+    pairs
+        .iter()
+        .skip(part.start)
+        .take(part.len())
+        .copied()
+        .collect()
 }
 
 fn describer_types(names: &str) -> anyhow::Result<Vec<DescriberType>> {
