@@ -1,0 +1,129 @@
+# Design
+
+Based on upstream `fd2149bba`.
+
+## Size
+
+- **Programs:** 116 in scope. Left out: `depthMapEstimation`, `depthMapFiltering`, `hardwareResources` (CUDA) and `computeUncertainty` (UncertaintyTE).
+- **Code:** about 156k lines of library code without DepthMap, plus 39k in the programs, 17k of bundled VLFeat (`nonFree/sift`) and 3k in `src/dependencies`.
+
+## Crates
+
+Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped them by their actual `#include` graph and checked that this grouping has none.
+
+| Crate | Upstream modules | Depends on |
+| --- | --- | --- |
+| `av-core` | system, stl, utils, numeric | |
+| `av-cli` | cmdline (and logging setup) | core |
+| `av-image` | image, lensCorrectionProfile, sensorDB, imageMasking | core |
+| `av-robust` | robustEstimation, graph | core |
+| `av-features` | feature | core, image |
+| `av-camera` | camera, geometry | core, image, robust |
+| `av-multiview` | multiview, linearProgramming | core, robust, camera |
+| `av-sfmdata` | sfmData, sfmDataIO | core, image, camera, features |
+| `av-ingest` | cameraInit, dataio, featureEngine, imageProcessing, keyframe | sfmdata and below |
+| `av-mesh` | mesh, mvsData, mvsUtils, fuseCut, sfmMvsUtils | sfmdata and below |
+| `av-hdr` | hdr | sfmdata and below |
+| `av-photometry` | photometricStereo, lightingEstimation, sphereDetection | sfmdata and below |
+| `av-matching` | matching, matchingImageCollection, imageMatching, voctree, track | ingest, multiview and below |
+| `av-sfm` | sfm, calibration | matching and below |
+| `av-panorama` | panorama, colorHarmonization | matching and below |
+
+- One change from upstream is needed: `sfmData/MeshPointFetcher.hpp` moves into `av-mesh`. It causes the only cycle outside DepthMap, and only `sfmExpanding` and `sfmBootstrapping` use it.
+- Anything that needs a C or C++ library (Alembic, USD, OpenCV, ONNX, Embree, CCTag, AprilTag) goes behind a feature or into its own `-sys` crate, so the pure-Rust crates build without a C++ toolchain.
+
+## Programs
+
+Upstream installs each program as `aliceVision_<name>` with a version suffix. The port is one binary, `alicevision`, which runs the program named by the link it was started through.
+
+## Dependencies
+
+Each is decided individually. C and C++ libraries are avoided where possible, even if results then differ.
+
+### Decided
+
+| Upstream | Choice |
+| --- | --- |
+| VLFeat SIFT | ported to Rust |
+| Eigen | `nalgebra`; `faer` may be looked at later |
+| Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
+| USD | `openusd`, not yet tried on upstream's files |
+| Boost.Log | `tracing` with `tracing-subscriber` |
+| Boost.JSON, PropertyTree | `serde_json` |
+| `std::regex` | `regex` |
+| Exceptions | `thiserror` in the libraries, `anyhow` in the programs |
+| Alembic | deferred. Later: compile it from source (it needs Imath, also compiled; HDF5 is not needed) and reach it through a C++ bridge crate or a small C API covering what AliceVision uses. |
+
+The rest of this section lists candidates.
+
+### Straightforward
+
+| Upstream | Crate |
+| --- | --- |
+| Boost.Graph, LEMON | `petgraph` |
+| TBB, OpenMP | `rayon` |
+| nanoflann | `kiddo` |
+| E57Format | `e57` |
+| Expat | `quick-xml` |
+
+### To discuss: the choice changes the numbers or the files
+
+| Upstream | Options | Concern |
+| --- | --- | --- |
+| Ceres | `ceres-solver` (bindings), or `apex-solver` / `tiny-solver` (Rust) | A different solver gives different bundle adjustment results. |
+| Geogram (3D Delaunay) | C++ shim, or a Rust crate such as `axiolid-tetrahedralize` (two months old) | A different tetrahedralisation gives a different mesh. |
+| Clp / Osi | `highs`, `clarabel`, `good_lp` | Another solver can return another optimum. |
+| FLANN | bind it (it has a C API), or `hnsw_rs` | Approximate search: matches would differ. |
+| OpenImageIO | `image`, `exr`, `tiff`, or a C++ shim | No C API. Resampling and colour handling would differ. |
+| LibRaw | bind its C API, or `rawler` | Raw development differs a lot between decoders. |
+| OpenColorIO | C++ shim, or `opencolorio-rs` | The Rust port is six weeks old with almost no users. |
+
+### No good crate
+
+| Upstream | Options |
+| --- | --- |
+| CCTag | C++ shim. |
+| Embree | bind its C API ourselves (`embree4-rs` is alpha). |
+| Assimp | `russimp-ng` has few users; `tobj` and `gltf` cover only some formats. |
+| OpenMesh, MeshSDFilter | port the parts that are used. |
+| OpenCV | `opencv` bindings, which need an installed OpenCV. |
+| ONNX Runtime | `ort` binds Microsoft's C++ runtime; a Rust runtime such as `tract` needs testing with the models used. |
+
+Crate versions and download counts were checked on crates.io on 2026-12-18. That shows they exist and are used, not that they do our job.
+
+## Meshroom
+
+- **Arguments.** Meshroom passes `--name value`. Strings are quoted, booleans are `True` or `False`, and lists are either several space-separated values or one joined string. Upstream parses with Boost.ProgramOptions defaults, which also accept `1`/`0` and abbreviated option names, and it has no `--help`.
+- **`clap` is enough for these.** Tried on `clap` 4: `infer_long_args`, `allow_negative_numbers` and a custom boolean parser cover the forms above. It doesn't recognise negative numbers with an exponent (`-1e-05`, as Python prints small values), so those must be rewritten without one before parsing. `allow_hyphen_values` is no substitute: list options then swallow the options after them.
+- **Pipeline.** `photogrammetry.mgt` runs TracksBuilding, RelativePoseEstimating, SfMBootStrapping and SfMExpanding rather than `incrementalSfM`, and passes its own node defaults. Ports after the first should follow that chain, and `baseline/reference.sh` will need a variant that does.
+- **Python.** Many node files import `pyalicevision` at the top, mostly only `parallelization`, which is pure Python (`src/aliceVision/python/parallelization.py`). Real bindings are used inside `LdrToHdr*`, `SfMFilter`, `SfMChecking`, `SfMPoseFlattening`, `SfMRigApplying`, `IntrinsicsEditing` and `ExtractMetadata`; of these, the shipped templates use `LdrToHdr*` and `SfMFilter`. The baseline has no bindings (SWIG is off).
+
+## Matching upstream's numbers
+
+- **Test each program on the baseline's inputs**, so that differences don't add up across stages.
+- **Compare in two tiers:** math we port within tolerances; where a crate replaces a C++ library, by quality (cameras reconstructed, reprojection error).
+- **Bit equality is not realistic.** AppleClang fuses multiply-add on arm64 and Rust doesn't. We need tolerances per algorithm.
+- **Random sampling can match.** Seeds default to a fixed value, and `mt19937` is fully specified. `std::uniform_int_distribution` and `std::shuffle` are not, so we would port libc++'s versions.
+- **IDs.** Upstream builds view and intrinsic IDs with `std::hash`, which differs between platforms, and on macOS `cameraInit` merges different focal lengths into one intrinsic (see `baseline/README.md`). The port uses its own stable hash, so comparisons match views by image path.
+
+## Upstream behaviour the port changes
+
+Found while reading `convertSfMFormat`:
+
+- **Relative folders.** `featuresFolders` and `matchesFolders` are written relative to the input file, even when the output is in another directory. The port makes them relative to the output.
+- **Ancestors.** `convertSfMFormat` drops them even with every part enabled, because it never passes the `ANCESTORS` flag.
+- **Camera centres.** Upstream stores rotation and translation and recomputes the centre when saving, which moves it by about 1e-14 (relative). The port keeps the centre as read.
+- **Dots in metadata keys.** Upstream writes such a key as nested objects and reads it back as an empty value. The port writes it as it is, and joins nested ones again.
+- **Unreadable output.** With `--observations false`, upstream writes a `.sfm` file that it cannot read. The port writes an empty entry, which both can read.
+- **White list.** The port keeps a removed view's pose if a kept view uses it, and drops landmark references to removed views.
+
+Kept as upstream does it, though surprising: without `--describerTypes`, every landmark is dropped. The port warns. Meshroom passes the option unless no type is selected.
+
+## First port
+
+`convertSfMFormat`. It exercises `av-core`, `av-cli`, `av-camera` and `av-sfmdata` and involves no numeric solver.
+
+- **Done:** `.sfm` and `.json`, including older format versions. `baseline/compare_convert.py` compares it with upstream: apart from the changes above, the numbers are identical, except camera centres (within 1e-12).
+- **Missing:** `.usda` and `.usdc` (Meshroom's default output; upstream writes the landmarks to a separate binary `.usdc` file, so both encodings are needed), `.ply`, `.baf`, `.abc` (deferred), and reading a ground truth directory.
+
+`baseline/reference.sh` produces examples of the formats.

@@ -1,0 +1,14 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index e9847a960..c6b4b508e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -179,7 +179,8 @@ set(ALICEVISION_BUNDLE_PYTHON_ROOT "${_bundle_python_root_default}" CACHE PATH "
+ # Runtime libraries that no AliceVision binary links, but that software built against the bundle
+ # needs: Embree, used by QtAliceVision's meshViewer (see src/CMakeLists.txt).
+ set(BUNDLE_EXTRA_LIBS "")
+-if(TARGET embree)
++# In a superbuild, "embree" is the ExternalProject target, which has no TARGET_FILE.
++if(TARGET embree AND NOT ALICEVISION_BUILD_DEPENDENCIES)
+     list(APPEND BUNDLE_EXTRA_LIBS "$<TARGET_FILE:embree>")
+ endif()
+ 

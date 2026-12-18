@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+license = "MPL-2.0"
+
+[workspace.dependencies]
+av-camera = { path = "crates/av-camera" }
+av-cli = { path = "crates/av-cli" }
+av-core = { path = "crates/av-core" }
+av-features = { path = "crates/av-features" }
+av-sfmdata = { path = "crates/av-sfmdata" }
+
+anyhow = "1"
+clap = { version = "4", features = ["string"] }
+nalgebra = "0.35"
+regex = "1"
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = "0.3"

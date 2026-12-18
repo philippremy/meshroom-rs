@@ -1,0 +1,3 @@
+# Keep build output with all other temporary files.
+[build]
+target-dir = "tmp/target"
