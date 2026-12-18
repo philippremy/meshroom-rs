@@ -193,6 +193,7 @@ dependencies = [
  "av-sfmdata",
  "nalgebra",
  "rayon",
+ "serde_json",
  "thiserror",
 ]
 

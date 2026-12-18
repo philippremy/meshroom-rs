@@ -69,8 +69,8 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
-| `--maxCoresAvailable` only affects `featureExtraction` and `featureMatching`, `--maxMemoryAvailable` only the former | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
+| `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching` and `tracksBuilding`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
 

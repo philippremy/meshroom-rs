@@ -112,7 +112,8 @@ impl Regions {
     }
 }
 
-fn read_features(path: &Path) -> io::Result<Vec<PointFeature>> {
+/// Reads a `.feat` file.
+pub fn read_features(path: &Path) -> io::Result<Vec<PointFeature>> {
     let text = fs::read_to_string(path)?;
     let values: Vec<f32> = text
         .split_ascii_whitespace()

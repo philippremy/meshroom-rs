@@ -2,9 +2,8 @@
 """Compares the port's featureMatching with the baseline's.
 
 Neither the search for neighbours nor the robust estimation is expected to give the same
-matches, so each case prints how much the two agree. The port keeps every match that upstream
-keeps after its duplicate filter, and more (see docs/upstream-quirks.md), and its exact
-search must find all of upstream's brute force matches.
+matches, so each case prints how much the two agree. Even the exact search does not agree
+entirely: the two duplicate filters keep different matches (see docs/upstream-quirks.md).
 
 Each case runs once with each program, and then the port's geometric filtering on upstream's
 putative matches, so that both filter the same input. Upstream's output is kept between runs.

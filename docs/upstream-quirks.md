@@ -39,6 +39,12 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | Between equidistant cameras, the probability of a chance match is not a probability (π is used as its logarithm) | No value was derived | `av-multiview/src/kernels.rs` |
 | On images of odd width or height, undistortion is centred half a pixel off the middle | The centre is computed in whole pixels, and calibrations may rely on it | `av-camera/src/undistort.rs` |
 
+### tracksBuilding
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| With `--filterTrackForks False`, which Meshroom passes, a track with two features in one image silently keeps one of them. The program's own default is `True`, which drops such tracks | The feature that was joined last wins, whatever its quality | `av-matching/src/tracks.rs` |
+
 ### Scenes and convertSfMFormat
 
 | What happens | Cause | Where |
@@ -87,6 +93,15 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 - **Threads.** `homography_growing` results vary from run to run with more than one.
 - **`--savePutativeMatches`** crashes unless the folder `putativeMatches` exists. The port creates it.
 - **`--exportDebugFiles`** looks views up by position as if it were their ID, so the picture stays empty.
+
+### tracksBuilding
+
+- **Match files** are all files whose path contains `matches.txt`, so a folder of that name, or a file left half written under such a name, counts. The port takes files whose name ends with it.
+- **Order of match files** is that in which three threads finish, which changes what `--maxNumberOfMatches` keeps of a pair that several files hold. The port reads them by name.
+- **A match file that ends early** is not noticed: the list is filled up to its declared length with matches of feature 0. The port fails.
+- **`--minInputTrackLength`** below 0 drops every track. The port refuses it.
+- **A tracks file that cannot be written** is reported as a success.
+- **Features in several folders:** the alphabetically last folder wins, where `featureMatching` takes the last one given. The port takes the last given in both.
 
 ### convertSfMFormat
 

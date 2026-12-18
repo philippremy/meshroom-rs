@@ -17,7 +17,7 @@ use av_matching::image_matching::exhaustive;
 use av_matching::matches::{self, PairwiseMatches};
 use av_matching::pairs::{self, Pairs};
 use av_matching::photometric::{self, Method};
-use av_matching::regions::AllRegions;
+use av_matching::regions::{AllRegions, folder_with};
 use av_matching::{filtering, known_poses};
 use av_robust::random::Mt19937;
 use av_sfmdata::SfmData;
@@ -245,18 +245,12 @@ fn load_regions(
         let loaded: BTreeMap<IndexT, Regions> = views
             .par_iter()
             .map(|&view| {
-                let files = folders
-                    .iter()
-                    .rev()
-                    .map(|folder| {
-                        let file = |extension| folder.join(format!("{view}.{kind}.{extension}"));
-                        (file("feat"), file("desc"))
-                    })
-                    .find(|(feat, desc)| feat.is_file() && desc.is_file())
+                let folder = folder_with(&folders, view, kind, &["feat", "desc"])
                     .with_context(|| format!("no {kind} features for view {view}"))?;
+                let file = |extension| folder.join(format!("{view}.{kind}.{extension}"));
                 let floats = kind == DescriberType::SiftFloat;
-                let regions = Regions::load(&files.0, &files.1, floats)
-                    .with_context(|| format!("cannot read '{}'", files.0.display()))?;
+                let regions = Regions::load(&file("feat"), &file("desc"), floats)
+                    .with_context(|| format!("cannot read '{}'", file("feat").display()))?;
                 Ok((view, regions))
             })
             .collect::<anyhow::Result<_>>()?;

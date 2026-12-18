@@ -38,6 +38,10 @@ const PROGRAMS: &[Program] = &[
         name: "convertSfMFormat",
         run: programs::convert_sfm_format::run,
     },
+    Program {
+        name: "tracksBuilding",
+        run: programs::tracks_building::run,
+    },
 ];
 
 /// Splits a command line into the requested program and that program's arguments.

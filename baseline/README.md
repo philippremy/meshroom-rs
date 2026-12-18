@@ -68,6 +68,7 @@ python3 -I baseline/compare_sift.py          # every stage of the VLFeat port (-
 python3 -I baseline/compare_features.py      # featureExtraction against upstream's, feature by feature
 python3 -I baseline/compare_image_matching.py  # imageMatching's pair files against upstream's
 python3 -I baseline/compare_matching.py  # featureMatching against upstream's, option by option
+python3 -I baseline/compare_tracks.py    # tracksBuilding against upstream's, track by track
 ```
 
 The VLFeat port and the decoded gray values are bit-exact against this build; elsewhere exact equality should not be assumed: AppleClang fuses `a*b+c` into one instruction on arm64 and Rust doesn't, upstream tunes for the build machine's CPU, and OpenMP and randomised estimators can change the order of operations. Tolerances still have to be agreed.

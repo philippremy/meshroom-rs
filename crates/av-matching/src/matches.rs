@@ -1,12 +1,14 @@
 //! Matches between the features of two images, and the text files that hold them.
 
-use std::collections::{BTreeMap, HashSet};
-use std::fs::{self, File};
-use std::io::{self, BufWriter, Write};
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::fs;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 use av_core::IndexT;
 use av_features::{DescriberType, PointFeature};
+use rayon::prelude::*;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct IndMatch {
@@ -93,19 +95,124 @@ fn save_file<'a>(
     path: &Path,
     pairs: impl Iterator<Item = (&'a (IndexT, IndexT), &'a MatchesPerDesc)>,
 ) -> io::Result<()> {
-    let mut name = path.file_name().unwrap_or_default().to_owned();
-    name.push(format!(".{}.tmp", std::process::id()));
-    let temporary = path.with_file_name(name);
-    let written = File::create(&temporary).and_then(|file| {
-        let mut out = BufWriter::new(file);
-        write_to(&mut out, pairs)?;
-        out.flush()
-    });
-    let renamed = written.and_then(|()| fs::rename(&temporary, path));
-    if renamed.is_err() {
-        let _ = fs::remove_file(&temporary);
+    crate::file::replace(path, |out| write_to(out, pairs))
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum LoadError {
+    #[error("cannot read '{}': {source}", path.display())]
+    Io { path: PathBuf, source: io::Error },
+    #[error("'{}' is not a match file: {what}", path.display())]
+    Syntax { path: PathBuf, what: String },
+    #[error("there is no match file in the matches folders")]
+    Nothing,
+}
+
+/// Reads every file whose name ends with `matches.txt` in the folders, skipping folders
+/// that do not exist. The matches of a pair that several files hold are joined, in the
+/// order of the folders' and files' names. The distance ratios are not stored.
+pub fn load(folders: &[&Path]) -> Result<PairwiseMatches, LoadError> {
+    let folders: BTreeSet<PathBuf> = folders
+        .iter()
+        .filter_map(|folder| folder.canonicalize().ok())
+        .collect();
+    let mut files = Vec::new();
+    for folder in &folders {
+        let io = |source| LoadError::Io {
+            path: folder.clone(),
+            source,
+        };
+        let mut found = Vec::new();
+        for entry in fs::read_dir(folder).map_err(io)? {
+            let path = entry.map_err(io)?.path();
+            let named = path
+                .file_name()
+                .is_some_and(|n| n.as_encoded_bytes().ends_with(b"matches.txt"));
+            if named && path.is_file() {
+                found.push(path);
+            }
+        }
+        found.sort();
+        files.append(&mut found);
     }
-    renamed
+    if files.is_empty() {
+        return Err(LoadError::Nothing);
+    }
+    let read: Vec<PairwiseMatches> = files
+        .par_iter()
+        .map(|path| {
+            let text = fs::read_to_string(path).map_err(|source| LoadError::Io {
+                path: path.clone(),
+                source,
+            })?;
+            parse(&text).map_err(|what| LoadError::Syntax {
+                path: path.clone(),
+                what,
+            })
+        })
+        .collect::<Result<_, _>>()?;
+    let mut all = PairwiseMatches::new();
+    for (pair, per_desc) in read.into_iter().flatten() {
+        let joined = all.entry(pair).or_default();
+        for (kind, mut matches) in per_desc {
+            joined.entry(kind).or_default().append(&mut matches);
+        }
+    }
+    Ok(all)
+}
+
+fn parse(text: &str) -> Result<PairwiseMatches, String> {
+    fn next<'a, T: FromStr>(words: &mut impl Iterator<Item = &'a str>) -> Result<T, String>
+    where
+        T::Err: std::fmt::Display,
+    {
+        let word = words.next().ok_or("it ends too early")?;
+        word.parse().map_err(|e| format!("'{word}': {e}"))
+    }
+    let mut words = text.split_ascii_whitespace().peekable();
+    let mut pairs = PairwiseMatches::new();
+    while words.peek().is_some() {
+        let pair = (next(&mut words)?, next(&mut words)?);
+        let kinds: usize = next(&mut words)?;
+        for _ in 0..kinds {
+            let kind: DescriberType = next(&mut words)?;
+            let count: usize = next(&mut words)?;
+            let matches = (0..count)
+                .map(|_| {
+                    Ok(IndMatch {
+                        i: next(&mut words)?,
+                        j: next(&mut words)?,
+                        ratio: 0.0,
+                    })
+                })
+                .collect::<Result<_, String>>()?;
+            // As upstream reads it, a pair listed again in one file replaces the first.
+            pairs.entry(pair).or_default().insert(kind, matches);
+        }
+    }
+    Ok(pairs)
+}
+
+/// Keeps the matches of pairs within `views` and of the `kinds` asked for. A list shorter
+/// than `fewest` is emptied, and one longer than `most` cut off; 0 sets no limit.
+pub fn select(
+    matches: &mut PairwiseMatches,
+    views: &BTreeSet<IndexT>,
+    kinds: &[DescriberType],
+    fewest: usize,
+    most: usize,
+) {
+    matches.retain(|&(first, second), per_desc| {
+        per_desc.retain(|kind, list| {
+            if list.len() < fewest {
+                list.clear();
+            } else if most > 0 {
+                list.truncate(most);
+            }
+            kinds.contains(kind)
+        });
+        views.contains(&first) && views.contains(&second) && !per_desc.is_empty()
+    });
 }
 
 fn write_to<'a>(
@@ -161,6 +268,26 @@ mod tests {
             deduplicate(&mut kept, &first, &second, |m| m.ratio.into());
             assert_eq!(kept, expected);
         }
+    }
+
+    #[test]
+    fn files_are_read_back_and_cut_down() {
+        let text = "7 3\n2\nsift 3\n0 1\n2 3\n4 5\ndspsift 1\n6 7\n7 9\n1\nsift 1\n0 0\n";
+        let mut matches = parse(text).unwrap();
+        let mut out = Vec::new();
+        write_to(&mut out, matches.iter()).unwrap();
+        assert_eq!(out, text.as_bytes());
+        assert!(parse("7 3\n1\nsift 2\n0 1\n").is_err());
+
+        let views = BTreeSet::from([3, 7]);
+        select(&mut matches, &views, &[DescriberType::Sift], 2, 2);
+        assert_eq!(matches.keys().collect::<Vec<_>>(), [&(7, 3)]);
+        let kept = &matches[&(7, 3)];
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[&DescriberType::Sift].len(), 2);
+        // Too few: the list is emptied, the pair stays.
+        select(&mut matches, &views, &[DescriberType::Sift], 3, 0);
+        assert!(matches[&(7, 3)][&DescriberType::Sift].is_empty());
     }
 
     #[test]

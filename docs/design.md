@@ -63,6 +63,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | TBB, OpenMP | `rayon` |
 | FLANN | our own randomised k-d forest, built the same way as FLANN's; matches differ, recall is about the same |
 | SIMD | `std::arch`, picked at run time: dot products on arm64, AVX2 on x86_64 |
+| LEMON, for tracks | our own union-find: the numbering of tracks comes from how LEMON's lists them, which no crate reproduces |
 | `system::MemoryInfo` | `sysinfo` |
 | Alembic | deferred. Later: compile it from source (it needs Imath, also compiled; HDF5 is not needed) and reach it through a C++ bridge crate or a small C API covering what AliceVision uses. |
 
@@ -93,6 +94,7 @@ Provisional code that stands in until a choice above is made.
 | When | What | Where |
 | --- | --- | --- |
 | The solver for bundle adjustment is chosen | Replace our own small Levenberg-Marquardt, which refines the homographies of `homography_growing` in upstream's place for Ceres, or decide to keep it | `av-matching/src/geometry/provisional_lm.rs` |
+| `sfmExpanding` runs, so the effect on a reconstruction can be measured | With `--filterTrackForks False`, as Meshroom passes it, `tracksBuilding` keeps upstream's arbitrary choice between two features of one image. Decide whether to keep it, drop that image from the track, or drop the track; and measure the duplicate filter of `featureMatching` again on Meshroom's chain, which keeps such tracks | `av-matching/src/tracks.rs`, `matches.rs` |
 
 ### No good crate
 
@@ -190,3 +192,12 @@ Upstream's `incrementalSfM` reads the port's match files, in one file or one for
 | the port | 8446 | 8528 |
 
 The duplicate filter matters here. Dropping only matches identical in both points, as the port first did, leaves one point matched to two places, and 2% of the landmarks were lost to the contradictory tracks.
+
+## Sixth port
+
+`tracksBuilding`: tracks and the reading of match files in `av-matching`.
+
+Later programs refer to tracks by number, so the tracks are numbered as upstream numbers them, and a track with two features of one view keeps the same one (see [upstream-quirks.md](upstream-quirks.md)).
+
+`baseline/compare_tracks.py` compares it with upstream on the same matches: every track has the same number, features, positions and scales, and upstream's `relativePoseEstimating` gives the same output from either file. On 41 views with 142,000 matches (65,600 tracks) it takes 0.65 s and 48 MB, upstream 1.2 s and 262 MB.
+
