@@ -1,6 +1,8 @@
 //! Image features.
 //!
-//! Ports the upstream modules: feature.
+//! Ports the upstream modules: feature, and VLFeat from nonFree/sift.
+
+pub mod vlfeat;
 
 av_core::named_enum! {
     /// The algorithm that described a feature.

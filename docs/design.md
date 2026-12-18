@@ -44,7 +44,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 
 | Upstream | Choice |
 | --- | --- |
-| VLFeat SIFT | ported to Rust |
+| VLFeat SIFT | ported to Rust (`av-features`), with bit-exact results; AliceVision's code around it only has to give the same results |
 | Eigen | `nalgebra`; `faer` may be looked at later |
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |

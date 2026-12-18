@@ -35,6 +35,8 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Gap | Why | Where |
 | --- | --- | --- |
 | Images with non-square pixels (`PixelAspectRatio` other than 1) need upstream's resize | OpenImageIO's resampling filter; the Monstree set does not need it | `av-image` |
+| A DSP-SIFT patch (for orientations or the descriptor) that reaches past the right image border repeats the last column but one | Off-by-one in VLFeat, kept so that results are bit-exact; can be fixed if wanted | `av-features/src/vlfeat/covdet.rs` (`pad`) |
+| VLFeat's affine shape adaptation, Hessian and Harris detectors and Laplacian scales are not ported | AliceVision's programs do not use them | `av-features/src/vlfeat/covdet.rs` |
 
 ## Scenes
 
@@ -66,5 +68,5 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Gap | Why | Where |
 | --- | --- | --- |
 | JPEG-compressed TIFFs cannot be compared | The baseline's libtiff has no JPEG support | `baseline/` |
-| Gray values and color conversion are bit-exact against the arm64 baseline only; an x86_64 upstream may round differently | Its compiler decides what is fused | `av-image/src/pixels.rs` |
+| Gray values, color conversion and VLFeat are bit-exact against the arm64 baseline only; another upstream build may round differently | Its compiler decides what is fused, its math library rounds its own way | `av-image/src/pixels.rs`, `av-features/src/vlfeat` |
 | The JPEG decoder's AVX2 code is not compared | No x86_64 machine; Rosetta does not offer AVX2 | `baseline/compare_decode.py` |
