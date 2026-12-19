@@ -201,7 +201,8 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | Opening a project with a number linked into a list (`mmFocals`, `nbViewsPerLine`) turns the node into a "compatibility node" and can empty the value | The link is checked against the list's element type as if it were a value | Fixed: the link works |
 | A `-0.0` typed where the default is `0.0` makes a "UID conflict" when the project is opened again | A value equal to the current one is not assigned, and `-0.0 == 0.0` | Fixed: the saved value is used, so the ID stays |
 | Project and template files can hold `NaN` and `Infinity`, which are not JSON | Python's `json` writes them; a shipped template has `NaN` in its shapes | Kept: read, and written back as they are |
-| The output images path of `ImageProcessing` keeps naming the old cache folder after a project has moved | It is made from another output's filled-in path, and a stored output is used as it is | Kept |
+| The output images path of `ImageProcessing` keeps naming the old cache folder after a project has moved | It is made from another output's filled-in path, and a stored output is used as it is | Kept for now: fixing it changes the ID of anything linked to that output |
+| The help of `meshroom` says `PROJECT` can be a folder of images, and such a folder is refused | Only a file is accepted | Kept |
 
 ## Not ported yet
 

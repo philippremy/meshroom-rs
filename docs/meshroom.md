@@ -173,8 +173,8 @@ The interface, so far read-only: `cargo run --release -p meshroom -- PROJECT.mg`
 
 - **Panels** are `egui_dock` tabs: the graph editor, and the node editor and log beside it. Images and 3D, which upstream has above, come later.
 - **The graph** follows upstream's rules for which attributes have a pin, and draws an edge dashed where a value is passed on from another node's input.
-- **A project is evaluated when opened**, not while drawing, so that an idle window costs nothing.
-- **Cost** (Apple M4 Pro, the 17-node project with 8 nodes computed): first frame 0.1 s after start (0.4 s the first time), 130 MB peak resident memory (290 MB footprint), no CPU while idle, a 17 MB program. Upstream takes 2.5 to 3 s and 0.6 to 0.7 GB for the same project, but also shows the images.
+- **A project is evaluated when opened**, not while drawing.
+- **Cost** (Apple M4 Pro, the 17-node project with 8 nodes computed): first frame 0.1 s after start (0.4 s the first time), 130 MB peak resident memory (290 MB footprint), a 17 MB program. Nothing is drawn while nothing happens: in 50 s, frames only at the start and while the pointer was over the window. Upstream takes 2.5 to 3 s and 0.6 to 0.7 GB for the same project, but also shows the images.
 - **Checking it by eye**: build with `--features screenshot` and set `MESHROOM_SCREENSHOT=picture.png` (see `src/capture.rs`).
 
 ## Seen in upstream

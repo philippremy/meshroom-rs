@@ -22,7 +22,12 @@ pub enum Source {
     /// A project file.
     File(PathBuf),
     /// A new project from a template, which has nowhere to be computed yet.
-    Pipeline(PathBuf),
+    Pipeline {
+        path: PathBuf,
+        /// As upstream, a template opened as a file keeps its output nodes,
+        /// and one named with `--pipeline` does not.
+        outputs: bool,
+    },
 }
 
 pub struct Document {
@@ -80,7 +85,11 @@ impl Document {
         let project = Project::load(path)?;
         // As upstream does, take a template for something to start from.
         Ok(if project.is_template(path) {
-            Self::new(project, Source::Pipeline(path.into()), environment())
+            let source = Source::Pipeline {
+                path: path.into(),
+                outputs: true,
+            };
+            Self::new(project, source, environment())
         } else {
             Self::new(project, Source::File(path.into()), environment())
         })
@@ -92,27 +101,31 @@ impl Document {
         for node_type in OUTPUT_NODES {
             project.remove_type(node_type);
         }
-        Ok(Self::new(
-            project,
-            Source::Pipeline(path.into()),
-            environment(),
-        ))
+        let source = Source::Pipeline {
+            path: path.into(),
+            outputs: false,
+        };
+        Ok(Self::new(project, source, environment()))
     }
 
     /// Reads the project and the status of its nodes again.
     pub fn reload(&self) -> Result<Self, project::Error> {
         match &self.source {
-            Source::File(path) => Self::open(path),
-            Source::Pipeline(path) => Self::from_pipeline(path),
+            Source::File(path)
+            | Source::Pipeline {
+                path,
+                outputs: true,
+            } => Self::open(path),
+            Source::Pipeline { path, .. } => Self::from_pipeline(path),
         }
     }
 
     pub fn title(&self) -> String {
-        let (Source::File(path) | Source::Pipeline(path)) = &self.source;
+        let (Source::File(path) | Source::Pipeline { path, .. }) = &self.source;
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
         match self.source {
             Source::File(_) => name.into_owned(),
-            Source::Pipeline(_) => format!("New {name} project"),
+            Source::Pipeline { .. } => format!("New {name} project"),
         }
     }
 
@@ -123,7 +136,7 @@ impl Document {
     fn new(project: Project, source: Source, environment: HashMap<String, String>) -> Self {
         let cache_dir = match &source {
             Source::File(path) => Some(project.cache_dir(path)),
-            Source::Pipeline(_) => None,
+            Source::Pipeline { .. } => None,
         };
         let context = Context {
             cache_dir: cache_dir
@@ -326,7 +339,10 @@ mod tests {
 
     fn document(graph: &str) -> Document {
         let project = Project::parse(&format!(r#"{{"graph": {graph}}}"#)).unwrap();
-        let source = Source::Pipeline("test.mgt".into());
+        let source = Source::Pipeline {
+            path: "test.mgt".into(),
+            outputs: true,
+        };
         Document::new(project, source, HashMap::new())
     }
 
@@ -345,6 +361,18 @@ mod tests {
         );
         assert_eq!(document.title(), "all_nodes");
         assert_eq!(document.reload().unwrap().edges, document.edges);
+    }
+
+    #[test]
+    fn output_nodes_of_a_template() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/outputs.mgt");
+        for (document, nodes) in [
+            (Document::open(&path).unwrap(), 2),
+            (Document::from_pipeline(&path).unwrap(), 1),
+        ] {
+            assert_eq!(document.nodes.len(), nodes);
+            assert_eq!(document.reload().unwrap().nodes.len(), nodes);
+        }
     }
 
     #[test]

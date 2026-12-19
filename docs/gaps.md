@@ -105,7 +105,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Nothing runs, edits or saves a graph; nodes cannot be moved | Work in progress | `meshroom`, `meshroom-core` |
 | No home page, image gallery, 2D or 3D viewer, and no statistics, status or files tabs | Not built yet | `meshroom` |
 | No icons, and no dialog to open a file: give it on the command line or drop it on the window | The icon font and a dialog crate are not decided | `meshroom` |
-| `--import`, `--importRecursive`, `--save`, `--new`, `--latest`, `--output`, `--submitLabel` and `--env-help`, and a folder of images as `PROJECT`, are refused | Not built yet | `meshroom/src/cli.rs` |
+| `--import`, `--importRecursive`, `--save`, `--new`, `--latest`, `--output`, `--submitLabel` and `--env-help` are refused | Not built yet | `meshroom/src/cli.rs` |
 | A node being computed by another program is not followed: press F5 | Not built yet | `meshroom` |
 | Number of chunks unknown, so no command lines, for `KeyframeSelection`, the `LdrToHdr` nodes, `LidarDecimating`, `LidarMeshing`, `MaskEroding`, `MaskProcessing`, `SfMMerge` and `Split360Images` | Their sizes are computed by Python code | `meshroom-core/nodes` (`unsupported`) |
 | Sizes by number of views are only read from JSON SfMData files | The others need `av-sfmdata` | `meshroom-core/src/evaluate.rs` (`count_views`) |
@@ -114,7 +114,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Nodes of another major version than here are reported, not opened | Upstream's compatibility mode is not ported | `meshroom-core/src/evaluate.rs` |
 | Dynamic outputs have no value | They are read from what a computation wrote | `meshroom-core` |
 | Nodes of third-party plugins are unknown; their project data is kept | Out of scope by decision | `meshroom-core` |
-| Meshroom's own node types (`Backdrop`, `CopyFiles`, `InputFile`, among others) are unknown too; AliceVision's pipelines use them | Only AliceVision's descriptions were exported | `meshroom-core/nodes` |
+| Meshroom's own node types (`Backdrop`, `CopyFiles`, `InputFile`, among others) are unknown too, as are those of other plugins (`ImageSegmentationSam3`, `MoGe`); AliceVision's pipelines use both | Only AliceVision's descriptions were exported | `meshroom-core/nodes` |
 | A node linked to one of an unknown type gets no id, command line or attributes in the node editor | Its values depend on what that node gives | `meshroom-core/src/evaluate.rs` |
 
 ## Deferred by decision

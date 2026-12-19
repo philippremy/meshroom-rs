@@ -12,7 +12,7 @@ use tracing::Level;
 use crate::model::Document;
 
 /// Upstream's flags that are recognised but do nothing yet.
-const NOT_YET: [(&str, &str); 9] = [
+const NOT_YET: [(&str, &str); 10] = [
     ("import", "--import"),
     ("importRecursive", "--importRecursive"),
     ("save", "--save"),
@@ -22,6 +22,7 @@ const NOT_YET: [(&str, &str); 9] = [
     ("latest3", "--latest3"),
     ("output", "--output"),
     ("submitLabel", "--submitLabel"),
+    ("env-help", "--env-help"),
 ];
 
 pub fn command() -> Command {
@@ -59,6 +60,7 @@ pub fn command() -> Command {
         .arg(flag("latest3").short('3').hide(true))
         .arg(values("output").short('o').value_name("OUTPUT_FOLDER"))
         .arg(value("submitLabel").value_name("SUBMITLABEL"))
+        .arg(flag("env-help"))
 }
 
 /// The argument, or else what the variable upstream reads for it holds.
@@ -90,8 +92,11 @@ pub fn document(arguments: &ArgMatches) -> Result<Option<Document>, String> {
         |path: &Path, error: meshroom_core::project::Error| format!("{}: {error}", path.display());
     if let Some(project) = arguments.get_one::<String>("project") {
         let path = std::path::absolute(project).map_err(|e| format!("{project}: {e}"))?;
-        if path.is_dir() {
-            return Err("opening a folder of images is not supported yet".into());
+        // Upstream's help mentions folders of images, but it refuses them.
+        if !path.is_file() {
+            return Err(format!(
+                "'PROJECT' argument should be a Meshroom project file (.mg): {project}"
+            ));
         }
         return Document::open(&path)
             .map(Some)
@@ -167,6 +172,7 @@ mod tests {
             "-o",
             "--submitLabel x",
             "--latest3",
+            "--env-help",
         ] {
             let error = document(&parse(line).unwrap()).err();
             assert!(
