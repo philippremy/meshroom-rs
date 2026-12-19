@@ -2,7 +2,7 @@
 
 mod growing;
 pub mod guided;
-mod provisional_lm;
+mod refine;
 
 use av_camera::{Intrinsic, Projection};
 use av_core::IndexT;
@@ -143,17 +143,9 @@ struct Found {
 fn has_strong_support(matches: &MatchesPerDesc, min_samples: usize) -> bool {
     let score: f32 = matches
         .iter()
-        .map(|(&kind, m)| support_weight(kind) * m.len() as f32)
+        .map(|(&kind, m)| kind.support_weight() * m.len() as f32)
         .sum();
     score > min_samples as f32
-}
-
-fn support_weight(kind: DescriberType) -> f32 {
-    use DescriberType::{AprilTag16h5, Cctag3, Cctag4};
-    match kind {
-        Cctag3 | Cctag4 | AprilTag16h5 => 1.0,
-        _ => 0.14,
-    }
 }
 
 /// Filters the matches of every pair. `base_seed` and the pair seed its random numbers, so

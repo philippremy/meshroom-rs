@@ -14,7 +14,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | Crate | Upstream modules | Depends on |
 | --- | --- | --- |
 | `av-core` | system, stl, utils, numeric | |
-| `av-solver` | none: what upstream uses Ceres for (a prototype) | |
+| `av-solver` | none: what upstream uses Ceres for | |
 | `av-cli` | cmdline (and logging setup) | core |
 | `av-image` | image, lensCorrectionProfile, sensorDB, imageMasking | core |
 | `av-robust` | robustEstimation, graph | core |
@@ -26,7 +26,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-mesh` | mesh, mvsData, mvsUtils, fuseCut, sfmMvsUtils | sfmdata and below |
 | `av-hdr` | hdr | sfmdata and below |
 | `av-photometry` | photometricStereo, lightingEstimation, sphereDetection | sfmdata and below |
-| `av-matching` | matching, matchingImageCollection, imageMatching, voctree, track | ingest, multiview and below |
+| `av-matching` | matching, matchingImageCollection, imageMatching, voctree, track | ingest, multiview, solver and below |
 | `av-sfm` | sfm, calibration | matching and below, solver |
 | `av-panorama` | panorama, colorHarmonization | matching and below |
 
@@ -47,7 +47,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | --- | --- |
 | VLFeat SIFT | ported to Rust (`av-features`), with bit-exact results; AliceVision's code around it only has to give the same results |
 | Eigen | `nalgebra`; `faer` may be looked at later |
-| Eigen's `JacobiSVD` | our own one-sided Jacobi (`av_core::svd`), see "To revisit". `nalgebra`'s SVD is wrong in the sixth digit or later for a few matrices in ten thousand |
+| Eigen's `JacobiSVD` | `faer`'s, through `av_core::svd`. `nalgebra`'s SVD is wrong in the sixth digit or later for a few matrices in ten thousand |
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
 | Assimp, for PLY point clouds | `ply-rs-bw` |
@@ -63,6 +63,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | `std::regex` | `regex` |
 | Exceptions | `thiserror` in the libraries, `anyhow` in the programs |
 | TBB, OpenMP | `rayon` |
+| Ceres, for bundle adjustment | our own Levenberg-Marquardt on `faer`'s dense factorisations (`av-solver`): see "Bundle adjustment" below |
 | FLANN | our own randomised k-d forest, built the same way as FLANN's; matches differ, recall is about the same |
 | SIMD | `std::arch`, picked at run time: dot products on arm64, AVX2 on x86_64 |
 | LEMON, for tracks | our own union-find: the numbering of tracks comes from how LEMON's lists them, which no crate reproduces |
@@ -86,7 +87,6 @@ The rest of this section lists candidates.
 
 | Upstream | Options | Concern |
 | --- | --- | --- |
-| Ceres | our own loop on `faer` (`av-solver`, a prototype: see "Bundle adjustment" below), `ceres-solver` (bindings), or `apex-solver` / `tiny-solver` (Rust) | A different solver gives different bundle adjustment results. |
 | Geogram (3D Delaunay) | C++ shim, or a Rust crate such as `axiolid-tetrahedralize` (two months old) | A different tetrahedralisation gives a different mesh. |
 | Clp / Osi | `highs`, `clarabel`, `good_lp` | Another solver can return another optimum. |
 | LibRaw | bind its C API, or `rawler` | Raw development differs a lot between decoders. |
@@ -97,9 +97,7 @@ Provisional code that stands in until a choice above is made.
 
 | When | What | Where |
 | --- | --- | --- |
-| The solver for bundle adjustment is chosen | Replace our own small Levenberg-Marquardt, which refines the homographies of `homography_growing` in upstream's place for Ceres, or decide to keep it | `av-matching/src/geometry/provisional_lm.rs` |
-| The solver for bundle adjustment is chosen | If `faer` stays in the build (`av-solver` uses it), take its SVD instead of our own | `av-core/src/svd.rs` |
-| `sfmExpanding` runs, so the effect on a reconstruction can be measured | With `--filterTrackForks False`, as Meshroom passes it, `tracksBuilding` keeps upstream's arbitrary choice between two features of one image. Decide whether to keep it, drop that image from the track, or drop the track; and measure the duplicate filter of `featureMatching` again on Meshroom's chain, which keeps such tracks | `av-matching/src/tracks.rs`, `matches.rs` |
+| Now: `sfmExpanding` runs, so the effect on a reconstruction can be measured | With `--filterTrackForks False`, as Meshroom passes it, `tracksBuilding` keeps upstream's arbitrary choice between two features of one image. Decide whether to keep it, drop that image from the track, or drop the track; and measure the duplicate filter of `featureMatching` again on Meshroom's chain, which keeps such tracks | `av-matching/src/tracks.rs`, `matches.rs` |
 
 ### No good crate
 
@@ -174,6 +172,7 @@ It differs from upstream in how it works, besides the fixes:
 `featureMatching`: the search and the geometric filtering in `av-matching`, solvers and kernels in `av-multiview`, AC-RANSAC, LO-RANSAC and libc++'s random numbers in `av-robust`, undistortion in `av-camera`.
 
 - **Search.** `BRUTE_FORCE_L2` is exact and compares four queries with four descriptors at a time; upstream adds up distances in single precision, about ten times slower. `ANN_L2` builds four randomised k-d trees for each image, seeded by the view, and compares 128 descriptors per query, as upstream sets FLANN up. Both cascade hashing methods are upstream's.
+- **Homography growing** refines each homography with `av-solver`, as upstream does with Ceres. A small optimiser of our own stood in until the solver was chosen; with it, 80% of the matches were shared.
 - **Repeatable.** The results do not depend on the number of threads, nor on how the pairs are split into chunks, except for `FAST_CASCADE_HASHING_L2` (see [upstream-quirks.md](upstream-quirks.md)). Each pair's geometry is seeded as upstream seeds it.
 - **Numbers.** The random numbers are upstream's, so both sample the same points from the same matches. The results still part: the errors of the sampled points are rounding noise, their order decides which points later samples take, and a change in the 13th digit of the input moves the port's own inliers by as much as they differ from upstream's.
 
@@ -185,7 +184,7 @@ It differs from upstream in how it works, besides the fixes:
 | `ANN_L2` | finds 92% of the port's exact matches; upstream's finds 93% of upstream's |
 | Cascade hashing | likewise 69%; upstream 68% |
 | Fundamental and homography filters, same input | 97 to 99% of the matches shared |
-| Homography growing, upstream's putative matches | 80% shared, as many matches; not quite the same input, as match files hold no distance ratios and the seeds grow in another order |
+| Homography growing, upstream's putative matches | the same matches |
 
 On 149 pairs of `dspsift` features (20,000 per image, Apple M4 Pro), a run with an approximate method takes about half of upstream's time, with about the same memory or less; the exact search takes 8 s, upstream's 93 s.
 
@@ -225,12 +224,14 @@ On 41 views (298 pairs, 65,600 tracks) it takes 0.4 s and 80 MB, upstream 1.0 s 
 
 Nothing in it is random, and `baseline/compare_bootstrap.py` asks for the same pair and the same scene. Over its cases, and on 41 views, both choose alike, with the same landmarks and observations, and numbers equal to about 1e-14. Upstream's `sfmExpanding` reads the port's `bootstrap.usda` and, on six images, reconstructs the same number of cameras and landmarks as from upstream's. On 41 views it takes 0.1 s and 81 MB, upstream 0.8 s and 405 MB.
 
-Porting it showed that `nalgebra`'s SVD is not accurate enough: three of 2221 points were off by up to 7e-7. All SVDs are now `av_core::svd`. Geometric filtering in `featureMatching` takes 2.4 s instead of 1.9 s on 41 views (the whole program still about half of upstream's time), and its results agree with upstream's as closely as before.
+Porting it showed that `nalgebra`'s SVD is not accurate enough: three of 2221 points were off by up to 7e-7. All SVDs became `av_core::svd`, at first our own Jacobi rotations. Geometric filtering in `featureMatching` takes 2.4 s instead of 1.9 s on 41 views (the whole program still about half of upstream's time), and its results agree with upstream's as closely as before.
+
+Once `faer` was in the build for bundle adjustment, `av_core::svd` took its SVD instead. It is as accurate (residuals of about 1e-15), 1.5 to 2 times slower on matrices up to 6x4, about as fast around 9x9, and 2 to 11 times faster on the 5x9 and the tall systems. The programs take as long as before, matching agrees with upstream as before, and `relativePoseEstimating` agrees with it a little better.
 
 
-## Bundle adjustment (prototype)
+## Bundle adjustment
 
-No program uses it yet. `av-solver` repeats what Ceres 2.2 does with the options upstream sets: Levenberg-Marquardt in a trust region, parameters with their own update rule, bounds with a projected line search, the Huber loss, and the points taken out of the linear system first. Of `faer` it uses the dense factorisations, about 30 more crates. `av-sfm/src/bundle.rs` poses a scene to it as upstream's `BundleAdjustmentCeres` does.
+`av-solver` repeats what Ceres 2.2 does with the options upstream sets: Levenberg-Marquardt in a trust region, parameters with their own update rule, bounds with a projected line search, the Huber loss, and the points taken out of the linear system first. Of `faer` it uses the dense factorisations, about 30 more crates. `av-sfm/src/bundle.rs` poses a scene to it as upstream's `BundleAdjustmentCeres` does. It began as a prototype and was kept.
 
 `baseline/compare_bundle_adjustment.py` gives both the same scene. On seven of its eight cases, from 2,640 to 188,273 observations, both take the same steps with costs equal to about 1e-10. The eighth starts so far from the solution that upstream does not agree with itself when its points move in their thirteenth digit; the two agree there as far as upstream does with itself. Ceres inverts each point's matrix by cofactors, which the port does too: with a Cholesky factorisation it was steadier on that case than upstream, and over nine starts ended about 12% higher.
 
@@ -242,3 +243,48 @@ On 41 views (188,273 observations), 50 iterations with bounds, the solver's own 
 | Port | 9.4 s | 3.5 s | 0.6 GB |
 
 The port gives the same result with any number of threads; upstream does not. Its derivatives are written out and take a seventh of the time of upstream's. Its linear step takes three times as long as upstream's on one thread (6.2 s against 2.1 s), and is what to speed up next.
+
+## Ninth port
+
+`sfmExpanding`: resection, triangulation, the outlier filters, the local adjustment strategy and the loop around them in `av-sfm`; the pose from three points and the point from several rays in `av-multiview`.
+
+Random numbers are upstream's and each view and track is seeded as upstream seeds it, so nothing depends on the order or number of threads. Depths in tracks, meshes, rigs and temporal smoothness are not ported (see [gaps.md](gaps.md)).
+
+`baseline/compare_expanding.py` runs both with several seeds from the same start. On six views, every seed gives the same poses and the same landmarks and observations to within two. On 41 views, over four seeds:
+
+| | Upstream | Port |
+| --- | --- | --- |
+| Poses | 41 | 41 |
+| Landmarks | 80,997 to 81,013 | 81,007 to 81,011 |
+| Observations | 335,509 to 335,577 | 335,533 to 335,567 |
+| RMS reprojection error | 1.910 to 1.913 px | 1.909 to 1.913 px |
+| Focal length | 3324.37 to 3324.53 px | 3324.35 to 3324.55 px |
+| Time, 12 cores | 58 s | 29 s |
+| Peak memory | 3.7 to 4.1 GB | 2.6 GB (0.4 GB with `MallocLargeCache=0`: see [gaps.md](gaps.md)) |
+
+Cameras, aligned to upstream's first run, lie within 0.008% of the scene's radius and 0.01°, for the port's seeds as for upstream's.
+
+Most of the port's time, 17 of 27 s, is in resection: about 5,000 poses are tried against all of a view's points, one view at a time until the scene has 30.
+
+## Track forks (measured, not yet decided)
+
+41 Monstree views, upstream's features and matches, the port from `tracksBuilding` to `sfmExpanding`. 2.7% of tracks have two features of one view, but they are long ones, with 8% of all observations. Judged against cameras built without any forked track:
+
+| Feature at a fork | Within 4 (error / scale) | Within 1 |
+| --- | --- | --- |
+| Joined last (upstream, and the port now) | 97.7% | 77.6% |
+| Most matches | 99.4% | 87.5% |
+| Better of the candidates | 100% | 92.5% |
+| For comparison, views of tracks without forks | 99.7% | 90.3% |
+
+Ties in match count (a fifth of forks) are best broken by the lowest feature number.
+
+| Tracks | Landmarks | Observations | RMS px | Cameras from two halves of the tracks: position, degrees |
+| --- | --- | --- | --- | --- |
+| Joined last | 81,009 | 335,548 | 1.91 | 0.027%, 0.033 |
+| Most matches | 81,010 | 335,700 | 1.90 | 0.023%, 0.029 |
+| View dropped from the track | 80,993 | 332,350 | 1.89 | 0.022%, 0.026 |
+| Track dropped (the program's default) | 78,610 | 308,330 | 1.84 | 0.024%, 0.026 |
+
+The cameras of all four lie within 0.011% of the scene's radius and 0.012° of the current ones. The last column is a mean of three splits and noisy. The lower RMS of the last two rows comes partly from having fewer observations.
+

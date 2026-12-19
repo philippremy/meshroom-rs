@@ -13,6 +13,7 @@ av-features.workspace = true
 av-multiview.workspace = true
 av-robust.workspace = true
 av-sfmdata.workspace = true
+av-solver.workspace = true
 nalgebra.workspace = true
 rayon.workspace = true
 serde.workspace = true

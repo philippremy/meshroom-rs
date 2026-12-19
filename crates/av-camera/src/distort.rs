@@ -221,18 +221,29 @@ impl Intrinsic {
     /// The pixel at which the camera sees a point given in its own frame, `R (X - C)`. A point
     /// behind a pinhole camera gets a pixel too, as upstream gives it one.
     pub fn project(&self, point: Vector3<f64>) -> Vector2<f64> {
-        let p = match self.projection {
-            Projection::Pinhole => {
-                self.add_distortion(Vector2::new(point.x / point.z, point.y / point.z))
-            }
-            Projection::Equidistant(_) => self.add_distortion(self.equidistant_point(point)),
-            // Longitude and latitude, never distorted.
+        let mut p = self.plane_point(point);
+        // Longitude and latitude are never distorted.
+        if self.projection != Projection::Equirectangular {
+            p = self.add_distortion(p);
+        }
+        self.camera_to_image(p)
+    }
+
+    /// Where the camera would see the point if it had no distortion.
+    pub fn project_ideal(&self, point: Vector3<f64>) -> Vector2<f64> {
+        self.camera_to_image(self.plane_point(point))
+    }
+
+    /// Where the camera plane has a point, before distortion.
+    fn plane_point(&self, point: Vector3<f64>) -> Vector2<f64> {
+        match self.projection {
+            Projection::Pinhole => Vector2::new(point.x / point.z, point.y / point.z),
+            Projection::Equidistant(_) => self.equidistant_point(point),
             Projection::Equirectangular => {
                 let ray = point.normalize();
                 Vector2::new(ray.x.atan2(ray.z), ray.y.asin())
             }
-        };
-        self.camera_to_image(p)
+        }
     }
 
     /// Where an equidistant camera's plane has a point, before distortion: the inverse of

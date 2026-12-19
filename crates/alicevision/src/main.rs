@@ -47,6 +47,10 @@ const PROGRAMS: &[Program] = &[
         run: programs::sfm_bootstrapping::run,
     },
     Program {
+        name: "sfmExpanding",
+        run: programs::sfm_expanding::run,
+    },
+    Program {
         name: "relativePoseEstimating",
         run: programs::relative_pose_estimating::run,
     },

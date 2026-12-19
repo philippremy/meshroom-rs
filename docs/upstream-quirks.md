@@ -61,7 +61,16 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | With one view whose pose is known, a pair holding it is taken, and the pose is then replaced | The first camera is always put at the origin | `av-sfm/src/bootstrap.rs` |
 | Rigs are not taken into account: each view's pose is set as if it were alone, and two views sharing a pose overwrite each other | Sub-poses are not looked at | `av-sfm/src/bootstrap.rs` |
 
-### Bundle adjustment (prototype)
+### sfmExpanding
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| `--maxReprojectionError` is not in pixels: an observation of a feature of scale 40 may be 160 pixels off at the default of 4 | The error is divided by the feature's scale | `av-sfm/src/filters.rs` |
+| With no view posed, the program succeeds and writes nothing | Taken as nothing to do | `crates/alicevision` |
+| Landmarks of the input whose first observation is in no track are dropped | Landmarks are renumbered by the tracks they belong to | `av-sfm/src/expand.rs` |
+| A focal length which has not moved at all counts as still moving, in the local adjustment | Its spread over its range is 0 / 0 | `av-sfm/src/local.rs` |
+
+### Bundle adjustment
 
 | What happens | Cause | Where |
 | --- | --- | --- |
@@ -79,7 +88,12 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 
 ## Fixed
 
-### Bundle adjustment (prototype)
+### sfmExpanding
+
+- **Points in a line** are not caught when finding a pose from three: the test takes its second difference from the point (1, 1, 1) instead of the first point.
+- **A scene that cannot be written** is reported as a success.
+
+### Bundle adjustment
 
 - **A locked focal ratio other than 1** has its derivatives the wrong way round: `fx` follows the step by the ratio and `fy` by 1, upstream says the opposite.
 - **Results change with the number of threads.** The port's do not.

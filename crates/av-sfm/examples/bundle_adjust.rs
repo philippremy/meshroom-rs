@@ -9,7 +9,7 @@ use std::io::{BufWriter, Write};
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use av_sfm::bundle::{BundleOptions, adjust, linearize};
+use av_sfm::bundle::{BundleOptions, States, adjust, linearize};
 use av_sfmdata::Parts;
 use av_solver::{Linearization, Termination};
 
@@ -41,7 +41,7 @@ fn main() -> Result<()> {
         dump(path, &linearize(&data, &options)?)?;
     }
 
-    let summary = adjust(&mut data, &options)?;
+    let summary = adjust(&mut data, &options, &States::default())?;
     for (number, it) in summary.iterations.iter().enumerate() {
         println!(
             "iteration {number} cost {:e} change {:e} gradient {:e} step {:e} quality {:e} radius {:e} valid {} successful {}",

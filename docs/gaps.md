@@ -69,18 +69,27 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| `--method depth` is refused (Meshroom's camera tracking with depth) | Needs resection, whose pose refinement is bundle adjustment, not yet chosen | `av-sfm` |
-| `--method mesh` and `mesh_single` are refused (Meshroom's camera tracking with LiDAR) | Need mesh reading and ray casting, upstream's from Geogram, not yet chosen; `mesh` also needs resection | `av-sfm` |
+| `--method depth` is refused (Meshroom's camera tracking with depth) | Not ported; resection, which it needs, now is | `av-sfm` |
+| `--method mesh` and `mesh_single` are refused (Meshroom's camera tracking with LiDAR) | Need mesh reading and ray casting, upstream's from Geogram, not yet chosen | `av-sfm` |
 
-## Bundle adjustment (prototype)
+## sfmExpanding
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| No program uses it | Whether to keep it is to be decided | `av-solver`, `av-sfm/src/bundle.rs` |
-| Only pinhole cameras with `radialk3` or no distortion | Prototype | `av-sfm/src/bundle.rs` |
-| Rigs, depths, mesh landmarks, surveys, constraints and rotation priors are refused; temporal smoothness is not known | Prototype | `av-sfm/src/bundle.rs` |
-| Everything not locked is refined: no local bundle adjustment with constant and ignored views, which `sfmExpanding` needs | Prototype | `av-sfm/src/bundle.rs` |
-| The reduced system of the cameras is solved dense, on one thread: fine for hundreds of cameras, not for thousands | Prototype | `av-solver/src/schur.rs` |
+| Camera rigs are refused | Calibrating a rig and adjusting it are not ported | `av-sfm` |
+| `--meshFilename` is refused (Meshroom's camera tracking with LiDAR) | Needs mesh reading and ray casting, as `sfmBootstrapping` | `av-sfm` |
+| Tracks with depths are refused unless `--enableDepthPrior 0` | Depths are not part of the port's adjustment | `av-sfm/src/expand.rs`, `bundle.rs` |
+| `--useTemporalConstraint` and `--enableObservationsWeighting` are refused; both are off by default | Not ported | `av-sfm` |
+| The local bundle adjustment, which starts at 100 poses, is not compared with upstream | No test set that large | `av-sfm/src/local.rs` |
+| On macOS the peak memory on 41 views is 2.5 GB, of which about 2 GB was freed and is still held by the system allocator: with `MallocLargeCache=0` it is 0.4 GB (0.8 GB writing `.sfm`), in the same time. Still below upstream's 3.7 to 4.1 GB (2.7 GB with the same setting) | As in `featureExtraction`; the adjustment allocates its arrays anew each time, ever larger | `av-solver`, `av-sfm` |
+
+## Bundle adjustment
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Only pinhole cameras with `radialk3` or no distortion, so `sfmExpanding` refuses fisheye, 360° and other distortion models | Each needs its derivatives written | `av-sfm/src/bundle.rs` |
+| Surveys, constraints and rotation priors are refused | Not ported | `av-sfm/src/bundle.rs` |
+| The reduced system of the cameras is solved dense, on one thread: fine for hundreds of cameras, not for thousands | Not needed yet | `av-solver/src/schur.rs` |
 | The linear step is three times slower than upstream's on one thread | Not optimised yet; most of its time is in assembling the cameras' system | `av-solver/src/schur.rs` |
 
 ## Scenes
@@ -93,8 +102,8 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
-| `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating` and `sfmBootstrapping`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
+| `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping` and `sfmExpanding`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
 

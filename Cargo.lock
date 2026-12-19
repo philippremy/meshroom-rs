@@ -138,6 +138,7 @@ dependencies = [
 name = "av-core"
 version = "0.0.0"
 dependencies = [
+ "faer",
  "nalgebra",
  "thiserror 2.0.21",
  "xxhash-rust",
@@ -193,6 +194,7 @@ dependencies = [
  "av-multiview",
  "av-robust",
  "av-sfmdata",
+ "av-solver",
  "nalgebra",
  "rayon",
  "serde",
@@ -243,6 +245,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]

@@ -7,7 +7,7 @@ use av_features::PointFeature;
 use nalgebra::{DMatrix, DVector, Matrix3, Vector2, Vector3};
 use rayon::prelude::*;
 
-use super::provisional_lm::refine_homography;
+use super::refine::refine_homography;
 use crate::matches::{IndMatch, MatchesPerDesc};
 use crate::regions::AllRegions;
 
@@ -220,8 +220,11 @@ fn planes(first: &[PointFeature], second: &[PointFeature], putative: &[IndMatch]
             .iter()
             .map(|&k| matched.points(remaining[k]))
             .collect();
-        let h = scaled(refine_homography(&points, h, HOMOGRAPHY_TOLERANCE));
-        let inliers = matched.inliers(&remaining, &h, HOMOGRAPHY_TOLERANCE);
+        // Without a usable refinement, the homography stays as it grew, and so do its matches.
+        let inliers = match refine_homography(&points, h, HOMOGRAPHY_TOLERANCE) {
+            Some(h) => matched.inliers(&remaining, &scaled(h), HOMOGRAPHY_TOLERANCE),
+            None => inliers,
+        };
         if inliers.len() < FEWEST_MATCHES {
             break;
         }
