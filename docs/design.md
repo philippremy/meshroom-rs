@@ -14,6 +14,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | Crate | Upstream modules | Depends on |
 | --- | --- | --- |
 | `av-core` | system, stl, utils, numeric | |
+| `av-solver` | none: what upstream uses Ceres for (a prototype) | |
 | `av-cli` | cmdline (and logging setup) | core |
 | `av-image` | image, lensCorrectionProfile, sensorDB, imageMasking | core |
 | `av-robust` | robustEstimation, graph | core |
@@ -26,7 +27,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-hdr` | hdr | sfmdata and below |
 | `av-photometry` | photometricStereo, lightingEstimation, sphereDetection | sfmdata and below |
 | `av-matching` | matching, matchingImageCollection, imageMatching, voctree, track | ingest, multiview and below |
-| `av-sfm` | sfm, calibration | matching and below |
+| `av-sfm` | sfm, calibration | matching and below, solver |
 | `av-panorama` | panorama, colorHarmonization | matching and below |
 
 - One change from upstream is needed: `sfmData/MeshPointFetcher.hpp` moves into `av-mesh`. It causes the only cycle outside DepthMap, and only `sfmExpanding` and `sfmBootstrapping` use it.
@@ -85,7 +86,7 @@ The rest of this section lists candidates.
 
 | Upstream | Options | Concern |
 | --- | --- | --- |
-| Ceres | `ceres-solver` (bindings), or `apex-solver` / `tiny-solver` (Rust) | A different solver gives different bundle adjustment results. See "To revisit" below. |
+| Ceres | our own loop on `faer` (`av-solver`, a prototype: see "Bundle adjustment" below), `ceres-solver` (bindings), or `apex-solver` / `tiny-solver` (Rust) | A different solver gives different bundle adjustment results. |
 | Geogram (3D Delaunay) | C++ shim, or a Rust crate such as `axiolid-tetrahedralize` (two months old) | A different tetrahedralisation gives a different mesh. |
 | Clp / Osi | `highs`, `clarabel`, `good_lp` | Another solver can return another optimum. |
 | LibRaw | bind its C API, or `rawler` | Raw development differs a lot between decoders. |
@@ -97,7 +98,7 @@ Provisional code that stands in until a choice above is made.
 | When | What | Where |
 | --- | --- | --- |
 | The solver for bundle adjustment is chosen | Replace our own small Levenberg-Marquardt, which refines the homographies of `homography_growing` in upstream's place for Ceres, or decide to keep it | `av-matching/src/geometry/provisional_lm.rs` |
-| The solver for bundle adjustment is chosen | If it brings `faer` into the build (`apex-solver` uses it), take `faer`'s SVD instead of our own | `av-core/src/svd.rs` |
+| The solver for bundle adjustment is chosen | If `faer` stays in the build (`av-solver` uses it), take its SVD instead of our own | `av-core/src/svd.rs` |
 | `sfmExpanding` runs, so the effect on a reconstruction can be measured | With `--filterTrackForks False`, as Meshroom passes it, `tracksBuilding` keeps upstream's arbitrary choice between two features of one image. Decide whether to keep it, drop that image from the track, or drop the track; and measure the duplicate filter of `featureMatching` again on Meshroom's chain, which keeps such tracks | `av-matching/src/tracks.rs`, `matches.rs` |
 
 ### No good crate
@@ -226,3 +227,18 @@ Nothing in it is random, and `baseline/compare_bootstrap.py` asks for the same p
 
 Porting it showed that `nalgebra`'s SVD is not accurate enough: three of 2221 points were off by up to 7e-7. All SVDs are now `av_core::svd`. Geometric filtering in `featureMatching` takes 2.4 s instead of 1.9 s on 41 views (the whole program still about half of upstream's time), and its results agree with upstream's as closely as before.
 
+
+## Bundle adjustment (prototype)
+
+No program uses it yet. `av-solver` repeats what Ceres 2.2 does with the options upstream sets: Levenberg-Marquardt in a trust region, parameters with their own update rule, bounds with a projected line search, the Huber loss, and the points taken out of the linear system first. Of `faer` it uses the dense factorisations, about 30 more crates. `av-sfm/src/bundle.rs` poses a scene to it as upstream's `BundleAdjustmentCeres` does.
+
+`baseline/compare_bundle_adjustment.py` gives both the same scene. On seven of its eight cases, from 2,640 to 188,273 observations, both take the same steps with costs equal to about 1e-10. The eighth starts so far from the solution that upstream does not agree with itself when its points move in their thirteenth digit; the two agree there as far as upstream does with itself. Ceres inverts each point's matrix by cofactors, which the port does too: with a Cholesky factorisation it was steadier on that case than upstream, and over nine starts ended about 12% higher.
+
+On 41 views (188,273 observations), 50 iterations with bounds, the solver's own time and the whole process's memory:
+
+| | Solving, 1 thread | Solving, 12 threads | Peak memory |
+| --- | --- | --- | --- |
+| Upstream | 22.5 s | 10.7 s | 1.5 to 1.8 GB |
+| Port | 9.4 s | 3.5 s | 0.6 GB |
+
+The port gives the same result with any number of threads; upstream does not. Its derivatives are written out and take a seventh of the time of upstream's. Its linear step takes three times as long as upstream's on one thread (6.2 s against 2.1 s), and is what to speed up next.

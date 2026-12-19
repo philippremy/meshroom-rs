@@ -72,6 +72,7 @@ python3 -I baseline/compare_matching.py  # featureMatching against upstream's, o
 python3 -I baseline/compare_tracks.py    # tracksBuilding against upstream's, track by track
 python3 -I baseline/compare_relative_poses.py  # relativePoseEstimating, against upstream and against rounding
 python3 -I baseline/compare_bootstrap.py       # sfmBootstrapping's choice of pair and first cloud
+python3 -I baseline/compare_bundle_adjustment.py  # one bundle adjustment, iteration by iteration (see its head)
 ```
 
 The VLFeat port and the decoded gray values are bit-exact against this build; elsewhere exact equality should not be assumed: AppleClang fuses `a*b+c` into one instruction on arm64 and Rust doesn't, upstream tunes for the build machine's CPU, and OpenMP and randomised estimators can change the order of operations. Tolerances still have to be agreed.

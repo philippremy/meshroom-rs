@@ -18,10 +18,13 @@ av-multiview = { path = "crates/av-multiview" }
 av-robust = { path = "crates/av-robust" }
 av-sfm = { path = "crates/av-sfm" }
 av-sfmdata = { path = "crates/av-sfmdata" }
+av-solver = { path = "crates/av-solver" }
 
 anyhow = "1"
 clap = { version = "4", features = ["string"] }
 exr = "1.74"
+# Only the dense factorisations; our own loops do the threading.
+faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
 kamadak-exif = "0.6"
 nalgebra = "0.35"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }

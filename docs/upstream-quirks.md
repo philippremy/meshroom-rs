@@ -61,6 +61,12 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | With one view whose pose is known, a pair holding it is taken, and the pose is then replaced | The first camera is always put at the origin | `av-sfm/src/bootstrap.rs` |
 | Rigs are not taken into account: each view's pose is set as if it were alone, and two views sharing a pose overwrite each other | Sub-poses are not looked at | `av-sfm/src/bootstrap.rs` |
 
+### Bundle adjustment (prototype)
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| Far from the solution, the result depends on rounding: another digit in the input, or another number of threads, ends elsewhere | Ceres inverts each point's 3x3 matrix by cofactors, which loses accuracy when a point is seen under a small angle | `av-solver/src/schur.rs` |
+
 ### Scenes and convertSfMFormat
 
 | What happens | Cause | Where |
@@ -72,6 +78,11 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | `.baf` loses distortion and cannot describe rigs | The layout names poses, not views, in observations, and the views of a rig share a pose ID | `av-sfmdata` |
 
 ## Fixed
+
+### Bundle adjustment (prototype)
+
+- **A locked focal ratio other than 1** has its derivatives the wrong way round: `fx` follows the step by the ratio and `fy` by 1, upstream says the opposite.
+- **Results change with the number of threads.** The port's do not.
 
 ### featureExtraction
 

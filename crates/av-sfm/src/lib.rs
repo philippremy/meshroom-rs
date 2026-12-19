@@ -4,6 +4,7 @@
 
 mod area;
 pub mod bootstrap;
+pub mod bundle;
 pub mod relative_pose;
 mod score;
 

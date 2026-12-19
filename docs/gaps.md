@@ -72,6 +72,17 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | `--method depth` is refused (Meshroom's camera tracking with depth) | Needs resection, whose pose refinement is bundle adjustment, not yet chosen | `av-sfm` |
 | `--method mesh` and `mesh_single` are refused (Meshroom's camera tracking with LiDAR) | Need mesh reading and ray casting, upstream's from Geogram, not yet chosen; `mesh` also needs resection | `av-sfm` |
 
+## Bundle adjustment (prototype)
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| No program uses it | Whether to keep it is to be decided | `av-solver`, `av-sfm/src/bundle.rs` |
+| Only pinhole cameras with `radialk3` or no distortion | Prototype | `av-sfm/src/bundle.rs` |
+| Rigs, depths, mesh landmarks, surveys, constraints and rotation priors are refused; temporal smoothness is not known | Prototype | `av-sfm/src/bundle.rs` |
+| Everything not locked is refined: no local bundle adjustment with constant and ignored views, which `sfmExpanding` needs | Prototype | `av-sfm/src/bundle.rs` |
+| The reduced system of the cameras is solved dense, on one thread: fine for hundreds of cameras, not for thousands | Prototype | `av-solver/src/schur.rs` |
+| The linear step is three times slower than upstream's on one thread | Not optimised yet; most of its time is in assembling the cameras' system | `av-solver/src/schur.rs` |
+
 ## Scenes
 
 | Gap | Why | Where |
