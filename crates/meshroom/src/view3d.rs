@@ -80,7 +80,12 @@ pub struct View3d {
     yaw: f32,
     pitch: f32,
     distance: f32,
+    /// Upstream's "Point Size": a point's radius, in points; none at 0.
     point_size: f32,
+    /// Upstream's "Camera Scale".
+    camera_scale: f32,
+    /// Pixels per point when last drawn.
+    ppp: f32,
     show_cameras: bool,
     show_grid: bool,
     dirty: bool,
@@ -194,12 +199,20 @@ impl View3d {
             yaw: 0.0,
             pitch: 0.25,
             distance: 3.0,
-            point_size: 3.0,
+            point_size: 1.0,
+            camera_scale: 1.0,
+            ppp: 1.0,
             show_cameras: true,
             show_grid: true,
             dirty: true,
             rs,
         }
+    }
+
+    #[cfg(feature = "screenshot")]
+    pub fn set_point_size(&mut self, size: f32) {
+        self.point_size = size;
+        self.dirty = true;
     }
 
     /// The file shown or being read.
@@ -268,7 +281,10 @@ impl View3d {
         self.shown = Some(Shown {
             file,
             points: buffer(&self.rs, &scene.points),
-            camera_lines: buffer(&self.rs, &camera_lines(&scene.cameras, picked)),
+            camera_lines: buffer(
+                &self.rs,
+                &camera_lines(&scene.cameras, picked, self.camera_scale),
+            ),
             cameras: scene.cameras,
             picked,
             grid: buffer(&self.rs, &grid),
@@ -297,7 +313,10 @@ impl View3d {
         };
         if shown.picked != view {
             shown.picked = view;
-            shown.camera_lines = buffer(&self.rs, &camera_lines(&shown.cameras, view));
+            shown.camera_lines = buffer(
+                &self.rs,
+                &camera_lines(&shown.cameras, view, self.camera_scale),
+            );
             self.dirty = true;
         }
     }
@@ -375,12 +394,9 @@ impl View3d {
         for v in matrix.as_slice() {
             uniform.extend_from_slice(&v.to_le_bytes());
         }
-        for v in [
-            self.point_size / w as f32,
-            self.point_size / h as f32,
-            0.0,
-            0.0,
-        ] {
+        // As upstream: the radius in points, over a viewport 2 wide.
+        let radius = 2.0 * self.point_size * self.ppp;
+        for v in [radius / w as f32, radius / h as f32, 0.0, 0.0] {
             uniform.extend_from_slice(&v.to_le_bytes());
         }
         self.rs.queue.write_buffer(&self.uniform, 0, &uniform);
@@ -423,7 +439,7 @@ impl View3d {
                         pass.draw(0..*count, 0..1);
                     }
                 }
-                if shown.points.1 > 0 {
+                if shown.points.1 > 0 && self.point_size > 0.0 {
                     pass.set_pipeline(&self.points);
                     pass.set_vertex_buffer(0, shown.points.0.slice(..));
                     pass.draw(0..4, 0..shown.points.1);
@@ -451,6 +467,7 @@ impl View3d {
         shown
             .cameras
             .iter()
+            .map(|camera| camera.scaled(self.camera_scale))
             .filter_map(|camera| {
                 let middle = camera.corners.iter().fold([0.0; 3], |sum, c| {
                     [
@@ -511,6 +528,10 @@ impl View3d {
             .and_then(|at| self.camera_at(rect, at));
 
         let ppp = ui.ctx().pixels_per_point();
+        if ppp != self.ppp {
+            self.ppp = ppp;
+            self.dirty = true;
+        }
         self.resize([
             (rect.width() * ppp).round() as u32,
             (rect.height() * ppp).round() as u32,
@@ -572,8 +593,19 @@ impl View3d {
                 };
                 changed |=
                     theme::check(ui, &mut self.show_grid, &icons::with(grid, "Grid")).changed();
-                let size = egui::Slider::new(&mut self.point_size, 1.0..=8.0).text("Points");
-                changed |= ui.add(size).changed();
+                // Upstream's sliders of an SfMData's settings.
+                ui.spacing_mut().slider_width = 70.0;
+                ui.label(icons::CENTER_FOCUS_STRONG).tip("Point Size");
+                let size = egui::Slider::new(&mut self.point_size, 0.0..=10.0).step_by(0.01);
+                changed |= ui.add(size).tip("Point Size").changed();
+                ui.label(icons::VIDEOCAM).tip("Camera Scale");
+                let scale = egui::Slider::new(&mut self.camera_scale, 0.0..=2.0).step_by(0.01);
+                let scaled = ui.add(scale).tip("Camera Scale").changed();
+                if scaled && let Some(shown) = &mut self.shown {
+                    let lines = camera_lines(&shown.cameras, shown.picked, self.camera_scale);
+                    shown.camera_lines = buffer(&self.rs, &lines);
+                }
+                changed |= scaled;
                 if let Some(shown) = &self.shown {
                     let counts =
                         format!("{} points, {} cameras", shown.points.1, shown.cameras.len());
@@ -590,16 +622,16 @@ impl View3d {
     }
 }
 
-fn camera_lines(cameras: &[Camera], picked: Option<i64>) -> Vec<Vertex> {
+fn camera_lines(cameras: &[Camera], picked: Option<i64>, scale: f32) -> Vec<Vertex> {
     let mut lines = Vec::with_capacity(cameras.len() * 16);
     // The picked camera last, so that it is drawn over the others.
     let (others, chosen): (Vec<_>, Vec<_>) =
         cameras.iter().partition(|c| Some(c.view_id) != picked);
     for camera in others {
-        lines.extend(camera.lines(CAMERA));
+        lines.extend(camera.scaled(scale).lines(CAMERA));
     }
     for camera in chosen {
-        lines.extend(camera.lines(PICKED));
+        lines.extend(camera.scaled(scale).lines(PICKED));
     }
     lines
 }

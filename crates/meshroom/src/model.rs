@@ -15,8 +15,9 @@ use meshroom_core::{
 };
 
 /// The node types whose result the 3D viewer shows first: upstream's "sfm"
-/// category, with `SfMBootStrapping` spelled as the node is.
-pub const SFM_NODES: [&str; 8] = [
+/// category, with `SfMBootStrapping` spelled as the node is, and with
+/// `SfMColorizing`, which gives the points their colours.
+pub const SFM_NODES: [&str; 9] = [
     "StructureFromMotion",
     "GlobalSfM",
     "PanoramaEstimation",
@@ -25,6 +26,7 @@ pub const SFM_NODES: [&str; 8] = [
     "SfMExpanding",
     "SfMBootStrapping",
     "NodalSfM",
+    "SfMColorizing",
 ];
 
 /// Files the 3D viewer reads: SfMData in the forms the port reads.

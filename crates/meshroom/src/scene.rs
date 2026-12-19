@@ -21,6 +21,19 @@ pub struct Camera {
 }
 
 impl Camera {
+    /// Its picture this many times as far from its position.
+    pub fn scaled(&self, scale: f32) -> Camera {
+        let apex = self.apex;
+        let corners = self
+            .corners
+            .map(|c| [0, 1, 2].map(|i| apex[i] + (c[i] - apex[i]) * scale));
+        Camera {
+            view_id: self.view_id,
+            apex,
+            corners,
+        }
+    }
+
     /// Its lines, two vertices each.
     pub fn lines(&self, color: [u8; 4]) -> [Vertex; 16] {
         let at = |position| Vertex { position, color };
@@ -152,6 +165,25 @@ fn extent(points: &[[f32; 3]]) -> ([f32; 3], f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cameras_scaled_around_their_position() {
+        let camera = Camera {
+            view_id: 1,
+            apex: [1.0, 2.0, 3.0],
+            corners: [
+                [3.0, 2.0, 3.0],
+                [1.0, 4.0, 3.0],
+                [1.0, 2.0, 5.0],
+                [-1.0, 2.0, 3.0],
+            ],
+        };
+        let half = camera.scaled(0.5);
+        assert_eq!(half.apex, camera.apex);
+        assert_eq!(half.corners[0], [2.0, 2.0, 3.0]);
+        assert_eq!(half.corners[3], [0.0, 2.0, 3.0]);
+        assert_eq!(camera.scaled(0.0).corners, [camera.apex; 4]);
+    }
 
     #[test]
     fn extent_of_points() {

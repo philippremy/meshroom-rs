@@ -87,6 +87,12 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
                 if flag("MESHROOM_DUPLICATE") {
                     app.duplicate();
                 }
+                if let Some(scene) = std::env::var_os("MESHROOM_SCENE") {
+                    app.show_scene(std::path::Path::new(&scene), &cc.egui_ctx);
+                }
+                if let Ok(size) = std::env::var("MESHROOM_POINT_SIZE") {
+                    app.set_point_size(size.parse().unwrap_or(1.0));
+                }
                 if flag("MESHROOM_ADDING") {
                     app.show_adding();
                 }

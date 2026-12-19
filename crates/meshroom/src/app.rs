@@ -182,6 +182,21 @@ impl App {
         }
     }
 
+    /// Shows a scene file in the 3D viewer, as opening a node does.
+    #[cfg(feature = "screenshot")]
+    pub fn show_scene(&mut self, file: &Path, ctx: &egui::Context) {
+        if let Some(view3d) = &mut self.panels.view3d {
+            view3d.load(file, ctx);
+        }
+    }
+
+    #[cfg(feature = "screenshot")]
+    pub fn set_point_size(&mut self, size: f32) {
+        if let Some(view3d) = &mut self.panels.view3d {
+            view3d.set_point_size(size);
+        }
+    }
+
     #[cfg(feature = "screenshot")]
     pub fn show_adding(&mut self) {
         self.panels.canvas.open_adding();
