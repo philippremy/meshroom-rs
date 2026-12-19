@@ -21,6 +21,8 @@ baseline/reference_chain.sh          # then Meshroom's chain of programs, as far
 | Logs | `tmp/baseline/logs` |
 | Reference outputs | `tmp/baseline/reference/<set>` |
 
+`meshroom.sh` runs upstream Meshroom on this build (see [docs/meshroom.md](../docs/meshroom.md)).
+
 ## Needed on the machine
 
 Xcode, CMake 3.30 or later but below 4.0, `uv` and network access. Homebrew is not needed: `setup.sh` puts Python 3.12 and `pkg-config` into `tmp/tools`. The other tools in upstream's list (autotools, gettext, Bison, NASM) are only needed by parts this configuration doesn't build.

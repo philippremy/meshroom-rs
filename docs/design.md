@@ -116,6 +116,8 @@ Crate versions and download counts were checked on crates.io on 2026-12-18. That
 
 ## Meshroom
 
+Rewriting Meshroom itself is analysed in [meshroom.md](meshroom.md).
+
 - **Arguments.** Meshroom passes `--name value`. Strings are quoted, booleans are `True` or `False`, and lists are either several space-separated values or one joined string. Upstream parses with Boost.ProgramOptions defaults, which also accept `1`/`0` and abbreviated option names, and it has no `--help`.
 - **`clap` is enough for these.** Tried on `clap` 4: `infer_long_args`, `allow_negative_numbers` and a custom boolean parser cover the forms above. It doesn't recognise negative numbers with an exponent (`-1e-05`, as Python prints small values), so those must be rewritten without one before parsing. `allow_hyphen_values` is no substitute: list options then swallow the options after them.
 - **Pipeline.** `photogrammetry.mgt` runs TracksBuilding, RelativePoseEstimating, SfMBootStrapping and SfMExpanding rather than `incrementalSfM`, and passes its own node defaults. Ports after the first should follow that chain; `baseline/reference_chain.sh` runs it, as far as it is ported, on the outputs of `baseline/reference.sh`.
