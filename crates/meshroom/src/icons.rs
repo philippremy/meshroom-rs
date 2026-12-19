@@ -13,10 +13,19 @@ pub const GRID_OFF: &str = "\u{e3eb}";
 pub const GRID_ON: &str = "\u{e3ec}";
 pub const IMAGE: &str = "\u{e3f4}";
 pub const IMAGE_NOT_SUPPORTED: &str = "\u{f116}";
+pub const INFO_OUTLINE: &str = "\u{e88f}";
+pub const ISO: &str = "\u{e3f6}";
 pub const LINK: &str = "\u{e157}";
 pub const LOCK: &str = "\u{e897}";
+pub const NAVIGATE_BEFORE: &str = "\u{e408}";
+pub const NAVIGATE_NEXT: &str = "\u{e409}";
+pub const PAUSE_CIRCLE: &str = "\u{e1a2}";
 pub const PHOTO_LIBRARY: &str = "\u{e413}";
+pub const PLAY_CIRCLE: &str = "\u{e1c4}";
 pub const REFRESH: &str = "\u{e5d5}";
+pub const REPEAT: &str = "\u{e040}";
+pub const SEARCH: &str = "\u{e8b6}";
+pub const SHUTTER_SPEED: &str = "\u{e43d}";
 pub const TUNE: &str = "\u{e429}";
 pub const VIDEOCAM: &str = "\u{e04b}";
 pub const VIDEOCAM_OFF: &str = "\u{e04c}";
@@ -57,18 +66,27 @@ mod tests {
         let font = egui::FontId::new(14.0, only);
         for icon in [
             ACCOUNT_TREE,
-            CAMERA,
-            LINK,
             BUILD,
+            CAMERA,
             CENTER_FOCUS_STRONG,
             FULLSCREEN,
             GRID_OFF,
             GRID_ON,
             IMAGE,
             IMAGE_NOT_SUPPORTED,
+            INFO_OUTLINE,
+            ISO,
+            LINK,
             LOCK,
+            NAVIGATE_BEFORE,
+            NAVIGATE_NEXT,
+            PAUSE_CIRCLE,
             PHOTO_LIBRARY,
+            PLAY_CIRCLE,
             REFRESH,
+            REPEAT,
+            SEARCH,
+            SHUTTER_SPEED,
             TUNE,
             VIDEOCAM,
             VIDEOCAM_OFF,

@@ -111,6 +111,11 @@ impl App {
     }
 
     #[cfg(feature = "screenshot")]
+    pub fn show_metadata(&mut self) {
+        self.panels.viewer2d.show_metadata();
+    }
+
+    #[cfg(feature = "screenshot")]
     pub fn show_log(&mut self) {
         if let Some(path) = self.dock.find_tab(&Tab::Log) {
             let _ = self.dock.set_active_tab(path);
@@ -193,6 +198,9 @@ impl Panels {
             .or(inits.first().copied());
         self.camera_init = chosen.map(|i| document.nodes[i].name.clone());
         self.views = chosen.map(|i| document.viewpoints(i)).unwrap_or_default();
+        // As upstream's gallery and sequence player: by file name, then path.
+        self.views
+            .sort_by(|a, b| (a.path.file_name(), &a.path).cmp(&(b.path.file_name(), &b.path)));
         self.intrinsics = chosen.map(|i| document.intrinsics(i)).unwrap_or_default();
         if !self.views.iter().any(|v| Some(v.view_id) == self.picked) {
             self.picked = self.views.first().map(|v| v.view_id);
@@ -231,8 +239,9 @@ impl Panels {
         }
     }
 
-    /// The image the 2D viewer shows, and the names of what it can show.
-    fn image(&mut self) -> (Option<PathBuf>, Vec<String>) {
+    /// The image the 2D viewer shows, the names of what it can show, and the
+    /// template of the chosen node output, if one is.
+    fn image(&mut self) -> (Option<PathBuf>, Vec<String>, Option<String>) {
         let mut names = vec!["Image Gallery".to_owned()];
         let view = self.views.iter().find(|v| Some(v.view_id) == self.picked);
         let mut templates = Vec::new();
@@ -245,12 +254,9 @@ impl Panels {
             }
         }
         self.source = self.source.min(names.len() - 1);
-        let file = match (self.source, view) {
-            (_, None) => None,
-            (0, Some(view)) => Some(view.path.clone()),
-            (i, Some(view)) => model::image_file(&templates[i - 1], view),
-        };
-        (file, names)
+        let template = (self.source > 0).then(|| templates.swap_remove(self.source - 1));
+        let file = view.and_then(|view| file_of(template.as_deref(), view));
+        (file, names, template)
     }
 
     /// Picks the image before or after the picked one.
@@ -332,12 +338,26 @@ impl TabViewer for Panels {
                 }
             }
             Tab::Image => {
-                let (file, names) = self.image();
-                let sources = viewer2d::Sources {
-                    names: &names,
-                    chosen: &mut self.source,
+                let (file, names, template) = self.image();
+                // The metadata of the view, when its own image is shown.
+                let metadata = (template.is_none())
+                    .then(|| self.views.iter().find(|v| Some(v.view_id) == self.picked))
+                    .flatten()
+                    .map(|v| &v.metadata);
+                let shown = viewer2d::Shown {
+                    file: file.as_deref(),
+                    sources: viewer2d::Sources {
+                        names: &names,
+                        chosen: &mut self.source,
+                    },
+                    views: &self.views,
+                    picked: &mut self.picked,
+                    metadata,
+                    file_of: &|view| file_of(template.as_deref(), view),
                 };
-                self.viewer2d.ui(ui, &self.images, file.as_deref(), sources);
+                if self.viewer2d.ui(ui, &self.images, shown) {
+                    self.gallery.reveal();
+                }
             }
             Tab::Viewer3d => match &mut self.view3d {
                 Some(view3d) => {
@@ -498,6 +518,14 @@ fn bar_frame() -> egui::Frame {
     egui::Frame::NONE
         .fill(theme::bar())
         .inner_margin(egui::Margin::symmetric(8, 2))
+}
+
+/// The file a view shows: its own image, or a node's output for it.
+fn file_of(template: Option<&str>, view: &Viewpoint) -> Option<PathBuf> {
+    match template {
+        None => Some(view.path.clone()),
+        Some(template) => model::image_file(template, view),
+    }
 }
 
 pub fn window_title(document: Option<&Document>) -> String {
