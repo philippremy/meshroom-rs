@@ -24,6 +24,7 @@ pub struct Palette {
     pub highlighted_text: Color32,
     pub link: Color32,
     pub tooltip: Color32,
+    pub tooltip_text: Color32,
     /// `window.darker(115)`: the top bar, the tab bars and the status bar.
     pub bar: Color32,
     /// `window.darker(130)`: toolbars over the viewers and the graph.
@@ -52,6 +53,7 @@ const DARK: Palette = Palette {
     highlighted_text: Color32::WHITE,
     link: rgb(78, 166, 255),
     tooltip: rgb(33, 35, 37),
+    tooltip_text: rgb(200, 200, 200),
     bar: rgb(43, 45, 48),
     toolbar: rgb(38, 40, 42),
     node: rgb(47, 49, 51),
@@ -75,6 +77,7 @@ const LIGHT: Palette = Palette {
     highlighted_text: Color32::BLACK,
     link: rgb(64, 181, 255),
     tooltip: rgb(255, 255, 220),
+    tooltip_text: Color32::BLACK,
     bar: rgb(208, 208, 208),
     toolbar: rgb(184, 184, 184),
     node: rgb(255, 255, 255),
@@ -321,6 +324,65 @@ pub fn dock(style: &egui::Style) -> egui_dock::Style {
     }
     dock.overlay.selection_color = p.highlight.gamma_multiply(0.4);
     dock
+}
+
+/// Fusion's tooltip: the tooltip colours, a border in the text colour, square,
+/// with a hard shadow one pixel down and right.
+fn tooltip_frame() -> egui::Frame {
+    let p = palette();
+    egui::Frame::NONE
+        .fill(p.tooltip)
+        .stroke(Stroke::new(1.0, p.tooltip_text))
+        .inner_margin(Margin::same(6))
+        .shadow(Shadow {
+            offset: [1, 1],
+            blur: 0,
+            spread: 0,
+            color: Color32::from_black_alpha(128),
+        })
+}
+
+/// Tooltips as upstream's: Fusion's frame, centred above the widget; when it
+/// does not fit there, along its side, or below it.
+pub trait Tip: Sized {
+    fn tip(self, text: impl Into<egui::WidgetText>) -> Self;
+    fn tip_ui(self, add: impl FnOnce(&mut egui::Ui)) -> Self;
+}
+
+impl Tip for egui::Response {
+    fn tip(self, text: impl Into<egui::WidgetText>) -> Self {
+        let text = text.into();
+        self.tip_ui(|ui| {
+            ui.label(text);
+        })
+    }
+
+    fn tip_ui(self, add: impl FnOnce(&mut egui::Ui)) -> Self {
+        let mut tooltip = egui::Tooltip::for_enabled(&self);
+        tooltip.popup = tooltip
+            .popup
+            .align(egui::RectAlign::TOP)
+            .align_alternatives(&[
+                egui::RectAlign::TOP_START,
+                egui::RectAlign::TOP_END,
+                egui::RectAlign::BOTTOM,
+                egui::RectAlign::BOTTOM_START,
+                egui::RectAlign::BOTTOM_END,
+            ])
+            .gap(3.0)
+            .frame(tooltip_frame());
+        tooltip.show(|ui| {
+            ui.visuals_mut().override_text_color = Some(palette().tooltip_text);
+            ui.spacing_mut().item_spacing.y = 1.0;
+            add(ui);
+        });
+        self
+    }
+}
+
+/// Bold, for tooltips' headings: the system font's weight axis, as upstream's `<b>`.
+pub fn bold(text: impl Into<String>) -> egui::RichText {
+    egui::RichText::new(text).variation(*b"wght", 700.0)
 }
 
 const fn rgb(r: u8, g: u8, b: u8) -> Color32 {

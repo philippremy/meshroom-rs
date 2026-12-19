@@ -2,7 +2,8 @@
 //! feature. With `MESHROOM_SCREENSHOT=file.png` set, saves a picture of the
 //! window, says how long the first one took and closes; `MESHROOM_SELECT=Node_1`
 //! selects a node first, `MESHROOM_LOG=1` brings the log forward,
-//! `MESHROOM_LIGHT=1` switches to the light palette, and `MESHROOM_WAIT=2` waits that many seconds, for images to be read.
+//! `MESHROOM_LIGHT=1` switches to the light palette, `MESHROOM_HOVER=x,y` puts
+//! the pointer there (in points), for a tooltip, and `MESHROOM_WAIT=2` waits that many seconds, for images to be read.
 
 use std::{path::PathBuf, time::Instant};
 
@@ -17,6 +18,7 @@ pub struct Capture {
     frames: u32,
     wait: std::time::Duration,
     taken: bool,
+    hover: Option<egui::Pos2>,
 }
 
 impl Capture {
@@ -32,7 +34,21 @@ impl Capture {
                     .unwrap_or(0.0),
             ),
             taken: false,
+            hover: std::env::var("MESHROOM_HOVER").ok().and_then(|at| {
+                let (x, y) = at.split_once(',')?;
+                Some(egui::pos2(x.trim().parse().ok()?, y.trim().parse().ok()?))
+            }),
         })
+    }
+
+    /// Moves the pointer where `MESHROOM_HOVER` says, once the window settled,
+    /// and leaves it there: tooltips wait for it to be still.
+    pub fn input(&mut self, input: &mut egui::RawInput) {
+        if self.frames >= SETTLE / 2
+            && let Some(at) = self.hover.take()
+        {
+            input.events.push(egui::Event::PointerMoved(at));
+        }
     }
 
     pub fn frame(&mut self, ctx: &egui::Context) {

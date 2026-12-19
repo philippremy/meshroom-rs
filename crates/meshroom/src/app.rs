@@ -15,7 +15,7 @@ use crate::{
     inspector::Inspector,
     log::Log,
     model::{self, Document, Viewpoint},
-    theme,
+    theme::{self, Tip},
     view3d::View3d,
     viewer2d::{self, Viewer2d},
 };
@@ -44,6 +44,7 @@ struct Panels {
     /// The `CameraInit` whose images the gallery shows, and those images.
     camera_init: Option<String>,
     views: Vec<Viewpoint>,
+    intrinsics: Vec<model::Intrinsic>,
     /// The view shown in the 2D viewer.
     picked: Option<i64>,
     /// The node whose image outputs the 2D viewer can show, and which: 0 is
@@ -86,6 +87,7 @@ impl App {
             view3d: render.map(View3d::new),
             camera_init: None,
             views: Vec::new(),
+            intrinsics: Vec::new(),
             picked: None,
             displayed: None,
             source: 0,
@@ -191,6 +193,7 @@ impl Panels {
             .or(inits.first().copied());
         self.camera_init = chosen.map(|i| document.nodes[i].name.clone());
         self.views = chosen.map(|i| document.viewpoints(i)).unwrap_or_default();
+        self.intrinsics = chosen.map(|i| document.intrinsics(i)).unwrap_or_default();
         if !self.views.iter().any(|v| Some(v.view_id) == self.picked) {
             self.picked = self.views.first().map(|v| v.view_id);
         }
@@ -316,6 +319,7 @@ impl TabViewer for Panels {
                 let before = source;
                 let views = gallery::Views {
                     views: &self.views,
+                    intrinsics: &self.intrinsics,
                     picked: &mut self.picked,
                     reconstructed: &reconstructed,
                     sources: &sources,
@@ -382,6 +386,13 @@ impl TabViewer for Panels {
 }
 
 impl eframe::App for App {
+    #[cfg(feature = "screenshot")]
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, input: &mut egui::RawInput) {
+        if let Some(capture) = &mut self.capture {
+            capture.input(input);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         #[cfg(feature = "screenshot")]
@@ -438,7 +449,7 @@ impl eframe::App for App {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let button = egui::Button::new(icons::with(icons::REFRESH, "Reload"));
                         let ready = self.panels.document.is_some();
-                        if ui.add_enabled(ready, button).on_hover_text("F5").clicked() {
+                        if ui.add_enabled(ready, button).tip("F5").clicked() {
                             self.panels.reload(&ctx);
                         }
                     });

@@ -6,12 +6,14 @@ use eframe::egui;
 
 pub const ACCOUNT_TREE: &str = "\u{e97a}";
 pub const BUILD: &str = "\u{e869}";
+pub const CAMERA: &str = "\u{e3af}";
 pub const CENTER_FOCUS_STRONG: &str = "\u{e3b4}";
 pub const FULLSCREEN: &str = "\u{e5d0}";
 pub const GRID_OFF: &str = "\u{e3eb}";
 pub const GRID_ON: &str = "\u{e3ec}";
 pub const IMAGE: &str = "\u{e3f4}";
 pub const IMAGE_NOT_SUPPORTED: &str = "\u{f116}";
+pub const LINK: &str = "\u{e157}";
 pub const LOCK: &str = "\u{e897}";
 pub const PHOTO_LIBRARY: &str = "\u{e413}";
 pub const REFRESH: &str = "\u{e5d5}";
@@ -55,6 +57,8 @@ mod tests {
         let font = egui::FontId::new(14.0, only);
         for icon in [
             ACCOUNT_TREE,
+            CAMERA,
+            LINK,
             BUILD,
             CENTER_FOCUS_STRONG,
             FULLSCREEN,

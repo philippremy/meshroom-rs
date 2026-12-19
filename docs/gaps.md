@@ -106,6 +106,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | No home page, and no statistics, status or files tabs | Not built yet | `meshroom` |
 | The 3D viewer shows SfMData only (`.sfm`, `.json`, `.usda`, `.usdc`, `.ply`): no meshes, Alembic or textures, no depth maps | Meshes need a reader to be chosen; Alembic is not read by the port | `meshroom/src/scene.rs` |
 | The 2D viewer shows no features, matches, shapes, metadata or histogram, cannot compare images or play sequences, and shows camera RAW files not at all | Not built yet; RAW is not read by the port | `meshroom/src/viewer2d.rs` |
+| The gallery has no list layout, search, view IDs, context menu, intrinsics table or SfMTransform centre badge, and cannot add or remove images | Not built yet; the project is read only | `meshroom/src/gallery.rs` |
 | Thumbnails are made from the whole decoded image and kept in memory only; upstream keeps them on disk | Decoding JPEG at a reduced size needs another decoder | `meshroom/src/images.rs` |
 | Images whose files change are only read again on F5 | Files are not watched | `meshroom` |
 | System fonts were only seen on macOS; the Windows code was type-checked, the Linux one not built | No Windows or Linux machine here | `meshroom/src/fonts.rs` |

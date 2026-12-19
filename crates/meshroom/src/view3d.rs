@@ -13,7 +13,7 @@ use nalgebra::{Matrix4, Perspective3, Point3, Vector3, Vector4};
 use crate::{
     icons,
     scene::{self, Camera, Scene, Vertex},
-    theme,
+    theme::{self, Tip},
 };
 
 const STRIDE: u64 = 16;
@@ -553,7 +553,7 @@ impl View3d {
             ui.horizontal(|ui| {
                 if ui
                     .button(icons::with(icons::CENTER_FOCUS_STRONG, "Fit"))
-                    .on_hover_text("Reset the view (double-click)")
+                    .tip("Reset the view (double-click)")
                     .clicked()
                 {
                     self.reset();
@@ -584,7 +584,7 @@ impl View3d {
             if let Some(shown) = &self.shown {
                 let name = shown.file.file_name().unwrap_or_default().to_string_lossy();
                 ui.label(RichText::new(name).small().color(theme::weak()))
-                    .on_hover_text(shown.file.display().to_string());
+                    .tip(shown.file.display().to_string());
             }
         });
     }

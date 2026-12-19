@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::{
     model::{Document, GraphNode},
-    theme,
+    theme::{self, Tip},
 };
 
 /// List items shown before asking for more: a project can have thousands of views.
@@ -182,7 +182,7 @@ impl Inspector {
             row(ui, label, &desc.description, |ui| {
                 let text = RichText::new(format!("← {}", link.source)).italics();
                 let value = clipped(&attribute.value().to_string(), 2000);
-                if ui.link(text).on_hover_text(value).clicked() {
+                if ui.link(text).tip(value).clicked() {
                     let node = link.source.split('.').next().unwrap_or_default();
                     self.follow = Some(node.to_owned());
                 }
@@ -235,7 +235,7 @@ fn row(ui: &mut egui::Ui, label: &str, description: &str, value: impl FnOnce(&mu
                 ui.set_min_width(width);
                 let response = ui.add(egui::Label::new(label).truncate());
                 if !description.is_empty() {
-                    response.on_hover_text(description);
+                    response.tip(description);
                 }
             },
         );
@@ -273,7 +273,7 @@ fn show_value(ui: &mut egui::Ui, value: &Value) {
         ui.add(egui::Label::new(clipped(first, 500)).truncate())
     };
     if !full.is_empty() {
-        response.on_hover_text(clipped(&full, 2000));
+        response.tip(clipped(&full, 2000));
     }
 }
 
@@ -318,7 +318,7 @@ fn path(ui: &mut egui::Ui, text: &str, style: egui::TextStyle) -> egui::Response
 fn small(ui: &mut egui::Ui, label: &str, text: &str) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(label).small().color(theme::weak()));
-        path(ui, text, egui::TextStyle::Small).on_hover_text(text);
+        path(ui, text, egui::TextStyle::Small).tip(text);
     });
 }
 

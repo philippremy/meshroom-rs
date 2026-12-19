@@ -56,11 +56,58 @@ pub struct Document {
 }
 
 /// An image of a `CameraInit` node.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Viewpoint {
     pub view_id: i64,
     pub pose_id: i64,
     pub path: PathBuf,
+    pub intrinsic_id: i64,
+    /// -1 when the image is not part of a rig.
+    pub rig_id: i64,
+    pub sub_pose_id: i64,
+    /// The image's metadata as `CameraInit` read it.
+    pub metadata: serde_json::Map<String, serde_json::Value>,
+}
+
+impl Viewpoint {
+    /// A metadata value by its name: the key itself, else `Exif:` and the name,
+    /// else the name in any other namespace, case ignored.
+    ///
+    /// Upstream takes the first key that ends with the name, so that "Make"
+    /// can find `Exif:LensMake` and "Model" `Exif:LensModel`.
+    pub fn metadata(&self, name: &str) -> Option<String> {
+        let found = |test: &dyn Fn(&str) -> bool| {
+            self.metadata
+                .iter()
+                .find(|(key, _)| test(key))
+                .map(|(_, value)| value)
+        };
+        let in_namespace = |key: &str, namespace: Option<&str>| {
+            key.rsplit_once(':').is_some_and(|(ns, rest)| {
+                rest.eq_ignore_ascii_case(name)
+                    && namespace.is_none_or(|n| ns.eq_ignore_ascii_case(n))
+            })
+        };
+        let value = found(&|key| key.eq_ignore_ascii_case(name))
+            .or_else(|| found(&|key| in_namespace(key, Some("Exif"))))
+            .or_else(|| found(&|key| in_namespace(key, None)))?;
+        let text = match value {
+            serde_json::Value::String(s) => s.clone(),
+            other => other.to_string(),
+        };
+        (!text.is_empty()).then_some(text)
+    }
+}
+
+/// A camera of a `CameraInit` node, as far as the gallery shows it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Intrinsic {
+    pub id: i64,
+    /// `calibrated`, `estimated`, `unknown` or `none`.
+    pub initialization: String,
+    pub distortion_initialization: String,
+    /// The camera model: `pinhole`, `radial3`, …
+    pub model: String,
 }
 
 pub struct GraphNode {
@@ -191,21 +238,46 @@ impl Document {
         };
         let value = list.value();
         let items = value.as_array().map(Vec::as_slice).unwrap_or_default();
-        let number = |item: &serde_json::Value, key: &str| {
-            let value = &item[key];
-            value
-                .as_i64()
-                .or_else(|| value.as_str()?.parse().ok())
-                .unwrap_or(-1)
-        };
         items
             .iter()
             .filter_map(|item| {
+                let metadata = match &item["metadata"] {
+                    serde_json::Value::String(text) => serde_json::from_str(text).ok(),
+                    serde_json::Value::Object(map) => Some(map.clone()),
+                    _ => None,
+                };
                 Some(Viewpoint {
                     view_id: number(item, "viewId"),
                     pose_id: number(item, "poseId"),
                     path: item["path"].as_str().filter(|p| !p.is_empty())?.into(),
+                    intrinsic_id: number(item, "intrinsicId"),
+                    rig_id: number(item, "rigId"),
+                    sub_pose_id: number(item, "subPoseId"),
+                    metadata: metadata.unwrap_or_default(),
                 })
+            })
+            .collect()
+    }
+
+    /// The cameras of a `CameraInit` node.
+    pub fn intrinsics(&self, camera_init: usize) -> Vec<Intrinsic> {
+        let Ok(node) = &self.nodes[camera_init].result else {
+            return Vec::new();
+        };
+        let Some(list) = node.inputs.iter().find(|a| a.name == "intrinsics") else {
+            return Vec::new();
+        };
+        let value = list.value();
+        let items = value.as_array().map(Vec::as_slice).unwrap_or_default();
+        let text =
+            |item: &serde_json::Value, key: &str| item[key].as_str().unwrap_or_default().to_owned();
+        items
+            .iter()
+            .map(|item| Intrinsic {
+                id: number(item, "intrinsicId"),
+                initialization: text(item, "initializationMode"),
+                distortion_initialization: text(item, "distortionInitializationMode"),
+                model: text(item, "type"),
             })
             .collect()
     }
@@ -487,6 +559,16 @@ fn pins(
     (outputs, inputs)
 }
 
+/// A number of a viewpoint or intrinsic, written as a number or a string; -1 if
+/// there is none.
+fn number(item: &serde_json::Value, key: &str) -> i64 {
+    let value = &item[key];
+    value
+        .as_i64()
+        .or_else(|| value.as_str()?.parse().ok())
+        .unwrap_or(-1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -518,11 +600,39 @@ mod tests {
     }
 
     #[test]
+    fn metadata_by_name() {
+        let metadata = serde_json::json!({
+            "Exif:LensMake": "Apple",
+            "Exif:LensModel": "iPhone 7 back camera",
+            "ICCProfile:model": "sRGB",
+            "Make": "Apple",
+            "Model": "iPhone 7",
+            "Exif:FocalLength": "3.99",
+            "Exif:FocalLengthIn35mmFilm": "28",
+            "Exif:BodySerialNumber": "",
+        });
+        let view = Viewpoint {
+            metadata: metadata.as_object().unwrap().clone(),
+            ..Default::default()
+        };
+        assert_eq!(view.metadata("Model").as_deref(), Some("iPhone 7"));
+        assert_eq!(view.metadata("make").as_deref(), Some("Apple"));
+        assert_eq!(view.metadata("FocalLength").as_deref(), Some("3.99"));
+        assert_eq!(
+            view.metadata("FocalLengthIn35mmFilm").as_deref(),
+            Some("28")
+        );
+        assert_eq!(view.metadata("BodySerialNumber"), None);
+        assert_eq!(view.metadata("LensSerialNumber"), None);
+    }
+
+    #[test]
     fn image_files_of_a_view() {
         let view = Viewpoint {
             view_id: 12,
             pose_id: 12,
             path: "/images/IMG_1.JPG".into(),
+            ..Default::default()
         };
         let file = |template: &str| image_file(template, &view).map(|p| p.display().to_string());
         assert_eq!(file("/c/<VIEW_ID>.exr").unwrap(), "/c/12.exr");

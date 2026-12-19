@@ -7,7 +7,7 @@ use eframe::egui::{self, Color32, Rect, RichText, Vec2, pos2, vec2};
 use crate::{
     icons,
     images::{Entry, Images},
-    theme,
+    theme::{self, Tip},
 };
 
 pub struct Viewer2d {
@@ -145,7 +145,7 @@ impl Viewer2d {
             ui.horizontal(|ui| {
                 if ui
                     .button(icons::with(icons::CENTER_FOCUS_STRONG, "Fit"))
-                    .on_hover_text("Fit the image (double-click)")
+                    .tip("Fit the image (double-click)")
                     .clicked()
                 {
                     self.fit = true;
@@ -153,7 +153,7 @@ impl Viewer2d {
                 let ppp = ui.ctx().pixels_per_point();
                 if ui
                     .button("1:1")
-                    .on_hover_text("One pixel of the image for one of the screen")
+                    .tip("One pixel of the image for one of the screen")
                     .clicked()
                 {
                     self.zoom_at(area.size() / 2.0, 1.0 / ppp);

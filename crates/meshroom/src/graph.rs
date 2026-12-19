@@ -8,7 +8,7 @@ use eframe::egui::{
 use crate::{
     icons,
     model::{Anchor, Document, GraphNode},
-    theme,
+    theme::{self, Tip},
 };
 
 /// Upstream's node width, which positions in project files are spaced for.
@@ -237,7 +237,7 @@ impl Canvas {
             ui.horizontal(|ui| {
                 if ui
                     .button(icons::with(icons::FULLSCREEN, "Fit"))
-                    .on_hover_text("Show the whole graph (F)")
+                    .tip("Show the whole graph (F)")
                     .clicked()
                 {
                     self.fit();
