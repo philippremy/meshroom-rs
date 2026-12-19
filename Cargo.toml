@@ -36,8 +36,12 @@ kamadak-exif = "0.6"
 nalgebra = "0.35"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }
 imagesize = "0.15"
+# Meshroom only: local dates on the home page.
+jiff = "1.1"
 ocio = "=0.3.1"
 openusd = "0.9"
+# Meshroom only, on macOS: the recent projects in upstream's QSettings.
+plist = { version = "1.10", default-features = false }
 ply-rs-bw = "4"
 rayon = "1.12"
 serde = { version = "1", features = ["derive"] }

@@ -3,8 +3,10 @@
 //! far it is computed, from the status files in its cache. Files are read on a
 //! thread, as they may be on network storage.
 //!
-//! The list is kept where Qt's `QSettings` keeps upstream's, in its INI format:
-//! on Linux that is upstream's own file, so both share the list.
+//! The list is kept where Qt's `QSettings` keeps upstream's, so both share it:
+//! on macOS in the preferences of `com.alicevision.Meshroom`, on Linux in an
+//! INI file. On Windows, where upstream's are in the registry, an INI file
+//! where Qt would put one.
 
 use std::{
     collections::HashMap,
@@ -104,7 +106,7 @@ impl Entry {
 /// The recent projects, most recent first.
 pub struct Recent {
     pub entries: Vec<Entry>,
-    settings: Option<PathBuf>,
+    settings: Option<Settings>,
     /// The last request reading each file: an older one's result is dropped.
     requests: HashMap<String, u64>,
     last: u64,
@@ -116,17 +118,14 @@ pub struct Recent {
 impl Recent {
     /// The list kept in the settings file, its files being read.
     pub fn load(ctx: &egui::Context) -> Self {
-        let settings = settings_file();
-        let paths = settings
-            .as_deref()
-            .map(|file| read_list(&fs::read_to_string(file).unwrap_or_default()))
-            .unwrap_or_default();
+        let settings = Settings::upstream();
+        let paths = settings.as_ref().map(Settings::read).unwrap_or_default();
         let mut recent = Self::with(ctx, settings);
         recent.set(paths, None);
         recent
     }
 
-    fn with(ctx: &egui::Context, settings: Option<PathBuf>) -> Self {
+    fn with(ctx: &egui::Context, settings: Option<Settings>) -> Self {
         let (sender, receiver) = mpsc::channel();
         Self {
             entries: Vec::new(),
@@ -260,46 +259,208 @@ impl Recent {
     }
 
     fn save(&self, paths: &[String]) {
-        let Some(file) = &self.settings else {
+        let Some(settings) = &self.settings else {
             tracing::warn!("no folder for the settings: the recent projects are not kept");
             return;
         };
-        let text = fs::read_to_string(file).unwrap_or_default();
-        let written = file
-            .parent()
-            .map_or(Ok(()), fs::create_dir_all)
-            .and_then(|()| {
-                // Written whole, then moved over: a crash leaves the old file.
-                let fresh = file.with_extension("new");
-                fs::write(&fresh, write_list(&text, paths))?;
-                fs::rename(&fresh, file)
-            });
-        if let Err(error) = written {
-            tracing::warn!("{}: {error}", file.display());
+        if let Err(error) = settings.write(paths) {
+            tracing::warn!("the recent projects were not kept: {error}");
         }
     }
 }
 
-/// Where Qt's `QSettings` keeps AliceVision's Meshroom settings in its INI
-/// format: upstream's own file on Linux, where that is the native format.
-fn settings_file() -> Option<PathBuf> {
-    let some = |v: std::ffi::OsString| Some(v).filter(|v| !v.is_empty()).map(PathBuf::from);
-    if cfg!(windows) {
-        return env::var_os("APPDATA")
-            .and_then(some)
-            .map(|d| d.join("AliceVision").join("Meshroom.ini"));
+/// Where the list is kept.
+#[derive(Debug, Clone)]
+enum Settings {
+    /// A file in Qt's INI format.
+    Ini(PathBuf),
+    /// The preferences of a domain, which macOS's `cfprefsd` keeps: read and
+    /// written through it with `defaults`, as the file itself may be stale.
+    #[cfg(target_os = "macos")]
+    Defaults(String),
+}
+
+impl Settings {
+    /// Where upstream's `QSettings` keeps AliceVision's Meshroom settings.
+    fn upstream() -> Option<Self> {
+        #[allow(unused_variables)]
+        let some = |v: std::ffi::OsString| Some(v).filter(|v| !v.is_empty()).map(PathBuf::from);
+        // For checking the interface without touching the real settings.
+        #[cfg(feature = "screenshot")]
+        if let Some(file) = env::var_os("MESHROOM_SETTINGS").and_then(some) {
+            return Some(Settings::Ini(file));
+        }
+        #[cfg(target_os = "macos")]
+        return Some(Settings::Defaults("com.alicevision.Meshroom".into()));
+        #[allow(unreachable_code)]
+        if cfg!(windows) {
+            return env::var_os("APPDATA")
+                .and_then(some)
+                .map(|d| Settings::Ini(d.join("AliceVision").join("Meshroom.ini")));
+        }
+        let config = env::var_os("XDG_CONFIG_HOME").and_then(some).or_else(|| {
+            env::var_os("HOME")
+                .and_then(some)
+                .map(|h| h.join(".config"))
+        })?;
+        Some(Settings::Ini(
+            config.join("AliceVision").join("Meshroom.conf"),
+        ))
     }
-    let config = env::var_os("XDG_CONFIG_HOME").and_then(some).or_else(|| {
-        env::var_os("HOME")
-            .and_then(some)
-            .map(|h| h.join(".config"))
-    })?;
-    let name = if cfg!(target_os = "linux") {
-        "Meshroom.conf"
-    } else {
-        "Meshroom.ini"
+
+    fn read(&self) -> Vec<String> {
+        match self {
+            Settings::Ini(file) => read_list(&fs::read_to_string(file).unwrap_or_default()),
+            #[cfg(target_os = "macos")]
+            Settings::Defaults(domain) => match macos::export(domain) {
+                Ok(preferences) => macos::read_list(&preferences),
+                Err(error) => {
+                    tracing::warn!("the recent projects could not be read: {error}");
+                    Vec::new()
+                }
+            },
+        }
+    }
+
+    fn write(&self, paths: &[String]) -> Result<(), String> {
+        match self {
+            Settings::Ini(file) => {
+                let text = fs::read_to_string(file).unwrap_or_default();
+                let written = file
+                    .parent()
+                    .map_or(Ok(()), fs::create_dir_all)
+                    .and_then(|()| {
+                        // Written whole, then moved over: a crash leaves the old file.
+                        let fresh = file.with_extension("new");
+                        fs::write(&fresh, write_list(&text, paths))?;
+                        fs::rename(&fresh, file)
+                    });
+                written.map_err(|e| format!("{}: {e}", file.display()))
+            }
+            #[cfg(target_os = "macos")]
+            Settings::Defaults(domain) => {
+                // Importing adds to the preferences: entries past the new
+                // list are deleted one by one.
+                let stale = macos::stale(&macos::export(domain)?, paths.len());
+                macos::import(domain, &macos::list(paths))?;
+                for key in stale {
+                    macos::delete(domain, &key)?;
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+/// Qt's settings on macOS: its groups joined by dots in the keys of a
+/// property list, such as `RecentFiles.Projects.1.filepath`, and the size of
+/// an array as an integer.
+#[cfg(target_os = "macos")]
+mod macos {
+    use std::{
+        io::Write,
+        process::{Command, Stdio},
     };
-    Some(config.join("AliceVision").join(name))
+
+    use plist::{Dictionary, Value};
+
+    use super::{ARRAY, GROUP};
+
+    pub fn export(domain: &str) -> Result<Dictionary, String> {
+        let output = Command::new("defaults")
+            .args(["export", domain, "-"])
+            .stderr(Stdio::null())
+            .output()
+            .map_err(|e| format!("defaults: {e}"))?;
+        if !output.status.success() {
+            return Err(format!("defaults export {domain} failed"));
+        }
+        let value = Value::from_reader_xml(output.stdout.as_slice()).map_err(|e| e.to_string())?;
+        value
+            .into_dictionary()
+            .ok_or_else(|| format!("the preferences of {domain} are not a dictionary"))
+    }
+
+    pub fn import(domain: &str, preferences: &Dictionary) -> Result<(), String> {
+        let mut xml = Vec::new();
+        Value::Dictionary(preferences.clone())
+            .to_writer_xml(&mut xml)
+            .map_err(|e| e.to_string())?;
+        let mut child = Command::new("defaults")
+            .args(["import", domain, "-"])
+            .stdin(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("defaults: {e}"))?;
+        child
+            .stdin
+            .take()
+            .expect("piped")
+            .write_all(&xml)
+            .map_err(|e| format!("defaults: {e}"))?;
+        match child.wait() {
+            Ok(status) if status.success() => Ok(()),
+            _ => Err(format!("defaults import {domain} failed")),
+        }
+    }
+
+    pub fn read_list(preferences: &Dictionary) -> Vec<String> {
+        let size = match preferences.get(&format!("{GROUP}.{ARRAY}.size")) {
+            Some(Value::Integer(size)) => size.as_unsigned().unwrap_or(0) as usize,
+            Some(Value::String(size)) => size.parse().unwrap_or(0),
+            _ => 0,
+        };
+        (1..=size.min(10_000))
+            .filter_map(|i| {
+                preferences
+                    .get(&format!("{GROUP}.{ARRAY}.{i}.filepath"))
+                    .and_then(Value::as_string)
+                    .map(str::to_owned)
+            })
+            .filter(|p| !p.is_empty())
+            .collect()
+    }
+
+    /// The list's keys and values.
+    pub fn list(paths: &[String]) -> Dictionary {
+        let mut list = Dictionary::new();
+        for (i, path) in paths.iter().enumerate() {
+            let key = format!("{GROUP}.{ARRAY}.{}.filepath", i + 1);
+            list.insert(key, Value::String(path.clone()));
+        }
+        let size = Value::Integer((paths.len() as u64).into());
+        list.insert(format!("{GROUP}.{ARRAY}.size"), size);
+        list
+    }
+
+    /// The keys of the list's entries past `len`.
+    pub fn stale(preferences: &Dictionary, len: usize) -> Vec<String> {
+        let prefix = format!("{GROUP}.{ARRAY}.");
+        preferences
+            .keys()
+            .filter(|key| {
+                let index = key
+                    .strip_prefix(&prefix)
+                    .and_then(|k| k.strip_suffix(".filepath"));
+                index
+                    .and_then(|i| i.parse::<usize>().ok())
+                    .is_some_and(|i| i > len)
+            })
+            .cloned()
+            .collect()
+    }
+
+    pub fn delete(domain: &str, key: &str) -> Result<(), String> {
+        let status = Command::new("defaults")
+            .args(["delete", domain, key])
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|e| format!("defaults: {e}"))?;
+        match status.success() {
+            true => Ok(()),
+            false => Err(format!("defaults delete {domain} {key} failed")),
+        }
+    }
 }
 
 /// The paths of `RecentFiles/Projects` in a Qt INI file.
@@ -612,87 +773,25 @@ fn project_status(cache: &Path, nodes: &serde_json::Map<String, Value>) -> Info 
 /// Upstream's date of a change: "Today, 10:42", "Yesterday", "Oct 14", or
 /// "Oct 14, 2025" for another year, in local time.
 pub fn date_text(ms: i64, now_ms: i64) -> String {
-    if ms == 0 {
+    date_text_in(ms, now_ms, &jiff::tz::TimeZone::system())
+}
+
+fn date_text_in(ms: i64, now_ms: i64, zone: &jiff::tz::TimeZone) -> String {
+    let local = |ms: i64| {
+        jiff::Timestamp::from_millisecond(ms)
+            .ok()
+            .map(|t| t.to_zoned_datetime(zone.clone()))
+    };
+    let (Some(date), Some(today)) = (local(ms).filter(|_| ms != 0), local(now_ms)) else {
         return String::new();
-    }
-    let (date, today) = (local(ms.div_euclid(1000)), local(now_ms.div_euclid(1000)));
-    let days = day_number(today.0, today.1, today.2) - day_number(date.0, date.1, date.2);
-    const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
-    let month = MONTHS[(date.1 - 1).clamp(0, 11) as usize];
+    };
+    let days = (today.date() - date.date()).get_days();
     match days {
-        0 => format!("Today, {:02}:{:02}", date.3, date.4),
+        0 => format!("Today, {}", date.strftime("%H:%M")),
         1 => "Yesterday".into(),
-        _ if date.0 == today.0 => format!("{month} {}", date.2),
-        _ => format!("{month} {}, {}", date.2, date.0),
+        _ if date.year() == today.year() => date.strftime("%b %-d").to_string(),
+        _ => date.strftime("%b %-d, %Y").to_string(),
     }
-}
-
-/// Days since 1970-01-01 of a date.
-fn day_number(year: i64, month: i64, day: i64) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let of_era = year - era * 400;
-    let of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
-    let of_era_days = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
-    era * 146_097 + of_era_days - 719_468
-}
-
-/// (year, month, day, hour, minute) of a time in seconds, in local time where
-/// the C library says what that is, else in UTC.
-fn local(seconds: i64) -> (i64, i64, i64, i64, i64) {
-    #[cfg(all(unix, target_pointer_width = "64"))]
-    {
-        #[repr(C)]
-        struct Tm {
-            sec: i32,
-            min: i32,
-            hour: i32,
-            mday: i32,
-            mon: i32,
-            year: i32,
-            wday: i32,
-            yday: i32,
-            isdst: i32,
-            gmtoff: i64,
-            zone: *const u8,
-        }
-        unsafe extern "C" {
-            fn localtime_r(time: *const i64, out: *mut Tm) -> *mut Tm;
-        }
-        let mut tm = std::mem::MaybeUninit::<Tm>::zeroed();
-        // SAFETY: `localtime_r` only writes the `tm` it is given, laid out as
-        // macOS's and glibc's `struct tm` on 64-bit targets.
-        let done = unsafe { localtime_r(&seconds, tm.as_mut_ptr()) };
-        if !done.is_null() {
-            // SAFETY: written by `localtime_r`.
-            let tm = unsafe { tm.assume_init() };
-            return (
-                tm.year as i64 + 1900,
-                tm.mon as i64 + 1,
-                tm.mday as i64,
-                tm.hour as i64,
-                tm.min as i64,
-            );
-        }
-    }
-    let days = seconds.div_euclid(86_400);
-    let (hour, minute) = (
-        seconds.rem_euclid(86_400) / 3600,
-        seconds.rem_euclid(3600) / 60,
-    );
-    // From days to a date (Howard Hinnant's algorithm).
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let of_era = z - era * 146_097;
-    let year_of_era = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
-    let of_year = of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let mp = (5 * of_year + 2) / 153;
-    let day = of_year - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    (year, month, day, hour, minute)
 }
 
 #[cfg(test)]
@@ -793,23 +892,63 @@ mod tests {
 
     #[test]
     fn dates() {
-        assert_eq!(day_number(1970, 1, 1), 0);
-        assert_eq!(day_number(2026, 12, 19), 20_806);
-        let now = 1_766_100_000_000; // 2025-12-18, mid-afternoon UTC
-        let (y, m, d, h, min) = local(now / 1000);
-        assert_eq!(date_text(now, now), format!("Today, {h:02}:{min:02}"));
-        assert_eq!(date_text(now - 86_400_000, now), "Yesterday");
-        assert!(date_text(now - 400 * 86_400_000, now).ends_with(", 2024"));
-        assert_eq!(date_text(0, now), "");
-        assert_eq!((y, m), (2025, 12));
-        assert!((17..=19).contains(&d));
+        let paris = jiff::tz::TimeZone::get("Europe/Paris").unwrap();
+        let at = |text: &str| {
+            text.parse::<jiff::ZonedDateTime>()
+                .unwrap()
+                .timestamp()
+                .as_millisecond()
+        };
+        let now = at("2026-12-20T00:30[Europe/Paris]");
+        let date = |when: &str| date_text_in(at(when), now, &paris);
+        assert_eq!(date("2026-12-20T00:05[Europe/Paris]"), "Today, 00:05");
+        // Still the 19th in UTC: the day is the local one.
+        assert_eq!(date("2026-12-19T23:50[Europe/Paris]"), "Yesterday");
+        assert_eq!(date("2026-10-04T12:00[Europe/Paris]"), "Oct 4");
+        assert_eq!(date("2025-10-14T12:00[Europe/Paris]"), "Oct 14, 2025");
+        assert_eq!(date_text_in(0, now, &paris), "");
+    }
+
+    /// Qt reads what is written there; checked with PySide6's `QSettings`.
+    /// Writes a throwaway domain of the user's preferences, so run on demand.
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore]
+    fn macos_preferences() {
+        let domain = "com.alicevisionporttest.MeshroomPortTest";
+        let settings = Settings::Defaults(domain.into());
+        let mut preferences = macos::export(domain).unwrap();
+        preferences.insert(
+            "General.windowWidth".into(),
+            plist::Value::Integer(1280.into()),
+        );
+        macos::import(domain, &preferences).unwrap();
+        settings
+            .write(&["/a/b.mg".into(), "/c, d/e.mg".into()])
+            .unwrap();
+        settings
+            .write(&["/x.y/z.mg".into(), "/a/b.mg".into()])
+            .unwrap();
+        assert_eq!(settings.read(), ["/x.y/z.mg", "/a/b.mg"]);
+        let kept = macos::export(domain).unwrap();
+        assert!(kept.contains_key("General.windowWidth"));
+        assert!(!kept.contains_key("RecentFiles.Projects.3.filepath"));
+        let _ = std::process::Command::new("defaults")
+            .args(["delete", domain])
+            .status();
+        // `defaults delete` leaves the file, empty.
+        if let Some(home) = env::var_os("HOME") {
+            let file = Path::new(&home).join(format!("Library/Preferences/{domain}.plist"));
+            let _ = fs::remove_file(file);
+        }
     }
 
     #[test]
     fn kept_and_reread() {
         let dir = folder("recent-list");
         let ctx = egui::Context::default();
-        let mut recent = Recent::with(&ctx, Some(dir.join("AliceVision/Meshroom.ini")));
+        let file = dir.join("AliceVision/Meshroom.ini");
+        let mut recent = Recent::with(&ctx, Some(Settings::Ini(file)));
         let a = dir.join("a.mg");
         fs::write(&a, r#"{"header": {}, "graph": {}}"#).unwrap();
         recent.add(&a);
