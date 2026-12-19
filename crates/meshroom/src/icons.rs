@@ -8,6 +8,7 @@ pub const ACCOUNT_TREE: &str = "\u{e97a}";
 pub const BUILD: &str = "\u{e869}";
 pub const CAMERA: &str = "\u{e3af}";
 pub const CENTER_FOCUS_STRONG: &str = "\u{e3b4}";
+pub const FIBER_MANUAL_RECORD: &str = "\u{e061}";
 pub const FULLSCREEN: &str = "\u{e5d0}";
 pub const GRID_OFF: &str = "\u{e3eb}";
 pub const GRID_ON: &str = "\u{e3ec}";
@@ -73,6 +74,7 @@ mod tests {
             BUILD,
             CAMERA,
             CENTER_FOCUS_STRONG,
+            FIBER_MANUAL_RECORD,
             FULLSCREEN,
             GRID_OFF,
             GRID_ON,

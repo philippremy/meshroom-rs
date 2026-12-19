@@ -52,7 +52,7 @@ pub fn load(path: &Path) -> Result<Scene, String> {
 }
 
 /// Where a view's camera is: its own pose, or its rig's moved by its place in the rig.
-fn camera_pose(data: &SfmData, view: &av_sfmdata::View) -> Option<Pose> {
+pub fn camera_pose(data: &SfmData, view: &av_sfmdata::View) -> Option<Pose> {
     let pose = &data.poses.get(&view.pose?)?.pose;
     let Some(member) = view.rig.filter(|_| !view.is_pose_independent()) else {
         return Some(pose.clone());

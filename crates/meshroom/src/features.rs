@@ -3,7 +3,8 @@
 //! features of the shown image, those that matches join into tracks, and the
 //! tracks across the frames, read in the background with the port's readers.
 //!
-//! Landmarks are not drawn yet: that needs projecting them into the image.
+//! Landmarks are drawn where their cameras see them, with the error to the
+//! feature they were seen as.
 
 use std::{
     collections::HashMap,
@@ -47,6 +48,8 @@ const MATCH_COLOR: Color32 = Color32::from_rgb(0xFF, 0x98, 0x00);
 const LANDMARK_COLOR: Color32 = Color32::from_rgb(0xF4, 0x43, 0x36);
 const ENDPOINT_COLOR: Color32 = Color32::from_rgb(80, 80, 80);
 const GAP_COLOR: Color32 = Color32::from_rgb(50, 50, 50);
+/// `QColor::darker(150)` of the landmarks' colour, for reprojection errors.
+const ERROR_COLOR: Color32 = Color32::from_rgb(163, 45, 36);
 
 /// The nodes each part comes from, by name, as upstream's `activeNodes`:
 /// the last of their kind after the gallery's `CameraInit`, or the one last
@@ -214,6 +217,9 @@ struct Feature {
     orientation: f32,
     track: bool,
     landmark: bool,
+    /// Where the camera sees its landmark, if it has one; else where it is.
+    rx: f32,
+    ry: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -288,6 +294,8 @@ fn load(request: &Request) -> Loaded {
                             orientation: f.orientation,
                             track: false,
                             landmark: false,
+                            rx: f.x,
+                            ry: f.y,
                         })
                         .collect();
                     for f in &features {
@@ -344,6 +352,18 @@ fn load(request: &Request) -> Loaded {
                     .and_then(|f| describer.views.get_mut(view)?.get_mut(f as usize))
                 {
                     feature.landmark = true;
+                    // Upstream's `transformProject`, for views with a pose and
+                    // a camera.
+                    let seen = sfm.views.get(view).and_then(|v| {
+                        let pose = crate::scene::camera_pose(sfm, v)?;
+                        let camera = sfm.intrinsics.get(&v.intrinsic?)?;
+                        let local = pose.rotation * (landmark.position - pose.center);
+                        Some(camera.project(local))
+                    });
+                    if let Some(seen) = seen {
+                        feature.rx = seen.x as f32;
+                        feature.ry = seen.y as f32;
+                    }
                 }
             }
         }
@@ -458,6 +478,7 @@ struct Shown {
     features: bool,
     tracks: bool,
     matches: bool,
+    landmarks: bool,
 }
 
 impl Default for Shown {
@@ -466,6 +487,7 @@ impl Default for Shown {
             features: true,
             tracks: false,
             matches: true,
+            landmarks: true,
         }
     }
 }
@@ -481,6 +503,8 @@ pub struct Features {
     contiguous: bool,
     inliers: bool,
     endpoints: bool,
+    /// Tracks drawn between where landmarks are seen.
+    tracks_3d: bool,
     time_window: i32,
     time_window_on: bool,
     shown: HashMap<String, Shown>,
@@ -508,7 +532,7 @@ struct Drawn {
     place: [f32; 6],
     px: f32,
     loaded: usize,
-    settings: (FeatureMode, TrackMode, [f32; 2], [bool; 4], i32),
+    settings: (FeatureMode, TrackMode, [f32; 2], [bool; 5], i32),
     shown: Vec<Shown>,
 }
 
@@ -522,6 +546,7 @@ impl Default for Features {
             contiguous: true,
             inliers: false,
             endpoints: true,
+            tracks_3d: false,
             time_window: 1,
             time_window_on: false,
             shown: HashMap::new(),
@@ -619,6 +644,7 @@ impl Features {
                     self.inliers,
                     self.endpoints,
                     self.time_window_on,
+                    self.tracks_3d,
                 ],
                 self.time_window,
             ),
@@ -693,11 +719,26 @@ impl Features {
                     px,
                 );
             }
+            let landmarks = shown.landmarks && loaded.has_sfm;
             if shown.matches && loaded.has_tracks {
-                // Upstream leaves out those with a landmark, which it draws
-                // apart; until landmarks are drawn here, all are shown.
-                for f in features.iter().filter(in_range).filter(|f| f.track) {
+                // Those with a landmark are drawn with it.
+                let matched = |f: &&Feature| f.track && !(f.landmark && landmarks);
+                for f in features.iter().filter(in_range).filter(matched) {
                     batch.point(place.screen(f.x, f.y), 6.0 * px, MATCH_COLOR);
+                }
+            }
+            if landmarks {
+                let seen: Vec<&Feature> = features
+                    .iter()
+                    .filter(in_range)
+                    .filter(|f| f.landmark)
+                    .collect();
+                for f in &seen {
+                    let at = place.screen(f.x, f.y);
+                    batch.line(at, place.screen(f.rx, f.ry), px, ERROR_COLOR);
+                }
+                for f in &seen {
+                    batch.point(place.screen(f.rx, f.ry), 6.0 * px, LANDMARK_COLOR);
                 }
             }
             meshes.push(Arc::new(batch.mesh));
@@ -787,9 +828,14 @@ impl Features {
                     }
                 }
                 let f = feature(e);
-                let point = place.screen(f.x, f.y);
+                // With 3D tracks, inliers where their landmarks are seen.
+                let at = |f: Feature| match self.tracks_3d && f.landmark {
+                    true => place.screen(f.rx, f.ry),
+                    false => place.screen(f.x, f.y),
+                };
+                let point = at(f);
                 if let Some((pe, pf)) = previous {
-                    let before = place.screen(pf.x, pf.y);
+                    let before = at(pf);
                     let segment = (before, point);
                     let contiguous = pe.frame + 1 == e.frame;
                     if !contiguous {
@@ -930,6 +976,8 @@ impl Features {
                     self.time_window_on = shown.tracks;
                 }
                 theme::check(ui, &mut shown.matches, icons::SYNC).tip("Display Matches");
+                theme::check(ui, &mut shown.landmarks, icons::FIBER_MANUAL_RECORD)
+                    .tip("Display Landmarks");
                 let count = |map: &HashMap<IndexT, usize>, known: bool| match (view, known) {
                     (Some(view), true) => map.get(&view).copied().unwrap_or(0).to_string(),
                     _ => " - ".to_owned(),
@@ -1021,6 +1069,10 @@ impl Features {
                 ui.label("Track Inliers Filter:")
                     .tip("Hides tracks without at least one inlier.");
                 ui.checkbox(&mut self.inliers, "");
+                ui.end_row();
+                ui.label("Display 3D Tracks:")
+                    .tip("Draws tracks between 3d points instead of 2d points (if possible).");
+                ui.checkbox(&mut self.tracks_3d, "");
                 ui.end_row();
                 ui.label("Display Track Endpoints:")
                     .tip("Draws markers indicating the global start/end point of each track.");
