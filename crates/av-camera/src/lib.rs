@@ -2,6 +2,7 @@
 //!
 //! Ports the upstream modules: camera, geometry.
 
+mod distort;
 mod distortion;
 mod intrinsic;
 mod lie;

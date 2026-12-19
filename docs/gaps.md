@@ -63,7 +63,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Equidistant (fisheye) and equirectangular (360°) cameras are not compared with upstream | No test images | `av-camera/src/undistort.rs` (`back_project`) |
+| Equidistant (fisheye) and equirectangular (360°) cameras are not compared with upstream: only their camera models, not what the programs make of their images | No test images | `av-matching`, `av-sfm` |
 
 ## sfmBootstrapping
 

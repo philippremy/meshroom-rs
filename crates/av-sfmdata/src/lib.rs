@@ -93,6 +93,13 @@ pub struct Pose {
     pub center: Vector3<f64>,
 }
 
+impl Pose {
+    /// A point of the world in the camera's frame.
+    pub fn to_camera(&self, point: Vector3<f64>) -> Vector3<f64> {
+        self.rotation * (point - self.center)
+    }
+}
+
 impl Default for Pose {
     fn default() -> Self {
         Self {
