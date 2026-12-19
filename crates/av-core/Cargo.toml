@@ -7,5 +7,6 @@ license.workspace = true
 publish = false
 
 [dependencies]
+nalgebra.workspace = true
 thiserror.workspace = true
 xxhash-rust.workspace = true

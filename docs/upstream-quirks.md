@@ -52,6 +52,15 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | With `--imagePairsList`, which Meshroom passes, every pair is estimated twice, once in each direction, and the two results need not agree | The list is read as pairs in both orders | `crates/alicevision` |
 | A pure rotation (`--enforcePureRotation`) is written with a zero translation and scored like any other pair | There is none to estimate | `av-sfm/src/relative_pose.rs` |
 
+### sfmBootstrapping
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| The first point cloud holds every track both images see in front of them, also those that do not fit the pair's model | Only the choice of the pair looks at `errorMax` | `av-sfm/src/bootstrap.rs` |
+| The two directions of a pair, both present with `--imagePairsList`, can score almost alike (0.3% apart for the best pair of 41 Monstree images); which wins decides which camera is at the origin and which estimate of the pose is taken | Each direction is estimated on its own | `av-sfm/src/bootstrap.rs` |
+| With one view whose pose is known, a pair holding it is taken, and the pose is then replaced | The first camera is always put at the origin | `av-sfm/src/bootstrap.rs` |
+| Rigs are not taken into account: each view's pose is set as if it were alone, and two views sharing a pose overwrite each other | Sub-poses are not looked at | `av-sfm/src/bootstrap.rs` |
+
 ### Scenes and convertSfMFormat
 
 | What happens | Cause | Where |
@@ -118,6 +127,14 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 - **The pairs file** is several JSON lists one after another once there are more than 1000 pairs, which is not JSON. The port writes one list; upstream reads either.
 - **A pairs file that cannot be written** is reported as a success.
 
+### sfmBootstrapping
+
+- **The point on the threshold.** A pair's `errorMax` is the error of one of its points. Computed again it can come out larger in the last bit, and the point is dropped or kept by chance. That can move the median angle enough to swap the chosen pair. The port allows for rounding.
+- **Pairs files** are all files whose whole path matches, so a folder named like one makes every file in it count, and one that cannot be read is skipped without a word. The port takes files named `pairs_<number>.json` and fails on a bad one.
+- **The weight of the coarsest grid** in a pair's score wraps around to infinity. It only shows for points outside the image.
+- **An unknown `--method`** ends in a crash.
+- **A scene that cannot be written** is reported as a success.
+
 ### convertSfMFormat
 
 - **Relative folders.** `featuresFolders` and `matchesFolders` are written relative to the input file, even when the output is in another directory. The port makes them relative to the output.
@@ -171,3 +188,9 @@ To be fixed when the vocabulary tree is ported (`imageMatching`):
 - **`--weights`** is ignored: the flag that would load the file is never set.
 - **`--nbMatches`** counts the image itself among its matches, so each gets one fewer than asked, and 1 selects nothing.
 - **Pairs are lost:** one that only the later view found is dropped if the earlier view has no pairs of its own.
+
+To be fixed when the mesh methods of `sfmBootstrapping` are ported:
+
+- **A mesh that cannot be read** is reported as a success.
+- **`mesh`** files the observation of the view it locates under the second view of the pair, also when it located the first.
+

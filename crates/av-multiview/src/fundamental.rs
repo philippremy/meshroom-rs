@@ -1,5 +1,6 @@
 //! Fundamental matrices from point correspondences.
 
+use av_core::svd::svd;
 use nalgebra::{DMatrix, Matrix3, SMatrix, SVector, Vector2, Vector3};
 
 use crate::linear::right_singular_vectors;
@@ -81,15 +82,12 @@ pub fn eight_points(
     };
     let mut f = matrix(&v, 8);
     if x.len() > 8 {
-        let Some(svd) = f.try_svd(true, true, f64::EPSILON, 500) else {
+        let Some(found) = svd(&f) else {
             return;
         };
-        let (Some(u), Some(v_t)) = (svd.u, svd.v_t) else {
-            return;
-        };
-        let mut values = svd.singular_values;
+        let mut values = found.singular_values;
         values[2] = 0.0;
-        f = u * Matrix3::from_diagonal(&values) * v_t;
+        f = found.u() * Matrix3::from_diagonal(&values) * found.v.transpose();
     }
     models.push(f);
 }

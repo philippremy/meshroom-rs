@@ -28,4 +28,7 @@ for set in "${sets[@]}"; do
     av relativePoseEstimating "$OUT/relativePoses/pairs_0.json" --input "$IN/cameraInit.sfm" \
         --tracksFilename "$OUT/tracks.json" --imagePairsList "$IN/imagePairs.txt" --minInliers 100 \
         --output "$OUT/relativePoses"
+    av sfmBootstrapping "$OUT/bootstrap.usda" --input "$IN/cameraInit.sfm" --tracksFilename "$OUT/tracks.json" \
+        --method classic --pairs "$OUT/relativePoses" --output "$OUT/bootstrap.usda" \
+        --outputViewsAndPoses "$OUT/cameras.sfm"
 done

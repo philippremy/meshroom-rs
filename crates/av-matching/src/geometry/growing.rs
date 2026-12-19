@@ -2,6 +2,7 @@
 //! from the frame of a single match (Srajer's thesis, as in upstream).
 
 use av_core::IndexT;
+use av_core::svd::svd;
 use av_features::PointFeature;
 use nalgebra::{DMatrix, DVector, Matrix3, Vector2, Vector3};
 use rayon::prelude::*;
@@ -96,8 +97,7 @@ impl Matched<'_> {
             values[row] = q.x;
             values[row + n] = q.y;
         }
-        let svd = system.try_svd(true, true, f64::EPSILON, 500)?;
-        let a = svd.solve(&values, 1e-12).ok()?;
+        let a = svd(&system)?.solve(&values, 1e-12);
         Some(Matrix3::new(
             a[0], a[1], a[2], a[3], a[4], a[5], 0.0, 0.0, 1.0,
         ))
@@ -109,7 +109,7 @@ impl Matched<'_> {
         let (first, second): (Vec<_>, Vec<_>) =
             chosen.iter().map(|&k| self.points(matches[k])).unzip();
         let (center_first, center_second) = (centering(&first), centering(&second));
-        let mut system = DMatrix::zeros((2 * n).max(9), 9);
+        let mut system = DMatrix::zeros(2 * n, 9);
         for (row, (p, q)) in first.iter().zip(&second).enumerate() {
             let p: Vector3<f64> = center_first * p.push(1.0);
             let q: Vector3<f64> = center_second * q.push(1.0);
@@ -120,9 +120,8 @@ impl Matched<'_> {
                 system[(row + n, 6 + column)] = -q.y * p[column];
             }
         }
-        let svd = system.try_svd(false, true, f64::EPSILON, 500)?;
-        let v_t = svd.v_t?;
-        let h = Matrix3::from_fn(|i, j| v_t[(8, 3 * i + j)]);
+        let v = svd(&system)?.v;
+        let h = Matrix3::from_fn(|i, j| v[(3 * i + j, 8)]);
         Some(scaled(center_second.try_inverse()? * h * center_first))
     }
 

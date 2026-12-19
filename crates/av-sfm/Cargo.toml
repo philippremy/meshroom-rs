@@ -9,8 +9,13 @@ publish = false
 [dependencies]
 av-camera.workspace = true
 av-core.workspace = true
+av-features.workspace = true
+av-matching.workspace = true
 av-multiview.workspace = true
 av-robust.workspace = true
+av-sfmdata.workspace = true
 nalgebra.workspace = true
+rayon.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true

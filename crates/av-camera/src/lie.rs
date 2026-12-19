@@ -2,6 +2,21 @@
 
 use nalgebra::{Matrix3, Vector3};
 
+/// The rotation of a rotation vector, by Rodrigues' formula.
+pub fn rotation_exp(vector: &Vector3<f64>) -> Matrix3<f64> {
+    let squared = vector.norm_squared();
+    let angle = squared.sqrt();
+    // sin(t) / t and (1 - cos(t)) / t², by their series where the angle is small.
+    let (a, b) = if angle < 1e-4 {
+        (1.0 - squared / 6.0, 0.5 - squared / 24.0)
+    } else {
+        let half = (0.5 * angle).sin();
+        (angle.sin() / angle, 2.0 * half * half / squared)
+    };
+    let cross = vector.cross_matrix();
+    Matrix3::identity() + cross * a + cross * cross * b
+}
+
 /// The rotation vector of a rotation matrix: its axis, times its angle. Accurate near 0 and
 /// near a half turn.
 pub fn rotation_log(r: &Matrix3<f64>) -> Vector3<f64> {
@@ -54,6 +69,10 @@ mod tests {
         let axis = Vector3::new(1.0, -2.0, 0.5).normalize();
         for angle in [0.0, 1e-9, 0.3, 2.0, std::f64::consts::PI - 1e-5] {
             let r = Rotation3::from_scaled_axis(axis * angle).into_inner();
+            assert!(
+                (rotation_exp(&(axis * angle)) - r).norm() < 1e-12,
+                "{angle}"
+            );
             assert!((rotation_log(&r) - axis * angle).norm() < 1e-7, "{angle}");
         }
     }

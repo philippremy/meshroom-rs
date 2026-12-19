@@ -1,5 +1,6 @@
 //! The relative pose of two cameras, from the rays along which each sees common points.
 
+use av_core::svd::svd;
 use nalgebra::{Matrix3, Matrix4, Vector3};
 
 /// The rotation that takes the rays `x` closest to the rays `y`, from three or more.
@@ -8,8 +9,8 @@ pub fn rotation(x: &[Vector3<f64>], y: &[Vector3<f64>]) -> Option<Matrix3<f64>> 
     for (x, y) in x.iter().zip(y) {
         m += y * x.transpose();
     }
-    let svd = m.try_svd(true, true, f64::EPSILON, 500)?;
-    let (u, v_t) = (svd.u?, svd.v_t?);
+    let found = svd(&m)?;
+    let (u, v_t) = (found.u(), found.v.transpose());
     // Not a reflection: flip along the smallest singular value.
     let sign = 1.0 / (u * v_t).determinant();
     Some(u * Matrix3::from_diagonal(&Vector3::new(1.0, 1.0, sign)) * v_t)
@@ -32,8 +33,8 @@ pub fn motion_from_essential(
     y: &[Vector3<f64>],
     chosen: &[usize],
 ) -> Option<Motion> {
-    let svd = essential.try_svd(true, true, f64::EPSILON, 500)?;
-    let (mut u, mut v_t) = (svd.u?, svd.v_t?);
+    let found = svd(essential)?;
+    let (mut u, mut v_t) = (found.u(), found.v.transpose());
     if u.determinant() < 0.0 {
         u.column_mut(2).neg_mut();
     }
@@ -49,7 +50,7 @@ pub fn motion_from_essential(
             let inliers: Vec<usize> = chosen
                 .iter()
                 .copied()
-                .filter(|&k| in_front(&rotation, &translation, &x[k], &y[k]))
+                .filter(|&k| triangulate_in_front(&rotation, &translation, &x[k], &y[k]).is_some())
                 .collect();
             if inliers.len() > best.as_ref().map_or(0, |b| b.inliers.len()) {
                 best = Some(Motion {
@@ -63,12 +64,16 @@ pub fn motion_from_essential(
     best.filter(|b| b.inliers.len() >= 10)
 }
 
-/// Whether the point the two rays meet in lies along both of them.
-fn in_front(r: &Matrix3<f64>, t: &Vector3<f64>, x: &Vector3<f64>, y: &Vector3<f64>) -> bool {
-    let Some(point) = triangulate(r, t, x, y) else {
-        return false;
-    };
-    point.normalize().dot(x) > 0.0 && (r * point + t).normalize().dot(y) > 0.0
+/// The point the two rays meet in, if it lies along both of them.
+pub fn triangulate_in_front(
+    r: &Matrix3<f64>,
+    t: &Vector3<f64>,
+    x: &Vector3<f64>,
+    y: &Vector3<f64>,
+) -> Option<Vector3<f64>> {
+    let point = triangulate(r, t, x, y)?;
+    let ahead = point.normalize().dot(x) > 0.0 && (r * point + t).normalize().dot(y) > 0.0;
+    ahead.then_some(point)
 }
 
 /// The point seen along `x` from the first camera and along `y` from the second, by the
@@ -95,8 +100,7 @@ pub fn triangulate(
             design[(row, 3)] = -(a[0] * c.x + a[1] * c.y + a[2] * c.z);
         }
     }
-    let v_t = design.try_svd(false, true, f64::EPSILON, 500)?.v_t?;
-    let h = v_t.row(3);
+    let h = svd(&design)?.v.column(3).into_owned();
     Some(Vector3::new(h[0], h[1], h[2]) / h[3])
 }
 

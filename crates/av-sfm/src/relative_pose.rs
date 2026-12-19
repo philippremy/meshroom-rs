@@ -2,14 +2,14 @@
 
 use std::io::{self, Write};
 
-use av_camera::{Intrinsic, rotation_log};
+use av_camera::{Intrinsic, rotation_exp, rotation_log};
 use av_core::IndexT;
 use av_multiview::kernels::RayKernel;
 use av_multiview::motion_from_essential;
 use av_robust::acransac;
 use av_robust::random::Mt19937;
 use nalgebra::{Matrix3, Vector2, Vector3};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::hull_area;
 
@@ -25,7 +25,7 @@ pub struct Options {
 }
 
 /// What a pairs file says of one pair.
-#[derive(Clone, Debug, Serialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 pub struct RelativePose {
     pub reference: IndexT,
     pub next: IndexT,
@@ -40,6 +40,24 @@ pub struct RelativePose {
     /// The largest angle between a point and the model, in radians.
     #[serde(rename = "errorMax")]
     pub error_max: f64,
+}
+
+impl RelativePose {
+    /// The rotation from the reference camera to the next.
+    pub fn rotation_matrix(&self) -> Matrix3<f64> {
+        rotation_exp(&self.rotation.into())
+    }
+}
+
+/// Reads a pairs file: a JSON list, or several one after another, as upstream writes past a
+/// thousand pairs.
+pub fn read(data: &[u8]) -> io::Result<Vec<RelativePose>> {
+    let lists = serde_json::Deserializer::from_slice(data).into_iter::<Vec<RelativePose>>();
+    let mut poses = Vec::new();
+    for list in lists {
+        poses.extend(list?);
+    }
+    Ok(poses)
 }
 
 /// One image of a pair: its id, its camera and where it sees the common points, in pixels.
@@ -122,4 +140,19 @@ pub fn estimate(
 /// there are more than a thousand pairs; its reader takes either.
 pub fn write(out: &mut impl Write, poses: &[RelativePose]) -> io::Result<()> {
     serde_json::to_writer(out, poses).map_err(io::Error::from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lists_that_follow_each_other_are_read() {
+        let one = r#"{"reference":1,"next":2,"R":[0.0,0.0,0.0],"t":[1E0,0,0],"score":0.5,"errorMax":1E-3}"#;
+        let poses = read(format!("[{one}]\n[{one},{one}]").as_bytes()).unwrap();
+        assert_eq!(poses.len(), 3);
+        assert_eq!(poses[0].translation, [1.0, 0.0, 0.0]);
+        assert!(read(b"[{").is_err());
+        assert!(read(b"").unwrap().is_empty());
+    }
 }

@@ -12,7 +12,7 @@ mod ply;
 mod usd;
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use av_camera::Intrinsic;
 use av_core::IndexT;
@@ -175,6 +175,19 @@ pub struct SurveyPoint {
 }
 
 impl SfmData {
+    /// The first view named by `name`: its id, its image's path or the path's file name.
+    pub fn find_view(&self, name: &str) -> Option<IndexT> {
+        self.views
+            .iter()
+            .find(|(id, view)| {
+                let path = Path::new(&view.image.path);
+                name == id.to_string()
+                    || path.file_name().is_some_and(|file| file == name)
+                    || name == view.image.path
+            })
+            .map(|(&id, _)| id)
+    }
+
     /// The intrinsic of a view and where its camera is, which for a rig view combines the rig's
     /// pose with the view's place in the rig. `None` if the view has no complete camera.
     pub fn camera(&self, view: &View) -> Option<(&Intrinsic, Pose)> {

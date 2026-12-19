@@ -138,6 +138,7 @@ dependencies = [
 name = "av-core"
 version = "0.0.0"
 dependencies = [
+ "nalgebra",
  "thiserror",
  "xxhash-rust",
 ]
@@ -207,6 +208,7 @@ version = "0.0.0"
 name = "av-multiview"
 version = "0.0.0"
 dependencies = [
+ "av-core",
  "av-robust",
  "nalgebra",
 ]
@@ -229,11 +231,16 @@ version = "0.0.0"
 dependencies = [
  "av-camera",
  "av-core",
+ "av-features",
+ "av-matching",
  "av-multiview",
  "av-robust",
+ "av-sfmdata",
  "nalgebra",
+ "rayon",
  "serde",
  "serde_json",
+ "thiserror",
 ]
 
 [[package]]

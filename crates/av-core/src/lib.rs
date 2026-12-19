@@ -3,6 +3,7 @@
 //! Ports the upstream modules: system, stl, utils, numeric.
 
 mod hash;
+pub mod svd;
 
 use std::fmt;
 

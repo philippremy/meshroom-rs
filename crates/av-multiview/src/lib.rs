@@ -13,7 +13,7 @@ mod relative;
 pub use essential::{five_points, five_points_rays};
 pub use fundamental::{eight_points, seven_points, seven_points_spherical, ten_points};
 pub use homography::four_points;
-pub use relative::{Motion, motion_from_essential, rotation, triangulate};
+pub use relative::{Motion, motion_from_essential, rotation, triangulate, triangulate_in_front};
 
 #[cfg(test)]
 mod tests;

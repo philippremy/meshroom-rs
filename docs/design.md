@@ -46,6 +46,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | --- | --- |
 | VLFeat SIFT | ported to Rust (`av-features`), with bit-exact results; AliceVision's code around it only has to give the same results |
 | Eigen | `nalgebra`; `faer` may be looked at later |
+| Eigen's `JacobiSVD` | our own one-sided Jacobi (`av_core::svd`), see "To revisit". `nalgebra`'s SVD is wrong in the sixth digit or later for a few matrices in ten thousand |
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
 | Assimp, for PLY point clouds | `ply-rs-bw` |
@@ -96,6 +97,7 @@ Provisional code that stands in until a choice above is made.
 | When | What | Where |
 | --- | --- | --- |
 | The solver for bundle adjustment is chosen | Replace our own small Levenberg-Marquardt, which refines the homographies of `homography_growing` in upstream's place for Ceres, or decide to keep it | `av-matching/src/geometry/provisional_lm.rs` |
+| The solver for bundle adjustment is chosen | If it brings `faer` into the build (`apex-solver` uses it), take `faer`'s SVD instead of our own | `av-core/src/svd.rs` |
 | `sfmExpanding` runs, so the effect on a reconstruction can be measured | With `--filterTrackForks False`, as Meshroom passes it, `tracksBuilding` keeps upstream's arbitrary choice between two features of one image. Decide whether to keep it, drop that image from the track, or drop the track; and measure the duplicate filter of `featureMatching` again on Meshroom's chain, which keeps such tracks | `av-matching/src/tracks.rs`, `matches.rs` |
 
 ### No good crate
@@ -191,7 +193,7 @@ Upstream's `incrementalSfM` reads the port's match files, in one file or one for
 | Matches from | `ANN_L2` | Exact search |
 | --- | --- | --- |
 | upstream | 8435 | 8483 |
-| the port | 8446 | 8528 |
+| the port | 8451 | 8532 |
 
 The duplicate filter matters here. Dropping only matches identical in both points, as the port first did, leaves one point matched to two places, and 2% of the landmarks were lost to the contradictory tracks.
 
@@ -207,7 +209,7 @@ Later programs refer to tracks by number, so the tracks are numbered as upstream
 
 `relativePoseEstimating`: the first of `av-sfm`, with the spherical kernels and solvers in `av-multiview` and the estimation on distances in `av-robust`.
 
-The estimation is random, and which sample wins depends on rounding, so it cannot match upstream pair for pair. `baseline/compare_relative_poses.py` therefore also runs the port on the same tracks with positions changed in the 13th digit. On six Monstree images, over six sets of options, the port differs from upstream in 36 pairs' rotations (by more than 0.0001°), and from itself moved in 30 to 36; the other pairs agree to about 1e-11. Those that differ do so by up to a few degrees. Rotation-only fits agree throughout. Upstream's `sfmBootstrapping` reads the port's file and starts from the same pair.
+The estimation is random, and which sample wins depends on rounding, so it cannot match upstream pair for pair. `baseline/compare_relative_poses.py` therefore also runs the port on the same tracks with positions changed in the 13th digit. On six Monstree images, over six sets of options, the port differs from upstream in 33 pairs' rotations (by more than 0.0001°), and from itself moved in 27 to 35; the other pairs agree to about 1e-11. Those that differ do so by up to 1.3°. Rotation-only fits agree throughout. Upstream's `sfmBootstrapping` reads the port's file and starts from the same pair.
 
 The comparison of the models was made with upstream's two bugs reproduced, which were then fixed one at a time (see [upstream-quirks.md](upstream-quirks.md)):
 
@@ -215,3 +217,12 @@ The comparison of the models was made with upstream's two bugs reproduced, which
 - The pixel probability fix changes nothing at the default threshold of 4 pixels, and 4 of 14 models with `--distanceThreshold 0`.
 
 On 41 views (298 pairs, 65,600 tracks) it takes 0.4 s and 80 MB, upstream 1.0 s and 404 MB.
+
+## Eighth port
+
+`sfmBootstrapping`, its `classic` method: the choice of the first pair and its points in `av-sfm`. The other methods wait for decisions (see [gaps.md](gaps.md)).
+
+Nothing in it is random, and `baseline/compare_bootstrap.py` asks for the same pair and the same scene. Over its cases, and on 41 views, both choose alike, with the same landmarks and observations, and numbers equal to about 1e-14. Upstream's `sfmExpanding` reads the port's `bootstrap.usda` and, on six images, reconstructs the same number of cameras and landmarks as from upstream's. On 41 views it takes 0.1 s and 81 MB, upstream 0.8 s and 405 MB.
+
+Porting it showed that `nalgebra`'s SVD is not accurate enough: three of 2221 points were off by up to 7e-7. All SVDs are now `av_core::svd`. Geometric filtering in `featureMatching` takes 2.4 s instead of 1.9 s on 41 views (the whole program still about half of upstream's time), and its results agree with upstream's as closely as before.
+
