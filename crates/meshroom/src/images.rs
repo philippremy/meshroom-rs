@@ -31,6 +31,8 @@ struct Key {
     path: PathBuf,
     /// `THUMBNAIL`, or 0 for the image as large as the GPU takes.
     side: u32,
+    /// Grey and darker, as the home page shows a project not computed.
+    dimmed: bool,
 }
 
 #[derive(Default)]
@@ -66,18 +68,25 @@ impl Images {
     }
 
     pub fn thumbnail(&self, path: &Path) -> Entry {
-        self.get(path, THUMBNAIL)
+        self.get(path, THUMBNAIL, false)
+    }
+
+    /// The thumbnail grey and darker: upstream's saturation of -0.85, and
+    /// black at half opacity over it.
+    pub fn thumbnail_dimmed(&self, path: &Path) -> Entry {
+        self.get(path, THUMBNAIL, true)
     }
 
     pub fn full(&self, path: &Path) -> Entry {
-        self.get(path, 0)
+        self.get(path, 0, false)
     }
 
     /// What there is of the image; asks for it if there is nothing yet.
-    fn get(&self, path: &Path, side: u32) -> Entry {
+    fn get(&self, path: &Path, side: u32, dimmed: bool) -> Entry {
         let key = Key {
             path: path.to_owned(),
             side,
+            dimmed,
         };
         let (lock, wake) = &*self.shared;
         let mut store = lock.lock().expect("images");
@@ -146,7 +155,10 @@ fn work(shared: &(Mutex<Store>, Condvar), ctx: &egui::Context) {
             side => side,
         };
         let entry = match decode(&key.path, side) {
-            Ok((picture, size)) => {
+            Ok((mut picture, size)) => {
+                if key.dimmed {
+                    dim(&mut picture);
+                }
                 let name = key.path.display().to_string();
                 Entry::Ready(
                     ctx.load_texture(name, picture, TextureOptions::LINEAR),
@@ -161,6 +173,16 @@ fn work(shared: &(Mutex<Store>, Condvar), ctx: &egui::Context) {
             *slot = entry;
             ctx.request_repaint();
         }
+    }
+}
+
+/// Grey and darker: each colour 15% of itself and 85% of its luma, halved.
+fn dim(picture: &mut ColorImage) {
+    for pixel in picture.pixels_mut() {
+        let [r, g, b, a] = pixel.to_srgba_unmultiplied().map(f32::from);
+        let luma = 0.299 * r + 0.587 * g + 0.114 * b;
+        let dimmed = |c: f32| ((0.15 * c + 0.85 * luma) * 0.5).round() as u8;
+        *pixel = egui::Color32::from_rgba_unmultiplied(dimmed(r), dimmed(g), dimmed(b), a as u8);
     }
 }
 

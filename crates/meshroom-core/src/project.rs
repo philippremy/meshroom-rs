@@ -37,7 +37,11 @@ pub struct Project {
 
 impl Project {
     pub fn parse(text: &str) -> Result<Self, Error> {
-        let root = python::parse_json(text)?;
+        Self::from_value(python::parse_json(text)?)
+    }
+
+    /// A project from a file's JSON, read already.
+    pub fn from_value(root: Value) -> Result<Self, Error> {
         match root.get("graph") {
             Some(Value::Object(_)) => Ok(Self {
                 root,
@@ -71,7 +75,8 @@ impl Project {
         self.header("fileVersion")?.as_str()
     }
 
-    fn header(&self, key: &str) -> Option<&Value> {
+    /// A value of the header.
+    pub fn header(&self, key: &str) -> Option<&Value> {
         self.root.get("header")?.get(key)
     }
 

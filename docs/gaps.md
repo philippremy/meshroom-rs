@@ -106,7 +106,10 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | The graph editor has no cut, copy and paste, alignment, colour menu, backdrops, auto-layout, search, Alt-click to select the following nodes, Ctrl+Alt line to cut edges, or Delete Data; groups and list items are not expanded as pins | Not built yet | `meshroom/src/graph.rs` |
 | Save As takes a typed path, and there is no Save New Version or Save As Template | A dialog crate is not decided; not built yet | `meshroom/src/app.rs` |
 | Keyable (animated) values and shapes are not edited in the node editor; it has no file browser for paths | Not built yet | `meshroom/src/inspector.rs` |
-| No home page, and no statistics, status or files tabs | Not built yet | `meshroom` |
+| No statistics, status or files tabs | Not built yet | `meshroom` |
+| The home page has no plugin manager, no news of a newer release, no sponsors' logos and no recent templates; its logo is drawn still, not animated | Plugins are out of scope; the release check needs network access, not yet discussed; the logos are upstream's to show; the animation is a GIF, which needs another decoder | `meshroom/src/home.rs` |
+| The recent projects are shared with upstream only on Linux; on macOS and Windows they are kept in `~/.config/AliceVision/Meshroom.ini` and `%APPDATA%\AliceVision\Meshroom.ini`, in Qt's INI format | Upstream's `QSettings` uses a binary property list there, and the registry: readers not chosen | `meshroom/src/recent.rs` |
+| The home page's dates are in UTC on Windows | Local time comes from the C library's `localtime_r`, which Windows lacks; a date crate is not chosen | `meshroom/src/recent.rs` |
 | The 3D viewer shows SfMData only (`.sfm`, `.json`, `.usda`, `.usdc`, `.ply`): no meshes, Alembic or textures, no depth maps | Meshes need a reader to be chosen; Alembic is not read by the port | `meshroom/src/scene.rs` |
 | Shapes are only shown: they cannot be placed, moved or selected, the node editor has no shape editor to hide them, and survey points are not picked in 3D | Not built yet | `meshroom/src/shapes.rs` |
 | Over a node's output images, features and shapes are not turned by an Exif orientation | Only the gallery's images have their metadata read | `meshroom/src/app.rs` |
@@ -117,7 +120,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Thumbnails are made from the whole decoded image and kept in memory only; upstream keeps them on disk | Decoding JPEG at a reduced size needs another decoder | `meshroom/src/images.rs` |
 | Images whose files change are only read again on F5 | Files are not watched | `meshroom` |
 | System fonts were only seen on macOS; the Windows code was type-checked, the Linux one not built | No Windows or Linux machine here | `meshroom/src/fonts.rs` |
-| No dialog to open a file: give it on the command line or drop it on the window | A dialog crate is not decided | `meshroom` |
+| No dialog to open a file: give it on the command line, drop it on the window, or type its path in the home page's Open | A dialog crate is not decided | `meshroom` |
 | `--import`, `--importRecursive`, `--save`, `--new`, `--latest`, `--output`, `--submitLabel` and `--env-help` are refused | Not built yet | `meshroom/src/cli.rs` |
 | A node being computed by another program is not followed: press F5 | Not built yet | `meshroom` |
 | Number of chunks unknown, so no command lines, for `KeyframeSelection`, the `LdrToHdr` nodes, `LidarDecimating`, `LidarMeshing`, `MaskEroding`, `MaskProcessing`, `SfMMerge` and `Split360Images` | Their sizes are computed by Python code | `meshroom-core/nodes` (`unsupported`) |

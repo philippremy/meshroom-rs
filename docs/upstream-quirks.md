@@ -209,6 +209,7 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | With several describer types, the features overlay marks features as landmarks and joins them into tracks with the landmarks and tracks of every type: each type's feature numbers index the others' features | QtAliceVision's `FeaturesViewer::updateReconstruction` never compares the describer types | Fixed: each type's own |
 | A track through a view missing from the SfMData is placed after the last frame | Its frame is `UndefinedIndexT`, the largest index | Fixed: such views are left out of the track's path |
 | The help of `meshroom` says `PROJECT` can be a folder of images, and such a folder is refused | Only a file is accepted | Kept |
+| The home page can show a project's status from another cache folder than the one the project uses when opened, when its header names only one of `absoluteCacheDir` and `relativeCacheDir` | `projectInfo.cacheDirectory` takes either alone; `Graph._deserializeCacheDir` needs both | Fixed: the home page reads the folder that opening uses |
 
 ## Not ported yet
 

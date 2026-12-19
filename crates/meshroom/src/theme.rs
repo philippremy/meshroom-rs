@@ -380,6 +380,52 @@ impl Tip for egui::Response {
     }
 }
 
+/// `QColor::lighter`: the HSV value times `factor`; past white, less saturated.
+pub fn lighter(color: Color32, factor: f32) -> Color32 {
+    let (h, s, v) = hsv(color);
+    let v = v * factor;
+    let s = if v > 1.0 { (s - (v - 1.0)).max(0.0) } else { s };
+    from_hsv(h, s, v.min(1.0), color.a())
+}
+
+/// `QColor::darker`: the HSV value divided by `factor`.
+pub fn darker(color: Color32, factor: f32) -> Color32 {
+    let (h, s, v) = hsv(color);
+    from_hsv(h, s, v / factor, color.a())
+}
+
+fn hsv(color: Color32) -> (f32, f32, f32) {
+    let [r, g, b] = [color.r(), color.g(), color.b()].map(|c| c as f32 / 255.0);
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    let delta = max - min;
+    let h = if delta == 0.0 {
+        0.0
+    } else if max == r {
+        ((g - b) / delta).rem_euclid(6.0)
+    } else if max == g {
+        (b - r) / delta + 2.0
+    } else {
+        (r - g) / delta + 4.0
+    };
+    (h / 6.0, if max == 0.0 { 0.0 } else { delta / max }, max)
+}
+
+fn from_hsv(h: f32, s: f32, v: f32, a: u8) -> Color32 {
+    let sector = (h * 6.0).rem_euclid(6.0);
+    let f = sector.fract();
+    let (p, q, t) = (v * (1.0 - s), v * (1.0 - s * f), v * (1.0 - s * (1.0 - f)));
+    let (r, g, b) = match sector as u32 {
+        0 => (v, t, p),
+        1 => (q, v, p),
+        2 => (p, v, t),
+        3 => (p, q, v),
+        4 => (t, p, v),
+        _ => (v, p, q),
+    };
+    let byte = |c: f32| (c * 255.0).round().clamp(0.0, 255.0) as u8;
+    Color32::from_rgba_unmultiplied(byte(r), byte(g), byte(b), a)
+}
+
 /// Bold, for tooltips' headings: the system font's weight axis, as upstream's `<b>`.
 pub fn bold(text: impl Into<String>) -> egui::RichText {
     egui::RichText::new(text).variation(*b"wght", 700.0)
@@ -387,4 +433,18 @@ pub fn bold(text: impl Into<String>) -> egui::RichText {
 
 const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
     Color32::from_rgb(r, g, b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The palette's derived colours are what `QColor` gave.
+    #[test]
+    fn lighter_and_darker_as_qt() {
+        assert_eq!(darker(DARK.window, 1.15), DARK.bar);
+        assert_eq!(darker(DARK.window, 1.3), DARK.toolbar);
+        assert_eq!(darker(LIGHT.window, 1.15), LIGHT.bar);
+        assert_eq!(lighter(Color32::WHITE, 1.5), Color32::WHITE);
+    }
 }

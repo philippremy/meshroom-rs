@@ -44,6 +44,8 @@ pub enum Source {
         /// and one named with `--pipeline` does not.
         outputs: bool,
     },
+    /// A new project with nothing in it.
+    Empty,
 }
 
 pub struct Document {
@@ -185,6 +187,12 @@ impl Document {
         Ok(Self::new(project, source, environment()))
     }
 
+    /// A new project with nothing in it, as the home page's "Empty project".
+    pub fn empty() -> Self {
+        let project = Project::parse(r#"{"header": {}, "graph": {}}"#).expect("an empty project");
+        Self::new(project, Source::Empty, environment())
+    }
+
     /// The document for a changed project, its nodes' status read again.
     pub fn with(&self, project: Project) -> Self {
         Self::new(project, self.source.clone(), environment())
@@ -235,15 +243,18 @@ impl Document {
                 outputs: true,
             } => Self::open(path),
             Source::Pipeline { path, .. } => Self::from_pipeline(path),
+            Source::Empty => Ok(self.with(self.project.clone())),
         }
     }
 
     pub fn title(&self) -> String {
-        let (Source::File(path) | Source::Pipeline { path, .. }) = &self.source;
+        let (Source::File(path) | Source::Pipeline { path, .. }) = &self.source else {
+            return "Untitled".into();
+        };
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
         match self.source {
             Source::File(_) => name.into_owned(),
-            Source::Pipeline { .. } => format!("New {name} project"),
+            _ => format!("New {name} project"),
         }
     }
 
@@ -448,7 +459,7 @@ impl Document {
     fn new(project: Project, source: Source, environment: HashMap<String, String>) -> Self {
         let cache_dir = match &source {
             Source::File(path) => Some(project.cache_dir(path)),
-            Source::Pipeline { .. } => None,
+            Source::Pipeline { .. } | Source::Empty => None,
         };
         let context = Context {
             cache_dir: cache_dir

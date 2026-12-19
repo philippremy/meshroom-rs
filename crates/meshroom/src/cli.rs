@@ -105,9 +105,7 @@ pub fn document(arguments: &ArgMatches) -> Result<Option<Document>, String> {
     let Some(name) = setting(arguments, "pipeline", "MESHROOM_DEFAULT_PIPELINE") else {
         return Ok(None);
     };
-    let folders = env::var_os("MESHROOM_PIPELINE_TEMPLATES_PATH").unwrap_or_default();
-    let folders: Vec<PathBuf> = env::split_paths(&folders).collect();
-    let path = pipeline(&name, &folders)?;
+    let path = pipeline(&name, &crate::templates::folders())?;
     Document::from_pipeline(&path)
         .map(Some)
         .map_err(|e| failed(&path, e))
@@ -115,25 +113,10 @@ pub fn document(arguments: &ArgMatches) -> Result<Option<Document>, String> {
 
 /// The template of this name, whatever its case, or else the file it names.
 fn pipeline(name: &str, folders: &[PathBuf]) -> Result<PathBuf, String> {
-    let mut templates = BTreeMap::new();
-    for folder in folders {
-        let Ok(entries) = std::fs::read_dir(folder) else {
-            tracing::warn!("no pipeline templates in {}", folder.display());
-            continue;
-        };
-        for path in entries.flatten().map(|e| e.path()) {
-            let extension = path
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or_default();
-            let template = extension.eq_ignore_ascii_case("mgt")
-                || extension.eq_ignore_ascii_case("mg")
-                    && meshroom_core::Project::load(&path).is_ok_and(|p| p.is_template(&path));
-            if let (true, Some(stem)) = (template, path.file_stem()) {
-                templates.insert(stem.to_string_lossy().to_lowercase(), path);
-            }
-        }
-    }
+    let templates: BTreeMap<String, PathBuf> = crate::templates::registered(folders)
+        .into_iter()
+        .map(|(name, path)| (name.to_lowercase(), path))
+        .collect();
     if let Some(path) = templates.get(&name.to_lowercase()) {
         return Ok(path.clone());
     }

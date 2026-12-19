@@ -12,11 +12,13 @@ use crate::{
     gallery::{self, Gallery},
     graph::{Action, Canvas},
     history::{Change, History},
+    home::{self, Home},
     icons,
     images::Images,
     inspector::Inspector,
     log::Log,
     model::{self, Document, Viewpoint},
+    recent::Recent,
     shapes,
     theme::{self, Tip},
     view3d::View3d,
@@ -69,6 +71,10 @@ struct Panels {
     /// What changes made with the current gesture, such as a drag, share.
     gesture: Option<u64>,
     gestures: u64,
+    /// The projects opened and saved last.
+    recent: Recent,
+    /// The project is let go: back to the home page.
+    go_home: bool,
 }
 
 /// What discards the changes made, once they are saved or let go.
@@ -76,11 +82,14 @@ struct Panels {
 enum Pending {
     Close,
     Open(PathBuf),
+    Home,
 }
 
 pub struct App {
     dock: DockState<Tab>,
     panels: Panels,
+    /// Shown while there is no project.
+    home: Home,
     /// The window's title, as last set.
     title: String,
     #[cfg(feature = "screenshot")]
@@ -124,12 +133,15 @@ impl App {
             pending: None,
             gesture: None,
             gestures: 0,
+            recent: Recent::load(ctx),
+            go_home: false,
         };
         if let Some(document) = document {
-            panels.show(document, ctx);
+            panels.start(document, ctx);
         }
         Self {
             dock,
+            home: Home::new(),
             title: window_title(panels.document.as_ref(), false),
             panels,
             #[cfg(feature = "screenshot")]
@@ -195,18 +207,34 @@ impl Panels {
 
     fn open(&mut self, path: &Path, ctx: &egui::Context) {
         match Document::open(path) {
-            Ok(document) => {
-                self.canvas = Canvas::default();
-                self.inspector = Inspector::default();
-                self.log = Log::default();
-                self.camera_init = None;
-                self.shapes = None;
-                self.displayed = None;
-                self.picked = None;
-                self.selected = None;
-                self.show(document, ctx);
-            }
+            Ok(document) => self.start(document, ctx),
             Err(error) => self.message = Some(format!("{}: {error}", path.display())),
+        }
+    }
+
+    /// Shows another project from the start; a file goes first in the
+    /// recent projects, as upstream does.
+    fn start(&mut self, document: Document, ctx: &egui::Context) {
+        self.canvas = Canvas::default();
+        self.inspector = Inspector::default();
+        self.log = Log::default();
+        self.camera_init = None;
+        self.shapes = None;
+        self.displayed = None;
+        self.picked = None;
+        self.selected = None;
+        if let model::Source::File(path) = &document.source {
+            self.recent.add(path);
+        }
+        self.show(document, ctx);
+    }
+
+    /// Back to the home page, once the changes are saved or let go.
+    fn request_home(&mut self) {
+        if self.history.modified() {
+            self.pending = Some(Pending::Home);
+        } else {
+            self.go_home = true;
         }
     }
 
@@ -349,7 +377,7 @@ impl Panels {
                 let path = path.clone();
                 self.write(&path)
             }
-            model::Source::Pipeline { .. } => {
+            model::Source::Pipeline { .. } | model::Source::Empty => {
                 self.save_as = Some(String::new());
                 false
             }
@@ -369,6 +397,7 @@ impl Panels {
                 }
                 self.history.mark_saved();
                 self.message = None;
+                self.recent.add(path);
                 true
             }
             Err(error) => {
@@ -387,6 +416,10 @@ impl Panels {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
             }
             Some(Pending::Open(path)) => self.open(&path, ctx),
+            Some(Pending::Home) => {
+                self.history.mark_saved();
+                self.go_home = true;
+            }
             None => {}
         }
     }
@@ -410,7 +443,7 @@ impl Panels {
         }
         let new = matches!(
             self.document.as_ref().map(|d| &d.source),
-            Some(model::Source::Pipeline { .. })
+            Some(model::Source::Pipeline { .. } | model::Source::Empty)
         );
         let response = ui
             .add_enabled(
@@ -836,7 +869,38 @@ impl eframe::App for App {
         if let Some(capture) = &mut self.capture {
             capture.frame(&ctx);
         }
+        if std::mem::take(&mut self.panels.go_home) {
+            // Upstream clears the project.
+            self.panels.document = None;
+            self.panels.history.clear();
+            self.panels.message = None;
+            self.home.reset();
+            self.panels.recent.refresh();
+        }
         let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
+        if self.panels.document.is_none() {
+            if self.title != window_title(None, false) {
+                self.title = window_title(None, false);
+                ctx.send_viewport_cmd(ViewportCommand::Title(self.title.clone()));
+            }
+            if let Some(path) = dropped {
+                self.open_from_home(home::Request::Open(path), &ctx);
+            }
+            if ctx.memory(|m| m.focused().is_none())
+                && ctx.input_mut(|i| {
+                    i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, Key::P)
+                })
+            {
+                theme::toggle(&ctx);
+            }
+            let request = self
+                .home
+                .ui(ui, &mut self.panels.recent, &self.panels.images);
+            if let Some(request) = request {
+                self.open_from_home(request, &ctx);
+            }
+            return;
+        }
         if let Some(path) = dropped {
             self.panels.request_open(&path, &ctx);
         }
@@ -913,6 +977,11 @@ impl eframe::App for App {
             .show(ui, |ui| {
                 ui.add_space(2.0);
                 ui.horizontal(|ui| {
+                    theme::flat(ui);
+                    let home = egui::Button::new(RichText::new(icons::HOME).size(18.0));
+                    if ui.add(home).tip("Home").clicked() {
+                        self.panels.request_home();
+                    }
                     ui.heading("Meshroom");
                     ui.separator();
                     if let Some(document) = &self.panels.document {
@@ -965,6 +1034,30 @@ impl eframe::App for App {
                     .show_close_buttons(false)
                     .show_inside(ui, &mut self.panels);
             });
+    }
+}
+
+impl App {
+    /// Opens what the home page asks for; it says why if that fails.
+    fn open_from_home(&mut self, request: home::Request, ctx: &egui::Context) {
+        let opened = match &request {
+            home::Request::New(Some(path)) => Document::from_pipeline(path),
+            home::Request::New(None) => Ok(Document::empty()),
+            home::Request::Open(path) => Document::open(path),
+        };
+        match opened {
+            Ok(document) => {
+                self.home.message = None;
+                self.panels.start(document, ctx);
+            }
+            Err(error) => {
+                let path = match &request {
+                    home::Request::New(path) => path.clone().unwrap_or_default(),
+                    home::Request::Open(path) => path.clone(),
+                };
+                self.home.message = Some(format!("{}: {error}", path.display()));
+            }
+        }
     }
 }
 
