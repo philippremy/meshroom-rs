@@ -128,8 +128,8 @@ impl Distortion {
 }
 
 impl Undistortion {
-    /// The undistorted position, in pixels, of a distorted one.
-    pub fn undistort(&self, p: Vector2<f64>) -> Vector2<f64> {
+    /// The distortion's centre in pixels, and the ratio that widens the normalised `y`.
+    pub(crate) fn frame(&self) -> (Vector2<f64>, f64) {
         let (width, height) = self.size();
         // Whole pixels, as upstream computes the image centre.
         let center = Vector2::new(f64::from(width / 2), f64::from(height / 2)) + self.offset;
@@ -138,6 +138,12 @@ impl Undistortion {
         } else {
             self.pixel_aspect_ratio()
         };
+        (center, ratio)
+    }
+
+    /// The undistorted position, in pixels, of a distorted one.
+    pub fn undistort(&self, p: Vector2<f64>) -> Vector2<f64> {
+        let (center, ratio) = self.frame();
         let normalized = Vector2::new(
             (p.x - center.x) / self.diagonal,
             (p.y - center.y) / (ratio * self.diagonal),
@@ -149,7 +155,7 @@ impl Undistortion {
         )
     }
 
-    fn undistort_normalized(&self, p: Vector2<f64>) -> Vector2<f64> {
+    pub(crate) fn undistort_normalized(&self, p: Vector2<f64>) -> Vector2<f64> {
         let k = |i: usize| self.params.get(i).copied().unwrap_or(0.0);
         let (x, y) = (p.x, p.y);
         let (x2, y2) = (x * x, y * y);
@@ -221,14 +227,23 @@ impl Intrinsic {
         self.offset + Vector2::new(f64::from(self.width) * 0.5, f64::from(self.height) * 0.5)
     }
 
-    /// From pixels to the camera plane.
+    /// From pixels to the camera plane. An equidistant camera's plane is measured in radii of
+    /// its image circle, not in focal lengths.
     pub fn image_to_camera(&self, p: Vector2<f64>) -> Vector2<f64> {
-        (p - self.principal_point()).component_div(&self.scale)
+        let from_center = p - self.principal_point();
+        match &self.projection {
+            Projection::Equidistant(circle) => from_center / circle.radius,
+            _ => from_center.component_div(&self.scale),
+        }
     }
 
     /// From the camera plane to pixels.
     pub fn camera_to_image(&self, p: Vector2<f64>) -> Vector2<f64> {
-        p.component_mul(&self.scale) + self.principal_point()
+        let from_center = match &self.projection {
+            Projection::Equidistant(circle) => p * circle.radius,
+            _ => p.component_mul(&self.scale),
+        };
+        from_center + self.principal_point()
     }
 
     /// Removes the distortion from a point of the camera plane.
@@ -308,12 +323,17 @@ impl Intrinsic {
         }
     }
 
-    /// The direction an equidistant camera sees at a point of the camera plane.
-    pub fn unit_sphere_ray(&self, p: Vector2<f64>) -> Vector3<f64> {
+    /// The angle an equidistant camera sees across its smaller sensor side.
+    pub(crate) fn equidistant_field(&self) -> f64 {
         let sensor = self.sensor_width.min(self.sensor_height);
         let millimetres =
             self.scale.x * (self.sensor_width / f64::from(self.width.max(self.height)));
-        let field = sensor / millimetres;
+        sensor / millimetres
+    }
+
+    /// The direction an equidistant camera sees at a point of the camera plane.
+    pub fn unit_sphere_ray(&self, p: Vector2<f64>) -> Vector3<f64> {
+        let field = self.equidistant_field();
         let radial = p.y.atan2(p.x);
         let axial = p.norm() * 0.5 * field;
         Vector3::new(
