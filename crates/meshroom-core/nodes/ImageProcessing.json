@@ -1,0 +1,899 @@
+{
+ "name": "ImageProcessing",
+ "version": "4.2",
+ "category": "Image/Processing",
+ "documentation": "Convert and apply image processing operations to all images referenced in an SfMData scene.\n\nThis versatile node can perform a wide variety of per-image transformations, including:\ncolor space conversion, tone mapping, sharpening, noise reduction, downscaling, and\nformat conversion. It can also apply lens correction (undistortion) to produce pinhole\nimages. The processed images are saved to the output folder and the SfMData is updated\nto reference them. This node is commonly used to prepare images for downstream processing\nor to export final deliverables.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_imageProcessing {allParams}",
+ "commandLineRange": "--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}",
+ "size": {
+  "views": "input"
+ },
+ "parallelization": {
+  "blockSize": 30,
+  "staticNbBlocks": 0
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input",
+   "description": "SfMData file input",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ListAttribute",
+   "name": "metadataFolders",
+   "label": "Input Metadata Folders",
+   "description": "Use images metadata from specific folder(s).",
+   "elementDesc": {
+    "type": "File",
+    "name": "metadataFolder",
+    "label": "Metadata Folder",
+    "description": "Specific folder containing images with metadata.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "extension",
+   "label": "Output File Extension",
+   "description": "Output image file extension.\nIf unset, the output file extension will match the input's if possible.",
+   "value": "",
+   "values": [
+    "",
+    "exr",
+    "jpg",
+    "tiff",
+    "png"
+   ]
+  },
+  {
+   "type": "File",
+   "name": "customOutputFolder",
+   "label": "Custom Output Folder",
+   "description": "Folder to store images. If empty, use Meshroom cache.",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": ""
+  },
+  {
+   "type": "BoolParam",
+   "name": "reconstructedViewsOnly",
+   "label": "Only Reconstructed Views",
+   "description": "Only process reconstructed views.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "keepImageFilename",
+   "label": "Keep Image Name",
+   "description": "Keep the original image name instead of the view name.",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "channelSelection",
+   "label": "Channel Selection",
+   "description": "Keep only one channel of the input image.\nThe selected channel is copied into the RGB channels before any other processing,\nso that all filters only consider this channel.",
+   "value": "all",
+   "values": [
+    "all",
+    "red",
+    "green",
+    "blue"
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "forcedPixelAspectRatio",
+   "label": "Forced Pixel Aspect Ratio",
+   "description": "Force the PixelAspectRatio metadata of the output images to this value.\nOnly the metadata is changed (no resampling). Disabled if <= 0.",
+   "value": 0.0,
+   "range": [
+    0.0,
+    4.0,
+    0.01
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "reorient",
+   "label": "Automatic Reorientation",
+   "description": "Automatic image reorientation.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "fixNonFinite",
+   "label": "Fix Non-Finite",
+   "description": "Fix non-finite pixels based on neighboring pixels average.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "exposureCompensation",
+   "label": "Exposure Compensation",
+   "description": "Exposure compensation (only valid for SfMData).",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "rawAutoBright",
+   "label": "RAW Auto Bright",
+   "description": "Enable automatic exposure adjustment for RAW images.",
+   "value": false
+  },
+  {
+   "type": "FloatParam",
+   "name": "rawExposureAdjust",
+   "label": "RAW Exposure Adjustment",
+   "description": "Manual exposure adjustment in fstops for RAW images.",
+   "value": 0.0,
+   "range": [
+    -2.0,
+    3.0,
+    0.125
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "lensCorrection",
+   "label": "Lens Correction",
+   "description": "Automatic lens correction settings.",
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "lensCorrectionEnabled",
+     "label": "Enable",
+     "description": "Enable lens correction.",
+     "value": false
+    },
+    {
+     "type": "BoolParam",
+     "name": "geometry",
+     "label": "Geometry",
+     "description": "Geometry correction if a model is available in the SfMData.",
+     "enabledExpr": "lensCorrection.lensCorrectionEnabled",
+     "value": false
+    },
+    {
+     "type": "BoolParam",
+     "name": "vignetting",
+     "label": "Vignetting",
+     "description": "Vignetting correction if the model parameters are available in the metadata.",
+     "enabledExpr": "lensCorrection.lensCorrectionEnabled",
+     "value": false
+    },
+    {
+     "type": "BoolParam",
+     "name": "chromaticAberration",
+     "label": "Chromatic Aberration",
+     "description": "Chromatic aberration (fringing) correction if the model parameters are available in the metadata.",
+     "enabledExpr": "lensCorrection.lensCorrectionEnabled",
+     "value": false
+    }
+   ],
+   "joinChar": ":"
+  },
+  {
+   "type": "FloatParam",
+   "name": "scaleFactor",
+   "label": "Scale Factor",
+   "description": "Scale factor.",
+   "value": 1.0,
+   "range": [
+    0.0,
+    1.0,
+    0.01
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "maxWidth",
+   "label": "Max Width",
+   "description": "Maximum width of the output images (0: ignored).",
+   "value": 0,
+   "range": [
+    0,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "maxHeight",
+   "label": "Max Height",
+   "description": "Maximum height of the output images (0: ignored).",
+   "value": 0,
+   "range": [
+    0,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "contrast",
+   "label": "Contrast",
+   "description": "Contrast.",
+   "value": 1.0,
+   "range": [
+    0.0,
+    100.0,
+    0.1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "medianFilter",
+   "label": "Median Filter",
+   "description": "Median filter.",
+   "value": 0,
+   "range": [
+    0,
+    10,
+    1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "fillHoles",
+   "label": "Fill Holes",
+   "description": "Fill holes based on the alpha channel.\nNote: It will enable 'fixNonFinite', as it is required for the image pyramid construction used to fill holes.",
+   "value": false
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "sharpenFilter",
+   "label": "Sharpen Filter",
+   "description": "Sharpen filter parameters.",
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "sharpenFilterEnabled",
+     "label": "Enable",
+     "description": "Use sharpen filter.",
+     "value": false
+    },
+    {
+     "type": "IntParam",
+     "name": "width",
+     "label": "Width",
+     "description": "Sharpening width.",
+     "enabledExpr": "sharpenFilter.sharpenFilterEnabled",
+     "value": 3,
+     "range": [
+      1,
+      9,
+      2
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "contrast",
+     "label": "Contrast",
+     "description": "Sharpening contrast.",
+     "enabledExpr": "sharpenFilter.sharpenFilterEnabled",
+     "value": 1.0,
+     "range": [
+      0.0,
+      100.0,
+      0.1
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "threshold",
+     "label": "Threshold",
+     "description": "Sharpening threshold.",
+     "enabledExpr": "sharpenFilter.sharpenFilterEnabled",
+     "value": 0.0,
+     "range": [
+      0.0,
+      1.0,
+      0.01
+     ]
+    }
+   ],
+   "joinChar": ":"
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "bilateralFilter",
+   "label": "Bilateral Filter",
+   "description": "Bilateral filter parameters.",
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "bilateralFilterEnabled",
+     "label": "Enable",
+     "description": "Use bilateral filter.",
+     "value": false
+    },
+    {
+     "type": "IntParam",
+     "name": "bilateralFilterDistance",
+     "label": "Distance",
+     "description": "Diameter of each pixel neighborhood that is used during bilateral filtering.\nCould be very slow for large filters, so it is recommended to use 5.",
+     "enabledExpr": "bilateralFilter.bilateralFilterEnabled",
+     "value": 0,
+     "range": [
+      0,
+      9,
+      1
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "bilateralFilterSigmaSpace",
+     "label": "Sigma Coordinate Space",
+     "description": "Bilateral filter sigma in the coordinate space.",
+     "enabledExpr": "bilateralFilter.bilateralFilterEnabled",
+     "value": 0.0,
+     "range": [
+      0.0,
+      150.0,
+      0.01
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "bilateralFilterSigmaColor",
+     "label": "Sigma Color Space",
+     "description": "Bilateral filter sigma in the color space.",
+     "enabledExpr": "bilateralFilter.bilateralFilterEnabled",
+     "value": 0.0,
+     "range": [
+      0.0,
+      150.0,
+      0.01
+     ]
+    }
+   ],
+   "joinChar": ":"
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "claheFilter",
+   "label": "Clahe Filter",
+   "description": "Clahe filter parameters.",
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "claheEnabled",
+     "label": "Enable",
+     "description": "Use Contrast Limited Adaptive Histogram Equalization (CLAHE) filter.",
+     "value": false
+    },
+    {
+     "type": "FloatParam",
+     "name": "claheClipLimit",
+     "label": "Clip Limit",
+     "description": "Threshold for contrast limiting.",
+     "enabledExpr": "claheFilter.claheEnabled",
+     "value": 4.0,
+     "range": [
+      0.0,
+      8.0,
+      1.0
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "claheTileGridSize",
+     "label": "Tile Grid Size",
+     "description": "Size of the grid for histogram equalization.\nInput image will be divided into equally sized rectangular tiles.",
+     "enabledExpr": "claheFilter.claheEnabled",
+     "value": 8,
+     "range": [
+      4,
+      64,
+      4
+     ]
+    }
+   ],
+   "joinChar": ":"
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "noiseFilter",
+   "label": "Noise Filter",
+   "description": "Noise filter parameters.",
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "noiseEnabled",
+     "label": "Enable",
+     "description": "Add noise.",
+     "value": false
+    },
+    {
+     "type": "ChoiceParam",
+     "name": "noiseMethod",
+     "label": "Method",
+     "description": "There are several noise types to choose from:\n - uniform: adds noise values uniformly distributed on range [A,B).\n - gaussian: adds Gaussian (normal distribution) noise values with mean value A and standard deviation B.\n - salt: changes to value A a portion of pixels given by B.\n",
+     "enabledExpr": "noiseFilter.noiseEnabled",
+     "value": "uniform",
+     "values": [
+      "uniform",
+      "gaussian",
+      "salt"
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "noiseA",
+     "label": "A",
+     "description": "Parameter that has a different interpretation depending on the chosen method:\n - uniform: lower bound of the range on which the noise is uniformly distributed.\n - gaussian: the mean value of the Gaussian noise.\n - salt: the value of the specified portion of pixels.",
+     "enabledExpr": "noiseFilter.noiseEnabled",
+     "value": 0.0,
+     "range": [
+      0.0,
+      1.0,
+      0.0001
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "noiseB",
+     "label": "B",
+     "description": "Parameter that has a different interpretation depending on the chosen method:\n - uniform: higher bound of the range on which the noise is uniformly distributed.\n - gaussian: the standard deviation of the Gaussian noise.\n - salt: the portion of pixels to set to a specified value.",
+     "enabledExpr": "noiseFilter.noiseEnabled",
+     "value": 1.0,
+     "range": [
+      0.0,
+      1.0,
+      0.0001
+     ]
+    },
+    {
+     "type": "BoolParam",
+     "name": "noiseMono",
+     "label": "Mono",
+     "description": "If selected, a single noise value will be applied to all channels.\nOtherwise, a separate noise value will be computed for each channel.",
+     "enabledExpr": "noiseFilter.noiseEnabled",
+     "value": true
+    }
+   ],
+   "joinChar": ":"
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "nlmFilter",
+   "label": "NL Means Denoising (8 bits)",
+   "description": "NL Means Denoising Parameters.\nThis implementation only works on 8-bit images, so the colors can be reduced and clamped.",
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "nlmFilterEnabled",
+     "label": "Enable",
+     "description": "Use Non-Local Mean Denoising from OpenCV to denoise images.",
+     "value": false
+    },
+    {
+     "type": "FloatParam",
+     "name": "nlmFilterH",
+     "label": "H",
+     "description": "Parameter regulating the filter strength for the luminance component.\nBigger H value perfectly removes noise but also removes image details,\nsmaller H value preserves details but also preserves some noise.",
+     "enabledExpr": "nlmFilter.nlmFilterEnabled",
+     "value": 5.0,
+     "range": [
+      1.0,
+      1000.0,
+      0.01
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "nlmFilterHColor",
+     "label": "HColor",
+     "description": "Parameter regulating filter strength for color components. Not necessary for grayscale images.\nBigger HColor value perfectly removes noise but also removes image details,\nsmaller HColor value preserves details but also preserves some noise.",
+     "enabledExpr": "nlmFilter.nlmFilterEnabled",
+     "value": 10.0,
+     "range": [
+      0.0,
+      1000.0,
+      0.01
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "nlmFilterTemplateWindowSize",
+     "label": "Template Window Size",
+     "description": "Size in pixels of the template patch that is used to compute weights. Should be odd.",
+     "enabledExpr": "nlmFilter.nlmFilterEnabled",
+     "value": 7,
+     "range": [
+      1,
+      101,
+      2
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "nlmFilterSearchWindowSize",
+     "label": "Search Window Size",
+     "description": "Size in pixels of the window that is used to compute weighted average for a given pixel.\nShould be odd. Affect performance linearly: greater searchWindowsSize - greater denoising time.",
+     "enabledExpr": "nlmFilter.nlmFilterEnabled",
+     "value": 21,
+     "range": [
+      1,
+      1001,
+      2
+     ]
+    }
+   ],
+   "joinChar": ":"
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "parFilter",
+   "label": "Pixel Aspect Ratio",
+   "description": "Pixel Aspect Ratio parameters.",
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "parEnabled",
+     "label": "Enable",
+     "description": "Apply pixel aspect ratio.",
+     "value": false
+    },
+    {
+     "type": "BoolParam",
+     "name": "parRowDecimation",
+     "label": "Row decimation",
+     "description": "If selected, reduce image height by decimating the number of rows.\nOtherwise, increase width by upsampling image columns.",
+     "enabledExpr": "parFilter.parEnabled",
+     "value": false
+    }
+   ],
+   "joinChar": ":"
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "outputFormat",
+   "label": "Output Image Format",
+   "description": "Allows you to choose the format of the output image.",
+   "value": "rgba",
+   "values": [
+    "rgba",
+    "rgb",
+    "grayscale"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "inputColorSpace",
+   "label": "Input Color Space",
+   "description": "Allows you to force the color space of the input image.",
+   "value": "AUTO",
+   "values": [
+    "AUTO",
+    "sRGB",
+    "rec709",
+    "Linear",
+    "ACES2065-1",
+    "ACEScg",
+    "Linear ARRI Wide Gamut 3",
+    "ARRI LogC3 (EI800)",
+    "Linear ARRI Wide Gamut 4",
+    "ARRI LogC4",
+    "Linear BMD WideGamut Gen5",
+    "BMDFilm WideGamut Gen5",
+    "CanonLog2 CinemaGamut D55",
+    "CanonLog3 CinemaGamut D55",
+    "Linear CinemaGamut D55",
+    "Linear V-Gamut",
+    "V-Log V-Gamut",
+    "Linear REDWideGamutRGB",
+    "Log3G10 REDWideGamutRGB",
+    "Linear Venice S-Gamut3.Cine",
+    "S-Log3 Venice S-Gamut3.Cine",
+    "no_conversion"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "outputColorSpace",
+   "label": "Output Color Space",
+   "description": "Allows you to choose the color space of the output image.",
+   "value": "AUTO",
+   "values": [
+    "AUTO",
+    "sRGB",
+    "rec709",
+    "Linear",
+    "ACES2065-1",
+    "ACEScg",
+    "Linear ARRI Wide Gamut 3",
+    "ARRI LogC3 (EI800)",
+    "Linear ARRI Wide Gamut 4",
+    "ARRI LogC4",
+    "Linear BMD WideGamut Gen5",
+    "BMDFilm WideGamut Gen5",
+    "CanonLog2 CinemaGamut D55",
+    "CanonLog3 CinemaGamut D55",
+    "Linear CinemaGamut D55",
+    "Linear V-Gamut",
+    "V-Log V-Gamut",
+    "Linear REDWideGamutRGB",
+    "Log3G10 REDWideGamutRGB",
+    "Linear Venice S-Gamut3.Cine",
+    "S-Log3 Venice S-Gamut3.Cine",
+    "no_conversion"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "workingColorSpace",
+   "label": "Working Color Space",
+   "description": "Allows you to choose the color space in which the data are processed.",
+   "enabledExpr": "not applyDcpMetadata",
+   "value": "Linear",
+   "values": [
+    "AUTO",
+    "sRGB",
+    "rec709",
+    "Linear",
+    "ACES2065-1",
+    "ACEScg",
+    "Linear ARRI Wide Gamut 3",
+    "ARRI LogC3 (EI800)",
+    "Linear ARRI Wide Gamut 4",
+    "ARRI LogC4",
+    "Linear BMD WideGamut Gen5",
+    "BMDFilm WideGamut Gen5",
+    "CanonLog2 CinemaGamut D55",
+    "CanonLog3 CinemaGamut D55",
+    "Linear CinemaGamut D55",
+    "Linear V-Gamut",
+    "V-Log V-Gamut",
+    "Linear REDWideGamutRGB",
+    "Log3G10 REDWideGamutRGB",
+    "Linear Venice S-Gamut3.Cine",
+    "S-Log3 Venice S-Gamut3.Cine",
+    "no_conversion"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "rawColorInterpretation",
+   "label": "RAW Color Interpretation",
+   "description": "Allows you to choose how RAW data are color processed.",
+   "value": "LibRawWhiteBalancing",
+   "values": [
+    "None",
+    "LibRawNoWhiteBalancing",
+    "LibRawWhiteBalancing",
+    "DCPLinearProcessing",
+    "DCPMetadata",
+    "Auto"
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "applyDcpMetadata",
+   "label": "Apply DCP Metadata",
+   "description": "If the image contains some DCP metadata, then generate a DCP profile from them and apply it to the image content.",
+   "value": false
+  },
+  {
+   "type": "File",
+   "name": "colorProfileDatabase",
+   "label": "Color Profile Database",
+   "description": "Color profile database directory path.",
+   "exposed": true,
+   "enabledExpr": "(rawColorInterpretation == 'DCPLinearProcessing') or (rawColorInterpretation == 'DCPMetadata')",
+   "invalidate": false,
+   "value": "${ALICEVISION_COLOR_PROFILE_DB}"
+  },
+  {
+   "type": "BoolParam",
+   "name": "errorOnMissingColorProfile",
+   "label": "Error On Missing DCP Color Profile",
+   "description": "If a color profile database is specified but no color profile is found for at least one image, then an error is thrown.",
+   "enabledExpr": "(rawColorInterpretation == 'DCPLinearProcessing') or (rawColorInterpretation == 'DCPMetadata')",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "useDCPColorMatrixOnly",
+   "label": "Use DCP Color Matrix Only",
+   "description": "Use only the Color Matrix information from the DCP and ignore the Forward Matrix.",
+   "enabledExpr": "(rawColorInterpretation == 'DCPLinearProcessing') or (rawColorInterpretation == 'DCPMetadata')",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "doWBAfterDemosaicing",
+   "label": "WB After Demosaicing",
+   "description": "Do White Balance after demosaicing, just before DCP profile application.",
+   "enabledExpr": "(rawColorInterpretation == 'DCPLinearProcessing') or (rawColorInterpretation == 'DCPMetadata')",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "demosaicingAlgo",
+   "label": "Demosaicing Algorithm",
+   "description": "LibRaw demosaicing algorithm to use.",
+   "value": "AHD",
+   "values": [
+    "linear",
+    "VNG",
+    "PPG",
+    "AHD",
+    "DCB",
+    "AHD-Mod",
+    "AFD",
+    "VCD",
+    "Mixed",
+    "LMMSE",
+    "AMaZE",
+    "DHT",
+    "AAHD",
+    "none"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "highlightMode",
+   "label": "Highlight Mode",
+   "description": "LibRaw highlight mode:\n - 0: Clip (default)\n - 1: Unclip\n - 2: Blend\n - 3-9: Rebuild",
+   "value": 0,
+   "values": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "correlatedColorTemperature",
+   "label": "Illuminant Color Temperature",
+   "description": "Scene illuminant color temperature in Kelvin.\nA negative or null value indicates that the metadata information will be used.",
+   "value": -1.0,
+   "range": [
+    -1.0,
+    10000.0,
+    1.0
+   ]
+  },
+  {
+   "type": "File",
+   "name": "lensCorrectionProfileInfo",
+   "label": "Lens Correction Profile Info",
+   "description": "Lens Correction Profile filepath or database directory.",
+   "exposed": true,
+   "invalidate": false,
+   "value": "${ALICEVISION_LENS_PROFILE_INFO}"
+  },
+  {
+   "type": "BoolParam",
+   "name": "lensCorrectionProfileSearchIgnoreCameraModel",
+   "label": "LCP Generic Search",
+   "description": "The lens name and camera maker are used to match the LCP database, but the camera model is ignored.",
+   "advanced": true,
+   "value": true
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "storageDataType",
+   "label": "Storage Data Type For EXR Output",
+   "description": "Storage image data type for EXR outputs:\n - float: Use full floating point (32 bits per channel).\n - half: Use half float (16 bits per channel).\n - halfFinite: Use half float, but clamp values to avoid non-finite values.\n - auto: Use half float if all values can fit, else use full float.",
+   "value": "float",
+   "values": [
+    "float",
+    "half",
+    "halfFinite",
+    "auto"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "exrCompressionMethod",
+   "label": "EXR Compression Method",
+   "description": "Compression method for EXR output images.",
+   "value": "auto",
+   "values": [
+    "none",
+    "auto",
+    "rle",
+    "zip",
+    "zips",
+    "piz",
+    "pxr24",
+    "b44",
+    "b44a",
+    "dwaa",
+    "dwab"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "exrCompressionLevel",
+   "label": "EXR Compression Level",
+   "description": "Level of compression for EXR images. The range depends on the used method.\nFor the zip/zips methods, values must be between 1 and 9.\nA value of 0 will be ignored, and the default value for the selected method will be used.",
+   "enabledExpr": "exrCompressionMethod in ['dwaa', 'dwab', 'zip', 'zips']",
+   "value": 0,
+   "range": [
+    0,
+    500,
+    1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "jpegCompress",
+   "label": "JPEG Compress",
+   "description": "Enable JPEG compression.",
+   "value": true
+  },
+  {
+   "type": "IntParam",
+   "name": "jpegQuality",
+   "label": "JPEG Quality",
+   "description": "JPEG images quality after compression.",
+   "enabledExpr": "jpegCompress",
+   "value": 90,
+   "range": [
+    0,
+    100,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "outSfMData",
+   "label": "SfMData",
+   "description": "Output SfMData file.",
+   "exposed": true,
+   "commandLineGroup": "",
+   "valueExpr": "('{nodeCacheFolder}/' + name(input)) if (extension(input) in ['.usda', '.abc', '.sfm']) else ''"
+  },
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Folder",
+   "description": "Output images folder.",
+   "exposed": true,
+   "valueExpr": "'{nodeCacheFolder}' if (not customOutputFolder) else customOutputFolder"
+  },
+  {
+   "type": "File",
+   "name": "outputImages",
+   "label": "Images",
+   "description": "Output images.",
+   "semantic": "image",
+   "exposed": true,
+   "commandLineGroup": "",
+   "valueExpr": "output + '/' + ('<FILESTEM>' if keepImageFilename else '<VIEW_ID>') + (('.' + extension) if extension else '.*')"
+  }
+ ]
+}

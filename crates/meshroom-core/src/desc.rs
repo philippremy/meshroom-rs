@@ -1,0 +1,235 @@
+//! Node descriptions: the files in `nodes`, written from AliceVision's Python by
+//! `baseline/meshroom.sh export`.
+
+use std::{collections::BTreeMap, sync::OnceLock};
+
+use serde::{Deserialize, Deserializer, de};
+use serde_json::Value;
+
+use crate::expr::Expr;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum Type {
+    File,
+    BoolParam,
+    IntParam,
+    FloatParam,
+    StringParam,
+    ChoiceParam,
+    ColorParam,
+    /// Upstream's `ShapeList` is a list.
+    #[serde(alias = "ShapeList")]
+    ListAttribute,
+    /// The shapes of the 2D viewer are groups with a class of their own.
+    #[serde(
+        alias = "Geometry",
+        alias = "SurveyPoint",
+        alias = "Circle",
+        alias = "Vec2d"
+    )]
+    GroupAttribute,
+    Flow,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Attribute {
+    #[serde(rename = "type")]
+    pub kind: Type,
+    pub name: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub advanced: bool,
+    #[serde(default)]
+    pub semantic: String,
+    #[serde(default = "yes")]
+    pub visible: bool,
+    #[serde(default)]
+    pub exposed: bool,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    #[serde(default, deserialize_with = "expression")]
+    pub enabled_expr: Option<Expr>,
+    /// The command line variable the parameter is added to; none for `null` or "".
+    #[serde(default = "all_params")]
+    pub command_line_group: Option<String>,
+    #[serde(default, deserialize_with = "expression")]
+    pub command_line_group_expr: Option<Expr>,
+    /// Whether the value is part of the node's unique id.
+    #[serde(default = "yes")]
+    pub invalidate: bool,
+    #[serde(default)]
+    pub value: Option<Value>,
+    #[serde(default, deserialize_with = "expression")]
+    pub value_expr: Option<Expr>,
+    #[serde(default)]
+    pub uid_ignore_value: Option<Value>,
+    #[serde(default)]
+    pub uid_ignore_value_if_empty: bool,
+    #[serde(default)]
+    pub keyable: bool,
+    #[serde(default)]
+    pub range: Option<Vec<Value>>,
+    #[serde(default)]
+    pub values: Vec<Value>,
+    #[serde(default = "yes")]
+    pub exclusive: bool,
+    #[serde(default = "space")]
+    pub join_char: String,
+    #[serde(default)]
+    pub brackets: Option<String>,
+    #[serde(default)]
+    pub items: Vec<Attribute>,
+    #[serde(default)]
+    pub element_desc: Option<Box<Attribute>>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn space() -> String {
+    " ".into()
+}
+
+fn all_params() -> Option<String> {
+    Some("allParams".into())
+}
+
+fn expression<'de, D: Deserializer<'de>>(input: D) -> Result<Option<Expr>, D::Error> {
+    Option::<String>::deserialize(input)?
+        .map(|text| Expr::parse(&text).map_err(de::Error::custom))
+        .transpose()
+}
+
+/// How many pieces of work a node has.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Size {
+    Static(usize),
+    /// The length of a list, an integer, or the size of the linked node.
+    Dynamic(String),
+    MultiDynamic(Vec<String>),
+    /// The number of views in an SfMData file.
+    Views(String),
+    /// The number of reconstructed views in an SfMData file.
+    ReconstructedViews(String),
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Parallelization {
+    pub block_size: usize,
+    pub static_nb_blocks: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Kind {
+    /// A program of AliceVision.
+    AliceVision,
+    CommandLine,
+    /// Computed by Python code upstream.
+    Python,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NodeType {
+    pub name: String,
+    pub version: String,
+    #[serde(default)]
+    pub category: String,
+    #[serde(default)]
+    pub documentation: String,
+    pub kind: Kind,
+    #[serde(default)]
+    pub color: String,
+    #[serde(default)]
+    pub command_line: String,
+    #[serde(default)]
+    pub command_line_range: String,
+    #[serde(default)]
+    pub size: Option<Size>,
+    #[serde(default)]
+    pub parallelization: Option<Parallelization>,
+    #[serde(default)]
+    pub python_methods: Vec<String>,
+    pub inputs: Vec<Attribute>,
+    pub outputs: Vec<Attribute>,
+    /// What the export could not translate.
+    #[serde(default)]
+    pub unsupported: Vec<String>,
+}
+
+/// The attributes every node has on top of its own, in a project's
+/// `internalInputs`.
+pub fn internal_inputs() -> &'static [Attribute] {
+    static INPUTS: OnceLock<Vec<Attribute>> = OnceLock::new();
+    INPUTS.get_or_init(|| {
+        serde_json::from_str(
+            r#"[
+                {"type": "StringParam", "name": "invalidation", "value": "", "uidIgnoreValue": ""},
+                {"type": "StringParam", "name": "comment", "value": "", "invalidate": false},
+                {"type": "StringParam", "name": "label", "value": "", "invalidate": false},
+                {"type": "ChoiceParam", "name": "nodeDefaultLogLevel", "value": "info", "invalidate": false},
+                {"type": "ColorParam", "name": "color", "value": "", "invalidate": false},
+                {"type": "ListAttribute", "name": "flowInputs", "uidIgnoreValueIfEmpty": true,
+                 "commandLineGroup": "",
+                 "elementDesc": {"type": "Flow", "name": "flowInput"}}
+            ]"#,
+        )
+        .expect("internal inputs")
+    })
+}
+
+/// The node types a graph can be made of.
+#[derive(Debug, Default)]
+pub struct Registry {
+    types: BTreeMap<String, NodeType>,
+}
+
+impl Registry {
+    pub fn add(&mut self, description: &str) -> Result<(), serde_json::Error> {
+        let node: NodeType = serde_json::from_str(description)?;
+        self.types.insert(node.name.clone(), node);
+        Ok(())
+    }
+
+    pub fn get(&self, name: &str) -> Option<&NodeType> {
+        self.types.get(name)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &NodeType> {
+        self.types.values()
+    }
+}
+
+/// AliceVision's nodes.
+pub fn builtin() -> &'static Registry {
+    static FILES: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/nodes.rs"));
+    static REGISTRY: OnceLock<Registry> = OnceLock::new();
+    REGISTRY.get_or_init(|| {
+        let mut registry = Registry::default();
+        for (file, description) in FILES {
+            registry
+                .add(description)
+                .unwrap_or_else(|error| panic!("{file}: {error}"));
+        }
+        registry
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_builtin_nodes_load() {
+        assert_eq!(builtin().iter().count(), 112);
+        assert_eq!(internal_inputs().len(), 6);
+    }
+}

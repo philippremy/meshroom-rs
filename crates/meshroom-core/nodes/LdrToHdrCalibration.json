@@ -1,0 +1,214 @@
+{
+ "name": "LdrToHdrCalibration",
+ "version": "3.3",
+ "category": "HDR",
+ "documentation": "Calibrate the camera response function (CRF) needed to merge LDR bracketed exposures into HDR images.\n\nThe camera response function describes the non-linear relationship between the scene\nradiance and the pixel values recorded by the sensor. This node estimates the CRF from\npixel samples collected across the bracketed exposure sequence (produced by LdrToHdrSampling).\nThe calibrated response curve is required by the LdrToHdrMerge node to correctly recover\nthe true radiance values from the multiple exposures.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_LdrToHdrCalibration {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "pythonMethods": [
+  "getExposure",
+  "processChunk",
+  "update"
+ ],
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "samples",
+   "label": "Samples Folder",
+   "description": "Samples folder.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "IntParam",
+   "name": "userNbBrackets",
+   "label": "Number Of Brackets",
+   "description": "Number of exposure brackets per HDR image (0 for automatic detection).",
+   "exposed": true,
+   "commandLineGroup": "user",
+   "invalidate": false,
+   "value": 0,
+   "validators": [
+    "ImageCountShouldBeAMultipleOfBracketNumber"
+   ],
+   "range": [
+    0,
+    15,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "nbBrackets",
+   "label": "Automatic Nb Brackets",
+   "description": "Number of exposure brackets used per HDR image.\nIt is detected automatically from input Viewpoints metadata if 'userNbBrackets' is 0,\nelse it is equal to 'userNbBrackets'.",
+   "commandLineGroup": "bracketsParams",
+   "value": 0,
+   "range": [
+    0,
+    15,
+    1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "byPass",
+   "label": "Bypass",
+   "description": "Bypass HDR creation and use the medium bracket as the source for the next steps.",
+   "exposed": true,
+   "enabledExpr": "nbBrackets != 1",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "calibrationMethod",
+   "label": "Calibration Method",
+   "description": "Method used for camera calibration:\n - Auto: If RAW images are detected, the 'Linear' calibration method will be used. Otherwise, the 'Debevec'  calibration method will be used.\n - Linear: Disables the calibration and assumes a linear Camera Response Function. If images are encoded in a known colorspace (like sRGB for JPEG), they will be automatically converted to linear.\n - Debevec: Standard method for HDR calibration.\n - Grossberg: Based on a learned database of cameras, allows to reduce the Camera Response Function to a few parameters while keeping all the precision.\n - Laguerre: Simple but robust method estimating the minimal number of parameters.",
+   "exposed": true,
+   "enabledExpr": "enabled(byPass) and (not byPass)",
+   "value": "auto",
+   "values": [
+    "auto",
+    "linear",
+    "debevec",
+    "grossberg",
+    "laguerre"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "calibrationWeight",
+   "label": "Calibration Weight",
+   "description": "Weight function used to calibrate camera response:\n - default (automatically selected according to the calibrationMethod)\n - gaussian\n - triangle\n - plateau",
+   "enabledExpr": "enabled(byPass) and (not byPass)",
+   "value": "default",
+   "values": [
+    "default",
+    "gaussian",
+    "triangle",
+    "plateau"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "channelQuantizationPower",
+   "label": "Channel Quantization Power",
+   "description": "Quantization level like 8 bits or 10 bits.",
+   "advanced": true,
+   "exposed": true,
+   "enabledExpr": "enabled(byPass) and (not byPass)",
+   "value": 10,
+   "range": [
+    8,
+    14,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "workingColorSpace",
+   "label": "Working Color Space",
+   "description": "Color space in which the data are processed.\nIf 'auto' is selected, the working color space will be 'Linear' if RAW images are detected; otherwise, it will be set to 'sRGB'.",
+   "exposed": true,
+   "enabledExpr": "enabled(byPass) and (not byPass)",
+   "commandLineGroup": "user",
+   "invalidate": false,
+   "value": "AUTO",
+   "values": [
+    "AUTO",
+    "sRGB",
+    "rec709",
+    "Linear",
+    "ACES2065-1",
+    "ACEScg",
+    "Linear ARRI Wide Gamut 3",
+    "ARRI LogC3 (EI800)",
+    "Linear ARRI Wide Gamut 4",
+    "ARRI LogC4",
+    "Linear BMD WideGamut Gen5",
+    "BMDFilm WideGamut Gen5",
+    "CanonLog2 CinemaGamut D55",
+    "CanonLog3 CinemaGamut D55",
+    "Linear CinemaGamut D55",
+    "Linear V-Gamut",
+    "V-Log V-Gamut",
+    "Linear REDWideGamutRGB",
+    "Log3G10 REDWideGamutRGB",
+    "Linear Venice S-Gamut3.Cine",
+    "S-Log3 Venice S-Gamut3.Cine",
+    "no_conversion"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "maxTotalPoints",
+   "label": "Max Number Of Points",
+   "description": "Maximum number of points used from the sampling.\nThis ensures that the number of pixels values extracted by the sampling\ncan be managed by the calibration step (in term of computation time and memory usage).",
+   "advanced": true,
+   "enabledExpr": "enabled(byPass) and (not byPass)",
+   "value": 1000000,
+   "range": [
+    8,
+    10000000,
+    1000
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "response",
+   "label": "Response File",
+   "description": "Path to the output response file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/response_<INTRINSIC_ID>.csv"
+  },
+  {
+   "type": "File",
+   "name": "luminanceStatistics",
+   "label": "Luminance Statistics",
+   "description": "File containing the luminance statistics produced by the calibration process",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/luminanceStatistics_<INTRINSIC_ID>.txt"
+  }
+ ]
+}

@@ -1,0 +1,47 @@
+{
+ "name": "SampleScene",
+ "version": "1.1",
+ "category": "Evaluation",
+ "documentation": "Generate a synthetic SfMData scene for testing and development purposes.\n\nThis node creates a simple artificial scene (a cube or a sphere) populated with\nvirtual cameras placed around the object and 3D landmarks sampled from the surface.\nThe resulting SfMData file contains ground-truth camera poses and 3D point positions\nand can be used to validate SfM algorithms or to generate synthetic feature tracks\nwith TracksSimulating.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_generateSampleScene {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "ChoiceParam",
+   "name": "scene",
+   "label": "Sample Scene",
+   "description": "Type of sample scene to generate (cube or sphere).",
+   "value": "sphere",
+   "values": [
+    "cube",
+    "sphere"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 1,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "SfMData file to generate.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sampleScene.sfm"
+  }
+ ]
+}

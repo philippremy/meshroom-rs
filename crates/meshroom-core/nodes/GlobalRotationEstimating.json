@@ -1,0 +1,85 @@
+{
+ "name": "GlobalRotationEstimating",
+ "version": "1.0",
+ "category": "Sparse Reconstruction/Structure from Motion",
+ "documentation": "Estimate global camera rotations from relative rotation measurements between image pairs.\n\nAs the first step of the Global SfM pipeline, this node aggregates all pairwise relative\nrotations (estimated during feature matching and geometric filtering) into a consistent\nset of absolute orientations for all cameras. It uses a robust rotation averaging method\nto handle outlier relative rotations and recover the global rotation of every view.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_globalRotationEstimating {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "tracksFilename",
+   "label": "Tracks File",
+   "description": "Tracks file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "pairs",
+   "label": "Pairs File",
+   "description": "Information on pairs.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "rotationAveragingMethod",
+   "label": "Rotation Averaging Method",
+   "description": "Method for rotation averaging:\n - L1 minimization\n - L2 minimization",
+   "value": "L2_minimization",
+   "values": [
+    "L1_minimization",
+    "L2_minimization"
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "angularTolerance",
+   "label": "Angular Tolerance",
+   "description": "Angular (in degrees) tolerance for a given triplet.",
+   "value": 5.0,
+   "range": [
+    0.0,
+    180.0,
+    1.0
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfMData file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfm.usda"
+  }
+ ]
+}

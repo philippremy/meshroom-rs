@@ -1,0 +1,117 @@
+{
+ "name": "ExportDistortion",
+ "version": "2.0",
+ "category": "Import & Export/Cameras",
+ "documentation": "Export the lens distortion model as Nuke node and STMaps.\nIt also allows to export an undistorted image of the lens grids for validation.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_exportDistortion {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "BoolParam",
+   "name": "exportNukeNode",
+   "label": "Export Nuke Node",
+   "description": "Export Nuke LensDistortion node as nuke file.\nOnly supports 3DEqualizer lens models.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "exportAnimatedNukeNode",
+   "label": "Export Animated Nuke Node",
+   "description": "Export animated distortion for this sequence as nuke file.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "exportLensGridsUndistorted",
+   "label": "Export Lens Grids Undistorted",
+   "description": "Export the lens grids undistorted for validation.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "exportSTMaps",
+   "label": "Export STMaps",
+   "description": "Export STMaps for distortion and undistortion.",
+   "value": true
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Folder",
+   "description": "Output folder.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "distortionNukeNode",
+   "label": "Distortion Nuke Node",
+   "description": "Calibrated distortion ST map.",
+   "exposed": true,
+   "enabledExpr": "exportNukeNode",
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/nukeLensDistortion_<INTRINSIC_ID>.nk"
+  },
+  {
+   "type": "File",
+   "name": "lensGridsUndistorted",
+   "label": "Undistorted Lens Grids",
+   "description": "Undistorted lens grids for validation",
+   "semantic": "image",
+   "exposed": true,
+   "enabledExpr": "exportLensGridsUndistorted",
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/lensgrid_<VIEW_ID>_undistort.exr"
+  },
+  {
+   "type": "File",
+   "name": "distortionStMap",
+   "label": "Distortion ST Map",
+   "description": "Calibrated distortion ST map.",
+   "semantic": "image",
+   "exposed": true,
+   "enabledExpr": "exportSTMaps",
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/stmap_<INTRINSIC_ID>_distort.exr"
+  },
+  {
+   "type": "File",
+   "name": "undistortionStMap",
+   "label": "Undistortion ST Map",
+   "description": "Calibrated undistortion ST map.",
+   "semantic": "image",
+   "exposed": true,
+   "enabledExpr": "exportSTMaps",
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/stmap_<INTRINSIC_ID>_undistort.exr"
+  }
+ ]
+}

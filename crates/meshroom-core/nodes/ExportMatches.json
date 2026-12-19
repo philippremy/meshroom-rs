@@ -1,0 +1,131 @@
+{
+ "name": "ExportMatches",
+ "version": "2.1",
+ "category": "Import & Export/SfMData",
+ "documentation": "Export feature matches between image pairs from an SfMData scene.\n\nThis node writes the computed feature matches to disk in a format suitable for\ninspection and debugging. Matches can be filtered by describer type and by image\npair using filename filters. The output folder contains the match files alongside\nthe corresponding feature files.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_exportMatches {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input",
+   "description": "SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "describerTypes",
+   "label": "Describer Types",
+   "description": "Describer types used to describe an image.",
+   "value": [
+    "dspsift"
+   ],
+   "values": [
+    "sift",
+    "sift_float",
+    "sift_upright",
+    "dspsift",
+    "akaze",
+    "akaze_liop",
+    "akaze_mldb",
+    "cctag3",
+    "cctag4",
+    "sift_ocv",
+    "akaze_ocv",
+    "tag16h5",
+    "survey",
+    "roma",
+    "unknown"
+   ],
+   "exclusive": false,
+   "joinChar": ","
+  },
+  {
+   "type": "ListAttribute",
+   "name": "featuresFolders",
+   "label": "Features Folders",
+   "description": "Folder(s) containing the extracted features and descriptors.",
+   "elementDesc": {
+    "type": "File",
+    "name": "featuresFolder",
+    "label": "Features Folder",
+    "description": "Folder containing some extracted features and descriptors.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ListAttribute",
+   "name": "matchesFolders",
+   "label": "Matches Folders",
+   "description": "Folder(s) in which computed matches are stored.",
+   "elementDesc": {
+    "type": "File",
+    "name": "matchesFolder",
+    "label": "Matches Folder",
+    "description": "Folder containing some computed matches.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "File",
+   "name": "filterA",
+   "label": "Filter A",
+   "description": "One item of the pair must match this.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "filterB",
+   "label": "Filter B",
+   "description": "One item of the pair must match this.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 1,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Folder",
+   "description": "Output path for the features and descriptors files (*.feat, *.desc).",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  }
+ ]
+}

@@ -1,0 +1,46 @@
+{
+ "name": "SfMColorizing",
+ "version": "1.0",
+ "category": "SfMData/Inspect & Fix",
+ "documentation": "Assign RGB colors to the 3D point cloud in an SfMData scene.\n\nEach 3D landmark in the scene is colored by sampling the pixel values from the\ninput images in which it is visible. When a landmark is seen by multiple cameras,\nthe colors are averaged to produce a robust estimate. The colored point cloud\ncan be exported or visualized to assess the quality of the reconstruction.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_sfmColorizing {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfM file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmData.usda"
+  }
+ ]
+}

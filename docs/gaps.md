@@ -98,6 +98,19 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
 
+## Meshroom
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| No interface, and nothing runs or edits a graph | Work in progress | `meshroom-core` |
+| Number of chunks unknown, so no command lines, for `KeyframeSelection`, the `LdrToHdr` nodes, `LidarDecimating`, `LidarMeshing`, `MaskEroding`, `MaskProcessing`, `SfMMerge` and `Split360Images` | Their sizes are computed by Python code | `meshroom-core/nodes` (`unsupported`) |
+| Sizes by number of views are only read from JSON SfMData files | The others need `av-sfmdata` | `meshroom-core/src/evaluate.rs` (`count_views`) |
+| The `LdrToHdr` nodes' bracket count is not detected from the images | It is a Python `update` hook calling C++ | `meshroom-core` |
+| Nodes that are Python code upstream have an ID but cannot run; a new or imported image gets no intrinsics (`CameraInit` does that in Python) | Not ported | `meshroom-core` |
+| Nodes of another major version than here are reported, not opened | Upstream's compatibility mode is not ported | `meshroom-core/src/evaluate.rs` |
+| Dynamic outputs have no value | They are read from what a computation wrote | `meshroom-core` |
+| Nodes of third-party plugins are unknown; their project data is kept | Out of scope by decision | `meshroom-core` |
+
 ## Deferred by decision
 
 | Gap | Why | Where |

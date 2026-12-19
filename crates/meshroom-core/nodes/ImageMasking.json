@@ -1,0 +1,191 @@
+{
+ "name": "ImageMasking",
+ "version": "3.0",
+ "category": "Masks/Image Segmentation",
+ "documentation": "Generate a binary mask for each image in an SfMData scene.\n\nPixels are classified as foreground or background using one of several algorithms:\n - **HSV**: Select pixels within a configurable range of hue, saturation and value.\n   Useful for removing a monochromatic background such as a green screen.\n - **AutoGrayscaleThreshold**: Automatically determine a grayscale threshold to separate\n   foreground from background.\n\nThe resulting masks can be used by downstream nodes (e.g., DepthMap, Texturing) to\nrestrict processing to the foreground region, improving quality and reducing computation time.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_imageMasking {allParams}",
+ "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
+ "size": {
+  "views": "input"
+ },
+ "parallelization": {
+  "blockSize": 40,
+  "staticNbBlocks": 0
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "algorithm",
+   "label": "Algorithm",
+   "description": "",
+   "value": "HSV",
+   "values": [
+    "HSV",
+    "AutoGrayscaleThreshold"
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "hsv",
+   "label": "HSV Parameters",
+   "description": "Values to select:\n - Green: default values\n - White: Tolerance = 1, minSaturation = 0, maxSaturation = 0.1, minValue = 0.8, maxValue = 1\n - Black: Tolerance = 1, minSaturation = 0, maxSaturation = 0.1, minValue = 0, maxValue = 0.2",
+   "enabledExpr": "algorithm == 'HSV'",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "FloatParam",
+     "name": "hsvHue",
+     "label": "Hue",
+     "description": "Hue value to isolate in [0,1] range.\n0 = red, 0.33 = green, 0.66 = blue, 1 = red.",
+     "semantic": "color/hue",
+     "value": 0.33,
+     "range": [
+      0.0,
+      1.0,
+      0.01
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "hsvHueRange",
+     "label": "Tolerance",
+     "description": "Tolerance around the hue value to isolate.",
+     "value": 0.1,
+     "range": [
+      0.0,
+      1.0,
+      0.01
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "hsvMinSaturation",
+     "label": "Min Saturation",
+     "description": "Hue is meaningless if saturation is low. Do not mask pixels below this threshold.",
+     "value": 0.3,
+     "range": [
+      0.0,
+      1.0,
+      0.01
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "hsvMaxSaturation",
+     "label": "Max Saturation",
+     "description": "Do not mask pixels above this threshold. It might be useful to mask white/black pixels.",
+     "value": 1.0,
+     "range": [
+      0.0,
+      1.0,
+      0.01
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "hsvMinValue",
+     "label": "Min Value",
+     "description": "Hue is meaningless if the value is low. Do not mask pixels below this threshold.",
+     "value": 0.3,
+     "range": [
+      0.0,
+      1.0,
+      0.01
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "hsvMaxValue",
+     "label": "Max Value",
+     "description": "Do not mask pixels above this threshold. It might be useful to mask white/black pixels.",
+     "value": 1.0,
+     "range": [
+      0.0,
+      1.0,
+      0.01
+     ]
+    }
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "invert",
+   "label": "Invert",
+   "description": "If selected, the selected area is ignored.\nIf not, only the selected area is considered.",
+   "value": true
+  },
+  {
+   "type": "IntParam",
+   "name": "growRadius",
+   "label": "Grow Radius",
+   "description": "Grow the selected area.\nIt might be used to fill the holes: then use shrinkRadius to restore the initial coutours.",
+   "value": 0,
+   "range": [
+    0,
+    50,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "shrinkRadius",
+   "label": "Shrink Radius",
+   "description": "Shrink the selected area.",
+   "value": 0,
+   "range": [
+    0,
+    50,
+    1
+   ]
+  },
+  {
+   "type": "File",
+   "name": "depthMapFolder",
+   "label": "Depth Mask Folder",
+   "description": "Depth mask folder.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "StringParam",
+   "name": "depthMapExp",
+   "label": "Depth Mask Expression",
+   "description": "Depth mask expression, like '{inputFolder}/{stem}-depth.{ext}'.",
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Output",
+   "description": "Output folder.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  }
+ ]
+}

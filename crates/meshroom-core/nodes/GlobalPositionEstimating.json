@@ -1,0 +1,67 @@
+{
+ "name": "GlobalPositionEstimating",
+ "version": "1.1",
+ "category": "Sparse Reconstruction/Structure from Motion",
+ "documentation": "Estimate global camera translations and recover 3D structure from feature tracks.\n\nAs part of the Global SfM pipeline, once global rotations have been estimated, this node\nsolves for the global camera translations and the 3D positions of all scene landmarks.\nIt formulates the problem as a linear system using the relative translation directions\nbetween image pairs and resolves scale ambiguities using the track observations.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_globalPositionEstimating {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "tracksFilename",
+   "label": "Tracks File",
+   "description": "Tracks file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfMData file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfm.usda"
+  }
+ ]
+}

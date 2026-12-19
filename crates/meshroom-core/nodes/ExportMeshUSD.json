@@ -1,0 +1,57 @@
+{
+ "name": "ExportMeshUSD",
+ "version": "1.0",
+ "category": "Import & Export/Geometry",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_exportMeshUSD {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input",
+   "description": "Input mesh file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "fileType",
+   "label": "USD File Format",
+   "description": "Output USD file format.",
+   "value": "usda",
+   "values": [
+    "usda",
+    "usdc",
+    "usdz"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Output",
+   "description": "Path to the output file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/output.{fileTypeValue}"
+  }
+ ]
+}

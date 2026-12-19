@@ -1,0 +1,70 @@
+{
+ "name": "ImportAlembic",
+ "version": "1.1",
+ "category": "Import & Export/Cameras",
+ "documentation": "Import an external Alembic file that does not follow the SfMData convention, and populates a valid SfMData with its camera poses.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_importAlembic {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Alembic File",
+   "description": "The external Alembic file to import.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "FloatParam",
+   "name": "framerate",
+   "label": "Frame rate",
+   "description": "Alembic frame rate to compute frame id from time",
+   "value": 24.0,
+   "range": [
+    10.0,
+    50.0,
+    1.0
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "imageWidth",
+   "label": "Image(s) Width",
+   "description": "Alembic does not export the camera resolutions. \nSetup the image width for all images, the height will depend on the sensor size ratio.",
+   "value": 1920,
+   "range": [
+    640,
+    10000,
+    10
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "SfMData file populated with the camera poses from the external Alembic file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/importedAbc.usda"
+  }
+ ]
+}

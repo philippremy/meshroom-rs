@@ -1,0 +1,78 @@
+{
+ "name": "ConvertMesh",
+ "version": "2.0",
+ "category": "Import & Export/Geometry",
+ "documentation": "Convert a 3D mesh from one file format to another.\n\nSupported formats include OBJ, FBX, glTF, GLB, STL and PLY. The node can optionally flip\nface normals (which may be required depending on the winding-order convention used by the\ntarget application) and copy associated texture image files to the output folder.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_convertMesh {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "inputMesh",
+   "label": "Input Mesh",
+   "description": "Input mesh (*.obj, *.fbx, *.gltf, *.glb, *.stl, *.ply).",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "outputMeshFileType",
+   "label": "Output File Type",
+   "description": "Output mesh format (*.obj, *.fbx, *.gltf, *.glb, *.stl, *.ply).",
+   "commandLineGroup": "",
+   "value": "obj",
+   "values": [
+    "obj",
+    "fbx",
+    "gltf",
+    "glb",
+    "stl",
+    "ply"
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "flipNormals",
+   "label": "Flip Normals",
+   "description": "Flip face normals. It can be needed as it depends on the vertices order in triangles and the convention changes from one software to another.",
+   "advanced": true,
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "copyTextures",
+   "label": "Copy Textures",
+   "description": "Copy input mesh texture files to the output mesh folder.",
+   "advanced": true,
+   "value": true
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Mesh",
+   "description": "Output mesh (*.obj, *.fbx, *.gltf, *.glb, *.stl, *.ply).",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/mesh.{outputMeshFileTypeValue}"
+  }
+ ]
+}

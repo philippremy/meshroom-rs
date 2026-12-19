@@ -1,0 +1,156 @@
+{
+ "name": "SketchfabUpload",
+ "version": "1.0",
+ "category": "Import & Export/Geometry",
+ "documentation": "Upload a textured 3D model to the Sketchfab online platform.\n\nThis node packages the input mesh and associated texture files into a ZIP archive and\nuploads them to Sketchfab using the Sketchfab API. An API token (available from your\nSketchfab account settings) is required for authentication. The model can be given a\ntitle, description, and tags, and its visibility (public or private) can be configured.\nA progress indicator is shown during the upload.",
+ "kind": "python",
+ "size": {
+  "dynamic": "inputFiles"
+ },
+ "pythonMethods": [
+  "processChunk",
+  "resolvedPaths",
+  "stopProcess",
+  "stopped",
+  "upload"
+ ],
+ "inputs": [
+  {
+   "type": "ListAttribute",
+   "name": "inputFiles",
+   "label": "Input Files",
+   "description": "Input Files to export.",
+   "commandLineGroup": "",
+   "elementDesc": {
+    "type": "File",
+    "name": "input",
+    "label": "Input",
+    "description": "",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "StringParam",
+   "name": "apiToken",
+   "label": "API Token",
+   "description": "Get your token from https://sketchfab.com/settings/password.",
+   "value": ""
+  },
+  {
+   "type": "StringParam",
+   "name": "title",
+   "label": "Title",
+   "description": "Title cannot be longer than 48 characters.",
+   "value": ""
+  },
+  {
+   "type": "StringParam",
+   "name": "description",
+   "label": "Description",
+   "description": "Description cannot be longer than 1024 characters.",
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "license",
+   "label": "License",
+   "description": "License label.",
+   "value": "CC Attribution",
+   "values": [
+    "CC Attribution",
+    "CC Attribution-ShareAlike",
+    "CC Attribution-NoDerivs",
+    "CC Attribution-NonCommercial",
+    "CC Attribution-NonCommercial-ShareAlike",
+    "CC Attribution-NonCommercial-NoDerivs"
+   ]
+  },
+  {
+   "type": "ListAttribute",
+   "name": "tags",
+   "label": "Tags",
+   "description": "Maximum of 42 separate tags.",
+   "commandLineGroup": "",
+   "elementDesc": {
+    "type": "StringParam",
+    "name": "tag",
+    "label": "Tag",
+    "description": "Tag cannot be longer than 48 characters.",
+    "value": ""
+   }
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "category",
+   "label": "Category",
+   "description": "Adding categories helps improve the discoverability of your model.",
+   "value": "none",
+   "values": [
+    "none",
+    "animals-pets",
+    "architecture",
+    "art-abstract",
+    "cars-vehicles",
+    "characters-creatures",
+    "cultural-heritage-history",
+    "electronics-gadgets",
+    "fashion-style",
+    "food-drink",
+    "furniture-home",
+    "music",
+    "nature-plants",
+    "news-politics",
+    "people",
+    "places-travel",
+    "science-technology",
+    "sports-fitness",
+    "weapons-military"
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "isPublished",
+   "label": "Publish",
+   "description": "If the model is not published, it will be saved as a draft.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "isInspectable",
+   "label": "Inspectable",
+   "description": "Allow 2D view in model inspector.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "isPrivate",
+   "label": "Private",
+   "description": "Requires a pro account.",
+   "value": false
+  },
+  {
+   "type": "StringParam",
+   "name": "password",
+   "label": "Password",
+   "description": "Requires a pro account.",
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": []
+}

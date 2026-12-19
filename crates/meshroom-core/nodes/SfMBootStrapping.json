@@ -1,0 +1,160 @@
+{
+ "name": "SfMBootStrapping",
+ "version": "4.3",
+ "category": "Sparse Reconstruction/Structure from Motion",
+ "documentation": "Initialize the incremental Structure-from-Motion reconstruction by selecting the best initial image pair.\n\nThis node identifies the optimal pair of images from which to begin the reconstruction.\nA good initial pair has sufficient visual overlap, a wide baseline, and enough matched features\nto compute a reliable fundamental or homography matrix. Several bootstrapping methods are available:\n\n - **classic**: Uses epipolar geometry to select the best initial pair based on feature matches.\n - **mesh**: Constrains the initial pair selection using a reference 3D mesh.\n - **mesh_single**: Like mesh, but does not require visual parallax between the two views.\n - **depth**: Uses depth map information to initialize the reconstruction.\n\nThe output is a partially initialized SfMData with the first two cameras localized.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_sfmBootstrapping {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "method",
+   "label": "Method",
+   "description": "Bootstrapping method: classic (epipolar geometry), mesh (3D mesh constraints), mesh_single (mesh without visual parallax), or depth (depth map information).",
+   "value": "classic",
+   "values": [
+    "classic",
+    "mesh",
+    "mesh_single",
+    "depth"
+   ]
+  },
+  {
+   "type": "File",
+   "name": "tracksFilename",
+   "label": "Tracks File",
+   "description": "Tracks file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "meshFilename",
+   "label": "Mesh File",
+   "description": "Mesh file (*.obj).",
+   "exposed": true,
+   "enabledExpr": "startswith(method, 'mesh')",
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "pairs",
+   "label": "Pairs File",
+   "description": "Information on pairs.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "FloatParam",
+   "name": "minAngleSoftInitialPair",
+   "label": "Min Angle Initial Pair (Soft)",
+   "description": "Pair score is downgraded heavily if angle is under this value",
+   "advanced": true,
+   "value": 5.0,
+   "range": [
+    0.1,
+    10.0,
+    0.1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "minAngleHardInitialPair",
+   "label": "Min Angle Initial Pair (Hard)",
+   "description": "Minimum angle for the initial pair validation.",
+   "advanced": true,
+   "value": 1.0,
+   "range": [
+    0.1,
+    10.0,
+    0.1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "maxAngleInitialPair",
+   "label": "Max Angle Initial Pair",
+   "description": "Maximum angle for the initial pair.",
+   "advanced": true,
+   "value": 40.0,
+   "range": [
+    0.1,
+    60.0,
+    0.1
+   ]
+  },
+  {
+   "type": "File",
+   "name": "initialPairA",
+   "label": "Initial Pair A",
+   "description": "View ID of the first image.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "initialPairB",
+   "label": "Initial Pair B",
+   "description": "View ID of the second image.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfMData file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/bootstrap.usda"
+  },
+  {
+   "type": "File",
+   "name": "outputViewsAndPoses",
+   "label": "Views And Poses",
+   "description": "Path to the output SfMData file with cameras (views and poses).",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/cameras.sfm"
+  }
+ ]
+}

@@ -86,7 +86,7 @@ Plugins (mrSegmentation, those on MeshroomHub), submitters and the script editor
 
 ## GUI framework
 
-Not decided yet; egui is recommended and has a prototype. Web views (Tauri, Dioxus desktop) and Qt bindings are excluded. Versions and licences are from crates.io; drawing and docking from the crates' sources.
+Decided (2026-12-19): egui, with `eframe` and `egui_dock` as the first dependencies of `crates/meshroom`. Web views (Tauri, Dioxus desktop) and Qt bindings are excluded. Versions and licences are from crates.io; drawing and docking from the crates' sources.
 
 | | Own GPU drawing | Docking | C and C++ pulled in | Notes |
 | --- | --- | --- | --- | --- |
@@ -142,7 +142,7 @@ What it showed:
 
 Not tried: meshes, picking, the 2D viewer, the node editor's controls, text input, Linux and Windows. The benchmark sets camera, graph and log positions directly, so mouse handling is untested.
 
-Each crate is decided individually. Candidates besides `eframe` and `egui-wgpu`: `egui_dock` or `egui_tiles`, `egui_plot`, `walkers` (map), `egui_code_editor`, `rfd` (dialogs; no GTK by default) and, on macOS only, `muda` (menu bar; on Linux it needs GTK, so there the menu is drawn by egui).
+Each crate is decided individually; `eframe` (with `egui-wgpu`) and `egui_dock` are approved. Still open: `egui_plot`, `walkers` (map), `egui_code_editor`, `rfd` (dialogs; no GTK by default) and, on macOS only, `muda` (menu bar; on Linux it needs GTK, so there the menu is drawn by egui).
 
 ## Look
 
@@ -152,11 +152,19 @@ Modernise: one spacing and type scale, clearer hierarchy between panel, card and
 
 ## In the repository
 
-- `crates/meshroom-core` (no GUI: nodes, graph, files, running; also the command line tools) and `crates/meshroom` (the interface).
+- `crates/meshroom-core` (no GUI: nodes, graph, files, running; also the command line tools) and `crates/meshroom` (the interface, not started).
 - A binary of its own, not part of `alicevision`: the programs must not carry the GUI.
-- `default-members` in `Cargo.toml` leaves both out, so that `cargo build` and the comparison scripts stay as fast as now.
+- `default-members` in `Cargo.toml` leaves Meshroom out, so that `cargo build` and the comparison scripts stay as fast as now: build and test it with `-p meshroom-core`.
 - The workspace still has one `Cargo.lock`. For the GUI's sake, update only with `cargo update -p`, and review any change to a crate the port uses: decoded pixels depend on `image`, and `ocio` is pinned.
 - Meshroom runs AliceVision's programs as upstream does. It may read their files with `av-sfmdata` and `av-image`; nothing in `av-*` depends on it.
+
+## meshroom-core
+
+Reads and writes project files, follows links, and computes each node's cache ID, output paths and command lines. It does not run anything yet, and cannot edit a graph.
+
+- **Node descriptions** are the JSON files in `crates/meshroom-core/nodes`, one per AliceVision node, written from upstream's Python by `baseline/meshroom.sh export`. Lambdas become expressions of a small Python-like language (`src/expr.rs`); what was not translated is listed in the node's file. Run the export again for a new upstream version; do not edit the files by hand.
+- **Cache IDs** are the SHA-1 of Python's `str()` of values, so `src/python.rs` reproduces that, and the way `json.dump` writes files: saving an unchanged project gives the same bytes.
+- **Checked against upstream**: `tests/all_nodes.rs` compares the ID and command of 334 nodes, all 112 types as added, changed and linked, with what upstream computes (`baseline/meshroom.sh reference` records them). `tests/upstream.rs` compares a project that upstream computed, command lines with their chunks included, if it is in `tmp/meshroom/projects/shots`.
 
 ## Seen in upstream
 

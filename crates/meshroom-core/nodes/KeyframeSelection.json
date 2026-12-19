@@ -1,0 +1,462 @@
+{
+ "name": "KeyframeSelection",
+ "version": "5.2",
+ "category": "Input",
+ "documentation": "Allows to extract keyframes from a video and insert metadata.\nIt can extract frames from a synchronized multi-cameras rig.\n\nYou can extract frames at regular interval by configuring only the min/maxFrameStep.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_keyframeSelection {allParams}",
+ "size": null,
+ "inputs": [
+  {
+   "type": "ListAttribute",
+   "name": "inputPaths",
+   "label": "Input Paths",
+   "description": "Input video files, image sequence directories or SfMData file.",
+   "exposed": true,
+   "elementDesc": {
+    "type": "File",
+    "name": "inputPath",
+    "label": "Input Path",
+    "description": "Input path.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ListAttribute",
+   "name": "brands",
+   "label": "Brands",
+   "description": "Camera brands.",
+   "elementDesc": {
+    "type": "File",
+    "name": "brand",
+    "label": "Brand",
+    "description": "Camera brand.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ListAttribute",
+   "name": "models",
+   "label": "Models",
+   "description": "Camera models.",
+   "elementDesc": {
+    "type": "File",
+    "name": "model",
+    "label": "Model",
+    "description": "Camera model.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ListAttribute",
+   "name": "mmFocals",
+   "label": "Focals",
+   "description": "Focals in mm (will be used if not 0).",
+   "elementDesc": {
+    "type": "FloatParam",
+    "name": "mmFocal",
+    "label": "Focal",
+    "description": "Focal in mm (will be used if not 0).",
+    "value": 0.0,
+    "range": [
+     0.0,
+     500.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "type": "File",
+   "name": "sensorDbPath",
+   "label": "Sensor Database",
+   "description": "Camera sensor width database path.",
+   "exposed": true,
+   "value": "${ALICEVISION_SENSOR_DB}"
+  },
+  {
+   "type": "ListAttribute",
+   "name": "maskPaths",
+   "label": "Masks",
+   "description": "Masks (e.g. segmentation masks) used to exclude some parts of the framesfrom the score computations\nfor the smart keyframe selection.",
+   "enabledExpr": "selectionMethod.useSmartSelection",
+   "elementDesc": {
+    "type": "File",
+    "name": "masks",
+    "label": "Masks Path",
+    "description": "Directory containing masks to apply to the frames.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "selectionMethod",
+   "label": "Keyframe Selection Method",
+   "description": "Selection the regular or smart method for the keyframe selection.\n- With the regular method, keyframes are selected regularly over the sequence with respect to the set parameters.\n- With the smart method, keyframes are selected based on their sharpness and optical flow scores.",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "useSmartSelection",
+     "label": "Use Smart Keyframe Selection",
+     "description": "Use the smart keyframe selection.",
+     "value": true
+    },
+    {
+     "type": "GroupAttribute",
+     "name": "regularSelection",
+     "label": "Regular Keyframe Selection",
+     "description": "Parameters for the regular keyframe selection.\nKeyframes are selected regularly over the sequence with respect to the set parameters.",
+     "enabledExpr": "selectionMethod.useSmartSelection == false",
+     "commandLineGroup": null,
+     "items": [
+      {
+       "type": "IntParam",
+       "name": "minFrameStep",
+       "label": "Min Frame Step",
+       "description": "Minimum number of frames between two keyframes.",
+       "enabledExpr": "enabled(selectionMethod.regularSelection)",
+       "value": 12,
+       "range": [
+        1,
+        1000,
+        1
+       ]
+      },
+      {
+       "type": "IntParam",
+       "name": "maxFrameStep",
+       "label": "Max Frame Step",
+       "description": "Maximum number of frames between two keyframes.\nIgnored if equal to 0.",
+       "enabledExpr": "enabled(selectionMethod.regularSelection)",
+       "value": 0,
+       "range": [
+        0,
+        1000,
+        1
+       ]
+      },
+      {
+       "type": "IntParam",
+       "name": "maxNbOutFrames",
+       "label": "Max Nb Output Frames",
+       "description": "Maximum number of output frames (0 = no limit).\n'minFrameStep' and 'maxFrameStep' will always be respected, so combining them with this parameter\nmight cause the selection to stop before reaching the end of the input sequence(s).",
+       "enabledExpr": "enabled(selectionMethod.regularSelection)",
+       "value": 0,
+       "range": [
+        0,
+        10000,
+        1
+       ]
+      }
+     ]
+    },
+    {
+     "type": "GroupAttribute",
+     "name": "smartSelection",
+     "label": "Smart Keyframe Selection",
+     "description": "Parameters for the smart keyframe selection.\nKeyframes are selected based on their sharpness and optical flow scores.",
+     "enabledExpr": "selectionMethod.useSmartSelection",
+     "commandLineGroup": null,
+     "items": [
+      {
+       "type": "FloatParam",
+       "name": "pxDisplacement",
+       "label": "Pixel Displacement",
+       "description": "The percentage of pixels in the frame that need to have moved since the last keyframe to be considered for the selection.",
+       "enabledExpr": "enabled(selectionMethod.smartSelection)",
+       "value": 10.0,
+       "range": [
+        0.0,
+        100.0,
+        1.0
+       ]
+      },
+      {
+       "type": "IntParam",
+       "name": "minNbOutFrames",
+       "label": "Min Nb Output Frames",
+       "description": "Minimum number of frames selected to be keyframes.",
+       "enabledExpr": "enabled(selectionMethod.smartSelection)",
+       "value": 40,
+       "range": [
+        1,
+        100,
+        1
+       ]
+      },
+      {
+       "type": "IntParam",
+       "name": "maxNbOutFrames",
+       "label": "Max Nb Output Frames",
+       "description": "Maximum number of frames selected to be keyframes.",
+       "enabledExpr": "enabled(selectionMethod.smartSelection)",
+       "value": 2000,
+       "range": [
+        1,
+        10000,
+        1
+       ]
+      },
+      {
+       "type": "IntParam",
+       "name": "rescaledWidthSharpness",
+       "label": "Rescaled Frame's Width For Sharpness",
+       "description": "Width, in pixels, of the frame used for the sharpness score computation after a rescale.\nAspect ratio will be preserved. No rescale will be performed if equal to 0.",
+       "advanced": true,
+       "enabledExpr": "enabled(selectionMethod.smartSelection)",
+       "value": 720,
+       "range": [
+        0,
+        4000,
+        1
+       ]
+      },
+      {
+       "type": "IntParam",
+       "name": "rescaledWidthFlow",
+       "label": "Rescaled Frame's Width For Motion",
+       "description": "Width, in pixels, of the frame used for the motion score computation after a rescale.\nAspect ratio will be preserved. No rescale will be performed if equal to 0.",
+       "advanced": true,
+       "enabledExpr": "enabled(selectionMethod.smartSelection)",
+       "value": 720,
+       "range": [
+        0,
+        4000,
+        1
+       ]
+      },
+      {
+       "type": "IntParam",
+       "name": "sharpnessWindowSize",
+       "label": "Sharpness Window Size",
+       "description": "The size, in pixels, of the sliding window used to evaluate a frame's sharpness.",
+       "advanced": true,
+       "enabledExpr": "enabled(selectionMethod.smartSelection)",
+       "value": 200,
+       "range": [
+        1,
+        10000,
+        1
+       ]
+      },
+      {
+       "type": "IntParam",
+       "name": "flowCellSize",
+       "label": "Optical Flow Cell Size",
+       "description": "The size, in pixels, of the cells within a frame in which the optical flow scores is evaluated.",
+       "advanced": true,
+       "enabledExpr": "enabled(selectionMethod.smartSelection)",
+       "value": 90,
+       "range": [
+        10,
+        2000,
+        1
+       ]
+      },
+      {
+       "type": "IntParam",
+       "name": "minBlockSize",
+       "label": "Multi-Threading Minimum Block Size",
+       "description": "The minimum number of frames to process for a thread to be spawned.\nIf using all the available threads implies processing less than this value in every thread, then less threads should be spawned,\nand each will process at least 'minBlockSize' (except maybe for the very last thread, that might process less).",
+       "advanced": true,
+       "enabledExpr": "enabled(selectionMethod.smartSelection)",
+       "invalidate": false,
+       "value": 10,
+       "range": [
+        1,
+        1000,
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "renameKeyframes",
+   "label": "Rename Output Keyframes",
+   "description": "Instead of using the selected keyframes' index as their name, name them as consecutive output frames.\nIf the selected keyframes are at index [15, 294, 825], they will be written as [00000.exr, 00001.exr, 00002.exr] with this\noption enabled instead of [00015.exr, 00294.exr, 00825.exr].",
+   "enabledExpr": "outputExtension != 'none'",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "outputExtension",
+   "label": "Keyframes File Extension",
+   "description": "File extension of the written keyframes.\nIf 'none' is selected, no keyframe will be written on disk.\nFor input videos, 'none' should not be used since the written keyframes are used to generate the output SfMData file.",
+   "value": "none",
+   "validators": [
+    "function"
+   ],
+   "values": [
+    "none",
+    "exr",
+    "jpg",
+    "png"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "storageDataType",
+   "label": "EXR Storage Data Type",
+   "description": "Storage image data type for keyframes written to EXR files:\n - float: Use full floating point (32 bits per channel).\n - half: Use half float (16 bits per channel).\n - halfFinite: Use half float, but clamp values to avoid non-finite values.\n - auto: Use half float if all values can fit, else use full float.",
+   "advanced": true,
+   "enabledExpr": "outputExtension == 'exr'",
+   "value": "float",
+   "values": [
+    "float",
+    "half",
+    "halfFinite",
+    "auto"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.\nIt is used to generate the image unique IDs: a fixed seed may lead to identical view IDs between different data sets.",
+   "advanced": true,
+   "value": -1,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "debugOptions",
+   "label": "Debug Options",
+   "description": "Debug options for the Smart keyframe selection method.",
+   "advanced": true,
+   "enabledExpr": "selectionMethod.useSmartSelection",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "GroupAttribute",
+     "name": "debugScores",
+     "label": "Export Scores",
+     "description": "Export the computed sharpness and optical flow scores to a file.",
+     "enabledExpr": "enabled(debugOptions)",
+     "commandLineGroup": null,
+     "items": [
+      {
+       "type": "BoolParam",
+       "name": "exportScores",
+       "label": "Export Scores To CSV",
+       "description": "Export the computed sharpness and optical flow scores to a CSV file.",
+       "value": false
+      },
+      {
+       "type": "StringParam",
+       "name": "csvFilename",
+       "label": "CSV Filename",
+       "description": "Name of the CSV file to export. It will be written in the node's output folder.",
+       "enabledExpr": "debugOptions.debugScores.exportScores",
+       "value": "scores.csv"
+      },
+      {
+       "type": "BoolParam",
+       "name": "exportSelectedFrames",
+       "label": "Export Selected Frames",
+       "description": "Add a column in the CSV file containing 1s for frames that were selected and 0s for those that were not.",
+       "enabledExpr": "debugOptions.debugScores.exportScores",
+       "value": false
+      }
+     ]
+    },
+    {
+     "type": "GroupAttribute",
+     "name": "opticalFlowVisualisation",
+     "label": "Optical Flow Visualisation",
+     "description": "Visualise the motion vectors for each input frame in HSV.",
+     "enabledExpr": "enabled(debugOptions)",
+     "commandLineGroup": null,
+     "items": [
+      {
+       "type": "BoolParam",
+       "name": "exportFlowVisualisation",
+       "label": "Visualise Optical Flow",
+       "description": "Export each frame's optical flow HSV visualisation as PNG images.",
+       "enabledExpr": "enabled(debugOptions.opticalFlowVisualisation)",
+       "value": false
+      },
+      {
+       "type": "BoolParam",
+       "name": "flowVisualisationOnly",
+       "label": "Only Visualise Optical Flow",
+       "description": "Export each frame's optical flow HSV visualisation as PNG images, but do not perform any score computation or frame selection.\nIf this option is selected, all the other options will be ignored.",
+       "enabledExpr": "enabled(debugOptions.opticalFlowVisualisation)",
+       "value": false
+      }
+     ]
+    },
+    {
+     "type": "BoolParam",
+     "name": "skipSharpnessComputation",
+     "label": "Skip Sharpness Computation",
+     "description": "Skip the sharpness score computation.\nA fixed score of 1.0 will be applied by default to all the frames.",
+     "enabledExpr": "enabled(debugOptions)",
+     "value": false
+    },
+    {
+     "type": "BoolParam",
+     "name": "skipSelection",
+     "label": "Skip Frame Selection",
+     "description": "Compute the sharpness and optical flow scores, but do not proceed to the frame selection.",
+     "enabledExpr": "enabled(debugOptions)",
+     "value": false
+    }
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "outputFolder",
+   "label": "Folder",
+   "description": "Output keyframes folder for extracted frames.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "outputSfMDataKeyframes",
+   "label": "Keyframes SfMData",
+   "description": "Output SfMData file containing all the selected keyframes.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/keyframes.sfm"
+  },
+  {
+   "type": "File",
+   "name": "outputSfMDataFrames",
+   "label": "Frames SfMData",
+   "description": "Output SfMData file containing all the frames that were not selected as keyframes.\nIf the input contains videos, this file will not be written since all the frames that were not selected do not actually exist on disk.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/frames.sfm"
+  }
+ ],
+ "unsupported": [
+  "size: KeyframeSelectionNodeSize"
+ ]
+}

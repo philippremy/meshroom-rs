@@ -3,6 +3,8 @@
 # Usage: baseline/meshroom.sh setup            fetch sources, make the Python environment
 #        baseline/meshroom.sh run [args...]    start Meshroom
 #        baseline/meshroom.sh shots <what>     save screenshots (see meshroom_shots.py)
+#        baseline/meshroom.sh export <dir>     write the node descriptions for meshroom-core
+#        baseline/meshroom.sh reference <dir>  record what upstream computes, for its tests
 # Everything goes to tmp/meshroom, including Meshroom's settings and caches.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
@@ -57,5 +59,7 @@ case "${1:-}" in
     setup) setup ;;
     run) shift; meshroom_env "$VENV/bin/python" "$ROOT/baseline/meshroom_shots.py" "$MR" run "$@" ;;
     shots) shift; meshroom_env "$VENV/bin/python" "$ROOT/baseline/meshroom_shots.py" "$MR" "$@" ;;
-    *) sed -n '2,6p' "$0"; exit 2 ;;
+    export) shift; meshroom_env "$VENV/bin/python" "$ROOT/baseline/meshroom_export_nodes.py" "$@" ;;
+    reference) shift; meshroom_env "$VENV/bin/python" "$ROOT/baseline/meshroom_reference.py" "$@" ;;
+    *) sed -n '2,8p' "$0"; exit 2 ;;
 esac

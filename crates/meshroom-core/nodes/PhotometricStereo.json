@@ -1,0 +1,171 @@
+{
+ "name": "PhotometricStereo",
+ "version": "1.0",
+ "category": "Photometric Stereo",
+ "documentation": "Reconstruction using Photometric Stereo.\nA normal map is evaluated from several photographs taken from the same point of view, but under different lighting conditions.\nThe lighting conditions are assumed to be known.",
+ "kind": "commandLine",
+ "commandLine": "aliceVision_photometricStereo {allParams}",
+ "size": {
+  "dynamic": "inputPath"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "inputPath",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "pathToJSONLightFile",
+   "label": "Light File",
+   "description": "Path to a JSON file containing the lighting information.\nIf empty, .txt files are expected in the image folder.",
+   "exposed": true,
+   "value": "defaultJSON.txt"
+  },
+  {
+   "type": "File",
+   "name": "maskPath",
+   "label": "Mask Folder Path",
+   "description": "Path to a folder containing masks or to a mask directly.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "SHOrder",
+   "label": "Spherical Harmonics Order",
+   "description": "Order of the spherical harmonics:\n - 0: directional.\n - 1: directional + ambient.\n - 2: second order spherical harmonics.",
+   "advanced": true,
+   "value": "0",
+   "values": [
+    "0",
+    "1",
+    "2"
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "removeAmbient",
+   "label": "Remove Ambient Light",
+   "description": "True if the ambient light is to be removed on the PS images, false otherwise.",
+   "advanced": true,
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "isRobust",
+   "label": "Use Robust Algorithm",
+   "description": "True to use the robust algorithm, false otherwise.",
+   "advanced": true,
+   "value": false
+  },
+  {
+   "type": "IntParam",
+   "name": "downscale",
+   "label": "Downscale Factor",
+   "description": "Downscale factor for faster results.",
+   "advanced": true,
+   "value": 1,
+   "range": [
+    1,
+    10,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "outputPath",
+   "label": "Output Folder",
+   "description": "Path to the output folder.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "outputSfmDataAlbedo",
+   "label": "SfMData Albedo",
+   "description": "Output SfMData file containing the albedo information.",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/albedoMaps.sfm"
+  },
+  {
+   "type": "File",
+   "name": "outputSfmDataNormal",
+   "label": "SfMData Normal",
+   "description": "Output SfMData file containing the normal maps information.",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/normalMaps.sfm"
+  },
+  {
+   "type": "File",
+   "name": "outputSfmDataNormalPNG",
+   "label": "SfMData Normal PNG",
+   "description": "Output SfMData file containing the normal maps information.",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/normalMapsPNG.sfm"
+  },
+  {
+   "type": "File",
+   "name": "normals",
+   "label": "Normal Maps Camera",
+   "description": "Generated normal maps in the camera coordinate system.",
+   "semantic": "image",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/<POSE_ID>_normals.exr"
+  },
+  {
+   "type": "File",
+   "name": "normalsPNG",
+   "label": "Normal Maps Camera (in false colors)",
+   "description": "Generated normal maps in the camera coordinate system (in false colors).",
+   "semantic": "image",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/<POSE_ID>_normals.png"
+  },
+  {
+   "type": "File",
+   "name": "normalsWorld",
+   "label": "Normal Maps World",
+   "description": "Generated normal maps in the world coordinate system.",
+   "semantic": "image",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/<POSE_ID>_normals_w.exr"
+  },
+  {
+   "type": "File",
+   "name": "albedo",
+   "label": "Albedo Maps",
+   "description": "Generated albedo maps.",
+   "semantic": "image",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/<POSE_ID>_albedo.png"
+  }
+ ]
+}

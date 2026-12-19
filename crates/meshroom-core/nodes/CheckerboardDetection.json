@@ -1,0 +1,123 @@
+{
+ "name": "CheckerboardDetection",
+ "version": "2.0",
+ "category": "Calibration/Lens",
+ "documentation": "Detect checkerboard structures in a set of images.\nThe detection method also supports nested calibration grids.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_checkerboardDetection {allParams}",
+ "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
+ "size": {
+  "views": "input"
+ },
+ "parallelization": {
+  "blockSize": 5,
+  "staticNbBlocks": 0
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input",
+   "description": "Input SfMData file. Viewpoints must correspond to lens calibration grids.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "BoolParam",
+   "name": "useNestedGrids",
+   "label": "Nested Calibration Grid",
+   "description": "Enable if images contain nested calibration grids. These grids must be centered on the image center.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "doubleSize",
+   "label": "Double Size",
+   "description": "Double the image size prior to processing.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "ignorePixelAspectRatio",
+   "label": "Ignore Pixel Aspect Ratio",
+   "description": "Ignore pixel aspect ratio for detection.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "useAllSeeds",
+   "label": "Use all seeds",
+   "description": "False will ignore seed corner point if it is already part of a detected potential checkerboard.",
+   "value": false
+  },
+  {
+   "type": "IntParam",
+   "name": "maxLevels",
+   "label": "Maximum scale for pyramid",
+   "description": "Maximum number of levels used in multiscale point detection.",
+   "advanced": true,
+   "value": 2,
+   "range": [
+    1,
+    10,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "minConsensus",
+   "label": "Minimum merge consensus",
+   "description": "Minimum number of shared corners to merge checkerboards.",
+   "advanced": true,
+   "value": 5,
+   "range": [
+    1,
+    10,
+    1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "exportDebugImages",
+   "label": "Export Debug Images",
+   "description": "Export debug images.",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Folder",
+   "description": "Output folder.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "checkerLines",
+   "label": "Checker Lines",
+   "description": "Debug images.",
+   "semantic": "image",
+   "exposed": true,
+   "enabledExpr": "exportDebugImages",
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/<VIEW_ID>.png"
+  }
+ ]
+}

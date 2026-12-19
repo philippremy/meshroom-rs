@@ -1,0 +1,46 @@
+{
+ "name": "SfMToRig",
+ "version": "1.0",
+ "category": "Calibration/Rig",
+ "documentation": "Convert a set of independently posed cameras in an SfMData into a multi-camera rig.\n\nThis node assumes that the input SfMData contains multiple cameras that all observed the\nsame scene at the same moment in time (e.g., a synchronized multi-camera array). It\ngroups the cameras into a single rig structure, where each camera is expressed as a\nsub-pose relative to the rig's reference frame. The resulting SfMData can then be used\nin downstream nodes that explicitly support or require a rig representation.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_sfmToRig {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfM file (in SfMData format).",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmData.sfm"
+  }
+ ]
+}

@@ -1,0 +1,134 @@
+{
+ "name": "MeshMasking",
+ "version": "1.1",
+ "category": "Mesh/Post-Processing",
+ "documentation": "Remove mesh triangles that project onto masked (background) regions in the input images.\n\nUsing the image masks and the known camera poses, this node identifies triangles in\nthe mesh whose projections overlap with background pixels (i.e., pixels marked as\ninvalid by the mask). Such triangles are removed from the mesh, focusing the geometry\non the foreground object of interest. This is particularly effective for cleaning up\nreconstruction artefacts on surfaces that were only partially visible or that correspond\nto unwanted background geometry.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_meshMasking {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Dense SfMData",
+   "description": "Dense SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "inputMesh",
+   "label": "Input Mesh",
+   "description": "Input mesh.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "outputMeshFileType",
+   "label": "Output Mesh Type",
+   "description": "File type of the output mesh.",
+   "commandLineGroup": "",
+   "value": "obj",
+   "values": [
+    "obj",
+    "gltf",
+    "fbx",
+    "stl"
+   ]
+  },
+  {
+   "type": "ListAttribute",
+   "name": "masksFolders",
+   "label": "Masks Folders",
+   "description": "Use masks from specific folder(s). Filename should be the same or the image UID.",
+   "elementDesc": {
+    "type": "File",
+    "name": "masksFolder",
+    "label": "Masks Folder",
+    "description": "Folder containing some masks.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "maskExtension",
+   "label": "Mask Extension",
+   "description": "File extension for the masks to use.",
+   "value": "png",
+   "values": [
+    "exr",
+    "jpg",
+    "png"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "threshold",
+   "label": "Threshold",
+   "description": "The minimum number of visibilities to keep a vertex.",
+   "value": 1,
+   "range": [
+    1,
+    100,
+    1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "smoothBoundary",
+   "label": "Smooth Boundary",
+   "description": "Modify the triangles at the boundary to fit the masks.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "invert",
+   "label": "Invert",
+   "description": "If ticked, the selected area is ignored.\nIf not, only the selected area is considered.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "undistortMasks",
+   "label": "Undistort Masks",
+   "description": "Undistort the masks with the same parameters as the matching image.\nSelect it if the masks are drawn on the original images.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "usePointsVisibilities",
+   "label": "Use Points visibilities",
+   "description": "Use the points visibilities from the meshing to filter triangles.\nExample: when they are occluded, back-face, etc.",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "outputMesh",
+   "label": "Mesh",
+   "description": "Output mesh file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/mesh.{outputMeshFileTypeValue}"
+  }
+ ]
+}

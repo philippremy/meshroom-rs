@@ -1,0 +1,102 @@
+//! Compares with a project that upstream Meshroom computed on the baseline:
+//!
+//!     baseline/meshroom.sh shots project tmp/datasets/monstree/mini6 SfMExpanding
+//!
+//! It is not checked in, as the image paths are part of the ids. Without it the
+//! test says so and passes.
+
+use std::{collections::HashMap, fs, path::PathBuf};
+
+use meshroom_core::{Context, Project, builtin, evaluate};
+
+fn project_path() -> PathBuf {
+    match std::env::var_os("MESHROOM_REFERENCE") {
+        Some(path) => path.into(),
+        None => PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tmp/meshroom/projects/shots/shots.mg"),
+    }
+}
+
+/// The recorded command lines of a computed node, by chunk.
+fn recorded(cache: &std::path::Path, node_type: &str, uid: &str) -> Vec<String> {
+    let folder = cache.join(node_type).join(uid);
+    let mut lines = Vec::new();
+    while let Ok(status) = fs::read_to_string(folder.join(format!("{}.status", lines.len()))) {
+        let status: serde_json::Value = serde_json::from_str(&status).unwrap();
+        lines.push(status["commandLine"].as_str().unwrap().to_string());
+    }
+    lines
+}
+
+/// The quoted value of `--name "value"`.
+fn argument<'a>(line: &'a str, name: &str) -> &'a str {
+    let start = line.split_once(&format!("--{name} \"")).unwrap().1;
+    start.split_once('"').unwrap().0
+}
+
+#[test]
+fn same_ids_and_command_lines() {
+    let path = project_path();
+    let Ok(text) = fs::read_to_string(&path) else {
+        eprintln!("skipped: no {}", path.display());
+        return;
+    };
+    let project = Project::parse(&text).unwrap();
+    assert_eq!(project.to_text(), text, "saving changes the file");
+
+    // Upstream was told where the cache and its data files are; take both from
+    // what it wrote.
+    let cache = path.parent().unwrap().join("MeshroomCache");
+    let stored_uid = |name: &str| project.nodes()[name]["uid"].as_str().unwrap().to_string();
+    let camera = recorded(&cache, "CameraInit", &stored_uid("CameraInit_1"));
+    let matching = recorded(&cache, "ImageMatching", &stored_uid("ImageMatching_1"));
+    let output = argument(&camera[0], "output");
+    let context = Context {
+        cache_dir: output.split_once("/CameraInit/").unwrap().0.into(),
+        environment: HashMap::from([
+            (
+                "ALICEVISION_SENSOR_DB".into(),
+                argument(&camera[0], "sensorDatabase").into(),
+            ),
+            (
+                "ALICEVISION_VOCTREE".into(),
+                argument(&matching[0], "tree").into(),
+            ),
+            ("ALICEVISION_LENS_PROFILE_INFO".into(), String::new()),
+        ]),
+        ..Context::default()
+    };
+
+    let mut failures = Vec::new();
+    let mut compared = 0;
+    for (name, node) in evaluate(&project, builtin(), &context) {
+        let node = match node {
+            Ok(node) => node,
+            Err(error) => {
+                failures.push(format!("{name}: {error}"));
+                continue;
+            }
+        };
+        if node.uid != stored_uid(&name) {
+            failures.push(format!(
+                "{name}: id {} instead of {}",
+                node.uid,
+                stored_uid(&name)
+            ));
+        }
+        let expected = recorded(&cache, &node.desc.name, &stored_uid(&name));
+        if expected.is_empty() {
+            continue;
+        }
+        compared += 1;
+        match node.command_lines {
+            Ok(lines) if lines == expected => {}
+            other => failures.push(format!(
+                "{name}:\n  ours     {other:?}\n  upstream {expected:?}"
+            )),
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(project.nodes().len(), 17);
+    assert_eq!(compared, 8, "computed nodes");
+}

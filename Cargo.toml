@@ -1,6 +1,9 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+# Meshroom is left out, so that it never slows down or breaks a build of the port:
+# `cargo test -p meshroom-core`.
+default-members = ["crates/alicevision", "crates/av-*"]
 
 [workspace.package]
 edition = "2024"
@@ -36,6 +39,7 @@ rayon = "1.12"
 serde = { version = "1", features = ["derive"] }
 regex = "1"
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+sha1 = "0.11"
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 thiserror = "2"
 tracing = "0.1"

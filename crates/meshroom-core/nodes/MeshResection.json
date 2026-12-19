@@ -1,0 +1,186 @@
+{
+ "name": "MeshResection",
+ "version": "1.0",
+ "category": "Sparse Reconstruction/Structure from Motion",
+ "kind": "commandLine",
+ "commandLine": "aliceVision_meshResection {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "pythonMethods": [
+  "preprocess"
+ ],
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfmData",
+   "description": "SfMData file input",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "mesh",
+   "label": "Reference Mesh",
+   "description": "Reference mesh file input",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": ""
+  },
+  {
+   "type": "ShapeList",
+   "name": "observations",
+   "label": "Observations",
+   "description": "Keyable observations (3D + 2D).",
+   "commandLineGroup": "",
+   "elementDesc": {
+    "type": "SurveyPoint",
+    "name": "point",
+    "label": "Point",
+    "description": "A 3d+2d point",
+    "commandLineGroup": null,
+    "items": [
+     {
+      "type": "StringParam",
+      "name": "userName",
+      "label": "User Name",
+      "description": "User shape name.",
+      "commandLineGroup": null,
+      "value": ""
+     },
+     {
+      "type": "StringParam",
+      "name": "userColor",
+      "label": "User Color",
+      "description": "User shape color.",
+      "commandLineGroup": null,
+      "value": "#2a82da"
+     },
+     {
+      "type": "Geometry",
+      "name": "geometry",
+      "label": "Geometry",
+      "description": "Shape geometry.",
+      "commandLineGroup": null,
+      "items": [
+       {
+        "type": "FloatParam",
+        "name": "X",
+        "label": "X",
+        "description": "X coordinate.",
+        "value": -1.0,
+        "keyable": true,
+        "keyType": "viewId"
+       },
+       {
+        "type": "FloatParam",
+        "name": "Y",
+        "label": "Y",
+        "description": "Y coordinate.",
+        "value": -1.0,
+        "keyable": true,
+        "keyType": "viewId"
+       },
+       {
+        "type": "FloatParam",
+        "name": "Z",
+        "label": "Z",
+        "description": "Z coordinate.",
+        "value": -1.0,
+        "keyable": true,
+        "keyType": "viewId"
+       },
+       {
+        "type": "FloatParam",
+        "name": "x",
+        "label": "x",
+        "description": "x 2D coordinate.",
+        "value": -1.0,
+        "keyable": true,
+        "keyType": "viewId"
+       },
+       {
+        "type": "FloatParam",
+        "name": "y",
+        "label": "y",
+        "description": "y 2D coordinate.",
+        "value": -1.0,
+        "keyable": true,
+        "keyType": "viewId"
+       },
+       {
+        "type": "FloatParam",
+        "name": "ex",
+        "label": "ex",
+        "description": "Estimated x 2D coordinate.",
+        "keyable": true,
+        "keyType": "viewId"
+       },
+       {
+        "type": "FloatParam",
+        "name": "ey",
+        "label": "ey",
+        "description": "Estimated y 2D coordinate.",
+        "keyable": true,
+        "keyType": "viewId"
+       },
+       {
+        "type": "BoolParam",
+        "name": "picked3d",
+        "label": "Picked 3D",
+        "description": "Whether the point was picked in 3D.",
+        "value": false,
+        "keyable": true,
+        "keyType": "viewId"
+       },
+       {
+        "type": "BoolParam",
+        "name": "picked2d",
+        "label": "Picked 2D",
+        "description": "Whether the point was placed in 2D.",
+        "value": false,
+        "keyable": true,
+        "keyType": "viewId"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "json",
+   "label": "Shape Json",
+   "description": "Shapes output",
+   "semantic": "shapeFile",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/output.json"
+  },
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Output",
+   "description": "SfMData file output",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/output.usda"
+  }
+ ]
+}

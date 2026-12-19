@@ -1,0 +1,178 @@
+{
+ "name": "Split360Images",
+ "version": "3.0",
+ "category": "Input",
+ "documentation": "Extract multiple perspective images from a single equirectangular or dual-fisheye image.\n\n360-degree images captured as equirectangular projections or dual-fisheye pairs cannot\nbe directly used by standard SfM pipelines. This node decomposes each input image into\na configurable number of overlapping perspective crops, creating a larger set of\nconventional perspective views that can be processed by the regular reconstruction pipeline.\n\nTwo split modes are supported:\n - **equirectangular**: Splits an equirectangular panoramic image into multiple\n   perspective crops distributed around the sphere.\n - **dualfisheye**: Converts a dual-fisheye image into two separate fisheye views.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_split360Images {allParams}",
+ "size": null,
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input",
+   "description": "Single image, image folder or SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "splitMode",
+   "label": "Split Mode",
+   "description": "Split mode (equirectangular, dualfisheye).",
+   "value": "equirectangular",
+   "values": [
+    "equirectangular",
+    "dualfisheye"
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "dualFisheyeGroup",
+   "label": "Dual Fisheye",
+   "description": "Dual Fisheye.",
+   "enabledExpr": "splitMode == 'dualfisheye'",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "ChoiceParam",
+     "name": "dualFisheyeOffsetPresetX",
+     "label": "X Offset Preset",
+     "description": "Dual-Fisheye X offset preset.",
+     "value": "center",
+     "values": [
+      "center",
+      "left",
+      "right"
+     ]
+    },
+    {
+     "type": "ChoiceParam",
+     "name": "dualFisheyeOffsetPresetY",
+     "label": "Y Offset Preset",
+     "description": "Dual-Fisheye Y offset preset.",
+     "value": "center",
+     "values": [
+      "center",
+      "top",
+      "bottom"
+     ]
+    },
+    {
+     "type": "ChoiceParam",
+     "name": "dualFisheyeCameraModel",
+     "label": "Camera Model",
+     "description": "Dual-Fisheye camera model.",
+     "value": "fisheye4",
+     "values": [
+      "fisheye4",
+      "equidistant_r3"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "equirectangularGroup",
+   "label": "Equirectangular",
+   "description": "Equirectangular",
+   "enabledExpr": "splitMode == 'equirectangular'",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "IntParam",
+     "name": "equirectangularNbSplits",
+     "label": "Nb Splits",
+     "description": "Equirectangular number of splits.",
+     "value": 2,
+     "range": [
+      1,
+      100,
+      1
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "equirectangularSplitResolution",
+     "label": "Split Resolution",
+     "description": "Equirectangular split resolution.",
+     "value": 1200,
+     "range": [
+      100,
+      10000,
+      1
+     ]
+    },
+    {
+     "type": "BoolParam",
+     "name": "equirectangularPreviewMode",
+     "label": "Preview Mode",
+     "description": "Export a SVG file that simulates the split.",
+     "value": false
+    },
+    {
+     "type": "FloatParam",
+     "name": "fov",
+     "label": "Field Of View",
+     "description": "Field of View to extract (in degrees).",
+     "value": 110.0,
+     "range": [
+      0.0,
+      180.0,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "extension",
+   "label": "Output File Extension",
+   "description": "Output image file extension.",
+   "value": "",
+   "values": [
+    "",
+    "exr",
+    "jpg",
+    "tiff",
+    "png"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Folder",
+   "description": "Output folder for extracted frames.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "outSfMData",
+   "label": "SfMData File",
+   "description": "Output SfMData file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/rig.sfm"
+  }
+ ],
+ "unsupported": [
+  "size: Split360InputNodeSize"
+ ]
+}

@@ -191,6 +191,15 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 
 - **Uninitialised landmark type.** Upstream fails on such a landmark, which it can get from a `.ply` or `.usd` input, because it has no name for the type. The port writes `unknown`.
 
+## Meshroom
+
+| What happens | Cause | Kept or fixed |
+| --- | --- | --- |
+| A node's cache folder name depends on how Python writes its values (`1e-05`, `True`, `['a']`) | It is the SHA-1 of `str()` | Kept: projects share caches |
+| A disabled output keeps an old path, and the ID of a node linked to it depends on that path | Its value is not updated while disabled | Fixed: it is empty, so such a node gets another ID than upstream's |
+| With `{` or `}` in a name that an output path is made from (`panoramaName`), the path is not filled in, and linked nodes see the path from before the name was changed | The name is read as part of the template, and the failure leaves old values | Partly: the template stays unfilled as upstream, the old values are not kept |
+| Opening a project with a link from a number into a list (`mmFocals`) turns the node into a "compatibility node" and empties the value | The link is checked against the list's element type as if it were a value | Fixed: the link works |
+
 ## Not ported yet
 
 To be fixed when the vocabulary tree is ported (`imageMatching`):

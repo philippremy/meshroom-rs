@@ -1,0 +1,91 @@
+{
+ "name": "AddPoseNoise",
+ "version": "1.1",
+ "category": "Evaluation",
+ "documentation": "Add synthetic noise to the camera poses in an SfMData scene.\n\nThis node perturbs each camera's position and orientation by a configurable amount of\nGaussian noise. It is primarily intended for testing and benchmarking purposes, allowing\nusers to evaluate the robustness of downstream algorithms (e.g., bundle adjustment, depth\nmap estimation) when the input poses are not perfect.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_addPoseNoise {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "FloatParam",
+   "name": "positionNoise",
+   "label": "Position Noise",
+   "description": "Noise level to add to view positions.",
+   "value": 0.0,
+   "range": [
+    0.0,
+    1.0,
+    0.025
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "rotationNoise",
+   "label": "Rotation Noise",
+   "description": "Noise level to add to view orientations.",
+   "value": 0.0,
+   "range": [
+    0.0,
+    1.0,
+    0.025
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfMData file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmFiltered.usda"
+  },
+  {
+   "type": "File",
+   "name": "outputViewsAndPoses",
+   "label": "Views And Poses",
+   "description": "Path to the output SfMData file with cameras (views and poses).",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/cameras.sfm"
+  }
+ ]
+}

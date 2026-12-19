@@ -1,0 +1,230 @@
+{
+ "name": "SfMTriangulation",
+ "version": "1.1",
+ "category": "Sparse Reconstruction/Structure from Motion",
+ "documentation": "This node perfoms keypoint triangulation on its input data.\nContrary to the StructureFromMotion node, this node does not infer the camera poses, therefore they must be given in the SfMData input.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_sfmTriangulation {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "SfMData file. Must contain the camera calibration.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ListAttribute",
+   "name": "featuresFolders",
+   "label": "Features Folders",
+   "description": "Folder(s) containing the extracted features and descriptors.",
+   "exposed": true,
+   "elementDesc": {
+    "type": "File",
+    "name": "featuresFolder",
+    "label": "Features Folder",
+    "description": "Folder containing some extracted features and descriptors.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ListAttribute",
+   "name": "matchesFolders",
+   "label": "Matches Folders",
+   "description": "Folder(s) in which computed matches are stored.",
+   "exposed": true,
+   "elementDesc": {
+    "type": "File",
+    "name": "matchesFolder",
+    "label": "Matches Folder",
+    "description": "Folder in which some computed matches are stored.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "describerTypes",
+   "label": "Describer Types",
+   "description": "Describer types used to describe an image.",
+   "value": [
+    "dspsift"
+   ],
+   "values": [
+    "sift",
+    "sift_float",
+    "sift_upright",
+    "dspsift",
+    "akaze",
+    "akaze_liop",
+    "akaze_mldb",
+    "cctag3",
+    "cctag4",
+    "sift_ocv",
+    "akaze_ocv",
+    "tag16h5",
+    "survey",
+    "roma",
+    "unknown"
+   ],
+   "exclusive": false,
+   "joinChar": ","
+  },
+  {
+   "type": "IntParam",
+   "name": "maxNumberOfMatches",
+   "label": "Maximum Number Of Matches",
+   "description": "Maximum number of matches per image pair (and per feature type).\nThis can be useful to have a quick reconstruction overview.\n0 means no limit.",
+   "value": 0,
+   "range": [
+    0,
+    50000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "minNumberOfMatches",
+   "label": "Minimum Number Of Matches",
+   "description": "Minimum number of matches per image pair (and per feature type).\nThis can be useful to have a meaningful reconstruction with accurate keypoints.\n0 means no limit.",
+   "value": 0,
+   "range": [
+    0,
+    50000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "minNumberOfObservationsForTriangulation",
+   "label": "Min Observations For Triangulation",
+   "description": "Minimum number of observations to triangulate a point.\nSetting it to 3 (or more) reduces drastically the noise in the point cloud,\nbut the number of final poses is a little bit reduced\n(from 1.5% to 11% on the tested datasets).",
+   "advanced": true,
+   "value": 2,
+   "range": [
+    2,
+    10,
+    1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "minAngleForTriangulation",
+   "label": "Min Angle For Triangulation",
+   "description": "Minimum angle for triangulation.",
+   "advanced": true,
+   "value": 3.0,
+   "range": [
+    0.1,
+    10.0,
+    0.1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "minAngleForLandmark",
+   "label": "Min Angle For Landmark",
+   "description": "Minimum angle for landmark.",
+   "advanced": true,
+   "value": 2.0,
+   "range": [
+    0.1,
+    10.0,
+    0.1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "useRigConstraint",
+   "label": "Use Rig Constraint",
+   "description": "Enable/Disable rig constraint.",
+   "advanced": true,
+   "value": true
+  },
+  {
+   "type": "IntParam",
+   "name": "rigMinNbCamerasForCalibration",
+   "label": "Min Nb Cameras For Rig Calibration",
+   "description": "Minimum number of cameras to start the calibration of the rig.",
+   "advanced": true,
+   "value": 20,
+   "range": [
+    1,
+    50,
+    1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "computeStructureColor",
+   "label": "Compute Structure Color",
+   "description": "Enable/Disable color computation of each 3D point.",
+   "value": true
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "interFileExtension",
+   "label": "Inter File Extension",
+   "description": "Extension of the intermediate file export.",
+   "advanced": true,
+   "invalidate": false,
+   "value": ".usda",
+   "values": [
+    ".abc",
+    ".ply",
+    ".usda"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfMData file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfm.usda"
+  },
+  {
+   "type": "File",
+   "name": "extraInfoFolder",
+   "label": "Folder",
+   "description": "Folder for intermediate reconstruction files and additional reconstruction information files.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  }
+ ]
+}

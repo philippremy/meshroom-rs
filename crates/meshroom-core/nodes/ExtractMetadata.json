@@ -1,0 +1,81 @@
+{
+ "name": "ExtractMetadata",
+ "version": "0.1",
+ "category": "Input",
+ "documentation": "Using exifTool, this node extracts the metadata of all images referenced in a SfMData and store them in appropriate files.",
+ "kind": "python",
+ "size": {
+  "dynamic": "input"
+ },
+ "pythonMethods": [
+  "processChunk"
+ ],
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input",
+   "description": "SfMData input file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "BoolParam",
+   "name": "keepFilename",
+   "label": "Keep Filename",
+   "description": "Keep the filename of the inputs for the outputs.",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "extension",
+   "label": "Output File Extension",
+   "description": "Metadata file extension.",
+   "value": "txt",
+   "values": [
+    "txt",
+    "xml",
+    "xmp"
+   ]
+  },
+  {
+   "type": "StringParam",
+   "name": "arguments",
+   "label": "Arguments",
+   "description": "ExifTool command arguments.",
+   "value": ""
+  },
+  {
+   "type": "BoolParam",
+   "name": "insertInSfm",
+   "label": "Update SfMData",
+   "description": "Insert the extracted metadata in the SfMData file.",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Result Folder",
+   "description": "Output path for the resulting metadata files.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  }
+ ]
+}

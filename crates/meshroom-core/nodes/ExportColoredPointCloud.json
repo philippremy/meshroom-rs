@@ -1,0 +1,46 @@
+{
+ "name": "ExportColoredPointCloud",
+ "version": "1.0",
+ "category": "Import & Export/Geometry",
+ "documentation": "Export the 3D point cloud from an SfMData scene as a colored point cloud.\n\nEach 3D point (landmark) in the scene is assigned a color sampled from the images\nin which it is visible. The output is an SfMData file containing the colored point cloud,\nwhich can be further converted to other formats (e.g., PLY) for visualization.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_exportColoredPointCloud {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input SfMData",
+   "description": "SfMData file containing a complete SfM.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Point Cloud Filepath",
+   "description": "Output point cloud with visibilities as SfMData file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/pointCloud.usda"
+  }
+ ]
+}

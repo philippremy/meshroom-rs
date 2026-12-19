@@ -1,0 +1,65 @@
+{
+ "name": "ExportAlembic",
+ "version": "1.0",
+ "category": "Import & Export/Cameras",
+ "documentation": "Convert cameras from an SfM scene into an animated cameras in Alembic file format.\nBased on the input image filenames, it will recognize the input video sequence to create an animated camera.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_exportAlembic {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input SfMData",
+   "description": "SfMData file containing a complete SfM.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "FloatParam",
+   "name": "frameRate",
+   "label": "Camera Frame Rate",
+   "description": "Define the camera's Frames per second.",
+   "value": 24.0,
+   "range": [
+    1.0,
+    60.0,
+    1.0
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "exportLandmarks",
+   "label": "Export Landmarks",
+   "description": "If true, export SfM landmarks.",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Alembic Filename",
+   "description": "Output alembic filename.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/animated.abc"
+  }
+ ]
+}

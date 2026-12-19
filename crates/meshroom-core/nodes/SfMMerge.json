@@ -1,0 +1,142 @@
+{
+ "name": "SfMMerge",
+ "version": "3.1",
+ "category": "SfMData/Select & Merge",
+ "documentation": "Merge two or more SfMData files into a single unified SfMData scene.\n\nAll input SfMData files must have disjoint view and landmark identifiers (UIDs);\nthe node will fail if any UID is shared between inputs to prevent ambiguous merging.\nVarious merging strategies are available to control how overlapping intrinsics or\nposes are handled. This node is typically used to combine independently reconstructed\nsub-scenes before a joint bundle adjustment.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_sfmMerge {allParams}",
+ "size": null,
+ "inputs": [
+  {
+   "type": "ListAttribute",
+   "name": "inputs",
+   "label": "Inputs",
+   "description": "Set of SfmData (at least 1 is required).",
+   "exposed": true,
+   "elementDesc": {
+    "type": "File",
+    "name": "input",
+    "label": "Input SfmData",
+    "description": "A SfmData file.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "method",
+   "label": "Merge Method",
+   "description": "Merge method:\n - simple copy: Straight copy without duplicate management.\n - from_landmarks: Align from matched features, try to fuse.\n",
+   "value": "simple_copy",
+   "values": [
+    "simple_copy",
+    "from_landmarks"
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "ignoreDuplicates",
+   "label": "Ignore duplicates",
+   "description": "If disabled, an error will be thrown if a duplicate view or intrinsic is found.",
+   "enabledExpr": "method == 'simple_copy'",
+   "value": false
+  },
+  {
+   "type": "ListAttribute",
+   "name": "matchesFolders",
+   "label": "Matches Folders",
+   "description": "Folder(s) in which the computed matches are stored.",
+   "elementDesc": {
+    "type": "File",
+    "name": "matchesFolder",
+    "label": "Matches Folder",
+    "description": "",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "describerTypes",
+   "label": "Describer Types",
+   "description": "Describer types used to describe an image.",
+   "value": [
+    "dspsift"
+   ],
+   "values": [
+    "sift",
+    "sift_float",
+    "sift_upright",
+    "dspsift",
+    "akaze",
+    "akaze_liop",
+    "akaze_mldb",
+    "cctag3",
+    "cctag4",
+    "sift_ocv",
+    "akaze_ocv",
+    "tag16h5",
+    "survey",
+    "roma",
+    "unknown"
+   ],
+   "exclusive": false,
+   "joinChar": ","
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "fileExt",
+   "label": "SfM File Format",
+   "description": "Output SfM file format.",
+   "commandLineGroup": "",
+   "value": "usda",
+   "values": [
+    "abc",
+    "sfm",
+    "json",
+    "usda"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfM file (in SfMData format).",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmData.{fileExtValue}"
+  }
+ ],
+ "unsupported": [
+  "size: MergeNodeSize"
+ ]
+}

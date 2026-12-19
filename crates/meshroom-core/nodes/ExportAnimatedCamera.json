@@ -1,0 +1,146 @@
+{
+ "name": "ExportAnimatedCamera",
+ "version": "2.0",
+ "category": "Import & Export/Cameras",
+ "documentation": "Convert cameras from an SfM scene into an animated cameras in Alembic file format.\nBased on the input image filenames, it will recognize the input video sequence to create an animated camera.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_exportAnimatedCamera {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input SfMData",
+   "description": "SfMData file containing a complete SfM.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "sfmDataFilter",
+   "label": "SfMData Filter",
+   "description": "Filter out cameras from the export if they are part of this SfMData.\nIf empty, export all cameras.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "viewFilter",
+   "label": "View Filter",
+   "description": "Select the cameras to export using an expression based on the image filepath.\nIf empty, export all cameras.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "BoolParam",
+   "name": "exportSTMaps",
+   "label": "Export ST Maps",
+   "description": "Export ST maps. Motion (x, y) is encoded in the image channels to correct the lens distortion.\nIt represents the absolute pixel positions of an image normalized between 0 and 1.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "exportUndistortedImages",
+   "label": "Export Undistorted Images",
+   "description": "Export undistorted images.",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "undistortedImageType",
+   "label": "Undistort Image Format",
+   "description": "Image file format to use for undistorted images ('jpg', 'png', 'tif', 'exr (half)').",
+   "enabledExpr": "exportUndistortedImages",
+   "value": "exr",
+   "values": [
+    "jpg",
+    "png",
+    "tif",
+    "exr"
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "exportFullROD",
+   "label": "Export Full ROD",
+   "description": "Export full ROD.",
+   "enabledExpr": "exportUndistortedImages and (undistortedImageType == 'exr')",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "correctPrincipalPoint",
+   "label": "Correct Principal Point",
+   "description": "Correct principal point.",
+   "value": false
+  },
+  {
+   "type": "FloatParam",
+   "name": "frameRate",
+   "label": "Camera Frame Rate",
+   "description": "Define the camera's Frames per seconds.",
+   "value": 24.0,
+   "range": [
+    1.0,
+    60.0,
+    1.0
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Folder",
+   "description": "Output folder with animated camera and undistorted images.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "outputCamera",
+   "label": "Camera",
+   "description": "Output filename for the animated camera in Alembic format.",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/camera.abc"
+  },
+  {
+   "type": "File",
+   "name": "outputUndistorted",
+   "label": "Undistorted Folder",
+   "description": "Output undistorted folder.",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/undistort/"
+  },
+  {
+   "type": "File",
+   "name": "outputImages",
+   "label": "Undistorted Images",
+   "description": "Output undistorted images.",
+   "semantic": "image",
+   "exposed": true,
+   "enabledExpr": "exportUndistortedImages",
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/undistort/<INTRINSIC_ID>_<FILESTEM>.{undistortedImageTypeValue}"
+  }
+ ]
+}

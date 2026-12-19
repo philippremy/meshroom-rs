@@ -1,0 +1,176 @@
+{
+ "name": "SphereDetection",
+ "version": "2.0",
+ "category": "Photometric Stereo",
+ "documentation": "Detect spheres in pictures. These spheres will be used for lighting calibration.\nSpheres can be automatically detected or manually defined in the interface.",
+ "kind": "commandLine",
+ "commandLine": "aliceVision_sphereDetection {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "modelPath",
+   "label": "Detection Network",
+   "description": "Deep learning network for automatic calibration sphere detection.",
+   "exposed": true,
+   "value": "${ALICEVISION_SPHERE_DETECTION_MODEL}"
+  },
+  {
+   "type": "BoolParam",
+   "name": "autoDetect",
+   "label": "Automatic Sphere Detection",
+   "description": "Automatic detection of calibration spheres.",
+   "value": false
+  },
+  {
+   "type": "Circle",
+   "name": "sphereShape",
+   "label": "Sphere Shape",
+   "description": "The shape of the calibration sphere for every image.",
+   "enabledExpr": "not autoDetect",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "StringParam",
+     "name": "userName",
+     "label": "User Name",
+     "description": "User shape name.",
+     "enabledExpr": "not autoDetect",
+     "commandLineGroup": null,
+     "value": ""
+    },
+    {
+     "type": "StringParam",
+     "name": "userColor",
+     "label": "User Color",
+     "description": "User shape color.",
+     "enabledExpr": "not autoDetect",
+     "commandLineGroup": null,
+     "value": "#2a82da"
+    },
+    {
+     "type": "Geometry",
+     "name": "geometry",
+     "label": "Geometry",
+     "description": "Shape geometry.",
+     "enabledExpr": "not autoDetect",
+     "commandLineGroup": null,
+     "items": [
+      {
+       "type": "Vec2d",
+       "name": "center",
+       "label": "Center",
+       "description": "Circle center.",
+       "enabledExpr": "not autoDetect",
+       "commandLineGroup": null,
+       "items": [
+        {
+         "type": "FloatParam",
+         "name": "x",
+         "label": "X",
+         "description": "X coordinate.",
+         "enabledExpr": "not autoDetect",
+         "commandLineGroupExpr": "none if sphereFile else 'allParams'",
+         "value": -1.0,
+         "keyable": true,
+         "keyType": "viewId"
+        },
+        {
+         "type": "FloatParam",
+         "name": "y",
+         "label": "Y",
+         "description": "Y coordinate.",
+         "enabledExpr": "not autoDetect",
+         "commandLineGroupExpr": "none if sphereFile else 'allParams'",
+         "value": -1.0,
+         "keyable": true,
+         "keyType": "viewId"
+        }
+       ]
+      },
+      {
+       "type": "FloatParam",
+       "name": "radius",
+       "label": "Radius",
+       "description": "Circle radius.",
+       "enabledExpr": "not autoDetect",
+       "commandLineGroupExpr": "none if sphereFile else 'allParams'",
+       "value": -1.0,
+       "keyable": true,
+       "keyType": "viewId"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "File",
+   "name": "sphereFile",
+   "label": "Sphere Shape File",
+   "description": "An input JSON file containing the shapes for every image. If provided, the shapes provided with \"Sphere Shape\" will be ignored.",
+   "semantic": "shapeFile",
+   "exposed": true,
+   "enabledExpr": "not autoDetect",
+   "commandLineGroupExpr": "none if (not sphereFile) else 'allParams'",
+   "value": ""
+  },
+  {
+   "type": "BoolParam",
+   "name": "fillMissingSpheres",
+   "label": "Fill Missing Spheres",
+   "description": "Checked if a sphere position is to be written as detected although it was not provided. In that case, the position of the last known sphere will be used.",
+   "enabledExpr": "not autoDetect",
+   "value": false
+  },
+  {
+   "type": "FloatParam",
+   "name": "minScore",
+   "label": "Minimum Score",
+   "description": "Minimum score for the detection.",
+   "advanced": true,
+   "enabledExpr": "autoDetect",
+   "value": 0.0,
+   "range": [
+    0.0,
+    50.0,
+    0.01
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Output Path",
+   "description": "Sphere detection information will be written here.",
+   "semantic": "shapeFile",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/detection.json"
+  }
+ ]
+}

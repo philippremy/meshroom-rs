@@ -1,0 +1,68 @@
+{
+ "name": "ConvertDistortion",
+ "version": "1.0",
+ "category": "Calibration/Lens",
+ "documentation": "Convert the lens distortion model of cameras in an SfMData scene between different representations.\n\nSome algorithms operate on distortion models (which map from distorted image coordinates to\nundistorted coordinates), while others use undistortion models (the inverse mapping).\nThis node converts all camera intrinsics in the scene from one representation to the other,\nfitting a new model that approximates the inverse of the original.",
+ "kind": "aliceVision",
+ "commandLine": "aliceVision_convertDistortion {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "from",
+   "label": "From",
+   "description": "Distortion model to convert from.",
+   "value": "distortion",
+   "values": [
+    "distortion",
+    "undistortion"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "to",
+   "label": "To",
+   "description": "Distortion model to convert to.",
+   "value": "undistortion",
+   "values": [
+    "distortion",
+    "undistortion"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Output",
+   "description": "Path to the output SfMData file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfm.usda"
+  }
+ ]
+}
