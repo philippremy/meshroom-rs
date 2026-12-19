@@ -62,7 +62,7 @@ impl Gallery {
                             icons::VIDEOCAM,
                             &format!("{done} reconstructed"),
                         ))
-                        .color(theme::WEAK),
+                        .color(theme::weak()),
                     );
                 }
                 if views.sources.len() > 1 {
@@ -82,7 +82,7 @@ impl Gallery {
         });
         if views.views.is_empty() {
             ui.centered_and_justified(|ui| {
-                ui.label(RichText::new("No images").color(theme::WEAK));
+                ui.label(RichText::new("No images").color(theme::weak()));
             });
             return;
         }
@@ -136,7 +136,7 @@ fn cell(
     let (rect, response) = ui.allocate_exact_size(vec2(side, side * 0.75 + LABEL), Sense::click());
     let painter = ui.painter_at(rect.expand(2.0));
     let frame = Rect::from_min_size(rect.min, vec2(side, side * 0.75));
-    painter.rect_filled(frame, 4.0, theme::BASE);
+    painter.rect_filled(frame, 2.0, theme::backdrop());
     match images.thumbnail(&view.path) {
         Entry::Ready(texture, _) => {
             let size = texture.resolution_vec2();
@@ -167,7 +167,7 @@ fn cell(
             ),
         };
         let badge = Rect::from_min_size(frame.left_top() + vec2(4.0, 4.0), vec2(22.0, 20.0));
-        painter.rect_filled(badge, 4.0, theme::BASE.gamma_multiply(0.8));
+        painter.rect_filled(badge, 4.0, theme::backdrop().gamma_multiply(0.8));
         painter.text(
             badge.center(),
             Align2::CENTER_CENTER,
@@ -181,28 +181,31 @@ fn cell(
     }
     let label = Rect::from_min_size(frame.left_bottom(), vec2(side, LABEL));
     if picked {
-        painter.rect_filled(label, 2.0, theme::HIGHLIGHT);
+        painter.rect_filled(label, 2.0, theme::highlight());
         painter.rect_stroke(
             frame,
             4.0,
-            Stroke::new(2.0, theme::HIGHLIGHT),
+            Stroke::new(2.0, theme::highlight()),
             StrokeKind::Inside,
         );
     } else if response.hovered() {
         painter.rect_stroke(
             frame,
             4.0,
-            Stroke::new(1.0, theme::BORDER),
+            Stroke::new(1.0, theme::border()),
             StrokeKind::Inside,
         );
     }
     let name = view.path.file_name().unwrap_or_default().to_string_lossy();
     let font = FontId::proportional(11.0);
-    let galley = painter.layout(name.into_owned(), font, theme::TEXT, side - 6.0);
+    let color = if picked {
+        theme::highlighted_text()
+    } else {
+        theme::text()
+    };
+    let galley = painter.layout(name.into_owned(), font, color, side - 6.0);
     let at = label.center() - galley.size() / 2.0;
-    painter
-        .with_clip_rect(label)
-        .galley(at, galley, theme::TEXT);
+    painter.with_clip_rect(label).galley(at, galley, color);
     response
         .on_hover_text(view.path.display().to_string())
         .clicked()

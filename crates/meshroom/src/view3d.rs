@@ -524,12 +524,12 @@ impl View3d {
         }
 
         let note = if self.loading.is_some() {
-            Some(("Reading…".to_owned(), theme::WEAK))
+            Some(("Reading…".to_owned(), theme::weak()))
         } else if let Some(message) = &self.message {
             Some((message.clone(), theme::WARNING))
         } else if self.shown.is_none() {
             let hint = "Double-click a computed node with a 3D output";
-            Some((hint.to_owned(), theme::WEAK))
+            Some((hint.to_owned(), theme::weak()))
         } else {
             None
         };
@@ -549,12 +549,7 @@ impl View3d {
     }
 
     fn toolbar(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
-        let mut bar = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(rect.shrink(8.0))
-                .layout(egui::Layout::bottom_up(egui::Align::Min)),
-        );
-        egui::Frame::popup(bar.style()).show(&mut bar, |ui| {
+        theme::toolbar(ui, rect, true, |ui| {
             ui.horizontal(|ui| {
                 if ui
                     .button(icons::with(icons::CENTER_FOCUS_STRONG, "Fit"))
@@ -564,32 +559,31 @@ impl View3d {
                     self.reset();
                 }
                 let mut changed = false;
-                changed |= ui
-                    .toggle_value(
-                        &mut self.show_cameras,
-                        icons::with(icons::VIDEOCAM, "Cameras"),
-                    )
-                    .changed();
+                changed |= theme::check(
+                    ui,
+                    &mut self.show_cameras,
+                    &icons::with(icons::VIDEOCAM, "Cameras"),
+                )
+                .changed();
                 let grid = if self.show_grid {
                     icons::GRID_ON
                 } else {
                     icons::GRID_OFF
                 };
-                changed |= ui
-                    .toggle_value(&mut self.show_grid, icons::with(grid, "Grid"))
-                    .changed();
+                changed |=
+                    theme::check(ui, &mut self.show_grid, &icons::with(grid, "Grid")).changed();
                 let size = egui::Slider::new(&mut self.point_size, 1.0..=8.0).text("Points");
                 changed |= ui.add(size).changed();
                 if let Some(shown) = &self.shown {
                     let counts =
                         format!("{} points, {} cameras", shown.points.1, shown.cameras.len());
-                    ui.label(RichText::new(counts).color(theme::WEAK));
+                    ui.label(RichText::new(counts).color(theme::weak()));
                 }
                 self.dirty |= changed;
             });
             if let Some(shown) = &self.shown {
                 let name = shown.file.file_name().unwrap_or_default().to_string_lossy();
-                ui.label(RichText::new(name).small().color(theme::WEAK))
+                ui.label(RichText::new(name).small().color(theme::weak()))
                     .on_hover_text(shown.file.display().to_string());
             }
         });

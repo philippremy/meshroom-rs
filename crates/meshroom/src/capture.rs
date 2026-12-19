@@ -1,8 +1,8 @@
 //! For checking the interface without hands on it, behind the `screenshot`
 //! feature. With `MESHROOM_SCREENSHOT=file.png` set, saves a picture of the
 //! window, says how long the first one took and closes; `MESHROOM_SELECT=Node_1`
-//! selects a node first, `MESHROOM_LOG=1` brings the log forward, and
-//! `MESHROOM_WAIT=2` waits that many seconds, for images to be read.
+//! selects a node first, `MESHROOM_LOG=1` brings the log forward,
+//! `MESHROOM_LIGHT=1` switches to the light palette, and `MESHROOM_WAIT=2` waits that many seconds, for images to be read.
 
 use std::{path::PathBuf, time::Instant};
 

@@ -48,7 +48,7 @@ impl Viewer2d {
         let (area, response) =
             ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         let painter = ui.painter_at(area);
-        painter.rect_filled(area, 0.0, Color32::from_rgb(0x16, 0x17, 0x19));
+        painter.rect_filled(area, 0.0, theme::backdrop());
 
         // The full image, or its thumbnail meanwhile.
         let (entry, waiting) = match file.map(|f| (images.full(f), f)) {
@@ -79,11 +79,11 @@ impl Viewer2d {
             }
         }
         let note = match (&entry, file) {
-            (_, None) => Some(("Pick an image in the gallery".to_owned(), theme::WEAK)),
+            (_, None) => Some(("Pick an image in the gallery".to_owned(), theme::weak())),
             (Entry::Failed(error), Some(file)) => {
                 Some((format!("{}: {error}", file.display()), theme::WARNING))
             }
-            (Entry::Pending, Some(_)) => Some(("Reading…".to_owned(), theme::WEAK)),
+            (Entry::Pending, Some(_)) => Some(("Reading…".to_owned(), theme::weak())),
             _ => None,
         };
         if let Some((text, color)) = note {
@@ -98,11 +98,12 @@ impl Viewer2d {
         if let Some(file) = file {
             let text = file.display().to_string();
             let at = area.left_top() + vec2(8.0, 6.0);
-            let galley =
-                painter.layout_no_wrap(text, egui::FontId::proportional(11.0), theme::TEXT);
+            // Over the image: light on a dark backing in both palettes.
+            let light = Color32::from_gray(220);
+            let galley = painter.layout_no_wrap(text, egui::FontId::proportional(11.0), light);
             let back = Rect::from_min_size(at - vec2(4.0, 2.0), galley.size() + vec2(8.0, 4.0));
             painter.rect_filled(back, 3.0, Color32::from_black_alpha(140));
-            painter.galley(at, galley, theme::TEXT);
+            painter.galley(at, galley, light);
         }
         self.toolbar(ui, area, sources, pixel, waiting);
     }
@@ -140,12 +141,7 @@ impl Viewer2d {
         pixel: Option<Vec2>,
         waiting: bool,
     ) {
-        let mut bar = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(area.shrink(8.0))
-                .layout(egui::Layout::bottom_up(egui::Align::Min)),
-        );
-        egui::Frame::popup(bar.style()).show(&mut bar, |ui| {
+        theme::toolbar(ui, area, true, |ui| {
             ui.horizontal(|ui| {
                 if ui
                     .button(icons::with(icons::CENTER_FOCUS_STRONG, "Fit"))
@@ -164,13 +160,13 @@ impl Viewer2d {
                 }
                 ui.label(format!("{:.0}%", self.zoom * ppp * 100.0));
                 if waiting {
-                    ui.label(RichText::new("preview").color(theme::WEAK));
+                    ui.label(RichText::new("preview").color(theme::weak()));
                 }
                 if let Some(p) = pixel {
                     ui.label(
                         RichText::new(format!("{:.0}, {:.0}", p.x.floor(), p.y.floor()))
                             .monospace()
-                            .color(theme::WEAK),
+                            .color(theme::weak()),
                     );
                 }
                 if sources.names.len() > 1 {

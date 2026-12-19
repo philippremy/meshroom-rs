@@ -66,6 +66,9 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
                 if let Ok(name) = std::env::var("MESHROOM_SELECT") {
                     app.select(&name);
                 }
+                if std::env::var_os("MESHROOM_LIGHT").is_some() {
+                    theme::toggle(&cc.egui_ctx);
+                }
                 if std::env::var_os("MESHROOM_LOG").is_some() {
                     app.show_log();
                 }

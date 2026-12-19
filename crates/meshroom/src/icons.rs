@@ -23,12 +23,19 @@ pub const VIDEOCAM_OFF: &str = "\u{e04c}";
 
 const FONT: &[u8] = include_bytes!("../assets/MaterialIcons-Regular.ttf");
 
+/// The icon font, its glyphs lowered onto the middle of capital letters:
+/// measured, they stood 0.14 of the font size too high.
+fn font() -> egui::FontData {
+    egui::FontData::from_static(FONT).tweak(egui::FontTweak {
+        y_offset_factor: 0.14,
+        ..Default::default()
+    })
+}
+
 /// Adds the icons after the text fonts, so that any text can hold them.
 pub fn install(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::default();
-    fonts
-        .font_data
-        .insert("icons".into(), Arc::new(egui::FontData::from_static(FONT)));
+    fonts.font_data.insert("icons".into(), Arc::new(font()));
     for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
         fonts
             .families

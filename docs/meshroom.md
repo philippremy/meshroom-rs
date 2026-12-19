@@ -150,6 +150,8 @@ Keep: dark theme (window `#323437`, text `#c8c8c8`, highlight `#2a82da`), Materi
 
 Modernise: one spacing and type scale, clearer hierarchy between panel, card and control, readable graph at any zoom, consistent toolbars in the viewers. To be shown as mock-ups before it is built.
 
+Built (2026-12-19): upstream's Fusion look rather than egui's. `crates/meshroom/src/theme.rs` holds upstream's dark palette and Qt's light one, switched with Ctrl+Shift+P as upstream does. Colours upstream's QML derives (`Qt.lighter(base, 1.4)` for nodes, `window.darker(115)` for bars) are kept as PySide's `QColor` computes them, measured against upstream's screenshot. Controls are flat with 2-point corners and no shadows; toolbars are square strips along the bottom of the viewers; nodes have upstream's 3-pixel corners and soft shadow. The 3D view keeps upstream's fixed grey in both palettes. Icons are lowered by 0.14 of the font size, measured, so that they centre on capital letters.
+
 ## In the repository
 
 - `crates/meshroom-core` (no GUI: nodes, graph, files, running; also the command line tools) and `crates/meshroom` (the interface).

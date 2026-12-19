@@ -36,7 +36,7 @@ impl Inspector {
     ) -> Option<usize> {
         let Some(index) = selected.filter(|&i| i < document.nodes.len()) else {
             ui.centered_and_justified(|ui| {
-                ui.label(RichText::new("Select a node to see its details").color(theme::WEAK));
+                ui.label(RichText::new("Select a node to see its details").color(theme::weak()));
             });
             return None;
         };
@@ -60,17 +60,18 @@ impl Inspector {
                 Some(version) => format!("{} {version}", node.node_type),
                 None => node.node_type.clone(),
             })
-            .color(theme::WEAK),
+            .color(theme::weak()),
         );
         ui.horizontal(|ui| {
             let status = node.status.status;
-            let color = theme::status_color(status).unwrap_or(theme::WEAK);
+            let color = theme::status_color(status).unwrap_or(theme::weak());
             ui.label(RichText::new(theme::status_name(status)).color(color));
             let chunks = &node.status.chunks;
             if chunks.len() > 1 {
                 let done = chunks.iter().filter(|&&c| c == Status::Success).count();
                 ui.label(
-                    RichText::new(format!("{done} of {} chunks", chunks.len())).color(theme::WEAK),
+                    RichText::new(format!("{done} of {} chunks", chunks.len()))
+                        .color(theme::weak()),
                 );
             }
         });
@@ -193,7 +194,7 @@ impl Inspector {
             Data::List(items) => {
                 if items.is_empty() {
                     row(ui, label, &desc.description, |ui| {
-                        ui.label(RichText::new("empty").color(theme::WEAK));
+                        ui.label(RichText::new("empty").color(theme::weak()));
                     });
                     return;
                 }
@@ -249,7 +250,7 @@ fn show_value(ui: &mut egui::Ui, value: &Value) {
             return;
         }
         Value::Null => {
-            ui.label(RichText::new("set by the computation").color(theme::WEAK));
+            ui.label(RichText::new("set by the computation").color(theme::weak()));
             return;
         }
         Value::String(text) => text.clone(),
@@ -279,14 +280,14 @@ fn show_value(ui: &mut egui::Ui, value: &Value) {
 /// A box like Meshroom's, which cannot be clicked here.
 fn tick(ui: &mut egui::Ui, set: bool) {
     let (area, _) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
-    let stroke = egui::Stroke::new(1.0, theme::BORDER);
+    let stroke = egui::Stroke::new(1.0, theme::border());
     ui.painter()
-        .rect(area, 3.0, theme::BASE, stroke, egui::StrokeKind::Inside);
+        .rect(area, 3.0, theme::base(), stroke, egui::StrokeKind::Inside);
     if set {
         let at = |x: f32, y: f32| area.min + egui::vec2(x, y);
         ui.painter().line(
             vec![at(3.0, 7.0), at(6.0, 10.0), at(11.0, 4.0)],
-            egui::Stroke::new(1.6, theme::TEXT),
+            egui::Stroke::new(1.6, theme::text()),
         );
     }
 }
@@ -295,7 +296,7 @@ fn tick(ui: &mut egui::Ui, set: bool) {
 fn path(ui: &mut egui::Ui, text: &str, style: egui::TextStyle) -> egui::Response {
     let font = style.resolve(ui.style());
     let width = |text: String| {
-        let color = theme::TEXT;
+        let color = theme::text();
         ui.painter()
             .layout_no_wrap(text, font.clone(), color)
             .size()
@@ -316,7 +317,7 @@ fn path(ui: &mut egui::Ui, text: &str, style: egui::TextStyle) -> egui::Response
 /// A line of small text that is cut short where the panel ends.
 fn small(ui: &mut egui::Ui, label: &str, text: &str) {
     ui.horizontal(|ui| {
-        ui.label(RichText::new(label).small().color(theme::WEAK));
+        ui.label(RichText::new(label).small().color(theme::weak()));
         path(ui, text, egui::TextStyle::Small).on_hover_text(text);
     });
 }

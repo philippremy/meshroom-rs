@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, RichText};
 use meshroom_core::chunk_file;
 
 use crate::{icons, model::Document, theme};
@@ -73,7 +73,7 @@ impl Log {
                     } else if line.contains("[warning]") {
                         theme::WARNING
                     } else {
-                        Color32::from_gray(200)
+                        theme::text()
                     };
                     // One label a row: `show_rows` is told that a row is one
                     // line of text high.
@@ -85,7 +85,7 @@ impl Log {
 
 fn hint(ui: &mut egui::Ui, text: &str) {
     ui.centered_and_justified(|ui| {
-        ui.label(RichText::new(text).color(theme::WEAK));
+        ui.label(RichText::new(text).color(theme::weak()));
     });
 }
 

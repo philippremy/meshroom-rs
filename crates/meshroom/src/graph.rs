@@ -79,7 +79,7 @@ impl Canvas {
         let (area, response) =
             ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         let painter = ui.painter_at(area);
-        painter.rect_filled(area, 0.0, theme::BASE);
+        painter.rect_filled(area, 0.0, theme::window());
         if let Some(fit) = self.fit.take() {
             self.show(fit, document, area.size());
         }
@@ -124,7 +124,7 @@ impl Canvas {
         // A dot grid.
         let step = 40.0 * zoom;
         if step > 12.0 {
-            let dot = Color32::from_rgb(0x3a, 0x3d, 0x41);
+            let dot = theme::palette().dots;
             let mut x = area.min.x + self.pan.x.rem_euclid(step);
             while x < area.max.x {
                 let mut y = area.min.y + self.pan.y.rem_euclid(step);
@@ -146,11 +146,7 @@ impl Canvas {
                 continue;
             }
             let near = *selected == Some(edge.from.0) || *selected == Some(edge.to.0);
-            let color = if near {
-                theme::SELECTED
-            } else {
-                Color32::from_rgb(0x9a, 0x9d, 0xa2)
-            };
+            let color = if near { theme::SELECTED } else { theme::text() };
             let stroke = Stroke::new((1.3 * zoom).max(1.0), color);
             let curve =
                 CubicBezierShape::from_points_stroke(points, false, Color32::TRANSPARENT, stroke);
@@ -178,18 +174,22 @@ impl Canvas {
                 continue;
             }
             let chosen = *selected == Some(i);
-            let corner = (6.0 * zoom).min(8.0);
-            painter.rect_filled(
-                body.translate(vec2(0.0, 3.0 * zoom)),
-                corner,
-                Color32::from_black_alpha(60),
-            );
-            painter.rect_filled(body, corner, theme::NODE);
+            // Upstream's: 3-pixel corners, a soft shadow all round, the body
+            // a little transparent.
+            let corner = 3.0 * zoom;
+            let shadow = egui::epaint::Shadow {
+                offset: [0, 0],
+                blur: (4.0 * zoom).round() as u8,
+                spread: 0,
+                color: Color32::from_black_alpha(if theme::is_light() { 50 } else { 110 }),
+            };
+            painter.add(shadow.as_shape(body, corner));
+            painter.rect_filled(body, corner, theme::palette().node.gamma_multiply(0.85));
             let header = Rect::from_min_size(body.min, vec2(body.width(), HEADER * zoom));
             let header_color = match node.color {
                 _ if chosen => theme::SELECTED,
                 Some([r, g, b]) => Color32::from_rgb(r, g, b),
-                None => theme::HEADER,
+                None => theme::base(),
             };
             painter.rect_filled(header, corner, header_color);
             self.stripe(&painter, node, header, zoom);
@@ -199,7 +199,7 @@ impl Canvas {
             } else if chosen {
                 Stroke::new(1.5, theme::SELECTED)
             } else {
-                Stroke::new(1.0, theme::BORDER)
+                Stroke::new(1.0, theme::border())
             };
             painter.rect_stroke(body, corner, outline, StrokeKind::Outside);
 
@@ -207,7 +207,9 @@ impl Canvas {
                 // Dark text on a light header.
                 let [r, g, b, _] = header_color.to_array().map(f32::from);
                 let light = 0.299 * r + 0.587 * g + 0.114 * b > 140.0;
-                let text = if light {
+                let text = if chosen {
+                    theme::highlighted_text()
+                } else if light {
                     Color32::BLACK
                 } else {
                     Color32::from_gray(235)
@@ -231,12 +233,7 @@ impl Canvas {
             );
         }
 
-        let mut bar = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(area.shrink(8.0))
-                .layout(egui::Layout::bottom_up(egui::Align::Min)),
-        );
-        egui::Frame::popup(bar.style()).show(&mut bar, |ui| {
+        theme::toolbar(ui, area, false, |ui| {
             ui.horizontal(|ui| {
                 if ui
                     .button(icons::with(icons::FULLSCREEN, "Fit"))
@@ -259,7 +256,7 @@ impl Canvas {
         };
         let width = header.width() / chunks.len() as f32;
         for (i, &chunk) in chunks.iter().enumerate() {
-            let color = theme::status_color(chunk).unwrap_or(theme::BORDER);
+            let color = theme::status_color(chunk).unwrap_or(theme::border());
             let part = Rect::from_min_size(
                 header.left_bottom() + vec2(width * i as f32, 0.0),
                 vec2(width, STRIPE * zoom),
@@ -280,7 +277,7 @@ impl Canvas {
         if zoom <= 0.2 {
             return;
         }
-        let ring = Stroke::new(1.2 * zoom, Color32::from_gray(190));
+        let ring = Stroke::new(1.2 * zoom, theme::text());
         let outputs = node
             .outputs
             .iter()
@@ -294,7 +291,7 @@ impl Canvas {
         for (at, pin) in outputs.chain(inputs) {
             let leaving = matches!(at, Anchor::Output(_));
             let point = screen(anchor(node, at, leaving));
-            painter.circle(point, 3.0 * zoom, theme::NODE, ring);
+            painter.circle(point, 3.0 * zoom, theme::base(), ring);
             if readable {
                 let (align, dx) = if leaving {
                     (Align2::RIGHT_CENTER, -8.0)
@@ -306,7 +303,7 @@ impl Canvas {
                     align,
                     &pin.label,
                     font.clone(),
-                    theme::TEXT,
+                    theme::text(),
                 );
             }
         }

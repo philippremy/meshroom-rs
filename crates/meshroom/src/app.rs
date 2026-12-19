@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use eframe::egui::{self, Color32, Id, Key, Rect, RichText, ViewportCommand, vec2};
+use eframe::egui::{self, Id, Key, Rect, RichText, ViewportCommand, vec2};
 use eframe::egui_wgpu::RenderState;
 use egui_dock::tab_viewer::OnCloseResponse;
 use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
@@ -344,7 +344,7 @@ impl TabViewer for Panels {
                 }
                 None => {
                     ui.centered_and_justified(|ui| {
-                        ui.label(RichText::new("No GPU drawing available").color(theme::WEAK));
+                        ui.label(RichText::new("No GPU drawing available").color(theme::weak()));
                     });
                 }
             },
@@ -397,6 +397,12 @@ impl eframe::App for App {
         }
         // Keys typed into a field are not commands.
         if ctx.memory(|m| m.focused().is_none()) {
+            // Upstream's shortcut for its light and dark palettes.
+            if ctx.input_mut(|i| {
+                i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, Key::P)
+            }) {
+                theme::toggle(&ctx);
+            }
             if ctx.input(|i| i.key_pressed(Key::F5)) {
                 self.panels.reload(&ctx);
             }
@@ -414,62 +420,73 @@ impl eframe::App for App {
             view3d.pick(self.panels.picked);
         }
 
-        egui::Panel::top("toolbar").show(ui, |ui| {
-            ui.add_space(2.0);
-            ui.horizontal(|ui| {
-                ui.heading("Meshroom");
-                ui.separator();
-                if let Some(document) = &self.panels.document {
-                    ui.label(document.title());
-                    ui.label(
-                        RichText::new(icons::with(icons::LOCK, "read only"))
-                            .small()
-                            .color(theme::WEAK),
-                    );
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let button = egui::Button::new(icons::with(icons::REFRESH, "Reload"));
-                    let ready = self.panels.document.is_some();
-                    if ui.add_enabled(ready, button).on_hover_text("F5").clicked() {
-                        self.panels.reload(&ctx);
+        egui::Panel::top("toolbar")
+            .frame(bar_frame())
+            .show(ui, |ui| {
+                ui.add_space(2.0);
+                ui.horizontal(|ui| {
+                    ui.heading("Meshroom");
+                    ui.separator();
+                    if let Some(document) = &self.panels.document {
+                        ui.label(document.title());
+                        ui.label(
+                            RichText::new(icons::with(icons::LOCK, "read only"))
+                                .small()
+                                .color(theme::weak()),
+                        );
                     }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let button = egui::Button::new(icons::with(icons::REFRESH, "Reload"));
+                        let ready = self.panels.document.is_some();
+                        if ui.add_enabled(ready, button).on_hover_text("F5").clicked() {
+                            self.panels.reload(&ctx);
+                        }
+                    });
                 });
+                if let Some(document) = &self.panels.document {
+                    progress(ui, document);
+                }
             });
-            if let Some(document) = &self.panels.document {
-                progress(ui, document);
-            }
-        });
-        egui::Panel::bottom("status").show(ui, |ui| {
-            let cache = self
-                .panels
-                .document
-                .as_ref()
-                .and_then(|d| d.cache_dir.as_ref());
-            match (&self.panels.message, cache) {
-                (Some(message), _) => ui.colored_label(theme::ERROR, message),
-                (None, Some(cache)) => ui.label(
-                    RichText::new(format!("Cache: {}", cache.display()))
-                        .small()
-                        .color(theme::WEAK),
-                ),
-                (None, None) => ui.label(
-                    RichText::new("Not saved: no cache")
-                        .small()
-                        .color(theme::WEAK),
-                ),
-            }
-        });
+        egui::Panel::bottom("status")
+            .frame(bar_frame())
+            .show(ui, |ui| {
+                let cache = self
+                    .panels
+                    .document
+                    .as_ref()
+                    .and_then(|d| d.cache_dir.as_ref());
+                match (&self.panels.message, cache) {
+                    (Some(message), _) => ui.colored_label(theme::ERROR, message),
+                    (None, Some(cache)) => ui.label(
+                        RichText::new(format!("Cache: {}", cache.display()))
+                            .small()
+                            .color(theme::weak()),
+                    ),
+                    (None, None) => ui.label(
+                        RichText::new("Not saved: no cache")
+                            .small()
+                            .color(theme::weak()),
+                    ),
+                }
+            });
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ui, |ui| {
                 DockArea::new(&mut self.dock)
-                    .style(egui_dock::Style::from_egui(ui.style()))
+                    .style(theme::dock(ui.style()))
                     .show_leaf_close_all_buttons(false)
                     .show_leaf_collapse_buttons(false)
                     .show_close_buttons(false)
                     .show_inside(ui, &mut self.panels);
             });
     }
+}
+
+/// Upstream's top bar and status bar.
+fn bar_frame() -> egui::Frame {
+    egui::Frame::NONE
+        .fill(theme::bar())
+        .inner_margin(egui::Margin::symmetric(8, 2))
 }
 
 pub fn window_title(document: Option<&Document>) -> String {
@@ -489,7 +506,7 @@ fn progress(ui: &mut egui::Ui, document: &Document) {
         .map(|&i| &document.nodes[i])
         .enumerate()
     {
-        let color = theme::status_color(node.status.status).unwrap_or(Color32::from_gray(38));
+        let color = theme::status_color(node.status.status).unwrap_or(theme::window());
         let part = Rect::from_min_size(
             area.min + vec2(width * i as f32, 0.0),
             vec2((width - 2.0).max(1.0), area.height()),
