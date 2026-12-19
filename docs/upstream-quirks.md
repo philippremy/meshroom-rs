@@ -24,6 +24,8 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | With two scenes, `Sequential` only pairs images of A with each other, whatever `--matchingMode` says | B is not used | `crates/alicevision` |
 | With `--removeDuplicates false`, images are paired with themselves, and pairs appear in both orders | A view in both scenes counts for each | `av-matching/src/image_matching.rs` |
 | `--outputCombinedSfM` has no landmarks, even if a scene had them | Only views, intrinsics, poses and surveys are read | `crates/alicevision` |
+| `--weights` changes nothing, and nor do the weights computed without it | Pairs are scored by the number of words seen exactly once in both images, which no weight enters. A word seen twice in an image counts for nothing | `av-matching/src/voctree.rs` |
+| Images are paired up to `--nbMatches` however little they share | No score is too low. Of 41 Monstree images, about half of all pairs share no more than 1 word of 500 | `av-matching/src/voctree.rs` |
 
 ### featureMatching
 
@@ -134,6 +136,12 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 - **`Mirror`** needs no features. Upstream stops without them, though it does not use them.
 - **A list that cannot be written** is a failure. Upstream reports success.
 - **Folders in the combined file** are relative to it. Upstream leaves them relative to the folder of B, so they break if the file is written elsewhere.
+- **`SequentialAndVocabularyTree`**, Meshroom's default, pairs neighbours and alike images. Upstream empties the list before adding the tree's pairs, so from `--minNbImages` (200) images on it gives no sequential pairs: on 41 images, 19 of the 117 remain, those the tree found too.
+- **`--nbMatches`** counts other images. Upstream counts the image itself, so each gets one fewer than asked, and 1 selects nothing.
+- **Pairs found by one side only** are kept. Upstream drops one that only the image with the higher view ID found, if the other has no pairs of its own.
+- **Two scenes** with the vocabulary tree: upstream never pairs an image with one of B that has a lower view ID; with `a/a+a/b` it takes B's only to fill up; and `--nbMatches 0` stops at as many matches as A has images. The port takes the best `--nbMatches` of each database, whatever their IDs.
+- **Equal scores**, which are common, are broken by the lower view ID. Upstream's choice depends on how the C++ library sorts, so it differs between platforms.
+- **`sift_float` descriptors** are read as the numbers they are. Upstream reads the file as bytes.
 
 ### featureMatching
 
@@ -223,13 +231,6 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 - **Uninitialised landmark type.** Upstream fails on such a landmark, which it can get from a `.ply` or `.usd` input, because it has no name for the type. The port writes `unknown`.
 
 ## Not ported yet
-
-To be fixed when the vocabulary tree is ported (`imageMatching`):
-
-- **`SequentialAndVocabularyTree`**, Meshroom's default, gives no sequential pairs: converting the tree's matches empties the list first. From `--minNbImages` (200) images on, it selects what `VocabularyTree` alone does. Seen with the baseline.
-- **`--weights`** is ignored: the flag that would load the file is never set.
-- **`--nbMatches`** counts the image itself among its matches, so each gets one fewer than asked, and 1 selects nothing.
-- **Pairs are lost:** one that only the later view found is dropped if the earlier view has no pairs of its own.
 
 To be fixed when the mesh methods of `sfmBootstrapping` are ported:
 

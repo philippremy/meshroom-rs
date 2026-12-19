@@ -6,7 +6,7 @@ mod regions;
 pub mod sift;
 pub mod vlfeat;
 
-pub use regions::{Descriptors, PointFeature, Regions, read_features};
+pub use regions::{Descriptors, PointFeature, Regions, read_descriptors, read_features};
 
 av_core::named_enum! {
     /// The algorithm that described a feature.

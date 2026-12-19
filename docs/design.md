@@ -163,7 +163,7 @@ It differs from upstream in how it works, besides the fixes:
 
 ## Fourth port
 
-`imageMatching`, in `av-matching` (selecting pairs, the pair file) and the program. The vocabulary tree and frustum methods are not ported (see [gaps.md](gaps.md)).
+`imageMatching`, in `av-matching` (selecting pairs, the pair file) and the program. The vocabulary tree followed ("Eleventh port"); the frustum method is not ported (see [gaps.md](gaps.md)).
 
 `baseline/compare_image_matching.py` compares it with upstream on the same scenes: apart from the fixes, the pair files are identical, and combined scenes hold the same values.
 
@@ -278,6 +278,19 @@ On 41 views, the whole process:
 | --- | --- | --- | --- | --- |
 | `sfmColorizing` | 10 to 15 s | 4 s | 4.7 to 5.0 GB | 1.9 GB |
 | `sfmTransform` | 9.5 s | 4 to 5 s | 2.6 to 2.7 GB | 1.1 to 1.2 GB |
+
+## Eleventh port
+
+The vocabulary tree, in `av-matching/src/voctree.rs`: reading a trained tree, giving each descriptor its word, and finding the images that share most. Upstream's `createVoctree` and the other tools of the tree are not ported.
+
+On 41 views, the number of words every pair of images shares is upstream's, with 500 descriptors per image and with all (`compare_image_matching.py`, which asks upstream's `voctreeQueryUtility`). The pairs themselves differ from upstream's where its bugs did (see [upstream-quirks.md](upstream-quirks.md)). The whole process, with the tree of 512,000 words:
+
+| Descriptors per image | Time, upstream | port | Peak memory, upstream | port |
+| --- | --- | --- | --- | --- |
+| 500 (Meshroom's) | 0.41 s | 0.08 s | 350 MB | 290 MB |
+| All | 2.2 s | 0.5 s | 440 MB | 390 MB |
+
+The tree is read with plain file reads and its centres are laid out eight side by side, which the compiler turns into SIMD without changing a result. Images are compared through a list per word, so that only images that share a word cost anything.
 
 ## Track forks
 

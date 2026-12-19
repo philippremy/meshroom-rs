@@ -13,3 +13,4 @@ pub mod photometric;
 pub mod regions;
 pub mod search;
 pub mod tracks;
+pub mod voctree;
