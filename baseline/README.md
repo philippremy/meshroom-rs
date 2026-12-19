@@ -76,6 +76,7 @@ python3 -I baseline/compare_bootstrap.py       # sfmBootstrapping's choice of pa
 python3 -I baseline/compare_bundle_adjustment.py  # one bundle adjustment, iteration by iteration (see its head)
 python3 -I baseline/compare_expanding.py         # sfmExpanding over several seeds (--set full: 41 views, about 6 min)
 python3 -I baseline/compare_transform.py         # sfmTransform's methods and sfmColorizing's colors
+python3 -I baseline/compare_chain.py             # Meshroom's chain, upstream only and port only (--set mini6: 1 min)
 ```
 
 The VLFeat port and the decoded gray values are bit-exact against this build; elsewhere exact equality should not be assumed: AppleClang fuses `a*b+c` into one instruction on arm64 and Rust doesn't, upstream tunes for the build machine's CPU, and OpenMP and randomised estimators can change the order of operations. Tolerances still have to be agreed.

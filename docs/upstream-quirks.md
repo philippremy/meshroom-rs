@@ -73,6 +73,7 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | The GPS alignment judges an inlier by the fourth power of its distance | The squared distance is squared again. The inliers chosen follow from it | `av-sfm/src/similarity.rs` |
 | With few views with GPS (6, with one far off), no model is told from chance, and the alignment is the best one through three of them, not fitted to the rest | The best model is kept either way; only the inliers are dropped | `av-sfm/src/similarity.rs` |
 | `auto`, the method Meshroom passes, ignores GPS with fewer than 10 such views | A fixed minimum | `av-sfm/src/align.rs` |
+| With GPS positions that are no more exact than the cameras are apart, the heading is arbitrary: on Monstree (3 m spread, 2.9 m left after the best fit) other seeds, or a slightly different reconstruction, turn the scene by up to 155° | The alignment is taken however badly it fits. Upstream and the port turn alike for the same input and seed | `av-sfm/src/align.rs` |
 | `from_markers` takes a landmark's marker number from the red of its color | Markers have no field of their own | `av-sfm/src/align.rs` |
 
 ### Bundle adjustment
