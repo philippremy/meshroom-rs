@@ -39,10 +39,64 @@ pub fn float(value: f64) -> String {
     }
 }
 
+/// Python's JSON writes floats that are not finite, which JSON has no way to
+/// say. A [`Value`] holds each as a string starting with a NUL: the token in a
+/// file, and `repr` of the float.
+const NON_FINITE: [(&str, &str, &str); 3] = [
+    ("\0NaN", "NaN", "nan"),
+    ("\0Infinity", "Infinity", "inf"),
+    ("\0-Infinity", "-Infinity", "-inf"),
+];
+
+/// The token and `repr` of a float that is not finite, if `text` stands for one.
+pub fn non_finite(text: &str) -> Option<(&'static str, &'static str)> {
+    let found = NON_FINITE.iter().find(|(stands, ..)| *stands == text)?;
+    Some((found.1, found.2))
+}
+
+/// `json.loads`.
+pub fn parse_json(text: &str) -> serde_json::Result<Value> {
+    serde_json::from_str(text).or_else(|error| match quote_non_finite(text) {
+        Some(quoted) => serde_json::from_str(&quoted),
+        None => Err(error),
+    })
+}
+
+/// The text with each non-finite token outside a string turned into the string
+/// that stands for it, or `None` without any.
+fn quote_non_finite(text: &str) -> Option<String> {
+    let (mut out, mut copied) = (String::new(), 0);
+    let (mut quoted, mut escaped) = (false, false);
+    let mut at = 0;
+    while at < text.len() {
+        let byte = text.as_bytes()[at];
+        if quoted {
+            quoted = escaped || byte != b'"';
+            escaped = !escaped && byte == b'\\';
+        } else if byte == b'"' {
+            quoted = true;
+        } else if let Some((_, token, _)) = NON_FINITE
+            .iter()
+            .find(|(_, token, _)| text.as_bytes()[at..].starts_with(token.as_bytes()))
+        {
+            out.push_str(&text[copied..at]);
+            let _ = write!(out, "\"\\u0000{token}\"");
+            at += token.len();
+            copied = at;
+            continue;
+        }
+        at += 1;
+    }
+    (copied > 0).then(|| {
+        out.push_str(&text[copied..]);
+        out
+    })
+}
+
 /// `str(value)`. Strings inside a list are quoted like `repr` quotes them.
 pub fn str(value: &Value) -> String {
     match value {
-        Value::String(text) => text.clone(),
+        Value::String(text) if non_finite(text).is_none() => text.clone(),
         other => repr(other),
     }
 }
@@ -58,7 +112,10 @@ pub fn repr(value: &Value) -> String {
             (None, Some(integer)) => integer.to_string(),
             _ => float(number.as_f64().expect("a float")),
         },
-        Value::String(text) => repr_str(text),
+        Value::String(text) => match non_finite(text) {
+            Some((_, float)) => float.into(),
+            None => repr_str(text),
+        },
         Value::Array(items) => list(items.iter().map(repr)),
         Value::Object(entries) => {
             let entries: Vec<String> = entries
@@ -149,7 +206,10 @@ fn write_json(value: &Value, depth: usize, out: &mut String) {
         Value::Null => out.push_str("null"),
         Value::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
         Value::Number(_) => out.push_str(&repr(value)),
-        Value::String(text) => write_json_string(text, out),
+        Value::String(text) => match non_finite(text) {
+            Some((token, _)) => out.push_str(token),
+            None => write_json_string(text, out),
+        },
         Value::Array(items) => {
             out.push('[');
             for (i, item) in items.iter().enumerate() {
@@ -213,6 +273,16 @@ mod tests {
     use super::*;
 
     // The expected strings were printed by Python 3.12.
+    #[test]
+    fn floats_json_cannot_say() {
+        let text = "[\n    NaN,\n    \"NaN \\\" Infinity\",\n    -Infinity,\n    Infinity\n]";
+        let value = parse_json(text).unwrap();
+        assert_eq!(json(&value), text);
+        assert_eq!(repr(&value), "[nan, 'NaN \" Infinity', -inf, inf]");
+        assert_eq!(str(&value[0]), "nan");
+        assert!(parse_json("[Nan]").is_err());
+    }
+
     #[test]
     fn floats() {
         for (value, expected) in [

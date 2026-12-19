@@ -28,11 +28,20 @@ class Untranslatable(Exception):
 # Lambdas that call a helper function of their module, translated by hand.
 _IMAGES = ("output + '/' + ('<FILESTEM>' if keepImageFilename else '<VIEW_ID>')"
            " + (('.' + extension) if extension else '.*')")
+_CHECKED = "(('.' + extension) if extension else '.*')"
 MANUAL = {
     ("ExportImages", "undistorted"):
         "'{nodeCacheFolder}/' + ('<VIEW_ID>' if namingMode == 'viewid' else "
         "('<FRAME_ID>' if namingMode == 'frameid' else '<FILESTEM>')) + '.{outputFileTypeValue}'",
-    ("ColorCheckerCorrection", "outputImages"): _IMAGES,
+    # An SfMData file, an image or pattern, or a folder, as input.
+    ("ColorCheckerCorrection", "outputImages"):
+        "('{nodeCacheFolder}/' + ('<FILESTEM>' if keepImageName else '<VIEW_ID>') + " + _CHECKED + ")"
+        " if (extension(input) in ['.abc', '.sfm', '.usda']) else ("
+        "('{nodeCacheFolder}/' + withoutExtension(name(input))"
+        " + (('.' + extension) if extension else extension(input)))"
+        " if extension(input) else ("
+        "('{nodeCacheFolder}/' + name(input) + " + _CHECKED + ") if ('*' in name(input))"
+        " else ('{nodeCacheFolder}/*' + " + _CHECKED + ")))",
     ("ImageProcessing", "outputImages"): _IMAGES,
 }
 

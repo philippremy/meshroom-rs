@@ -118,7 +118,7 @@
    "semantic": "image",
    "exposed": true,
    "commandLineGroup": "",
-   "valueExpr": "output + '/' + ('<FILESTEM>' if keepImageFilename else '<VIEW_ID>') + (('.' + extension) if extension else '.*')"
+   "valueExpr": "('{nodeCacheFolder}/' + ('<FILESTEM>' if keepImageName else '<VIEW_ID>') + (('.' + extension) if extension else '.*')) if (extension(input) in ['.abc', '.sfm', '.usda']) else (('{nodeCacheFolder}/' + withoutExtension(name(input)) + (('.' + extension) if extension else extension(input))) if extension(input) else (('{nodeCacheFolder}/' + name(input) + (('.' + extension) if extension else '.*')) if ('*' in name(input)) else ('{nodeCacheFolder}/*' + (('.' + extension) if extension else '.*'))))"
   }
  ]
 }

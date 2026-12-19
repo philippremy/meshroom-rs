@@ -369,6 +369,7 @@ impl<'a, 'r> Graph<'a, 'r> {
             if let Some(condition) = &output.enabled_expr {
                 let scope = &mut Attributes {
                     attributes: &node.inputs,
+                    outputs: &node.outputs,
                 };
                 attribute.enabled = expr::truthy(&condition.evaluate(scope)?);
             }
@@ -385,6 +386,7 @@ impl<'a, 'r> Graph<'a, 'r> {
                 } else if let Some(value) = &output.value_expr {
                     let scope = &mut Attributes {
                         attributes: &node.inputs,
+                        outputs: &node.outputs,
                     };
                     value.evaluate(scope)?.as_str().map(String::from)
                 } else {
@@ -655,6 +657,7 @@ impl<'a, 'r> Graph<'a, 'r> {
             Some(expression) => expression
                 .evaluate(&mut Attributes {
                     attributes: &node.inputs,
+                    outputs: &[],
                 })?
                 .as_str()
                 .map(String::from),
@@ -762,17 +765,26 @@ impl Attribute<'_> {
 /// The scope of a node's expressions.
 struct Attributes<'a, 'r> {
     attributes: &'a [Attribute<'r>],
+    /// The outputs before the one being evaluated, which it may refer to.
+    outputs: &'a [Attribute<'r>],
+}
+
+impl<'a, 'r> Attributes<'a, 'r> {
+    fn find(&self, name: &str) -> Option<&'a Attribute<'r>> {
+        find(self.attributes.iter().chain(self.outputs), name)
+    }
 }
 
 impl Scope for Attributes<'_, '_> {
     fn value(&mut self, name: &str) -> Result<Value, expr::Error> {
-        find(self.attributes, name)
+        self.find(name)
             .map(Attribute::value)
             .ok_or_else(|| expr::Error::Value(format!("no attribute {name}")))
     }
 
     fn enabled(&mut self, name: &str) -> Result<bool, expr::Error> {
-        let attribute = find(self.attributes, name)
+        let attribute = self
+            .find(name)
             .ok_or_else(|| expr::Error::Value(format!("no attribute {name}")))?;
         let desc = attribute.desc;
         match &desc.enabled_expr {
@@ -794,7 +806,10 @@ fn enable(attributes: &mut [Attribute], root: &[Attribute]) -> Result<(), Error>
     };
     for attribute in attributes {
         if let Some(condition) = &attribute.desc.enabled_expr {
-            let value = condition.evaluate(&mut Attributes { attributes: root })?;
+            let value = condition.evaluate(&mut Attributes {
+                attributes: root,
+                outputs: &[],
+            })?;
             attribute.enabled = expr::truthy(&value);
         }
         // A linked list or group keeps the flags of its source.
@@ -927,6 +942,7 @@ fn coerce(desc: &desc::Attribute, value: Value) -> Result<Value, Error> {
         _ => None,
     };
     let float = |v: &Value| match v {
+        Value::String(s) if python::non_finite(s).is_some() => Some(v.clone()),
         Value::Bool(b) => Some(Value::from(f64::from(u8::from(*b)))),
         Value::Number(n) => n.as_f64().map(Value::from),
         Value::String(s) => s.trim().parse::<f64>().ok().map(Value::from),
