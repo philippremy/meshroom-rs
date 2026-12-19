@@ -1,0 +1,19 @@
+[package]
+name = "meshroom"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[features]
+# For checking the interface: saves screenshots, see `src/capture.rs`.
+screenshot = ["dep:image"]
+
+[dependencies]
+clap = { workspace = true }
+eframe = { workspace = true }
+egui_dock = { workspace = true }
+image = { workspace = true, optional = true }
+meshroom-core = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

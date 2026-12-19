@@ -22,9 +22,13 @@ av-robust = { path = "crates/av-robust" }
 av-sfm = { path = "crates/av-sfm" }
 av-sfmdata = { path = "crates/av-sfmdata" }
 av-solver = { path = "crates/av-solver" }
+meshroom-core = { path = "crates/meshroom-core" }
 
 anyhow = "1"
 clap = { version = "4", features = ["string"] }
+# Meshroom only. egui_dock has to be built for the same egui as eframe.
+eframe = "=0.38.1"
+egui_dock = "=0.23.0"
 exr = "1.74"
 # Only the dense factorisations; our own loops do the threading.
 faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
