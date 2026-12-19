@@ -1,9 +1,10 @@
 //! Tracks: the features of different views that matches join into one point.
 //!
-//! Later programs refer to tracks by number, so the numbering is upstream's. So is which
-//! feature a track keeps where it has two of one view. Upstream takes both from the order
-//! of LEMON's union-find, which [`Sets`] reproduces.
+//! Later programs refer to tracks by number, so the numbering is upstream's, which comes
+//! from the order of LEMON's union-find; [`Sets`] reproduces it. Which feature a track keeps
+//! where it has two of one view is not: upstream takes the one that order leaves last.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
@@ -37,8 +38,8 @@ pub struct Tracks {
 type Node = (IndexT, DescriberType, u32);
 
 /// Joins the matched features. `remove_forks` drops a track with two features of one view;
-/// without it, one of them is kept. Tracks seen by fewer than `min_length` views are
-/// dropped.
+/// without it, the one with the most matches is kept, of equals the one numbered first.
+/// Tracks seen by fewer than `min_length` views are dropped.
 pub fn build(matches: &PairwiseMatches, remove_forks: bool, min_length: usize) -> Tracks {
     let mut nodes: Vec<Node> = Vec::new();
     for (&(first, second), per_desc) in matches {
@@ -59,10 +60,15 @@ pub fn build(matches: &PairwiseMatches, remove_forks: bool, min_length: usize) -
             .binary_search(&wanted)
             .expect("every matched feature has a node")
     };
+    // How many matches each feature has.
+    let mut matched = vec![0_u32; nodes.len()];
     for (&(first, second), per_desc) in matches {
         for (&kind, list) in per_desc {
             for m in list {
-                sets.join(node((first, kind, m.i)), node((second, kind, m.j)));
+                let (a, b) = (node((first, kind, m.i)), node((second, kind, m.j)));
+                matched[a] += 1;
+                matched[b] += 1;
+                sets.join(a, b);
             }
         }
     }
@@ -74,24 +80,23 @@ pub fn build(matches: &PairwiseMatches, remove_forks: bool, min_length: usize) -
             continue;
         }
         members.clear();
-        members.extend(sets.members(root).map(|k| (nodes[k].0, nodes[k].2)));
+        members.extend(
+            sets.members(root)
+                .map(|k| (nodes[k].0, Reverse(matched[k]), nodes[k].2)),
+        );
         let count = members.len();
-        // Stable, so that the features of a view stay in their order.
-        members.sort_by_key(|&(view, _)| view);
-        // Of several features of a view, upstream keeps the last.
-        members.dedup_by(|later, kept| {
-            let same = later.0 == kept.0;
-            if same {
-                kept.1 = later.1;
-            }
-            same
-        });
+        // By view; of several features of a view, the one to keep comes first.
+        members.sort_unstable();
+        members.dedup_by_key(|&mut (view, ..)| view);
         if (remove_forks && members.len() != count) || members.len() < min_length {
             result.dropped += 1;
         } else {
             result.tracks.push(Track {
                 describer: nodes[root].1,
-                features: members.clone(),
+                features: members
+                    .iter()
+                    .map(|&(view, _, feature)| (view, feature))
+                    .collect(),
             });
         }
     }
@@ -353,14 +358,28 @@ mod tests {
     }
 
     #[test]
-    fn a_fork_keeps_the_feature_upstream_keeps() {
+    fn a_fork_keeps_the_feature_with_the_most_matches() {
+        // Feature 1 of view 1 has two matches, feature 0 one.
+        let forked = matches(&[
+            ((1, 2), &[(1, 0)]),
+            ((1, 3), &[(1, 0)]),
+            ((1, 4), &[(0, 0)]),
+            ((2, 4), &[(0, 0)]),
+        ]);
+        assert_eq!(
+            features(&build(&forked, false, 2)),
+            [vec![(1, 1), (2, 0), (3, 0), (4, 0)]]
+        );
+    }
+
+    #[test]
+    fn a_fork_of_equals_keeps_the_feature_numbered_first() {
         // Features 0 and 1 of view 1 end up in one track.
         let matches = matches(&[
             ((1, 2), &[(0, 0)]),
             ((1, 3), &[(1, 0)]),
             ((2, 3), &[(0, 0)]),
         ]);
-        // The set is (3, 0), (1, 1), then (2, 0), (1, 0).
         assert_eq!(
             features(&build(&matches, false, 2)),
             [vec![(1, 0), (2, 0), (3, 0)]]

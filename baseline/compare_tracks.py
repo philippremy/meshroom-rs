@@ -2,8 +2,11 @@
 """Compares the port's tracksBuilding with the baseline's, on the same matches.
 
 Every track must have the same number, type and features, with the same positions and
-scales. Then upstream's next program, relativePoseEstimating, must give the same output
-from the port's tracks file as from upstream's. Upstream's tracks are kept between runs.
+scales, but for one intended difference: where a track has several features of one view and
+forks are kept, the port keeps the one with the most matches, of equals the one numbered
+first. That rule is applied here to upstream's tracks, and the port's must be the result.
+Then upstream's next program, relativePoseEstimating, must give the same output from the
+port's tracks file as from that. Upstream's tracks are kept between runs.
 
 Usage: python3 -I baseline/compare_tracks.py [--set mini3|mini6] [case...]
 (after baseline/reference.sh, baseline/compare_matching.py default, whose putative matches
@@ -13,6 +16,7 @@ import argparse
 import json
 import resource
 import shutil
+import struct
 import subprocess
 import sys
 import time
@@ -76,6 +80,48 @@ def read(path):
             for number, track in json.loads(path.read_text())}
 
 
+def with_best_features(tracks, folders, features):
+    """Upstream's tracks, with the feature the port keeps wherever a view has several."""
+    parent, matched = {}, {}
+
+    def root(node):
+        while parent.setdefault(node, node) != node:
+            parent[node] = parent[parent[node]]
+            node = parent[node]
+        return node
+
+    for folder in folders:
+        for path in sorted(folder.glob("*matches.txt")):
+            words = iter(path.read_text().split())
+            for first in words:
+                views = int(first), int(next(words))
+                for _ in range(int(next(words))):
+                    kind, count = next(words), int(next(words))
+                    for _ in range(count):
+                        a, b = ((view, kind, int(next(words))) for view in views)
+                        for node in (a, b):
+                            matched[node] = matched.get(node, 0) + 1
+                        parent[root(a)] = root(b)
+    best = {}
+    for node, count in matched.items():
+        view, kind, feature = node
+        key = (root(node), view)
+        best[key] = min(best.get(key, (0, feature)), (-count, feature))
+    lines = {}
+    for _, track in tracks:
+        kind = track["descType"]
+        for view, item in track["featPerView"]:
+            feature = best[root((view, kind, item["featureId"])), view][1]
+            if feature == item["featureId"]:
+                continue
+            if (view, kind) not in lines:
+                lines[view, kind] = (features / f"{view}.{kind}.feat").read_text().splitlines()
+            x, y, scale = (struct.unpack("f", struct.pack("f", float(v)))[0]
+                           for v in lines[view, kind][feature].split()[:3])
+            item.update(featureId=feature, coords=[x, y], scale=scale)
+    return tracks
+
+
 def relative_poses(scene, tracks, folder):
     """What upstream's relativePoseEstimating makes of a tracks file."""
     shutil.rmtree(folder, ignore_errors=True)
@@ -122,10 +168,16 @@ def main():
             failed = True
             continue
         print(f"  upstream {(work / 'done').read_text()}\n  port     {took}")
-        a, b = read(upstream), read(port)
+        expected = work / "expected.json"
+        expected.write_text(json.dumps(with_best_features(
+            json.loads(upstream.read_text()), [folders[m] for m in matches],
+            reference / "features")))
+        a, b = read(expected), read(port)
+        chosen = sum(a[n] != t for n, t in read(upstream).items())
         differing = sum(a.get(n) != b.get(n) for n in a.keys() | b.keys())
-        print(f"  tracks {len(a)} / {len(b)}, differing {differing}")
-        first = relative_poses(scene, upstream, work / "poses-upstream")
+        print(f"  tracks {len(a)} / {len(b)}, differing {differing} "
+              f"({chosen} hold another feature than upstream's, as intended)")
+        first = relative_poses(scene, expected, work / "poses-upstream")
         second = relative_poses(scene, port, work / "poses-port")
         same = first is not None and first == second
         pairs = len(json.loads(first)) if first else 0

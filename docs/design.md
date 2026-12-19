@@ -97,7 +97,7 @@ Provisional code that stands in until a choice above is made.
 
 | When | What | Where |
 | --- | --- | --- |
-| Now: `sfmExpanding` runs, so the effect on a reconstruction can be measured | With `--filterTrackForks False`, as Meshroom passes it, `tracksBuilding` keeps upstream's arbitrary choice between two features of one image. Decide whether to keep it, drop that image from the track, or drop the track; and measure the duplicate filter of `featureMatching` again on Meshroom's chain, which keeps such tracks | `av-matching/src/tracks.rs`, `matches.rs` |
+| Now: `tracksBuilding` keeps the best-matched feature at a fork | Measure the duplicate filter of `featureMatching` again on Meshroom's chain, which keeps such tracks | `av-matching/src/matches.rs` |
 
 ### No good crate
 
@@ -201,9 +201,9 @@ The duplicate filter matters here. Dropping only matches identical in both point
 
 `tracksBuilding`: tracks and the reading of match files in `av-matching`.
 
-Later programs refer to tracks by number, so the tracks are numbered as upstream numbers them, and a track with two features of one view keeps the same one (see [upstream-quirks.md](upstream-quirks.md)).
+Later programs refer to tracks by number, so the tracks are numbered as upstream numbers them. A track with two features of one view keeps another than upstream's (see "Track forks").
 
-`baseline/compare_tracks.py` compares it with upstream on the same matches: every track has the same number, features, positions and scales, and upstream's `relativePoseEstimating` gives the same output from either file. On 41 views with 142,000 matches (65,600 tracks) it takes 0.65 s and 48 MB, upstream 1.2 s and 262 MB.
+`baseline/compare_tracks.py` compares it with upstream on the same matches: every track has the same number, features, positions and scales, but for that choice at forks, and upstream's `relativePoseEstimating` reads the port's file as its own. On 41 views with 142,000 matches (65,600 tracks) it takes 0.65 s and 48 MB, upstream 1.2 s and 262 MB.
 
 ## Seventh port
 
@@ -266,14 +266,14 @@ Cameras, aligned to upstream's first run, lie within 0.008% of the scene's radiu
 
 Most of the port's time, 17 of 27 s, is in resection: about 5,000 poses are tried against all of a view's points, one view at a time until the scene has 30.
 
-## Track forks (measured, not yet decided)
+## Track forks
 
 41 Monstree views, upstream's features and matches, the port from `tracksBuilding` to `sfmExpanding`. 2.7% of tracks have two features of one view, but they are long ones, with 8% of all observations. Judged against cameras built without any forked track:
 
 | Feature at a fork | Within 4 (error / scale) | Within 1 |
 | --- | --- | --- |
-| Joined last (upstream, and the port now) | 97.7% | 77.6% |
-| Most matches | 99.4% | 87.5% |
+| Joined last (upstream) | 97.7% | 77.6% |
+| Most matches (the port) | 99.4% | 87.5% |
 | Better of the candidates | 100% | 92.5% |
 | For comparison, views of tracks without forks | 99.7% | 90.3% |
 
@@ -281,10 +281,10 @@ Ties in match count (a fifth of forks) are best broken by the lowest feature num
 
 | Tracks | Landmarks | Observations | RMS px | Cameras from two halves of the tracks: position, degrees |
 | --- | --- | --- | --- | --- |
-| Joined last | 81,009 | 335,548 | 1.91 | 0.027%, 0.033 |
+| Joined last (upstream) | 81,009 | 335,548 | 1.91 | 0.027%, 0.033 |
 | Most matches | 81,010 | 335,700 | 1.90 | 0.023%, 0.029 |
 | View dropped from the track | 80,993 | 332,350 | 1.89 | 0.022%, 0.026 |
 | Track dropped (the program's default) | 78,610 | 308,330 | 1.84 | 0.024%, 0.026 |
 
-The cameras of all four lie within 0.011% of the scene's radius and 0.012° of the current ones. The last column is a mean of three splits and noisy. The lower RMS of the last two rows comes partly from having fewer observations.
+The port keeps the feature with the most matches. It leaves no view out, and lands almost as close as features of tracks without forks. The cameras of all four lie within 0.011% of the scene's radius and 0.012° of those of the joined-last rule. The last column is a mean of three splits and noisy. The lower RMS of the last two rows comes partly from having fewer observations.
 
