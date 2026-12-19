@@ -55,7 +55,7 @@ meshroom_env() {
 
 case "${1:-}" in
     setup) setup ;;
-    run) shift; meshroom_env "$VENV/bin/python" "$MRSRC/meshroom/ui" "$@" ;;
+    run) shift; meshroom_env "$VENV/bin/python" "$ROOT/baseline/meshroom_shots.py" "$MR" run "$@" ;;
     shots) shift; meshroom_env "$VENV/bin/python" "$ROOT/baseline/meshroom_shots.py" "$MR" "$@" ;;
     *) sed -n '2,6p' "$0"; exit 2 ;;
 esac

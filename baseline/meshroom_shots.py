@@ -1,6 +1,6 @@
-"""Starts Meshroom, drives it and saves its window to PNG files.
+"""Starts Meshroom with its settings in tmp/meshroom, and can drive it and save its window.
 
-Run through `baseline/meshroom.sh shots <what>`, where <what> is
+Run through `baseline/meshroom.sh run [args...]`, or `shots <what>`, where <what> is
   home                      the home page
   project <images> <node>   a photogrammetry project on <images>, computed up to <node>
 The window is grabbed from inside Qt, so no screen recording permission is needed.
@@ -33,7 +33,9 @@ QSettings.setDefaultFormat(QSettings.IniFormat)
 QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, os.path.join(mr, "settings"))
 
 argv = [sys.argv[0]]
-if what == "project":
+if what == "run":
+    argv += rest
+elif what == "project":
     images, target = rest
     project = os.path.join(mr, "projects", "shots")
     shutil.rmtree(project, ignore_errors=True)
@@ -44,6 +46,8 @@ if what == "project":
 app = meshroom.ui.app.MeshroomApp(argv)
 meshroom.ui.uiInstance = app
 app.aboutToQuit.connect(app.terminateManual)
+if what == "run":
+    sys.exit(app.exec())
 window = app.engine.rootObjects()[0]
 window.setWidth(1680)
 window.setHeight(1050)
