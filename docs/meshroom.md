@@ -120,14 +120,14 @@ Measured on an Apple M4 Pro, a 1512×820 window on a Retina screen, vsync off. F
 
 | | 9,156 points, 18 nodes | 1 M points | 5 M points, 306 nodes |
 | --- | --- | --- | --- |
-| Start to first frame | 125–145 ms | 142 ms | 174 ms |
+| Start to first frame | 125–155 ms | 142 ms | 174–188 ms |
 | Orbiting the cloud | 1.5 ms (6–8) | 4.3 ms (12) | 24 ms (39) |
 | Peak resident memory | 240 MB | 274 MB | 424 MB |
 | Peak memory footprint | 455 MB | 832 MB | 1.5 GB |
 
 - Panning the graph and scrolling the log take about 1.5 ms a frame. All 306 nodes, zoomed out so far that no text is drawn: 3.3 ms.
 - Building the interface takes about 0.6 ms of CPU a frame. Idle, with nothing changing, takes none.
-- The binary is 19 MB, stripped.
+- The binary is 19 MB, stripped. The first start of a newly built one took 0.46 s.
 - Meshroom starts in 2.5 to 3 s with 0.6 to 0.7 GB resident. That is not like for like: the prototype does a small part of it.
 
 What it showed:
@@ -136,7 +136,9 @@ What it showed:
 - A native floating window is a second dock in a deferred viewport, and closing it docks its panels again. Tabs cannot be dragged from one window to the other: moving them is a command.
 - `egui_dock` still makes its own windows inside the main window when a tab is dragged out. We would turn these off, or turn them into native windows (not tried).
 - The API moves: `eframe` 0.38 already deprecates calls that compile.
-- The cloud of 5 M points is 80 MB of data, against a footprint of 1.5 GB. Not looked into; drawing a quad for each point is the first suspect.
+- With 5 M points the time goes into our own pipeline on the GPU, which draws two triangles for each point; egui takes 0.4 ms of CPU in those frames. A real viewer needs fewer points on screen, not another framework.
+- The 5 M points are 80 MB of data. Resident memory grows by about what the copies made to load them hold. The footprint, which also counts GPU allocations, grows by 1.1 GB: not explained.
+- `ScrollArea::show_rows` trusts the row height it is given. Rows built as horizontal layouts were higher, and the last lines of the log could not be reached. No timing showed this: the interface needs tests that look at it (`egui_kittest`).
 
 Not tried: meshes, picking, the 2D viewer, the node editor's controls, text input, Linux and Windows. The benchmark sets camera, graph and log positions directly, so mouse handling is untested.
 
