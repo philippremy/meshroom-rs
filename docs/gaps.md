@@ -83,6 +83,13 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | The local bundle adjustment, which starts at 100 poses, is not compared with upstream | No test set that large | `av-sfm/src/local.rs` |
 | On macOS the peak memory on 41 views is 2.5 GB, of which about 2 GB was freed and is still held by the system allocator: with `MallocLargeCache=0` it is 0.4 GB (0.8 GB writing `.sfm`), in the same time. Still below upstream's 3.7 to 4.1 GB (2.7 GB with the same setting) | As in `featureExtraction`; the adjustment allocates its arrays anew each time, ever larger | `av-solver`, `av-sfm` |
 
+## sfmTransform
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| `--method from_lineup` is refused (placing an object by hand in Meshroom) | Needs mesh reading and ray casting, as `sfmBootstrapping` | `av-sfm/src/align.rs` |
+| `from_gps`, `from_markers` and `from_depthmaps` are only compared on data made from a scene | No images with markers or depth maps | `baseline/compare_transform.py` |
+
 ## Bundle adjustment
 
 | Gap | Why | Where |
@@ -102,8 +109,8 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
-| `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping` and `sfmExpanding`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
+| `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding` and `sfmColorizing`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
 

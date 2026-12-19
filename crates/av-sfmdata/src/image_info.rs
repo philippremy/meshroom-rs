@@ -57,6 +57,11 @@ fn real_number(text: &str) -> f64 {
     }
 }
 
+/// A GPS tag that cannot be understood.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("unexpected value in the GPS metadata: '{0}'")]
+pub struct BadGps(pub String);
+
 impl ImageInfo {
     /// The value stored under a name, disregarding case, and also any group the stored name
     /// has: `lensType` finds `Canon:LensType`.
@@ -95,6 +100,64 @@ impl ImageInfo {
 
     fn integer(&self, names: &[&str]) -> Option<i32> {
         leading_integer(self.text(names))
+    }
+
+    /// The EXIF orientation, from 1 to 8.
+    pub fn orientation(&self) -> Option<i32> {
+        self.integer(&["Exif:Orientation", "Orientation"])
+    }
+
+    /// Where the camera's GPS put it: latitude and longitude in degrees, south and west
+    /// negative, and the altitude in metres. `None` unless all six tags are there.
+    pub fn gps_position(&self) -> Result<Option<[f64; 3]>, BadGps> {
+        let tags = [
+            "GPS:Latitude",
+            "GPS:LatitudeRef",
+            "GPS:Longitude",
+            "GPS:LongitudeRef",
+            "GPS:Altitude",
+            "GPS:AltitudeRef",
+        ]
+        .map(|name| self.metadata_value(&[name]));
+        let [
+            Some(latitude),
+            Some(north),
+            Some(longitude),
+            Some(east),
+            Some(altitude),
+            Some(above),
+        ] = tags
+        else {
+            return Ok(None);
+        };
+        let number = |text: &str| {
+            text.trim()
+                .parse::<f64>()
+                .map_err(|_| BadGps(text.to_owned()))
+        };
+        // Degrees, minutes and seconds. Rounded as upstream rounds: the coordinates made of
+        // them are millions of metres.
+        let angle = |text: &str, reference: &str| {
+            let mut sum = 0.0;
+            for (i, part) in (0_u32..).zip(text.split(',')) {
+                sum = number(part)?.mul_add(60.0_f64.powf(-f64::from(i)), sum);
+            }
+            match reference {
+                "N" | "E" => Ok(sum),
+                "S" | "W" => Ok(-sum),
+                _ => Err(BadGps(reference.to_owned())),
+            }
+        };
+        let altitude = match above {
+            "0" => number(altitude)?,
+            "1" => -number(altitude)?,
+            _ => return Err(BadGps(above.to_owned())),
+        };
+        Ok(Some([
+            angle(latitude, north)?,
+            angle(longitude, east)?,
+            altitude,
+        ]))
     }
 
     pub fn make(&self) -> &str {

@@ -235,6 +235,7 @@ dependencies = [
  "av-camera",
  "av-core",
  "av-features",
+ "av-image",
  "av-matching",
  "av-multiview",
  "av-robust",

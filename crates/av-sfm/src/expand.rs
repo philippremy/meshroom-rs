@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use av_core::IndexT;
+use av_matching::tracks::StoredTracks;
 use av_robust::random::Mt19937;
 use av_sfmdata::{CameraPose, SfmData};
 use nalgebra::Vector2;
@@ -113,7 +114,7 @@ pub fn expand(sfm: &mut SfmData, tracks: &Tracks, options: &Options) -> Result<(
 
     // Landmarks held in a view's frame need the mesh they were made with.
     sfm.landmarks.retain(|_, l| l.reference_view.is_none());
-    number_as_tracks(sfm, tracks);
+    number_as_tracks(sfm, tracks.all);
     if !sfm.poses.is_empty() {
         let posed: BTreeSet<IndexT> = cameras(sfm).into_keys().collect();
         expansion.add_group(sfm, &posed, Mode::Strict)?;
@@ -138,7 +139,7 @@ pub fn expand(sfm: &mut SfmData, tracks: &Tracks, options: &Options) -> Result<(
 
 /// Gives each landmark the number of the track it belongs to, found by its first
 /// observation. Landmarks of no track are dropped.
-fn number_as_tracks(sfm: &mut SfmData, tracks: &Tracks) {
+pub(crate) fn number_as_tracks(sfm: &mut SfmData, tracks: &StoredTracks) {
     let mut landmarks = std::mem::take(&mut sfm.landmarks);
     let mut by_first = BTreeMap::new();
     for (&id, landmark) in &landmarks {
@@ -148,7 +149,7 @@ fn number_as_tracks(sfm: &mut SfmData, tracks: &Tracks) {
                 .or_insert(id);
         }
     }
-    for (&number, track) in tracks.all {
+    for (&number, track) in tracks {
         for (view, o) in &track.observations {
             let key = (*view, Some(o.feature), track.describer);
             if let Some(id) = by_first.get(&key)

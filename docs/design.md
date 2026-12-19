@@ -266,6 +266,19 @@ Cameras, aligned to upstream's first run, lie within 0.008% of the scene's radiu
 
 Most of the port's time, 17 of 27 s, is in resection: about 5,000 poses are tried against all of a view's points, one view at a time until the scene has 30.
 
+## Tenth port
+
+`sfmColorizing` and `sfmTransform`, which follow `sfmExpanding` in Meshroom's photogrammetry. `av-sfm` has the colors (`colorize.rs`), similarities and their robust estimation (`similarity.rs`) and the ways to choose one (`align.rs`). All methods but `from_lineup` are ported (see [gaps.md](gaps.md)).
+
+`baseline/compare_transform.py` runs both on one scene with each method and option. On 6 and on 41 views, the colors are equal and the moved scenes agree to rounding, except where [upstream-quirks.md](upstream-quirks.md) says the port differs on purpose. GPS coordinates are Earth-centred, millions of metres, so their parsing and conversion round as upstream's do; otherwise `auto` differs by 1e-9 of the scene.
+
+On 41 views, the whole process:
+
+| | Time, upstream | port | Peak memory, upstream | port |
+| --- | --- | --- | --- | --- |
+| `sfmColorizing` | 10 to 15 s | 4 s | 4.7 to 5.0 GB | 1.9 GB |
+| `sfmTransform` | 9.5 s | 4 to 5 s | 2.6 to 2.7 GB | 1.1 to 1.2 GB |
+
 ## Track forks
 
 41 Monstree views, upstream's features and matches, the port from `tracksBuilding` to `sfmExpanding`. 2.7% of tracks have two features of one view, but they are long ones, with 8% of all observations. Judged against cameras built without any forked track:

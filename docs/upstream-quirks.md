@@ -64,6 +64,15 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | Landmarks of the input whose first observation is in no track are dropped | Landmarks are renumbered by the tracks they belong to | `av-sfm/src/expand.rs` |
 | A focal length which has not moved at all counts as still moving, in the local adjustment | Its spread over its range is 0 / 0 | `av-sfm/src/local.rs` |
 
+### sfmTransform
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| The GPS alignment judges an inlier by the fourth power of its distance | The squared distance is squared again. The inliers chosen follow from it | `av-sfm/src/similarity.rs` |
+| With few views with GPS (6, with one far off), no model is told from chance, and the alignment is the best one through three of them, not fitted to the rest | The best model is kept either way; only the inliers are dropped | `av-sfm/src/similarity.rs` |
+| `auto`, the method Meshroom passes, ignores GPS with fewer than 10 such views | A fixed minimum | `av-sfm/src/align.rs` |
+| `from_markers` takes a landmark's marker number from the red of its color | Markers have no field of their own | `av-sfm/src/align.rs` |
+
 ### Bundle adjustment
 
 | What happens | Cause | Where |
@@ -85,6 +94,19 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 ### sfmExpanding
 
 - **Points in a line** are not caught when finding a pose from three: the test takes its second difference from the point (1, 1, 1) instead of the first point.
+- **A scene that cannot be written** is reported as a success.
+
+### sfmTransform
+
+- **`auto_from_landmarks`** never counts the points it averages over, so it looks for principal axes among none, and only turns by 90°. The port takes the axes of all landmarks of the asked types; the flattest keeps the images' down, the widest their right. Its scale and centre are upstream's.
+- **`auto_from_cameras_x_axis`**, turning towards the reference view, keeps the old translation, so the cameras' centre leaves the origin. The port turns the translation too.
+- **The default reference view** of that method is meant to be the middle one in time. Upstream takes the last.
+- **`from_depthmaps`** takes the median ratio one below its place for an odd count, and reads outside the list for a single ratio.
+- **The GPS fit** is refined with numerical derivatives and stops short of the least squares: on 41 views with one position far off, positions differ by up to 1e-4 of the scene's size, and the port's squared error is the smaller (4.1085 against 4.1099 m²).
+- **A cameras file that cannot be written** (`--outputViewsAndPoses`) is reported as a success.
+
+### sfmColorizing
+
 - **A scene that cannot be written** is reported as a success.
 
 ### Bundle adjustment

@@ -4,11 +4,51 @@ use std::path::Path;
 
 use exr::prelude::{FlatSamples, ReadChannels, ReadLayers, read};
 
-use crate::pixels::weigh;
-use crate::{ColorConfig, Error, GrayImage, metadata};
+use crate::pixels::{byte, weigh};
+use crate::{ColorConfig, Error, GrayImage, RgbImage, metadata};
+
+/// The pixels of an EXR file in sRGB, as red, green, blue and alpha.
+struct Srgb {
+    width: usize,
+    height: usize,
+    /// The file has one channel, held in the first three.
+    gray: bool,
+    pixels: Vec<[f32; 4]>,
+}
 
 /// Reads an EXR image as gray values: the data window of its first part.
 pub(crate) fn read_gray(path: &Path, colors: &ColorConfig) -> Result<GrayImage, Error> {
+    let image = read_srgb(path, colors)?;
+    Ok(GrayImage {
+        width: image.width,
+        height: image.height,
+        pixels: image
+            .pixels
+            .iter()
+            .map(
+                |&[r, g, b, _]| {
+                    if image.gray { r } else { weigh([r, g, b]) }
+                },
+            )
+            .collect(),
+    })
+}
+
+/// Reads an EXR image in 8-bit color.
+pub(crate) fn read_rgb(path: &Path, colors: &ColorConfig) -> Result<RgbImage, Error> {
+    let image = read_srgb(path, colors)?;
+    Ok(RgbImage {
+        width: image.width,
+        height: image.height,
+        pixels: image
+            .pixels
+            .iter()
+            .map(|&[r, g, b, _]| [r, g, b].map(byte))
+            .collect(),
+    })
+}
+
+fn read_srgb(path: &Path, colors: &ColorConfig) -> Result<Srgb, Error> {
     let image = read()
         .no_deep_data()
         .largest_resolution_level()
@@ -96,13 +136,11 @@ pub(crate) fn read_gray(path: &Path, colors: &ColorConfig) -> Result<GrayImage, 
         }
     }
 
-    Ok(GrayImage {
+    Ok(Srgb {
         width,
         height,
-        pixels: pixels
-            .iter()
-            .map(|&[r, g, b, _]| if gray { r } else { weigh([r, g, b]) })
-            .collect(),
+        gray,
+        pixels,
     })
 }
 

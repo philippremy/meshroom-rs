@@ -51,6 +51,14 @@ const PROGRAMS: &[Program] = &[
         run: programs::sfm_expanding::run,
     },
     Program {
+        name: "sfmColorizing",
+        run: programs::sfm_colorizing::run,
+    },
+    Program {
+        name: "sfmTransform",
+        run: programs::sfm_transform::run,
+    },
+    Program {
         name: "relativePoseEstimating",
         run: programs::relative_pose_estimating::run,
     },
