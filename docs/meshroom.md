@@ -1,6 +1,6 @@
 # Meshroom
 
-A rewrite of [Meshroom](https://github.com/alicevision/Meshroom) in Rust, without Qt, in this repository. The rules in `CLAUDE.md` apply. Nothing is written yet; this is the analysis. Looked at on 2026-12-19.
+A rewrite of [Meshroom](https://github.com/alicevision/Meshroom) in Rust, without Qt, in this repository. The rules in `CLAUDE.md` apply. Nothing is written yet besides a throwaway prototype; this is the analysis. Looked at on 2026-12-19.
 
 ## Reference
 
@@ -86,7 +86,7 @@ Plugins (mrSegmentation, those on MeshroomHub), submitters and the script editor
 
 ## GUI framework
 
-Not decided. Web views (Tauri, Dioxus desktop) and Qt bindings are excluded. Versions and licences are from crates.io; drawing and docking from the crates' sources.
+Not decided yet; egui is recommended and has a prototype. Web views (Tauri, Dioxus desktop) and Qt bindings are excluded. Versions and licences are from crates.io; drawing and docking from the crates' sources.
 
 | | Own GPU drawing | Docking | C and C++ pulled in | Notes |
 | --- | --- | --- | --- | --- |
@@ -107,12 +107,38 @@ Freya, Xilem, Floem, Vizia and Makepad looked too young or too little used for a
 What it costs:
 
 - The visible interface is laid out again on every repaint. Long lists and the graph must skip what is off screen.
-- No native floating panels from `egui_dock`: we build those on eframe's viewports, and dragging a tab from one window to another may not be possible.
+- No native floating panels from `egui_dock`: we build those on eframe's viewports (see below).
 - The modern look is ours to make; the default theme looks like a tool.
 - Layout is much simpler than QML's.
 - Every release changes the API, and add-ons follow with a delay.
 
-These are judgements from reading; no prototype has been built. Before committing: a throwaway program in `tmp/` with the point cloud of `mini6` in a docked panel, a second native window, the photogrammetry graph and a long log, measured for start time, memory and frame time.
+### Prototype
+
+A throwaway program in `tmp/meshroom/proto` (not in git, about 1,300 lines), with its own workspace and lock file: `cargo run --release` there, after `meshroom.sh shots project … SfMExpanding`. It has a 3D panel reading Meshroom's `sfmExpanded.usda` through `av-sfmdata`, the photogrammetry template as a graph, a log of 200,000 lines, and a panel floated into a second native window.
+
+Measured on an Apple M4 Pro, a 1512×820 window on a Retina screen, vsync off. Frame times are medians, with the 99th percentile in brackets.
+
+| | 9,156 points, 18 nodes | 1 M points | 5 M points, 306 nodes |
+| --- | --- | --- | --- |
+| Start to first frame | 125–145 ms | 142 ms | 174 ms |
+| Orbiting the cloud | 1.5 ms (6–8) | 4.3 ms (12) | 24 ms (39) |
+| Peak resident memory | 240 MB | 274 MB | 424 MB |
+| Peak memory footprint | 455 MB | 832 MB | 1.5 GB |
+
+- Panning the graph and scrolling the log take about 1.5 ms a frame. All 306 nodes, zoomed out so far that no text is drawn: 3.3 ms.
+- Building the interface takes about 0.6 ms of CPU a frame. Idle, with nothing changing, takes none.
+- The binary is 19 MB, stripped.
+- Meshroom starts in 2.5 to 3 s with 0.6 to 0.7 GB resident. That is not like for like: the prototype does a small part of it.
+
+What it showed:
+
+- Our own pipelines draw into a texture with depth, which egui shows as an image with widgets over it. The same texture works in a second window.
+- A native floating window is a second dock in a deferred viewport, and closing it docks its panels again. Tabs cannot be dragged from one window to the other: moving them is a command.
+- `egui_dock` still makes its own windows inside the main window when a tab is dragged out. We would turn these off, or turn them into native windows (not tried).
+- The API moves: `eframe` 0.38 already deprecates calls that compile.
+- The cloud of 5 M points is 80 MB of data, against a footprint of 1.5 GB. Not looked into; drawing a quad for each point is the first suspect.
+
+Not tried: meshes, picking, the 2D viewer, the node editor's controls, text input, Linux and Windows. The benchmark sets camera, graph and log positions directly, so mouse handling is untested.
 
 Each crate is decided individually. Candidates besides `eframe` and `egui-wgpu`: `egui_dock` or `egui_tiles`, `egui_plot`, `walkers` (map), `egui_code_editor`, `rfd` (dialogs; no GTK by default) and, on macOS only, `muda` (menu bar; on Linux it needs GTK, so there the menu is drawn by egui).
 
