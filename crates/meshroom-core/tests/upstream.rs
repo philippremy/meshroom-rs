@@ -51,8 +51,11 @@ fn same_ids_and_command_lines() {
     let camera = recorded(&cache, "CameraInit", &stored_uid("CameraInit_1"));
     let matching = recorded(&cache, "ImageMatching", &stored_uid("ImageMatching_1"));
     let output = argument(&camera[0], "output");
+    // The project may have moved since upstream computed it.
+    let was = output.split_once("/CameraInit/").unwrap().0;
+    let now = cache.to_str().unwrap();
     let context = Context {
-        cache_dir: output.split_once("/CameraInit/").unwrap().0.into(),
+        cache_dir: now.into(),
         environment: HashMap::from([
             (
                 "ALICEVISION_SENSOR_DB".into(),
@@ -84,7 +87,10 @@ fn same_ids_and_command_lines() {
                 stored_uid(&name)
             ));
         }
-        let expected = recorded(&cache, &node.desc.name, &stored_uid(&name));
+        let expected: Vec<String> = recorded(&cache, &node.desc.name, &stored_uid(&name))
+            .iter()
+            .map(|line| line.replace(was, now))
+            .collect();
         if expected.is_empty() {
             continue;
         }
