@@ -3,7 +3,9 @@
 //! window, says how long the first one took and closes; `MESHROOM_SELECT=Node_1`
 //! selects a node first, `MESHROOM_LOG=1` brings the log forward,
 //! `MESHROOM_METADATA=1` opens the image's metadata, `MESHROOM_FEATURES=1`
-//! the features overlay (`MESHROOM_TRACKS=1` with its tracks), `MESHROOM_LIGHT=1` switches to the light palette, `MESHROOM_HOVER=x,y` puts
+//! the features overlay (`MESHROOM_TRACKS=1` with its tracks), `MESHROOM_LIGHT=1` switches to the light palette,
+//! `MESHROOM_DUPLICATE=1` duplicates the node selected, `MESHROOM_ADDING=1`
+//! opens the menu of node types, `MESHROOM_HOVER=x,y` puts
 //! the pointer there (in points), for a tooltip, and `MESHROOM_WAIT=2` waits that many seconds, for images to be read.
 
 use std::{path::PathBuf, time::Instant};

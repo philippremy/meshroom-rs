@@ -154,6 +154,14 @@ impl Project {
         })
     }
 
+    /// Sets a value of the file's header.
+    pub fn set_header(&mut self, key: &str, value: Value) {
+        if !self.root.get("header").is_some_and(Value::is_object) {
+            self.root["header"] = Value::Object(Map::new());
+        }
+        self.root["header"][key] = value;
+    }
+
     /// Takes the nodes of one type out, as a new project from a template does
     /// with the output nodes.
     pub fn remove_type(&mut self, node_type: &str) {

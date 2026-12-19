@@ -1,21 +1,38 @@
-//! The node editor's attributes, read only.
+//! The node editor: a node's attributes, editable as upstream's are. A value
+//! linked to another node's, an output, and a node of a type not known here
+//! are only shown.
 
 use std::collections::HashMap;
 
 use eframe::egui::{self, Id, RichText};
 use meshroom_core::{
     Status,
+    desc::Type,
+    edit::default_value,
     evaluate::{Attribute, Data},
 };
 use serde_json::Value;
 
 use crate::{
+    history::Change,
+    icons,
     model::{Document, GraphNode},
     theme::{self, Tip},
 };
 
 /// List items shown before asking for more: a project can have thousands of views.
 const ITEMS: usize = 100;
+/// Upstream's choices of `nodeDefaultLogLevel`.
+const LOG_LEVELS: [&str; 6] = ["fatal", "error", "warning", "info", "debug", "trace"];
+
+/// What the inspector asks of its caller.
+#[derive(Default)]
+pub struct Response {
+    /// A node whose link was followed.
+    pub follow: Option<usize>,
+    /// Changes, and whether each goes on the one before, as while dragging.
+    pub changes: Vec<(Change, bool)>,
+}
 
 #[derive(Default)]
 pub struct Inspector {
@@ -24,21 +41,32 @@ pub struct Inspector {
     limits: HashMap<Id, usize>,
     /// A node that a link was followed to.
     follow: Option<String>,
+    /// The text being typed into a field, which is set when the field is left.
+    editing: Option<(Id, String)>,
+    changes: Vec<(Change, bool)>,
+}
+
+/// Where an attribute is: its node, and its path in it.
+struct Place<'a> {
+    node: &'a str,
+    path: String,
+    /// Whether it can be changed: an input of a known type, not linked.
+    editable: bool,
 }
 
 impl Inspector {
-    /// Draws the node; returns the name of one whose link was clicked.
+    /// Draws the node.
     pub fn ui(
         &mut self,
         ui: &mut egui::Ui,
         document: &Document,
         selected: Option<usize>,
-    ) -> Option<usize> {
+    ) -> Response {
         let Some(index) = selected.filter(|&i| i < document.nodes.len()) else {
             ui.centered_and_justified(|ui| {
                 ui.label(RichText::new("Select a node to see its details").color(theme::weak()));
             });
-            return None;
+            return Response::default();
         };
         let node = &document.nodes[index];
         egui::ScrollArea::vertical()
@@ -49,7 +77,10 @@ impl Inspector {
                 ui.separator();
                 self.attributes(ui, node);
             });
-        self.follow.take().and_then(|name| document.find(&name))
+        Response {
+            follow: self.follow.take().and_then(|name| document.find(&name)),
+            changes: std::mem::take(&mut self.changes),
+        }
     }
 
     fn header(&mut self, ui: &mut egui::Ui, node: &GraphNode) {
@@ -90,7 +121,8 @@ impl Inspector {
                 {
                     ui.colored_label(
                         theme::WARNING,
-                        "The id in the project file is not the one worked out here.",
+                        "The id in the project file is not the one worked out here: \
+                         saving writes the one worked out.",
                     );
                 }
             }
@@ -113,26 +145,61 @@ impl Inspector {
             }
             return;
         };
-        for (title, list, open) in [
+        for (title, list, inputs) in [
             ("Inputs", &evaluated.inputs, true),
-            ("Outputs", &evaluated.outputs, true),
+            ("Outputs", &evaluated.outputs, false),
         ] {
             egui::CollapsingHeader::new(title)
                 .id_salt(id.with(title))
-                .default_open(open)
+                .default_open(true)
                 .show(ui, |ui| {
                     for attribute in list {
                         let used = node.outputs.iter().any(|p| p.name == attribute.name);
+                        let place = Place {
+                            node: &node.name,
+                            path: attribute.name.clone(),
+                            editable: inputs,
+                        };
                         self.attribute(
                             ui,
                             attribute,
                             &attribute.desc.label,
                             id.with((title, &attribute.name)),
                             used,
+                            place,
                         );
                     }
                 });
         }
+        // Upstream's notes: what the node is called and how it looks.
+        egui::CollapsingHeader::new("Notes")
+            .id_salt(id.with("notes"))
+            .show(ui, |ui| {
+                for name in [
+                    "label",
+                    "color",
+                    "comment",
+                    "invalidation",
+                    "nodeDefaultLogLevel",
+                ] {
+                    let Some(attribute) = evaluated.internal.iter().find(|a| a.name == name) else {
+                        continue;
+                    };
+                    let place = Place {
+                        node: &node.name,
+                        path: name.into(),
+                        editable: true,
+                    };
+                    let label = match name {
+                        "label" => "Node's Label",
+                        "color" => "Color",
+                        "comment" => "Comments",
+                        "invalidation" => "Invalidation Message",
+                        _ => "Default Log Level",
+                    };
+                    self.attribute(ui, attribute, label, id.with(name), false, place);
+                }
+            });
         egui::CollapsingHeader::new("Command line")
             .id_salt(id.with("command"))
             .show(ui, |ui| match &evaluated.command_lines {
@@ -158,6 +225,17 @@ impl Inspector {
             });
     }
 
+    fn set(&mut self, place: &Place, value: Value, joins: bool) {
+        self.changes.push((
+            Change::Set {
+                node: place.node.into(),
+                path: place.path.clone(),
+                value,
+            },
+            joins,
+        ));
+    }
+
     fn attribute(
         &mut self,
         ui: &mut egui::Ui,
@@ -165,6 +243,7 @@ impl Inspector {
         label: &str,
         id: Id,
         has_pin: bool,
+        place: Place,
     ) {
         let desc = attribute.desc;
         // As upstream: what is disabled is hidden unless something hangs on it.
@@ -179,7 +258,7 @@ impl Inspector {
             label
         };
         if let Some(link) = &attribute.link {
-            row(ui, label, &desc.description, |ui| {
+            let response = row(ui, label, &desc.description, |ui| {
                 let text = RichText::new(format!("← {}", link.source)).italics();
                 let value = clipped(&attribute.value().to_string(), 2000);
                 if ui.link(text).tip(value).clicked() {
@@ -187,60 +266,372 @@ impl Inspector {
                     self.follow = Some(node.to_owned());
                 }
             });
+            if place.editable {
+                self.menu(&response, attribute, &place, true);
+            }
             return;
         }
+        let editable = place.editable && !desc.keyable;
         match &attribute.data {
-            Data::Value(value) => row(ui, label, &desc.description, |ui| show_value(ui, value)),
-            Data::List(items) => {
-                if items.is_empty() {
-                    row(ui, label, &desc.description, |ui| {
-                        ui.label(RichText::new("empty").color(theme::weak()));
-                    });
-                    return;
+            Data::Value(value) => {
+                let response = row(ui, label, &desc.description, |ui| {
+                    if editable {
+                        self.editor(ui, attribute, value, id, &place);
+                    } else {
+                        show_value(ui, value);
+                    }
+                });
+                if editable {
+                    self.menu(&response, attribute, &place, false);
                 }
-                egui::CollapsingHeader::new(format!("{label} ({})", items.len()))
+            }
+            Data::List(items) => {
+                let header = egui::CollapsingHeader::new(format!("{label} ({})", items.len()))
                     .id_salt(id)
                     .show(ui, |ui| {
                         let limit = *self.limits.get(&id).unwrap_or(&ITEMS);
                         for (i, item) in items.iter().take(limit).enumerate() {
-                            self.attribute(ui, item, &format!("[{i}]"), id.with(i), false);
+                            let path = format!("{}[{i}]", place.path);
+                            ui.horizontal(|ui| {
+                                if editable
+                                    && ui
+                                        .small_button(icons::CLEAR)
+                                        .tip("Remove this item")
+                                        .clicked()
+                                {
+                                    self.changes.push((
+                                        Change::RemoveItem {
+                                            node: place.node.into(),
+                                            path: path.clone(),
+                                        },
+                                        false,
+                                    ));
+                                }
+                                ui.vertical(|ui| {
+                                    let item_place = Place {
+                                        node: place.node,
+                                        path,
+                                        editable,
+                                    };
+                                    self.attribute(
+                                        ui,
+                                        item,
+                                        &format!("[{i}]"),
+                                        id.with(i),
+                                        false,
+                                        item_place,
+                                    );
+                                });
+                            });
                         }
                         if items.len() > limit && ui.button("Show more").clicked() {
                             self.limits.insert(id, limit + ITEMS);
                         }
+                        if editable
+                            && ui
+                                .button(icons::with(icons::ADD, "Add"))
+                                .tip("Add an item at the end")
+                                .clicked()
+                        {
+                            self.changes.push((
+                                Change::Append {
+                                    node: place.node.into(),
+                                    path: place.path.clone(),
+                                },
+                                false,
+                            ));
+                        }
                     });
+                if editable {
+                    self.menu(&header.header_response, attribute, &place, false);
+                }
             }
             Data::Group(items) => {
-                egui::CollapsingHeader::new(label)
+                let header = egui::CollapsingHeader::new(label)
                     .id_salt(id)
                     .show(ui, |ui| {
                         for item in items {
-                            self.attribute(ui, item, &item.desc.label, id.with(&item.name), false);
+                            let item_place = Place {
+                                node: place.node,
+                                path: format!("{}.{}", place.path, item.name),
+                                editable,
+                            };
+                            self.attribute(
+                                ui,
+                                item,
+                                &item.desc.label,
+                                id.with(&item.name),
+                                false,
+                                item_place,
+                            );
                         }
                     });
+                if editable {
+                    self.menu(&header.header_response, attribute, &place, false);
+                }
             }
         }
     }
+
+    /// Upstream's menu on an attribute.
+    fn menu(
+        &mut self,
+        response: &egui::Response,
+        attribute: &Attribute,
+        place: &Place,
+        linked: bool,
+    ) {
+        let at_default = !linked && attribute.value() == default_value(attribute.desc);
+        let mut chosen = None;
+        response.context_menu(|ui| {
+            if ui
+                .button(icons::with(icons::CONTENT_COPY, "Copy"))
+                .clicked()
+            {
+                let text = match attribute.value() {
+                    Value::String(text) => text,
+                    other => other.to_string(),
+                };
+                ui.ctx().copy_text(text);
+                ui.close();
+            }
+            if ui
+                .add_enabled(
+                    !at_default,
+                    egui::Button::new(icons::with(icons::RESTART_ALT, "Reset To Default Value")),
+                )
+                .clicked()
+            {
+                chosen = Some(Change::Reset {
+                    node: place.node.into(),
+                    path: place.path.clone(),
+                });
+                ui.close();
+            }
+            if linked
+                && ui
+                    .button(icons::with(icons::LINK_OFF, "Remove Edge"))
+                    .clicked()
+            {
+                chosen = Some(Change::Disconnect {
+                    node: place.node.into(),
+                    path: place.path.clone(),
+                });
+                ui.close();
+            }
+        });
+        if let Some(change) = chosen {
+            self.changes.push((change, false));
+        }
+    }
+
+    /// The control for a value, by its type.
+    fn editor(
+        &mut self,
+        ui: &mut egui::Ui,
+        attribute: &Attribute,
+        value: &Value,
+        id: Id,
+        place: &Place,
+    ) {
+        let desc = attribute.desc;
+        let enabled = attribute.enabled;
+        ui.add_enabled_ui(enabled, |ui| match desc.kind {
+            Type::BoolParam => {
+                let mut on = value.as_bool().unwrap_or(false);
+                if ui.checkbox(&mut on, "").changed() {
+                    self.set(place, Value::Bool(on), false);
+                }
+            }
+            Type::IntParam | Type::FloatParam => self.number(ui, attribute, value, place),
+            Type::ChoiceParam if place.path == "nodeDefaultLogLevel" || !desc.values.is_empty() => {
+                let values: Vec<Value> = if desc.values.is_empty() {
+                    LOG_LEVELS.iter().map(|v| Value::from(*v)).collect()
+                } else {
+                    desc.values.clone()
+                };
+                let text = |v: &Value| v.as_str().map_or_else(|| v.to_string(), str::to_owned);
+                if desc.exclusive {
+                    let mut chosen = None;
+                    egui::ComboBox::from_id_salt(id)
+                        .selected_text(text(value))
+                        .width(ui.available_width().min(240.0))
+                        .show_ui(ui, |ui| {
+                            for choice in &values {
+                                if ui.selectable_label(choice == value, text(choice)).clicked() {
+                                    chosen = Some(choice.clone());
+                                }
+                            }
+                        });
+                    if let Some(choice) = chosen.filter(|c| c != value) {
+                        self.set(place, choice, false);
+                    }
+                } else {
+                    let set: Vec<Value> = value.as_array().cloned().unwrap_or_default();
+                    ui.horizontal_wrapped(|ui| {
+                        for choice in &values {
+                            let mut on = set.contains(choice);
+                            if ui.checkbox(&mut on, text(choice)).changed() {
+                                // In the order of the choices, as upstream.
+                                let new: Vec<Value> = values
+                                    .iter()
+                                    .filter(|c| if *c == choice { on } else { set.contains(c) })
+                                    .cloned()
+                                    .collect();
+                                self.set(place, Value::Array(new), false);
+                            }
+                        }
+                    });
+                }
+            }
+            Type::ColorParam => {
+                ui.horizontal(|ui| {
+                    let current = value.as_str().unwrap_or_default();
+                    let mut color = parse_color(current).unwrap_or(egui::Color32::GRAY);
+                    if ui.color_edit_button_srgba(&mut color).changed() {
+                        let [r, g, b, _] = color.to_array();
+                        self.set(place, Value::from(format!("#{r:02x}{g:02x}{b:02x}")), true);
+                    }
+                    if let Some(text) = self.text(ui, id, current, false) {
+                        self.set(place, Value::from(text), false);
+                    }
+                });
+            }
+            _ => {
+                let current = match value {
+                    Value::String(text) => text.clone(),
+                    Value::Null => String::new(),
+                    other => other.to_string(),
+                };
+                let multiline = desc.semantic == "multiline" || place.path == "comment";
+                if let Some(text) = self.text(ui, id, &current, multiline) {
+                    self.set(place, Value::from(text), false);
+                }
+            }
+        });
+    }
+
+    fn number(&mut self, ui: &mut egui::Ui, attribute: &Attribute, value: &Value, place: &Place) {
+        let desc = attribute.desc;
+        let integer = desc.kind == Type::IntParam;
+        let range = desc.range.as_ref().and_then(|r| {
+            let at = |i: usize| r.get(i).and_then(Value::as_f64);
+            Some((at(0)?, at(1)?, at(2).unwrap_or(0.0)))
+        });
+        let mut number = value.as_f64().unwrap_or(0.0);
+        let response = match range {
+            // Upstream's slider, its field taking any value.
+            Some((low, high, step)) if high > low => {
+                let mut slider = egui::Slider::new(&mut number, low..=high)
+                    .clamping(egui::SliderClamping::Never);
+                if integer {
+                    slider = slider.integer();
+                }
+                if step > 0.0 {
+                    slider = slider.step_by(step);
+                }
+                ui.add(slider)
+            }
+            _ => {
+                let mut drag = egui::DragValue::new(&mut number);
+                if integer {
+                    drag = drag.speed(1.0).fixed_decimals(0);
+                } else {
+                    drag = drag.speed(0.01);
+                }
+                ui.add(drag)
+            }
+        };
+        if response.changed() {
+            let new = if integer {
+                Value::from(number.round() as i64)
+            } else {
+                Value::from(number)
+            };
+            if new != *value {
+                self.set(place, new, true);
+            }
+        }
+    }
+
+    /// A text field whose text is taken when it is left, or Enter typed; Escape
+    /// gives up what was typed.
+    fn text(
+        &mut self,
+        ui: &mut egui::Ui,
+        id: Id,
+        current: &str,
+        multiline: bool,
+    ) -> Option<String> {
+        let field = id.with("text");
+        let mut text = match self.editing.take() {
+            Some((editing, text)) if editing == field => text,
+            other => {
+                self.editing = other;
+                current.to_owned()
+            }
+        };
+        let edit = if multiline {
+            egui::TextEdit::multiline(&mut text).desired_rows(3)
+        } else {
+            egui::TextEdit::singleline(&mut text)
+        };
+        let response = ui.add(edit.id(field).desired_width(f32::INFINITY));
+        if response.has_focus() {
+            self.editing = Some((field, text));
+            return None;
+        }
+        let escaped = ui.input(|i| i.key_pressed(egui::Key::Escape));
+        (response.lost_focus() && !escaped && text != current).then_some(text)
+    }
 }
 
-/// A label and its value side by side.
-fn row(ui: &mut egui::Ui, label: &str, description: &str, value: impl FnOnce(&mut egui::Ui)) {
+fn parse_color(text: &str) -> Option<egui::Color32> {
+    let hex = text.strip_prefix('#')?;
+    let channel = |i: usize| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok();
+    match hex.len() {
+        6 => Some(egui::Color32::from_rgb(
+            channel(0)?,
+            channel(2)?,
+            channel(4)?,
+        )),
+        _ => None,
+    }
+}
+
+/// A label and its value side by side; the response covers both, for a menu.
+fn row(
+    ui: &mut egui::Ui,
+    label: &str,
+    description: &str,
+    value: impl FnOnce(&mut egui::Ui),
+) -> egui::Response {
     ui.horizontal(|ui| {
         let width = (ui.available_width() * 0.42).clamp(90.0, 220.0);
         let height = ui.spacing().interact_size.y;
-        ui.allocate_ui_with_layout(
-            egui::vec2(width, height),
-            egui::Layout::left_to_right(egui::Align::Center),
-            |ui| {
-                ui.set_min_width(width);
-                let response = ui.add(egui::Label::new(label).truncate());
-                if !description.is_empty() {
-                    response.tip(description);
-                }
-            },
-        );
+        let label = ui
+            .allocate_ui_with_layout(
+                egui::vec2(width, height),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.set_min_width(width);
+                    let response = ui.add(
+                        egui::Label::new(label)
+                            .truncate()
+                            .sense(egui::Sense::click()),
+                    );
+                    if !description.is_empty() {
+                        response.tip(description)
+                    } else {
+                        response
+                    }
+                },
+            )
+            .inner;
         value(ui);
-    });
+        label
+    })
+    .inner
 }
 
 fn show_value(ui: &mut egui::Ui, value: &Value) {

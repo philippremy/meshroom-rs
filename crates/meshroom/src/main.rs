@@ -10,6 +10,7 @@ mod features;
 mod fonts;
 mod gallery;
 mod graph;
+mod history;
 mod icons;
 mod images;
 mod inspector;
@@ -53,7 +54,7 @@ fn main() -> ExitCode {
 fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
-            .with_title(app::window_title(document.as_ref()))
+            .with_title(app::window_title(document.as_ref(), false))
             .with_inner_size([1400.0, 820.0]),
         ..Default::default()
     };
@@ -79,6 +80,12 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
                 }
                 if flag("MESHROOM_METADATA") {
                     app.show_metadata();
+                }
+                if flag("MESHROOM_DUPLICATE") {
+                    app.duplicate();
+                }
+                if flag("MESHROOM_ADDING") {
+                    app.show_adding();
                 }
                 if flag("MESHROOM_LOG") {
                     app.show_log();

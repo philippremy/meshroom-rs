@@ -102,15 +102,18 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Nothing runs, edits or saves a graph; nodes cannot be moved | Work in progress | `meshroom`, `meshroom-core` |
+| Nothing runs a graph | Work in progress | `meshroom`, `meshroom-core` |
+| The graph editor has no cut, copy and paste, alignment, colour menu, backdrops, auto-layout, search, Alt-click to select the following nodes, Ctrl+Alt line to cut edges, or Delete Data; groups and list items are not expanded as pins | Not built yet | `meshroom/src/graph.rs` |
+| Save As takes a typed path, and there is no Save New Version or Save As Template | A dialog crate is not decided; not built yet | `meshroom/src/app.rs` |
+| Keyable (animated) values and shapes are not edited in the node editor; it has no file browser for paths | Not built yet | `meshroom/src/inspector.rs` |
 | No home page, and no statistics, status or files tabs | Not built yet | `meshroom` |
 | The 3D viewer shows SfMData only (`.sfm`, `.json`, `.usda`, `.usdc`, `.ply`): no meshes, Alembic or textures, no depth maps | Meshes need a reader to be chosen; Alembic is not read by the port | `meshroom/src/scene.rs` |
-| Shapes are only shown: they cannot be placed, moved or selected, the node editor has no shape editor to hide them, and survey points are not picked in 3D | The interface is read-only so far | `meshroom/src/shapes.rs` |
+| Shapes are only shown: they cannot be placed, moved or selected, the node editor has no shape editor to hide them, and survey points are not picked in 3D | Not built yet | `meshroom/src/shapes.rs` |
 | Over a node's output images, features and shapes are not turned by an Exif orientation | Only the gallery's images have their metadata read | `meshroom/src/app.rs` |
 | The 2D viewer shows no histogram, waveform or vector scope, no HDR, lens-distortion, panorama, fisheye-circle, Phong, colour-checker or camera-response view, no SfM statistics, and cannot compare images; shows camera RAW files not at all | Not built yet; most need QtAliceVision's readers ported; RAW is not read by the port | `meshroom/src/viewer2d.rs` |
 | The image metadata shows GPS as coordinates and a link to OpenStreetMap, not upstream's embedded map; only the gallery's own images have metadata | A map needs a tile crate and network access, not yet discussed; node outputs' headers are not read | `meshroom/src/viewer2d.rs` |
 | The sequence player plays the gallery's images only, not a node's sequence outputs, and has no fetch, cache settings or sync options | Not built yet | `meshroom/src/viewer2d.rs` |
-| The gallery has no list layout, search, view IDs, context menu, intrinsics table or SfMTransform centre badge, and cannot add or remove images | Not built yet; the project is read only | `meshroom/src/gallery.rs` |
+| The gallery has no list layout, search, view IDs, context menu, intrinsics table or SfMTransform centre badge, and cannot add or remove images | Not built yet | `meshroom/src/gallery.rs` |
 | Thumbnails are made from the whole decoded image and kept in memory only; upstream keeps them on disk | Decoding JPEG at a reduced size needs another decoder | `meshroom/src/images.rs` |
 | Images whose files change are only read again on F5 | Files are not watched | `meshroom` |
 | System fonts were only seen on macOS; the Windows code was type-checked, the Linux one not built | No Windows or Linux machine here | `meshroom/src/fonts.rs` |

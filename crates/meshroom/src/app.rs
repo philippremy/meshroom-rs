@@ -10,7 +10,8 @@ use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
 use crate::{
     features,
     gallery::{self, Gallery},
-    graph::Canvas,
+    graph::{Action, Canvas},
+    history::{Change, History},
     icons,
     images::Images,
     inspector::Inspector,
@@ -59,11 +60,29 @@ struct Panels {
     shapes: Option<((usize, i64), Vec<shapes::Shape>)>,
     /// Why there is no project, or why the last one was not opened.
     message: Option<String>,
+    /// The changes made, to undo and redo.
+    history: History,
+    /// The file name being typed to save to.
+    save_as: Option<String>,
+    /// What waits for an answer about unsaved changes.
+    pending: Option<Pending>,
+    /// What changes made with the current gesture, such as a drag, share.
+    gesture: Option<u64>,
+    gestures: u64,
+}
+
+/// What discards the changes made, once they are saved or let go.
+#[derive(Debug, Clone, PartialEq)]
+enum Pending {
+    Close,
+    Open(PathBuf),
 }
 
 pub struct App {
     dock: DockState<Tab>,
     panels: Panels,
+    /// The window's title, as last set.
+    title: String,
     #[cfg(feature = "screenshot")]
     pub capture: Option<crate::capture::Capture>,
 }
@@ -100,12 +119,18 @@ impl App {
             active: features::Active::default(),
             shapes: None,
             message: None,
+            history: History::default(),
+            save_as: None,
+            pending: None,
+            gesture: None,
+            gestures: 0,
         };
         if let Some(document) = document {
             panels.show(document, ctx);
         }
         Self {
             dock,
+            title: window_title(panels.document.as_ref(), false),
             panels,
             #[cfg(feature = "screenshot")]
             capture: None,
@@ -131,6 +156,25 @@ impl App {
         }
     }
 
+    /// Duplicates the node selected, as D in the graph does.
+    #[cfg(feature = "screenshot")]
+    pub fn duplicate(&mut self) {
+        let name = self
+            .panels
+            .document
+            .as_ref()
+            .zip(self.panels.selected)
+            .map(|(d, i)| d.nodes[i].name.clone());
+        if let Some(name) = name {
+            self.panels.change(Change::Duplicate(vec![name]));
+        }
+    }
+
+    #[cfg(feature = "screenshot")]
+    pub fn show_adding(&mut self) {
+        self.panels.canvas.open_adding();
+    }
+
     #[cfg(feature = "screenshot")]
     pub fn show_log(&mut self) {
         if let Some(path) = self.dock.find_tab(&Tab::Log) {
@@ -140,6 +184,15 @@ impl App {
 }
 
 impl Panels {
+    /// Opens a project, once the changes to this one are saved or let go.
+    fn request_open(&mut self, path: &Path, ctx: &egui::Context) {
+        if self.history.modified() {
+            self.pending = Some(Pending::Open(path.into()));
+        } else {
+            self.open(path, ctx);
+        }
+    }
+
     fn open(&mut self, path: &Path, ctx: &egui::Context) {
         match Document::open(path) {
             Ok(document) => {
@@ -159,6 +212,7 @@ impl Panels {
 
     /// Takes a project newly read, and what the viewers show of it first.
     fn show(&mut self, document: Document, ctx: &egui::Context) {
+        self.history.clear();
         let scene = document
             .default_scene_node()
             .and_then(|n| document.scene_file(n));
@@ -174,12 +228,17 @@ impl Panels {
         }
     }
 
-    /// Reads the project and its cache again, keeping the view.
+    /// Reads the project and its cache again, keeping the view. A project
+    /// changed here keeps its changes: only the cache is read again.
     fn reload(&mut self, ctx: &egui::Context) {
         let Some(document) = &self.document else {
             return;
         };
-        match document.reload() {
+        let read = match self.history.modified() {
+            true => Ok(document.with(document.project.clone())),
+            false => document.reload(),
+        };
+        match read {
             Ok(new) => {
                 let name = self
                     .selected
@@ -205,6 +264,286 @@ impl Panels {
                 }
             }
             Err(error) => self.message = Some(error.to_string()),
+        }
+    }
+
+    /// Makes a change to the project, which can be undone.
+    fn change(&mut self, change: Change) {
+        self.change_joined(change, false);
+    }
+
+    /// Makes a change; one that joins goes with the others of the gesture, such
+    /// as the values a slider passes while dragged.
+    fn change_joined(&mut self, change: Change, joins: bool) {
+        let gesture = if joins {
+            if self.gesture.is_none() {
+                self.gestures += 1;
+                self.gesture = Some(self.gestures);
+            }
+            self.gesture
+        } else {
+            None
+        };
+        let Some(document) = &self.document else {
+            return;
+        };
+        let mut project = document.project.clone();
+        match change.apply(&mut project, &document.context()) {
+            Ok(made) => {
+                let before = document.project.clone();
+                self.history.record(change.label(), before, gesture);
+                self.replace(project);
+                if let Some(document) = &self.document
+                    && !made.is_empty()
+                {
+                    self.selected = made.last().and_then(|n| document.find(n));
+                    self.canvas.select_only(made);
+                }
+                self.message = None;
+            }
+            Err(error) => self.message = Some(error.to_string()),
+        }
+    }
+
+    fn undo(&mut self) {
+        let Some(document) = &self.document else {
+            return;
+        };
+        if let Some(project) = self.history.undo(document.project.clone()) {
+            self.replace(project);
+        }
+    }
+
+    fn redo(&mut self) {
+        let Some(document) = &self.document else {
+            return;
+        };
+        if let Some(project) = self.history.redo(document.project.clone()) {
+            self.replace(project);
+        }
+    }
+
+    /// Shows a changed project, keeping what is selected and shown.
+    fn replace(&mut self, project: meshroom_core::Project) {
+        let Some(document) = &self.document else {
+            return;
+        };
+        let name = self
+            .selected
+            .and_then(|i| document.nodes.get(i))
+            .map(|n| n.name.clone());
+        let new = document.with(project);
+        self.selected = name.and_then(|name| new.find(&name));
+        self.document = Some(new);
+        self.shapes = None;
+        self.views_changed();
+    }
+
+    /// Saves to the project's file; a new project asks for one.
+    fn save(&mut self) -> bool {
+        let Some(document) = &self.document else {
+            return false;
+        };
+        match &document.source {
+            model::Source::File(path) => {
+                let path = path.clone();
+                self.write(&path)
+            }
+            model::Source::Pipeline { .. } => {
+                self.save_as = Some(String::new());
+                false
+            }
+        }
+    }
+
+    /// Writes the project to a file, which it is then the project of.
+    fn write(&mut self, path: &Path) -> bool {
+        let Some(document) = &self.document else {
+            return false;
+        };
+        match std::fs::write(path, document.saved_text()) {
+            Ok(()) => {
+                if document.source != model::Source::File(path.into()) {
+                    let saved = document.saved_as(path);
+                    self.document = Some(saved);
+                }
+                self.history.mark_saved();
+                self.message = None;
+                true
+            }
+            Err(error) => {
+                self.message = Some(format!("{}: {error}", path.display()));
+                false
+            }
+        }
+    }
+
+    /// Goes on with what waited for the changes to be saved or let go.
+    fn proceed(&mut self, ctx: &egui::Context) {
+        match self.pending.take() {
+            Some(Pending::Close) => {
+                // Let go: closing again must not ask again.
+                self.history.mark_saved();
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            }
+            Some(Pending::Open(path)) => self.open(&path, ctx),
+            None => {}
+        }
+    }
+
+    /// Upstream's Undo, Redo, Save and Save As, as buttons.
+    fn edit_buttons(&mut self, ui: &mut egui::Ui) {
+        theme::flat(ui);
+        let undo = self.history.undo_label().map(|l| format!("Undo \"{l}\""));
+        let response = ui
+            .add_enabled(undo.is_some(), egui::Button::new(icons::UNDO))
+            .tip(undo.unwrap_or_else(|| "Undo".into()) + " (Ctrl+Z)");
+        if response.clicked() {
+            self.undo();
+        }
+        let redo = self.history.redo_label().map(|l| format!("Redo \"{l}\""));
+        let response = ui
+            .add_enabled(redo.is_some(), egui::Button::new(icons::REDO))
+            .tip(redo.unwrap_or_else(|| "Redo".into()) + " (Ctrl+Shift+Z)");
+        if response.clicked() {
+            self.redo();
+        }
+        let new = matches!(
+            self.document.as_ref().map(|d| &d.source),
+            Some(model::Source::Pipeline { .. })
+        );
+        let response = ui
+            .add_enabled(
+                new || self.history.modified(),
+                egui::Button::new(icons::SAVE),
+            )
+            .tip("Save (Ctrl+S)");
+        if response.clicked() {
+            self.save();
+        }
+        if ui
+            .button(icons::SAVE_AS)
+            .tip("Save As... (Ctrl+Shift+S)")
+            .clicked()
+        {
+            self.save_as = Some(String::new());
+        }
+    }
+
+    /// Upstream's question about unsaved changes, and the file to save to.
+    fn dialogs(&mut self, ctx: &egui::Context) {
+        if self.pending.is_some() && self.save_as.is_none() {
+            let named = matches!(
+                self.document.as_ref().map(|d| &d.source),
+                Some(model::Source::File(_))
+            );
+            let title = match self.document.as_ref().map(|d| &d.source) {
+                Some(model::Source::File(path)) => path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                _ => "Unsaved Project".into(),
+            };
+            let mut answer = None;
+            egui::Modal::new(Id::unique("unsaved changes")).show(ctx, |ui| {
+                ui.set_width(340.0);
+                ui.heading(title);
+                ui.add_space(4.0);
+                ui.label(if named {
+                    "Current project has unsaved modifications."
+                } else {
+                    "Current project has not been saved."
+                });
+                ui.label(
+                    RichText::new(if named {
+                        "Would you like to save those changes?"
+                    } else {
+                        "Would you like to save this project?"
+                    })
+                    .color(theme::weak()),
+                );
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Save").clicked() {
+                        answer = Some("save");
+                    }
+                    if ui.button("Discard").clicked() {
+                        answer = Some("discard");
+                    }
+                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                        answer = Some("cancel");
+                    }
+                });
+            });
+            match answer {
+                Some("save") => {
+                    if self.save() {
+                        self.proceed(ctx);
+                    }
+                }
+                Some("discard") => self.proceed(ctx),
+                Some(_) => self.pending = None,
+                None => {}
+            }
+        }
+        let Some(name) = &mut self.save_as else {
+            return;
+        };
+        let folder = match self.document.as_ref().map(|d| &d.source) {
+            Some(model::Source::File(path)) => path.parent().map(Path::to_owned),
+            _ => std::env::current_dir().ok(),
+        };
+        let mut answer = None;
+        egui::Modal::new(Id::unique("save as")).show(ctx, |ui| {
+            ui.set_width(460.0);
+            ui.heading("Save As");
+            ui.add_space(4.0);
+            ui.label("The project file, with its folder; .mg is added if left out.");
+            let field = ui.add(
+                egui::TextEdit::singleline(name)
+                    .hint_text(
+                        folder
+                            .as_ref()
+                            .map(|f| f.join("project.mg").display().to_string())
+                            .unwrap_or_default(),
+                    )
+                    .desired_width(f32::INFINITY),
+            );
+            field.request_focus();
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let typed = !name.trim().is_empty();
+                if ui.add_enabled(typed, egui::Button::new("Save")).clicked()
+                    || (typed && ui.input(|i| i.key_pressed(Key::Enter)))
+                {
+                    answer = Some(true);
+                }
+                if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                    answer = Some(false);
+                }
+            });
+        });
+        match answer {
+            Some(true) => {
+                let mut path = PathBuf::from(name.trim());
+                if path.is_relative()
+                    && let Some(folder) = &folder
+                {
+                    path = folder.join(path);
+                }
+                if path.extension().is_none_or(|e| e != "mg") {
+                    path.as_mut_os_string().push(".mg");
+                }
+                self.save_as = None;
+                if self.write(&path) {
+                    self.proceed(ctx);
+                }
+            }
+            Some(false) => {
+                self.save_as = None;
+                self.pending = None;
+            }
+            None => {}
         }
     }
 
@@ -446,17 +785,24 @@ impl TabViewer for Panels {
             Tab::Graph => {
                 let document = self.document.as_ref().expect("a project");
                 let mut selected = self.selected;
-                let opened = self.canvas.ui(ui, document, &mut selected);
+                let actions = self.canvas.ui(ui, document, &mut selected);
                 if selected != self.selected {
                     self.select(selected);
                 }
-                if let Some(node) = opened {
-                    self.open_node(node, ui.ctx());
+                for action in actions {
+                    match action {
+                        Action::Open(node) => self.open_node(node, ui.ctx()),
+                        Action::Change(change) => self.change(change),
+                    }
                 }
             }
             Tab::Node => {
                 let document = self.document.as_ref().expect("a project");
-                if let Some(node) = self.inspector.ui(ui, document, self.selected) {
+                let response = self.inspector.ui(ui, document, self.selected);
+                for (change, joins) in response.changes {
+                    self.change_joined(change, joins);
+                }
+                if let Some(node) = response.follow {
                     self.select(Some(node));
                 }
             }
@@ -492,11 +838,25 @@ impl eframe::App for App {
         }
         let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
         if let Some(path) = dropped {
-            self.panels.open(&path, &ctx);
-            if let Some(document) = &self.panels.document {
-                ctx.send_viewport_cmd(ViewportCommand::Title(window_title(Some(document))));
-            }
+            self.panels.request_open(&path, &ctx);
         }
+        // Upstream's title: the file, a star while it has unsaved changes.
+        let title = window_title(
+            self.panels.document.as_ref(),
+            self.panels.history.modified(),
+        );
+        if self.title != title {
+            ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
+            self.title = title;
+        }
+        if ctx.input(|i| i.viewport().close_requested())
+            && self.panels.history.modified()
+            && self.panels.pending.is_none()
+        {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.panels.pending = Some(Pending::Close);
+        }
+        self.panels.dialogs(&ctx);
         // Keys typed into a field are not commands.
         if ctx.memory(|m| m.focused().is_none()) {
             // Upstream's shortcut for its light and dark palettes.
@@ -517,6 +877,32 @@ impl eframe::App for App {
             if ctx.input(|i| i.key_pressed(Key::ArrowRight)) {
                 self.panels.step(1);
             }
+            let (undo, redo, save, save_as) = ctx.input_mut(|i| {
+                let command = egui::Modifiers::COMMAND;
+                let shifted = command | egui::Modifiers::SHIFT;
+                (
+                    i.consume_key(command, Key::Z),
+                    i.consume_key(shifted, Key::Z) || i.consume_key(command, Key::Y),
+                    i.consume_key(command, Key::S),
+                    i.consume_key(shifted, Key::S),
+                )
+            });
+            if undo {
+                self.panels.undo();
+            }
+            if redo {
+                self.panels.redo();
+            }
+            if save {
+                self.panels.save();
+            }
+            if save_as && self.panels.document.is_some() {
+                self.panels.save_as = Some(String::new());
+            }
+        }
+        // A drag or an edit of a value is one change.
+        if ctx.input(|i| i.pointer.any_pressed() || i.pointer.any_released()) {
+            self.panels.gesture = None;
         }
         if let Some(view3d) = &mut self.panels.view3d {
             view3d.pick(self.panels.picked);
@@ -530,12 +916,10 @@ impl eframe::App for App {
                     ui.heading("Meshroom");
                     ui.separator();
                     if let Some(document) = &self.panels.document {
-                        ui.label(document.title());
-                        ui.label(
-                            RichText::new(icons::with(icons::LOCK, "read only"))
-                                .small()
-                                .color(theme::weak()),
-                        );
+                        let modified = self.panels.history.modified();
+                        ui.label(document.title() + if modified { "*" } else { "" });
+                        ui.separator();
+                        self.panels.edit_buttons(ui);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let button = egui::Button::new(icons::with(icons::REFRESH, "Reload"));
@@ -599,9 +983,10 @@ fn file_of(template: Option<&str>, view: &Viewpoint) -> Option<PathBuf> {
     }
 }
 
-pub fn window_title(document: Option<&Document>) -> String {
+pub fn window_title(document: Option<&Document>, modified: bool) -> String {
+    let star = if modified { "*" } else { "" };
     match document {
-        Some(document) => format!("{} — Meshroom", document.title()),
+        Some(document) => format!("{}{star} — Meshroom", document.title()),
         None => "Meshroom".into(),
     }
 }

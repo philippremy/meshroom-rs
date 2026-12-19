@@ -48,6 +48,8 @@ pub enum Source {
 
 pub struct Document {
     pub source: Source,
+    /// The project as edited, from which all else here is worked out.
+    pub project: Project,
     pub cache_dir: Option<PathBuf>,
     pub nodes: Vec<GraphNode>,
     pub edges: Vec<Edge>,
@@ -149,6 +151,10 @@ pub enum Anchor {
 pub struct Edge {
     pub from: (usize, Anchor),
     pub to: (usize, Anchor),
+    /// The link as the project has it: `Node.attribute`, and the path of the
+    /// input it goes to, such as `inputs[1]`.
+    pub source: String,
+    pub target: String,
 }
 
 impl Document {
@@ -177,6 +183,47 @@ impl Document {
             outputs: false,
         };
         Ok(Self::new(project, source, environment()))
+    }
+
+    /// The document for a changed project, its nodes' status read again.
+    pub fn with(&self, project: Project) -> Self {
+        Self::new(project, self.source.clone(), environment())
+    }
+
+    /// The document once saved to a file, which gives it its cache folder.
+    pub fn saved_as(&self, path: &Path) -> Self {
+        Self::new(
+            self.project.clone(),
+            Source::File(path.into()),
+            environment(),
+        )
+    }
+
+    /// The file upstream would write for the project. A new project names the
+    /// pipeline it was made from, as upstream's do.
+    pub fn saved_text(&self) -> String {
+        let mut project = self.project.clone();
+        if let Source::Pipeline { path, .. } = &self.source
+            && let Some(name) = path.file_stem().and_then(|s| s.to_str())
+        {
+            project.set_header(
+                "sourceTemplate",
+                serde_json::json!({"name": name, "plugin": null}),
+            );
+        }
+        project.saved_text(builtin(), &self.context())
+    }
+
+    /// What computing and saving take: the cache folder and the environment.
+    pub fn context(&self) -> Context {
+        Context {
+            cache_dir: self
+                .cache_dir
+                .as_ref()
+                .map_or("MeshroomCache".into(), |dir| dir.display().to_string()),
+            environment: environment(),
+            ..Context::default()
+        }
     }
 
     /// Reads the project and the status of its nodes again.
@@ -411,6 +458,7 @@ impl Document {
             ..Context::default()
         };
         let results = evaluate(&project, builtin(), &context);
+        let project = &project;
 
         let links: Vec<Vec<(String, String)>> =
             results.iter().map(|(n, _)| project.links(n)).collect();
@@ -490,9 +538,14 @@ impl Document {
                         to,
                         position(&nodes[to].inputs, target).map_or(Anchor::Node, Anchor::Input),
                     ),
+                    source: source.clone(),
+                    target: target.clone(),
                 };
                 // Several items of a list may come from the same place.
-                if !edges.contains(&edge) {
+                if !edges
+                    .iter()
+                    .any(|e: &Edge| e.from == edge.from && e.to == edge.to)
+                {
                     edges.push(edge);
                 }
             }
@@ -500,6 +553,7 @@ impl Document {
         let order = order(nodes.len(), &edges);
         Self {
             source,
+            project: project.clone(),
             cache_dir,
             nodes,
             edges,
@@ -751,18 +805,18 @@ mod tests {
         let backwards = |from, to| Edge {
             from: (from, Anchor::Node),
             to: (to, Anchor::Node),
+            source: String::new(),
+            target: String::new(),
         };
         assert_eq!(order(3, &[backwards(2, 1), backwards(1, 0)]), [2, 1, 0]);
 
         let pin = |pins: &[Pin], name: &str| pins.iter().position(|p| p.name == name).unwrap();
         let output = |node: &GraphNode, name: &str| Anchor::Output(pin(&node.outputs, name));
         let input = |node: &GraphNode, name: &str| Anchor::Input(pin(&node.inputs, name));
-        let edge = |from, a, to, b| Edge {
-            from: (from, a),
-            to: (to, b),
-        };
+        let edge = |from, a, to, b| ((from, a), (to, b));
+        let ends: Vec<_> = document.edges.iter().map(|e| (e.from, e.to)).collect();
         assert_eq!(
-            document.edges,
+            ends,
             [
                 edge(0, output(camera, "output"), 1, input(extraction, "input")),
                 // From an input, which passes its value on.
