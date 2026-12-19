@@ -5,6 +5,7 @@ mod app;
 #[cfg(feature = "screenshot")]
 mod capture;
 mod cli;
+mod fonts;
 mod gallery;
 mod graph;
 mod icons;
@@ -56,7 +57,7 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
         "Meshroom",
         options,
         Box::new(move |cc| {
-            icons::install(&cc.egui_ctx);
+            fonts::install(&cc.egui_ctx);
             theme::apply(&cc.egui_ctx);
             #[allow(unused_mut)]
             let mut app = app::App::new(&cc.egui_ctx, cc.wgpu_render_state.clone(), document);
