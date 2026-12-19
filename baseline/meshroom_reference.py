@@ -30,7 +30,8 @@ ENVIRONMENT = {
     "ALICEVISION_COLORCHARTDETECTION_MODEL_FOLDER": "/data/charts",
     "ALICEVISION_SPHERE_DETECTION_MODEL": "/data/spheres.onnx",
 }
-FLOATS = [1e-05, 1e+16, -0.0, 0.1 + 0.2, 123456.789, 2.5e-07]
+# No -0.0: upstream reads it back as a default of 0.0 (docs/upstream-quirks.md).
+FLOATS = [1e-05, 1e+16, -1.5, 0.1 + 0.2, 123456.789, 2.5e-07]
 
 
 class Changer:
@@ -47,7 +48,8 @@ class Changer:
     def value(self, d):
         if isinstance(d, desc.GroupAttribute):
             return {item.name: self.value(item) for item in d.items
-                    if type(item).__name__ in SIMPLE or isinstance(item, desc.GroupAttribute)}
+                    if (type(item).__name__ in SIMPLE and not item.keyable)
+                    or isinstance(item, desc.GroupAttribute)}
         if isinstance(d, desc.ListAttribute):
             if type(d.elementDesc).__name__ not in SIMPLE and not isinstance(d.elementDesc, desc.GroupAttribute):
                 return []
@@ -66,7 +68,7 @@ class Changer:
         if isinstance(d, desc.IntParam):
             return n * 7 - 20
         if isinstance(d, desc.FloatParam):
-            return FLOATS[n % len(FLOATS)] if n % 2 else n + 0.5
+            return FLOATS[n // 2 % len(FLOATS)] if n % 2 else n + 0.5
         if isinstance(d, desc.File):
             return ["/data/a b//./c/../d%d.sfm", "rel/é%d.json", "", "/data/x%d/"][n % 4].replace("%d", str(n))
         # Braces only in lists: output paths built from a name with them keep an
@@ -78,6 +80,25 @@ class Changer:
 
 
 SIMPLE = {"File", "BoolParam", "IntParam", "FloatParam", "StringParam", "ChoiceParam"}
+
+
+def has_keys(d):
+    inner = getattr(d, "items", None) if isinstance(d, desc.GroupAttribute) else None
+    if isinstance(d, desc.ListAttribute):
+        inner = [d.elementDesc]
+    return d.keyable if inner is None else any(has_keys(item) for item in inner)
+
+
+def set_keys(attribute, changer):
+    """Gives keyable attributes, which shapes have inside, values for two views."""
+    if attribute.keyable:
+        for key in ("10", "9"):
+            flag = isinstance(attribute.desc, desc.BoolParam)
+            value = bool(changer.next() % 2) if flag else FLOATS[changer.next() % len(FLOATS)]
+            attribute.keyValues.add(key, value)
+    elif isinstance(attribute.desc, desc.GroupAttribute):
+        for item in attribute.value:
+            set_keys(item, changer)
 
 
 def family(attribute):
@@ -152,6 +173,22 @@ def main(directory):
         graph.addNewNode(name, name=f"{name}_1")
     for name in types:
         change(graph.addNewNode(name, name=f"{name}_2"), types)
+    # Keyable values alone, as changing other values can disable them.
+    for name in types:
+        inputs = pluginManager.getNodeDescProvider(name).nodeDescClass.inputs
+        if not any(has_keys(d) for d in inputs):
+            continue
+        node = graph.addNewNode(name, name=f"{name}_4")
+        changer = Changer()
+        for attribute in node.attributes:
+            if not attribute.isInput or attribute.root is not None:
+                continue
+            if type(attribute.desc).__name__ == "ShapeList":
+                attribute.append(None)
+                for item in attribute.value:
+                    set_keys(item, changer)
+            else:
+                set_keys(attribute, changer)
     # Attributes to link to: outputs first, then inputs of the changed nodes.
     for name in types:
         node = graph.addNewNode(name, name=f"{name}_3")

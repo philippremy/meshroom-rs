@@ -164,7 +164,8 @@ Reads and writes project files, follows links, and computes each node's cache ID
 
 - **Node descriptions** are the JSON files in `crates/meshroom-core/nodes`, one per AliceVision node, written from upstream's Python by `baseline/meshroom.sh export`. Lambdas become expressions of a small Python-like language (`src/expr.rs`); what was not translated is listed in the node's file. Run the export again for a new upstream version; do not edit the files by hand.
 - **Cache IDs** are the SHA-1 of Python's `str()` of values, so `src/python.rs` reproduces that, and the way `json.dump` writes files: saving an unchanged project gives the same bytes.
-- **Checked against upstream**: `tests/all_nodes.rs` compares the ID and command of 334 nodes, all 112 types as added, changed and linked, with what upstream computes (`baseline/meshroom.sh reference` records them). `tests/upstream.rs` compares a project that upstream computed, command lines with their chunks included, if it is in `tmp/meshroom/projects/shots`.
+- **Checked against upstream**: `tests/all_nodes.rs` compares the ID and command of 336 nodes, all 112 types as added, changed and linked, and the shapes with values for two views, with what upstream computes (`baseline/meshroom.sh reference` records them). `tests/upstream.rs` compares a project that upstream computed, command lines with their chunks included, if it is in `tmp/meshroom/projects/shots`.
+- **Cost** (Apple M4 Pro, a graph of 338 nodes): 10 ms to evaluate and 14 MB peak resident memory, against 0.26 s and 69 MB for upstream to load it, neither counting start-up. Upstream also builds the objects its interface edits, so this is not like for like.
 
 ## Seen in upstream
 

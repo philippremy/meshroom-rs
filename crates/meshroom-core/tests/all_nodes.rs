@@ -9,7 +9,10 @@ use serde_json::Value;
 
 #[test]
 fn same_ids_and_commands_as_upstream() {
-    let project = Project::parse(include_str!("data/all_nodes.mg")).unwrap();
+    let file = include_str!("data/all_nodes.mg");
+    let project = Project::parse(file).unwrap();
+    // The file is Python's `json.dump`.
+    assert!(project.to_text() == file, "saving changes the file");
     let expected: Value = serde_json::from_str(include_str!("data/all_nodes.json")).unwrap();
     let text = |value: &Value| value.as_str().unwrap().to_string();
     let context = Context {

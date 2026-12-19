@@ -49,11 +49,11 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "140629764fa3b0d52e3fb5df2860bdd4e66e7c25",
+            "uid": "6d05c4de1dfd6fa84546627ac5ceec0914c3d090",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "positionNoise": 2.5,
-                "rotationNoise": 0.30000000000000004,
+                "rotationNoise": 1e+16,
                 "randomSeed": 8,
                 "verboseLevel": "trace"
             },
@@ -243,7 +243,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "42b074c897e73169aaed8ba4ad3a9e09d561ee2b",
+            "uid": "5f45e278c1044b5b6ee4e9217afe12e3e001c2a9",
             "inputs": {
                 "viewpoints": [
                     {
@@ -269,7 +269,7 @@
                     {
                         "intrinsicId": 85,
                         "useFocalLengthPrior": true,
-                        "focalLength": 2.5e-07,
+                        "focalLength": -1.5,
                         "pixelRatio": 18.5,
                         "pixelRatioLocked": false,
                         "scaleLocked": true,
@@ -279,12 +279,12 @@
                         "distortionType": "radialk3pt",
                         "width": 155,
                         "height": 162,
-                        "sensorWidth": 0.30000000000000004,
+                        "sensorWidth": 1e+16,
                         "sensorHeight": 28.5,
                         "serialNumber": "{29",
                         "principalPoint": {
                             "x": 30.5,
-                            "y": 1e+16
+                            "y": 0.30000000000000004
                         },
                         "initializationMode": "calibrated",
                         "distortionInitializationMode": "estimated",
@@ -299,7 +299,7 @@
                     {
                         "intrinsicId": 239,
                         "useFocalLengthPrior": true,
-                        "focalLength": 0.30000000000000004,
+                        "focalLength": 1e+16,
                         "pixelRatio": 40.5,
                         "pixelRatioLocked": false,
                         "scaleLocked": true,
@@ -309,19 +309,19 @@
                         "distortionType": "brown",
                         "width": 309,
                         "height": 316,
-                        "sensorWidth": 1e+16,
+                        "sensorWidth": 1e-05,
                         "sensorHeight": 50.5,
                         "serialNumber": "",
                         "principalPoint": {
                             "x": 52.5,
-                            "y": 2.5e-07
+                            "y": -1.5
                         },
                         "initializationMode": "unknown",
                         "distortionInitializationMode": "none",
                         "distortionParams": [],
                         "undistortionOffset": {
                             "x": 56.5,
-                            "y": 0.30000000000000004
+                            "y": 123456.789
                         },
                         "undistortionParams": [],
                         "locked": true
@@ -434,11 +434,11 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "9eddb766a84d05bad165a4c049e91c3651790468",
+            "uid": "b0aca06fe9029cf2b6ea18bb3f9519fc0d915006",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "checkerboards": "",
-                "squareSize": 0.30000000000000004,
+                "squareSize": 1e+16,
                 "randomSeed": 8,
                 "verboseLevel": "trace"
             },
@@ -465,7 +465,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "b2832d02d83f35e1ee362247b49e91b970ad56e5",
+            "uid": "11a760da55d6bbd93c765fdac7d2aa55ed206ad5",
             "inputs": {
                 "input": "{AddPoseNoise_2.input}",
                 "checkerboards": "{AddPoseNoise_2.output}",
@@ -1158,11 +1158,11 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "e0b77f7ea8b076304f426624f464ede6663379c7",
+            "uid": "9c147a65f3001eeb3acf8e74da22c9769d333b80",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "depthMapsFolder": "",
-                "minViewAngle": 0.30000000000000004,
+                "minViewAngle": 1e+16,
                 "maxViewAngle": 4.5,
                 "nNearestCams": 15,
                 "minNumOfConsistentCams": 22,
@@ -1199,7 +1199,7 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "018af2a75af7d57ebb5d23ec2bbde9cea7eed5ec",
+            "uid": "4e53e0f3f24fb8ed5cf31a7f184421913d9468a6",
             "inputs": {
                 "input": "{ConvertMesh_2.inputMesh}",
                 "depthMapsFolder": "{ConvertMesh_2.output}",
@@ -1393,7 +1393,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "d55e8c6904ec8756ef42f82204321fc9a75c5d29",
+            "uid": "7f089fe8b996283783327d61c632c1bde1e01bd0",
             "inputs": {
                 "input": "{DepthMap_2.input}",
                 "tracksFilename": "{DepthMap_2.imagesFolder}",
@@ -1521,13 +1521,13 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "1bbf47050b195dbe22074e25607f592e26da6d5a",
+            "uid": "5882a154afd837058877277ee13ec8f2764d9d43",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "imagesFolder": "",
                 "downscale": 8,
                 "minViewAngle": 4.5,
-                "maxViewAngle": 2.5e-07,
+                "maxViewAngle": -1.5,
                 "tiling": {
                     "tileBufferWidth": 22,
                     "tileBufferHeight": 29,
@@ -1544,9 +1544,9 @@
                     "sgmWSH": 92,
                     "sgmUseSfmSeeds": false,
                     "sgmSeedsRangeInflate": 18.5,
-                    "sgmDepthThicknessInflate": 1e+16,
+                    "sgmDepthThicknessInflate": 0.30000000000000004,
                     "sgmMaxSimilarity": 20.5,
-                    "sgmGammaC": 0.30000000000000004,
+                    "sgmGammaC": 123456.789,
                     "sgmGammaP": 22.5,
                     "sgmP1": 2.5e-07,
                     "sgmP2Weighting": 24.5,
@@ -1564,7 +1564,7 @@
                     "refineWSH": 218,
                     "refineSigma": 2.5e-07,
                     "refineGammaC": 36.5,
-                    "refineGammaP": 1e+16,
+                    "refineGammaP": 1e-05,
                     "refineInterpolateMiddleDepth": true,
                     "refineUseConsistentScale": true
                 },
@@ -1751,7 +1751,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "ec0ac38c4ae610af217a2912d6af119b16ca6169",
+            "uid": "0408efc812789466a80e942a2b6b5aeb21c8ea6c",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "checkerboards": "",
@@ -1759,7 +1759,7 @@
                 "bestOnly": true,
                 "handleSqueeze": false,
                 "isDesqueezed": true,
-                "forcedPixelAspectRatio": 1e+16,
+                "forcedPixelAspectRatio": 0.30000000000000004,
                 "verboseLevel": "warning"
             },
             "internalInputs": {
@@ -1785,7 +1785,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "2b455c91c8bad5129a88b6644b263511658acf4c",
+            "uid": "c31f496319e3bf1f7ed1caef819e59fa01a897d2",
             "inputs": {
                 "input": "{DepthMapFilter_2.input}",
                 "checkerboards": "{DepthMapFilter_2.depthMapsFolder}",
@@ -1879,7 +1879,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "9484c4acbf8b1631dd591a2b68f4b64e4deebf80",
+            "uid": "6caaca813d964443685e4fd4ed20ec0183ed0b4d",
             "inputs": {
                 "input": "{DepthMapRendering_2.input}",
                 "frameRate": "{DistortionCalibration_2.forcedPixelAspectRatio}",
@@ -1948,7 +1948,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "6967bbfd2296db9604e2f555d59e60d6a33b6446",
+            "uid": "6cf83b79a278a48c2056a3813526a23a1b9c3dce",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "sfmDataFilter": "",
@@ -1958,7 +1958,7 @@
                 "undistortedImageType": "tif",
                 "exportFullROD": true,
                 "correctPrincipalPoint": true,
-                "frameRate": 0.30000000000000004,
+                "frameRate": 123456.789,
                 "verboseLevel": "debug"
             },
             "internalInputs": {
@@ -1987,7 +1987,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "ce7af107da504d0a4e4de0104c26aa767b40c88a",
+            "uid": "f25e187b79f39b2ad9b7a8a55d7cc03dba3a86f3",
             "inputs": {
                 "input": "{DepthMapTracksInjecting_2.input}",
                 "sfmDataFilter": "{DepthMapTracksInjecting_2.tracksFilename}",
@@ -2989,7 +2989,7 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "cc2950fc67ad4f8426737bb8a5dc6b3e1ac03fe1",
+            "uid": "46cbc127437e4fa436dbb781ced32a0212b2a01e",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "featuresFolders": [
@@ -3004,11 +3004,11 @@
                 "photometricMatchingMethod": "ANN_L2",
                 "geometricEstimator": "loransac",
                 "geometricFilterType": "essential_matrix",
-                "distanceRatio": 0.30000000000000004,
+                "distanceRatio": 123456.789,
                 "maxIteration": 50,
                 "geometricError": 2.5e-07,
                 "knownPosesGeometricErrorMax": 12.5,
-                "minRequired2DMotion": 1e+16,
+                "minRequired2DMotion": 1e-05,
                 "maxMatches": 78,
                 "savePutativeMatches": true,
                 "crossMatching": true,
@@ -3399,7 +3399,7 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "db5f6fa62acd94efb418fc11fe45df01ed2c01f8",
+            "uid": "aa27ef0dd625a55e0c76b50db9089f8f8a2b7334",
             "inputs": {
                 "input": "{FeatureMatching_2.input}",
                 "featuresFolders": "{FeatureMatching_2.featuresFolders}",
@@ -3644,13 +3644,13 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "ad0f3548665862f0b0b0efdf741d26fa6ecfc474",
+            "uid": "de92d3e47ff74d0b2cab6f4f6545d998f684cfff",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "tracksFilename": "",
                 "pairs": "/data/x3",
                 "rotationAveragingMethod": "L1_minimization",
-                "angularTolerance": 2.5e-07,
+                "angularTolerance": -1.5,
                 "verboseLevel": "fatal"
             },
             "internalInputs": {
@@ -3790,7 +3790,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "923ba22571f3a6f7b767b12df1078f31869a0529",
+            "uid": "e434e1ace821319d3442623ef7e1030cb808f5f1",
             "inputs": {
                 "input": "{GeometricFilterFromPoses_2.input}",
                 "featuresFolders": [
@@ -3875,16 +3875,16 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "f7092dec6b269ce0bfb1209e91bb1ab1f27c49f3",
+            "uid": "d8ded3377b6264f425242775e672c42fea4c07b1",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "algorithm": "HSV",
                 "hsv": {
-                    "hsvHue": 0.30000000000000004,
+                    "hsvHue": 1e+16,
                     "hsvHueRange": 4.5,
-                    "hsvMinSaturation": 2.5e-07,
+                    "hsvMinSaturation": -1.5,
                     "hsvMaxSaturation": 6.5,
-                    "hsvMinValue": 1e+16,
+                    "hsvMinValue": 0.30000000000000004,
                     "hsvMaxValue": 8.5
                 },
                 "invert": false,
@@ -4305,7 +4305,7 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "f4d22c227b6f7f03d31c3a91e316ac99cd034c09",
+            "uid": "a075851b946c6bd1a4b004f64d48b475ef69ab5e",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "metadataFolders": [
@@ -4317,7 +4317,7 @@
                 "reconstructedViewsOnly": true,
                 "keepImageFilename": true,
                 "channelSelection": "all",
-                "forcedPixelAspectRatio": 0.30000000000000004,
+                "forcedPixelAspectRatio": 123456.789,
                 "reorient": true,
                 "fixNonFinite": true,
                 "exposureCompensation": true,
@@ -4329,7 +4329,7 @@
                     "vignetting": true,
                     "chromaticAberration": true
                 },
-                "scaleFactor": 1e+16,
+                "scaleFactor": 0.30000000000000004,
                 "maxWidth": 120,
                 "maxHeight": 127,
                 "contrast": 22.5,
@@ -4338,13 +4338,13 @@
                 "sharpenFilter": {
                     "sharpenFilterEnabled": true,
                     "width": 162,
-                    "contrast": 0.30000000000000004,
+                    "contrast": 1e+16,
                     "threshold": 28.5
                 },
                 "bilateralFilter": {
                     "bilateralFilterEnabled": true,
                     "bilateralFilterDistance": 190,
-                    "bilateralFilterSigmaSpace": 1e+16,
+                    "bilateralFilterSigmaSpace": 0.30000000000000004,
                     "bilateralFilterSigmaColor": 32.5
                 },
                 "claheFilter": {
@@ -4356,13 +4356,13 @@
                     "noiseEnabled": true,
                     "noiseMethod": "gaussian",
                     "noiseA": 38.5,
-                    "noiseB": 0.30000000000000004,
+                    "noiseB": 1e+16,
                     "noiseMono": false
                 },
                 "nlmFilter": {
                     "nlmFilterEnabled": true,
                     "nlmFilterH": 42.5,
-                    "nlmFilterHColor": 1e+16,
+                    "nlmFilterHColor": 0.30000000000000004,
                     "nlmFilterTemplateWindowSize": 288,
                     "nlmFilterSearchWindowSize": 295
                 },
@@ -4586,7 +4586,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "f1d61b6edcc476070e4040e1885cdb8d780fd972",
+            "uid": "e6813f5c19077710051cf148e2b339ac78e81bea",
             "inputs": {
                 "input": "{ImageMatching_2.input}",
                 "framerate": "{ImageProcessing_2.forcedPixelAspectRatio}",
@@ -4647,13 +4647,13 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "71c36520a8b6025d0cacc3963ed853db50bfcda2",
+            "uid": "8ad0cef535729d9f6085c20642bbb50a24d6b809",
             "inputs": {
                 "input": [
                     "rel/\u00e91.json",
                     ""
                 ],
-                "maxDensity": 0.30000000000000004,
+                "maxDensity": 1e+16,
                 "minIntensity": 4.5,
                 "maxPointsPerBlock": 15,
                 "verboseLevel": "fatal"
@@ -4681,7 +4681,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "8c7847c7011de42d9906eeb2f059c8674e834e75",
+            "uid": "2aadb2732c59a8c1f438083ea6fb9991e20fe0c7",
             "inputs": {
                 "input": "{ImageMatchingMultiSfM_2.featuresFolders}",
                 "maxDensity": "{ImageProcessing_2.forcedPixelAspectRatio}",
@@ -4741,13 +4741,13 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "dfb2fbec4a46bc96d721a69037208e4bddc709aa",
+            "uid": "d7f980ecdc437ef943f77b8de1a72ea8f64e8f82",
             "inputs": {
-                "focalLength": 1e+16,
+                "focalLength": 1e-05,
                 "lensGridSensorWidth": 2.5,
-                "lensGridSensorHeight": 0.30000000000000004,
+                "lensGridSensorHeight": 1e+16,
                 "shotIsCropped": true,
-                "shotSensorWidth": 2.5e-07,
+                "shotSensorWidth": -1.5,
                 "shotSensorHeight": 6.5
             },
             "internalInputs": {
@@ -4770,7 +4770,7 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "eaaf21a26b506db3c255515e5ba16188157b4283",
+            "uid": "2adba476021b60b4133886f37515cf26d9075a4f",
             "inputs": {
                 "focalLength": "{ImageProcessing_2.forcedPixelAspectRatio}",
                 "lensGridSensorWidth": "{ImageProcessing_2.rawExposureAdjust}",
@@ -4855,17 +4855,17 @@
                 "pixelAspectRatio": 6.5,
                 "pixelAspectRatioLocked": "lock",
                 "sensorWidth": 8.5,
-                "sensorHeight": 0.30000000000000004,
+                "sensorHeight": 123456.789,
                 "principalPoint": {
                     "x": 10.5,
                     "y": 2.5e-07
                 },
                 "principalPointLocked": "keep",
                 "circleCenter": {
-                    "x": 1e+16,
+                    "x": 1e-05,
                     "y": 14.5
                 },
-                "circleRadius": 0.30000000000000004,
+                "circleRadius": 1e+16,
                 "verboseLevel": "debug"
             },
             "internalInputs": {
@@ -4971,13 +4971,13 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "2023beeb05127ec2819cd2916de5d919ef9bfed1",
+            "uid": "c369cad3af126a684814c39f69e1faf47328622b",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "inputTracks": "",
                 "type": "pinhole",
                 "fakeFov": 4.5,
-                "scaleFactor": 2.5e-07,
+                "scaleFactor": -1.5,
                 "correctPrincipalPoint": true,
                 "verboseLevel": "error"
             },
@@ -5005,7 +5005,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "938190034b1ffed1f749897d60934e834c32fb36",
+            "uid": "fd9cea0585d7fd0ff11d19569ed61f697df7ce5e",
             "inputs": {
                 "input": "{ImportE57_2.output}",
                 "inputTracks": "{IntrinsicsEditing_2.input}",
@@ -5109,7 +5109,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "b952a3871f0e033df2a8821843b94dbda921bf6f",
+            "uid": "4fbbf76bca7ac8d8b8b320668769c2c66ba86b4a",
             "inputs": {
                 "inputPaths": [
                     "rel/\u00e91.json",
@@ -5124,7 +5124,7 @@
                     ""
                 ],
                 "mmFocals": [
-                    1e+16,
+                    0.30000000000000004,
                     8.5
                 ],
                 "sensorDbPath": "rel/\u00e99.json",
@@ -5194,7 +5194,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "8cd5af15167e8562afd729ed4a7a7b5ebb38c6fb",
+            "uid": "fe56dd5085b6b2e9db9f6ff0e3afaf4dc88d288e",
             "inputs": {
                 "inputPaths": [
                     "{IntrinsicsTransforming_2.outputTracks}"
@@ -5439,7 +5439,7 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "92ed205bc10f5af11ecd4b66226ca8d1c28409db",
+            "uid": "617e9b3e034a56266dfb794fb5f813a134f418dc",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "response": "",
@@ -5449,7 +5449,7 @@
                 "offsetRefBracketIndexEnabled": true,
                 "offsetRefBracketIndex": 29,
                 "meanTargetedLumaForMerging": 8.5,
-                "minSignificantValue": 0.30000000000000004,
+                "minSignificantValue": 123456.789,
                 "maxSignificantValue": 10.5,
                 "computeLightMasks": true,
                 "byPass": true,
@@ -5459,7 +5459,7 @@
                 "workingColorSpace": "V-Log V-Gamut",
                 "enableHighlight": true,
                 "highlightCorrectionFactor": 18.5,
-                "highlightTargetLux": 1e+16,
+                "highlightTargetLux": 0.30000000000000004,
                 "storageDataType": "float",
                 "verboseLevel": "info"
             },
@@ -5487,7 +5487,7 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "631a09dfd1627a95a2bdd323ed399c47712f3f13",
+            "uid": "e0fb510911f48cc88a4b9262a71995ad57c54f13",
             "inputs": {
                 "input": "{IntrinsicsTransforming_2.input}",
                 "response": "{IntrinsicsTransforming_2.inputTracks}",
@@ -5712,7 +5712,7 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "8708459d88ddf1601cfe7bd535b2c034e7c9a377",
+            "uid": "f83c47862e788021ed0d59479da7aa14fc0bcaf4",
             "inputs": {
                 "input": "{LdrToHdrCalibration_2.input}",
                 "errorLimit": "{LdrToHdrMerge_2.minSignificantValue}",
@@ -5874,23 +5874,23 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "604d111922d47a1f97e5579ddca497871a5b2ab1",
+            "uid": "2adbd9f9f9baa8ad98718ec6ac010df795a7f1ef",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "useBoundingBox": true,
                 "boundingBox": {
                     "bboxTranslation": {
-                        "x": 0.30000000000000004,
+                        "x": 1e+16,
                         "y": 4.5,
-                        "z": 2.5e-07
+                        "z": -1.5
                     },
                     "bboxRotation": {
                         "x": 6.5,
-                        "y": 1e+16,
+                        "y": 0.30000000000000004,
                         "z": 8.5
                     },
                     "bboxScale": {
-                        "x": 0.30000000000000004,
+                        "x": 123456.789,
                         "y": 10.5,
                         "z": 2.5e-07
                     }
@@ -6769,15 +6769,15 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "5d51e245e5071db288fc3749f5be58be7245ee8b",
+            "uid": "de7d5338fb0edb69ed0452b66c1d8566fc7f2852",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "denoisingIterations": -6,
-                "meshUpdateClosenessWeight": 0.30000000000000004,
+                "meshUpdateClosenessWeight": 1e+16,
                 "lambda": 4.5,
-                "eta": 2.5e-07,
+                "eta": -1.5,
                 "mu": 6.5,
-                "nu": 1e+16,
+                "nu": 0.30000000000000004,
                 "meshUpdateMethod": 0,
                 "verboseLevel": "info"
             },
@@ -6877,7 +6877,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "1d0d3c1d55c7e3cc3b76648157b19ae780f454e1",
+            "uid": "8e7bd7c81591473b9ff5246e07cbfac89980cd88",
             "inputs": {
                 "inputMesh": "rel/\u00e91.json",
                 "outputMeshFileType": "fbx",
@@ -6885,7 +6885,7 @@
                 "smoothingSubset": "surface_boundaries",
                 "smoothingBoundariesNeighbours": 15,
                 "smoothingIterations": 22,
-                "smoothingLambda": 1e+16,
+                "smoothingLambda": 0.30000000000000004,
                 "filteringSubset": "surface_inner_part",
                 "filteringIterations": 43,
                 "filterLargeTrianglesFactor": 10.5,
@@ -6915,7 +6915,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "20619a5d0b2fc288fdc1b515ac66d51664b0ab90",
+            "uid": "9f30ea49ba3b80982a36cf1f688ae7a14cde296a",
             "inputs": {
                 "inputMesh": "{MergeMeshes_2.inputFirstMesh}",
                 "outputMeshFileType": "{MergeMeshes_2.mergeOperation}",
@@ -7030,7 +7030,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "0c879adec4f0cfc90822aca825d3f7108b167034",
+            "uid": "9ddc98ee047eaa0d24d41cf6c9997166bbbc1d1f",
             "inputs": {
                 "input": "{MeshDecimate_2.input}",
                 "inputMesh": "{MeshDecimate_2.output}",
@@ -7133,7 +7133,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "795dcf2a0f1b3f08815aeda745edd99c11321a16",
+            "uid": "5f4306b4b0e54f7757d75ce13538b4404b7df125",
             "inputs": {
                 "input": "{MeshDenoising_2.input}",
                 "inputMesh": "{MeshDenoising_2.output}",
@@ -7233,7 +7233,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "4a44475dc6f8358a5d2c2445a8c690aed1b64339",
+            "uid": "14aa79f8691c557f766ccbdbc09cb58b84cdd210",
             "inputs": {
                 "input": "{MeshFiltering_2.inputMesh}",
                 "simplificationFactor": "{MeshFiltering_2.smoothingLambda}",
@@ -7298,11 +7298,42 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "53bd3e68a193cca7e60bc20304a6ad8d7aafde60",
+            "uid": "95b40deffaa82b6f6dc97504a4bba6c70c73179f",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "mesh": "",
-                "observations": [],
+                "observations": [
+                    {
+                        "userName": "",
+                        "userColor": "{no such}4",
+                        "geometry": {
+                            "X": {},
+                            "Y": {},
+                            "Z": {},
+                            "x": {},
+                            "y": {},
+                            "ex": {},
+                            "ey": {},
+                            "picked3d": {},
+                            "picked2d": {}
+                        }
+                    },
+                    {
+                        "userName": "{5",
+                        "userColor": "x y 6",
+                        "geometry": {
+                            "X": {},
+                            "Y": {},
+                            "Z": {},
+                            "x": {},
+                            "y": {},
+                            "ex": {},
+                            "ey": {},
+                            "picked3d": {},
+                            "picked2d": {}
+                        }
+                    }
+                ],
                 "verboseLevel": "error"
             },
             "internalInputs": {
@@ -7335,6 +7366,80 @@
                 "mesh": "{MeshMasking_2.inputMesh}",
                 "observations": [],
                 "verboseLevel": "{MeshMasking_2.outputMeshFileType}"
+            },
+            "internalInputs": {
+                "invalidation": "",
+                "comment": "",
+                "label": "",
+                "nodeDefaultLogLevel": "info",
+                "color": ""
+            },
+            "outputs": {
+                "json": "{nodeCacheFolder}/output.json",
+                "output": "{nodeCacheFolder}/output.usda"
+            }
+        },
+        "MeshResection_4": {
+            "nodeType": "MeshResection",
+            "version": "1.0",
+            "position": [
+                0,
+                0
+            ],
+            "parallelization": {
+                "blockSize": 0,
+                "size": 0,
+                "split": 1
+            },
+            "uid": "84dd1139ab903dda3025265d5aa487b48890738a",
+            "inputs": {
+                "input": "",
+                "mesh": "",
+                "observations": [
+                    {
+                        "userName": "",
+                        "userColor": "#2a82da",
+                        "geometry": {
+                            "X": {
+                                "10": 1e+16,
+                                "9": -1.5
+                            },
+                            "Y": {
+                                "10": 0.30000000000000004,
+                                "9": 123456.789
+                            },
+                            "Z": {
+                                "10": 2.5e-07,
+                                "9": 1e-05
+                            },
+                            "x": {
+                                "10": 1e+16,
+                                "9": -1.5
+                            },
+                            "y": {
+                                "10": 0.30000000000000004,
+                                "9": 123456.789
+                            },
+                            "ex": {
+                                "10": 2.5e-07,
+                                "9": 1e-05
+                            },
+                            "ey": {
+                                "10": 1e+16,
+                                "9": -1.5
+                            },
+                            "picked3d": {
+                                "10": true,
+                                "9": false
+                            },
+                            "picked2d": {
+                                "10": true,
+                                "9": false
+                            }
+                        }
+                    }
+                ],
+                "verboseLevel": "info"
             },
             "internalInputs": {
                 "invalidation": "",
@@ -7449,7 +7554,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "57d5cfdd5547955fca77e48c058d65fd3a9fe2bc",
+            "uid": "3c8f6706b8c53ad2249919d54f7731d35006a585",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "depthMapsFolder": "",
@@ -7457,19 +7562,19 @@
                 "useBoundingBox": true,
                 "boundingBox": {
                     "bboxTranslation": {
-                        "x": 2.5e-07,
+                        "x": -1.5,
                         "y": 6.5,
-                        "z": 1e+16
+                        "z": 0.30000000000000004
                     },
                     "bboxRotation": {
                         "x": 8.5,
-                        "y": 0.30000000000000004,
+                        "y": 123456.789,
                         "z": 10.5
                     },
                     "bboxScale": {
                         "x": 2.5e-07,
                         "y": 12.5,
-                        "z": 1e+16
+                        "z": 1e-05
                     }
                 },
                 "estimateSpaceFromSfM": false,
@@ -7485,11 +7590,11 @@
                 "simFactor": 24.5,
                 "minVis": 155,
                 "pixSizeMarginInitCoef": 26.5,
-                "pixSizeMarginFinalCoef": 0.30000000000000004,
+                "pixSizeMarginFinalCoef": 1e+16,
                 "voteMarginFactor": 28.5,
-                "contributeMarginFactor": 2.5e-07,
+                "contributeMarginFactor": -1.5,
                 "simGaussianSizeInit": 30.5,
-                "simGaussianSize": 1e+16,
+                "simGaussianSize": 0.30000000000000004,
                 "minAngleThreshold": 32.5,
                 "refineFuse": false,
                 "helperPointsGridSize": 218,
@@ -7497,7 +7602,7 @@
                 "densifyNbFront": 232,
                 "densifyNbBack": 239,
                 "densifyScale": 38.5,
-                "nPixelSizeBehind": 0.30000000000000004,
+                "nPixelSizeBehind": 1e+16,
                 "fullWeight": 40.5,
                 "voteFilteringForWeaklySupportedSurfaces": false,
                 "addLandmarksToTheDensePointCloud": true,
@@ -7664,7 +7769,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "a93132757d4a3b6584ec09ad9c146b60334ca198",
+            "uid": "a459508bc9213d33f040ab4843bb679b4fe4a743",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "tracksFilename": "",
@@ -7672,7 +7777,7 @@
                 "maxReprojectionError": 4.5,
                 "minInliers": 15,
                 "maxRansacIterations": 22,
-                "outlierThreshold": 1e+16,
+                "outlierThreshold": 0.30000000000000004,
                 "minObservations": 36,
                 "randomSeed": 43,
                 "verboseLevel": "debug"
@@ -8074,7 +8179,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "d71ada0668bb7a48b35a58fbe8e8bb682584ac20",
+            "uid": "63b6600b6a1259bf2b30dc321c9414ebfad7803d",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "featuresFolders": [
@@ -8086,7 +8191,7 @@
                     "rel/\u00e95.json"
                 ],
                 "describerTypes": [],
-                "offsetLongitude": 1e+16,
+                "offsetLongitude": 0.30000000000000004,
                 "offsetLatitude": 8.5,
                 "rotationAveraging": "L2_minimization",
                 "relativeRotation": "homography_matrix",
@@ -8094,9 +8199,9 @@
                 "filterMatches": true,
                 "refine": false,
                 "lockAllIntrinsics": true,
-                "maxAngleToPrior": 0.30000000000000004,
+                "maxAngleToPrior": 1e+16,
                 "maxAngleToPriorRefined": 16.5,
-                "maxAngularError": 2.5e-07,
+                "maxAngularError": -1.5,
                 "intermediateRefineWithFocal": true,
                 "intermediateRefineWithFocalDist": true,
                 "randomSeed": 120,
@@ -8269,7 +8374,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "c0ebfe2041c2524508d8fb04bb9d3b67b64afffb",
+            "uid": "56b15507c996b2a6333bb15eda49cf5d37c639ef",
             "inputs": {
                 "input": "{NormalMapRendering_2.input}",
                 "initializeCameras": "{NormalMapRendering_2.verboseLevel}",
@@ -9460,11 +9565,11 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "f8a16eb3747e0eb00b5803c4b45f7c2c89a5ba9a",
+            "uid": "bad3d5ae15fa7de92dbf701fa215619671a272cb",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "maxTCams": -6,
-                "minViewAngle": 0.30000000000000004,
+                "minViewAngle": 1e+16,
                 "maxViewAngle": 4.5,
                 "verboseLevel": "trace"
             },
@@ -9599,7 +9704,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "5285b01b9a22638819eb603a08c665f069e0c865",
+            "uid": "a138fc2a930389e6fed58f92a81e94cd24e26978",
             "inputs": {
                 "input": "{RelativePoseEstimating_2.input}",
                 "reference": "{RelativePoseEstimating_2.tracksFilename}",
@@ -9677,7 +9782,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "55e4cb5e140f619d1699f7cf8ac66c7531b6add8",
+            "uid": "a7da3246e7a2af3f0e0cbdc1042eab15b43fca9c",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "method": "mesh_single",
@@ -9685,7 +9790,7 @@
                 "meshFilename": "/data/a b/d4.sfm",
                 "pairs": "rel/\u00e95.json",
                 "minAngleSoftInitialPair": 6.5,
-                "minAngleHardInitialPair": 1e+16,
+                "minAngleHardInitialPair": 0.30000000000000004,
                 "maxAngleInitialPair": 8.5,
                 "initialPairA": "rel/\u00e99.json",
                 "initialPairB": "",
@@ -9716,7 +9821,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "0cb028cb4878bc96afa96cb1dd97721a87d9b1be",
+            "uid": "db4de3abb8ed8e47e9a05249e7541adbcbb88430",
             "inputs": {
                 "input": "{SampleScene_2.output}",
                 "method": "{SampleScene_2.scene}",
@@ -9813,7 +9918,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "0a538a40c789bd648710afbe49d9b05fa4d13bd2",
+            "uid": "a3120089797c02a72a59a165dd8c9d5401773ef5",
             "inputs": {
                 "input": "{SelectConnectedViews_2.input}",
                 "poseCompletion": "{SelectConnectedViews_2.minViewAngle}",
@@ -10177,13 +10282,13 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "b3597c5c62d11c57ddc541e3cbc578331b4596b6",
+            "uid": "fd82a87cd1a262e2cdac7803232b840647653728",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "tracksFilename": "",
                 "meshFilename": "/data/x3",
                 "localizerEstimatorMaxIterations": 8,
-                "localizerEstimatorError": 2.5e-07,
+                "localizerEstimatorError": -1.5,
                 "enableDepthPrior": false,
                 "ignoreMultiviewOnPrior": true,
                 "lockScenePreviouslyReconstructed": true,
@@ -10191,13 +10296,13 @@
                 "useTemporalConstraint": true,
                 "tscPositionWeight": 2.5e-07,
                 "tscOrientationWeight": 12.5,
-                "tscC0positionWeight": 1e+16,
+                "tscC0positionWeight": 1e-05,
                 "tscC1positionWeight": 14.5,
-                "tscC2positionWeight": 0.30000000000000004,
+                "tscC2positionWeight": 1e+16,
                 "tscC0orientationWeight": 16.5,
-                "tscC1orientationWeight": 2.5e-07,
+                "tscC1orientationWeight": -1.5,
                 "tscC2orientationWeight": 18.5,
-                "tscLand2ViewsRegWeight": 1e+16,
+                "tscLand2ViewsRegWeight": 0.30000000000000004,
                 "tscTrajLengthRegWeight": 20.5,
                 "localBAGraphDistance": 127,
                 "nbFirstUnstableCameras": 134,
@@ -10205,9 +10310,9 @@
                 "bundleAdjustmentMaxOutliers": 148,
                 "weakResectionSize": 155,
                 "minNumberOfObservationsForTriangulation": 162,
-                "minAngleForTriangulation": 0.30000000000000004,
+                "minAngleForTriangulation": 1e+16,
                 "minAngleForLandmark": 28.5,
-                "maxReprojectionError": 2.5e-07,
+                "maxReprojectionError": -1.5,
                 "maxTriangulationError": 30.5,
                 "maxIterationCount": 197,
                 "lockAllIntrinsics": true,
@@ -10727,7 +10832,7 @@
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "posesFilename": "",
-                "framerate": 0.30000000000000004,
+                "framerate": 1e+16,
                 "rotationFormat": "EulerZXY",
                 "offset": 15,
                 "lockPoses": true,
@@ -11091,7 +11196,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "2f997f76fba7c1313fa91eddc1bf826f9fcef0b8",
+            "uid": "c4a26c24ecffe81255710eb9f886f7cc24cae6e3",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "filterPosition": false,
@@ -11099,7 +11204,7 @@
                 "iterationCount": 8,
                 "scaleFactor": 15,
                 "limitReprojError": true,
-                "maxErrorIncreasePos": 1e+16,
+                "maxErrorIncreasePos": 0.30000000000000004,
                 "maxErrorIncreaseRot": 8.5,
                 "minIterationCount": 43,
                 "minScaleFactor": 50,
@@ -11425,7 +11530,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "5bc12cc1e941c841964afe584f52d4de26129f4d",
+            "uid": "ae561aff714a67969376d74779757ce2433fa3c2",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "method": "auto",
@@ -11435,35 +11540,35 @@
                 "transformation": "\u00e9\n6",
                 "manualTransform": {
                     "manualTranslation": {
-                        "x": 1e+16,
+                        "x": 0.30000000000000004,
                         "y": 8.5,
-                        "z": 0.30000000000000004
+                        "z": 123456.789
                     },
                     "manualRotation": {
                         "x": 10.5,
                         "y": 2.5e-07,
                         "z": 12.5
                     },
-                    "manualScale": 1e+16
+                    "manualScale": 1e-05
                 },
                 "landmarksDescriberTypes": [
                     "unknown",
                     "sift"
                 ],
-                "scale": 0.30000000000000004,
+                "scale": 1e+16,
                 "markers": [
                     {
                         "markerId": 92,
                         "markerCoord": {
-                            "x": 2.5e-07,
+                            "x": -1.5,
                             "y": 18.5,
-                            "z": 1e+16
+                            "z": 0.30000000000000004
                         }
                     },
                     {
                         "markerId": 120,
                         "markerCoord": {
-                            "x": 0.30000000000000004,
+                            "x": 123456.789,
                             "y": 22.5,
                             "z": 2.5e-07
                         }
@@ -11499,7 +11604,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "8d00ffc6ddcb4e3236a373c07f1de2f0f2fa9ca2",
+            "uid": "55da20611e608ed1a14edfff3b007e92b2f52da2",
             "inputs": {
                 "input": "{SfMTemporalFiltering_2.input}",
                 "method": "{SfMTemporalFiltering_2.verboseLevel}",
@@ -11590,13 +11695,13 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "335a270f5edbdacb7c2e4383405067fbfa41722e",
+            "uid": "299cdd2b93e7ba3303a2ed7cb8135441a4e88014",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "tracksFilename": "",
                 "minNumberOfObservationsForTriangulation": 1,
                 "minAngleForTriangulation": 4.5,
-                "maxTriangulationError": 2.5e-07,
+                "maxTriangulationError": -1.5,
                 "randomSeed": 22,
                 "verboseLevel": "error"
             },
@@ -11623,7 +11728,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "b69b6f1337f0ff2cffb50113ed1e1e134ad127ef",
+            "uid": "9af290d9874f0af7bc51d545e753303fb3434c62",
             "inputs": {
                 "input": "{SfMToRig_2.input}",
                 "tracksFilename": "{SfMToRig_2.output}",
@@ -11748,7 +11853,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "a8bc3099fb9cbad62d337a46c9db15f3a3738a0f",
+            "uid": "82058934ec569c12105ce4da333d025a0771ae3f",
             "inputs": {
                 "input": "{SfMTransfer_2.input}",
                 "featuresFolders": "{SfMTransfer_2.metadataMatchingList}",
@@ -11950,7 +12055,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "e7d8cab426269a69e89d4a5b31f1f5506d2dfb42",
+            "uid": "4bb31f9498d31515a230b2e34159b9f2a40e6b0a",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "modelPath": "",
@@ -11966,10 +12071,10 @@
                         "radius": {}
                     }
                 },
-                "sphereFile": "rel/\u00e99.json",
+                "sphereFile": "",
                 "fillMissingSpheres": true,
-                "minScore": 2.5e-07,
-                "verboseLevel": "fatal"
+                "minScore": 8.5,
+                "verboseLevel": "info"
             },
             "internalInputs": {
                 "invalidation": "",
@@ -11994,7 +12099,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "f423bdb48e1444b5c9d46aa4e0d3ae67318b0e36",
+            "uid": "eff88e18c35f5bef8ecb4ecee4f2cd222054eb9e",
             "inputs": {
                 "input": "{SfMTriangulating_2.input}",
                 "modelPath": "{SfMTriangulating_2.tracksFilename}",
@@ -12014,6 +12119,59 @@
                 "fillMissingSpheres": "{SfMTriangulation_2.computeStructureColor}",
                 "minScore": "{SfMTriangulating_2.minAngleForTriangulation}",
                 "verboseLevel": "{SfMTriangulating_2.verboseLevel}"
+            },
+            "internalInputs": {
+                "invalidation": "",
+                "comment": "",
+                "label": "",
+                "nodeDefaultLogLevel": "info",
+                "color": ""
+            },
+            "outputs": {
+                "output": "{nodeCacheFolder}/detection.json"
+            }
+        },
+        "SphereDetection_4": {
+            "nodeType": "SphereDetection",
+            "version": "2.0",
+            "position": [
+                0,
+                0
+            ],
+            "parallelization": {
+                "blockSize": 0,
+                "size": 0,
+                "split": 1
+            },
+            "uid": "83900b390e411ed71eeecd996a95a6f69e3d2b3e",
+            "inputs": {
+                "input": "",
+                "modelPath": "${ALICEVISION_SPHERE_DETECTION_MODEL}",
+                "autoDetect": false,
+                "sphereShape": {
+                    "userName": "",
+                    "userColor": "#2a82da",
+                    "geometry": {
+                        "center": {
+                            "x": {
+                                "10": 1e+16,
+                                "9": -1.5
+                            },
+                            "y": {
+                                "10": 0.30000000000000004,
+                                "9": 123456.789
+                            }
+                        },
+                        "radius": {
+                            "10": 2.5e-07,
+                            "9": 1e-05
+                        }
+                    }
+                },
+                "sphereFile": "",
+                "fillMissingSpheres": false,
+                "minScore": 0.0,
+                "verboseLevel": "info"
             },
             "internalInputs": {
                 "invalidation": "",
@@ -12080,7 +12238,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "769319a85592890a959e5f541047b3a828f98cdf",
+            "uid": "976a638272e744e209cace8390ac6e0ae6a3b770",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "splitMode": "equirectangular",
@@ -12093,7 +12251,7 @@
                     "equirectangularNbSplits": 22,
                     "equirectangularSplitResolution": 29,
                     "equirectangularPreviewMode": true,
-                    "fov": 0.30000000000000004
+                    "fov": 123456.789
                 },
                 "extension": "",
                 "verboseLevel": "trace"
@@ -12231,7 +12389,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "df86ad96f25911cf3f82df9844bfafaaa26632f7",
+            "uid": "11be4b98a3504465a213cb79ada2b6000db436ee",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "featuresFolders": [
@@ -12257,11 +12415,11 @@
                 "minNumberOfMatches": 106,
                 "minInputTrackLength": 113,
                 "minNumberOfObservationsForTriangulation": 120,
-                "minAngleForTriangulation": 0.30000000000000004,
+                "minAngleForTriangulation": 123456.789,
                 "minAngleForLandmark": 22.5,
                 "maxReprojectionError": 2.5e-07,
                 "minAngleInitialPair": 24.5,
-                "maxAngleInitialPair": 1e+16,
+                "maxAngleInitialPair": 1e-05,
                 "useOnlyMatchesFromInputFolder": true,
                 "useRigConstraint": false,
                 "rigMinNbCamerasForCalibration": 176,
@@ -12302,7 +12460,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "69a28c511a7d5fd9fba7f0da728b5f69021f9674",
+            "uid": "60724327f01948c83b28b7acd4e1a87fee67992b",
             "inputs": {
                 "input": "{SphereDetection_2.input}",
                 "featuresFolders": "{SketchfabUpload_2.inputFiles}",
@@ -12444,7 +12602,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "decaa9e1faa4de7d58f259d65572c92456b0ddbc",
+            "uid": "6a632ccab2dde2db432dd1fb6d60965bc4e7bc5d",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "imagesFolder": "",
@@ -12480,7 +12638,7 @@
                     "low": 155
                 },
                 "useScore": false,
-                "bestScoreThreshold": 0.30000000000000004,
+                "bestScoreThreshold": 1e+16,
                 "angleHardThreshold": 28.5,
                 "workingColorSpace": "ARRI LogC3 (EI800)",
                 "outputColorSpace": "Linear ARRI Wide Gamut 4",
@@ -12517,7 +12675,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "e4a90cf6faddf590361869acb5e6a9b1ced7d7ff",
+            "uid": "cd7b77888afac47ba5fb7449bbf10dd66a07bb6c",
             "inputs": {
                 "input": "{SphereDetection_2.input}",
                 "imagesFolder": "{SphereDetection_2.modelPath}",
@@ -12820,11 +12978,11 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "77010b9a1193465ad80d1ee4cdac4e8f7bc3f50f",
+            "uid": "7cbc777d252ab021bb1f970146b7ae3e20aa02e3",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "sigmaNoise": 2.5,
-                "outlierRatio": 0.30000000000000004,
+                "outlierRatio": 1e+16,
                 "outlierEpipolarRatio": 4.5,
                 "randomNoiseVariancePerView": true,
                 "randomSeed": 22,
@@ -12853,7 +13011,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "f7e3256592ff9b3e4c58031fedcefc4e18525831",
+            "uid": "df8e10e03289cde1bd47e35392649322350e7ef2",
             "inputs": {
                 "input": "{Texturing_2.input}",
                 "sigmaNoise": "{Texturing_2.bestScoreThreshold}",

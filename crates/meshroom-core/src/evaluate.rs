@@ -275,11 +275,15 @@ impl<'a, 'r> Graph<'a, 'r> {
                     .and_then(Value::as_object)
                     .cloned()
                     .unwrap_or_default();
+                // Upstream's keys are integers, such as view ids.
+                let pair = |(key, value): (String, Value)| {
+                    let key: i64 = key
+                        .parse()
+                        .map_err(|_| Error::Value(format!("{}: key {key}", desc.name)))?;
+                    Ok::<_, Error>((key.to_string(), coerce(desc, value)?))
+                };
                 Data::Value(Value::Object(
-                    pairs
-                        .into_iter()
-                        .map(|(key, value)| Ok((key, coerce(desc, value)?)))
-                        .collect::<Result<_, Error>>()?,
+                    pairs.into_iter().map(pair).collect::<Result<_, _>>()?,
                 ))
             }
             _ => {
@@ -613,22 +617,7 @@ impl<'a, 'r> Graph<'a, 'r> {
             .map(|iteration| {
                 let mut line = command.clone();
                 if desc.parallelization.is_some() && size > 1 {
-                    let start = iteration * block_size;
-                    let effective = block_size.min((full_size + 1).saturating_sub(start));
-                    let end = start + effective;
-                    let range = HashMap::from(
-                        [
-                            ("rangeIteration", iteration),
-                            ("rangeStart", start),
-                            ("rangeEnd", end),
-                            ("rangeLast", end.saturating_sub(1)),
-                            ("rangeBlockSize", block_size),
-                            ("rangeEffectiveBlockSize", effective),
-                            ("rangeFullSize", full_size),
-                            ("rangeBlocksCount", blocks),
-                        ]
-                        .map(|(name, value)| (name.to_string(), value.to_string())),
-                    );
+                    let range = chunk_range(iteration, block_size, full_size, blocks);
                     let range = format(&desc.command_line_range, |name| range.get(name).cloned())
                         .map_err(|error| {
                         Error::Value(format!("command line range: {error}"))
@@ -688,6 +677,30 @@ impl<'a, 'r> Graph<'a, 'r> {
         }
         Ok(())
     }
+}
+
+/// Upstream's `Range.toDict`: the variables of `commandLineRange`.
+fn chunk_range(
+    iteration: usize,
+    block_size: usize,
+    full_size: usize,
+    blocks: usize,
+) -> HashMap<String, String> {
+    let start = iteration * block_size;
+    let effective = block_size.min((full_size + 1).saturating_sub(start));
+    let end = start + effective;
+    [
+        ("rangeIteration", iteration),
+        ("rangeStart", start),
+        ("rangeEnd", end),
+        ("rangeLast", end.saturating_sub(1)),
+        ("rangeBlockSize", block_size),
+        ("rangeEffectiveBlockSize", effective),
+        ("rangeFullSize", full_size),
+        ("rangeBlocksCount", blocks),
+    ]
+    .map(|(name, value)| (name.to_string(), value.to_string()))
+    .into()
 }
 
 /// `Node.attribute` of a string written as a link, `{Node.attribute}`.
@@ -819,10 +832,11 @@ fn uid(attribute: &Attribute) -> Result<String, Error> {
     if attribute.desc.keyable {
         let pairs = attribute.value();
         let mut pairs: Vec<_> = pairs.as_object().into_iter().flatten().collect();
-        pairs.sort_by_key(|(key, _)| *key);
+        // By number, and written as one.
+        pairs.sort_by_key(|(key, _)| key.parse::<i64>().unwrap_or_default());
         let pairs = pairs
             .iter()
-            .flat_map(|(key, value)| [python::repr_str(key), python::repr(value)]);
+            .flat_map(|(key, value)| [key.to_string(), python::repr(value)]);
         return Ok(python::hash(&python::list(pairs)));
     }
     Ok(match &attribute.data {
@@ -1030,6 +1044,29 @@ mod tests {
             ("${X}/y", "${X}/y"),
         ] {
             assert_eq!(normal_path(path), expected, "{path}");
+        }
+    }
+
+    // `Range.toDict` of upstream, for 45 pieces in blocks of 20, and 40 in one.
+    #[test]
+    fn chunk_ranges() {
+        let names = [
+            "Iteration",
+            "Start",
+            "End",
+            "Last",
+            "BlockSize",
+            "EffectiveBlockSize",
+            "FullSize",
+            "BlocksCount",
+        ];
+        for (range, expected) in [
+            (chunk_range(2, 20, 45, 3), [2, 40, 46, 45, 20, 6, 45, 3]),
+            (chunk_range(0, 40, 40, 1), [0, 0, 40, 39, 40, 40, 40, 1]),
+        ] {
+            for (name, value) in names.iter().zip(expected) {
+                assert_eq!(range[&format!("range{name}")], value.to_string(), "{name}");
+            }
         }
     }
 

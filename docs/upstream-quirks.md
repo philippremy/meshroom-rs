@@ -196,9 +196,10 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | What happens | Cause | Kept or fixed |
 | --- | --- | --- |
 | A node's cache folder name depends on how Python writes its values (`1e-05`, `True`, `['a']`) | It is the SHA-1 of `str()` | Kept: projects share caches |
-| A disabled output keeps an old path, and the ID of a node linked to it depends on that path | Its value is not updated while disabled | Fixed: it is empty, so such a node gets another ID than upstream's |
+| A node linked to a disabled output is given the output's unfilled template, which it fills with its own folder, and an ID made from the path the output had while enabled | A disabled output is not updated, neither on editing nor on opening a project | Fixed: the output is empty, so such a node gets another ID than upstream's |
 | With `{` or `}` in a name that an output path is made from (`panoramaName`), the path is not filled in, and linked nodes see the path from before the name was changed | The name is read as part of the template, and the failure leaves old values | Partly: the template stays unfilled as upstream, the old values are not kept |
-| Opening a project with a link from a number into a list (`mmFocals`) turns the node into a "compatibility node" and empties the value | The link is checked against the list's element type as if it were a value | Fixed: the link works |
+| Opening a project with a number linked into a list (`mmFocals`, `nbViewsPerLine`) turns the node into a "compatibility node" and can empty the value | The link is checked against the list's element type as if it were a value | Fixed: the link works |
+| A `-0.0` typed where the default is `0.0` makes a "UID conflict" when the project is opened again | A value equal to the current one is not assigned, and `-0.0 == 0.0` | Fixed: the saved value is used, so the ID stays |
 
 ## Not ported yet
 
