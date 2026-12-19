@@ -32,7 +32,7 @@ On an Apple M4 Pro with the six images: 2.5 to 3 s to start (24 s the first time
 
 - **Home page:** templates by category, recent projects with their state, plugin manager.
 - **Docking:** panels in splits and tabs, floating native windows, named workspaces that are saved.
-- **Panels:** image gallery, 2D viewer, 3D viewer, graph editor, node editor, task manager, script editor, curve editor.
+- **Panels:** image gallery, 2D viewer, 3D viewer, graph editor, node editor, task manager, curve editor (upstream also has a script editor, which goes).
 - **Graph editor:** pan and zoom, nodes with attribute pins and chunk status, curved edges, backdrops, selection, search, undo.
 - **Node editor:** a control for each attribute type (also lists, groups, colours, shapes), and tabs for log, statistics, status, files, documentation and notes.
 - **Large content:** logs, galleries, lists of thousands of rows. Only what is visible may be laid out.
@@ -82,7 +82,7 @@ Plugins (mrSegmentation, those on MeshroomHub), submitters and the script editor
 | **B.** A, plus loading Python nodes through a helper process that uses an installed Python, if there is one | plugins keep working; Python is not shipped | a protocol to design and keep in step with upstream's `desc` API |
 | **C.** Embed Python (PyO3) | full compatibility | Python is shipped again |
 
-Recommended: A first, designed so that B can be added. Not decided. The script editor exists only with B or C.
+**Decided** (2026-12-19): A, for AliceVision's nodes only. Third-party plugins are out of scope for now; B could bring them later. There is no script editor.
 
 ## GUI framework
 
