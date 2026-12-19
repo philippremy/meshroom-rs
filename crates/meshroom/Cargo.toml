@@ -6,14 +6,18 @@ license.workspace = true
 
 [features]
 # For checking the interface: saves screenshots, see `src/capture.rs`.
-screenshot = ["dep:image"]
+screenshot = []
 
 [dependencies]
+av-image = { workspace = true }
+av-sfmdata = { workspace = true }
 clap = { workspace = true }
 eframe = { workspace = true }
 egui_dock = { workspace = true }
-image = { workspace = true, optional = true }
+exr = { workspace = true }
+image = { workspace = true }
 meshroom-core = { workspace = true }
+nalgebra = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }

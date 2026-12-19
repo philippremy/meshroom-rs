@@ -103,7 +103,11 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Gap | Why | Where |
 | --- | --- | --- |
 | Nothing runs, edits or saves a graph; nodes cannot be moved | Work in progress | `meshroom`, `meshroom-core` |
-| No home page, image gallery, 2D or 3D viewer, and no statistics, status or files tabs | Not built yet | `meshroom` |
+| No home page, and no statistics, status or files tabs | Not built yet | `meshroom` |
+| The 3D viewer shows SfMData only (`.sfm`, `.json`, `.usda`, `.usdc`, `.ply`): no meshes, Alembic or textures, no depth maps | Meshes need a reader to be chosen; Alembic is not read by the port | `meshroom/src/scene.rs` |
+| The 2D viewer shows no features, matches, shapes, metadata or histogram, cannot compare images or play sequences, and shows camera RAW files not at all | Not built yet; RAW is not read by the port | `meshroom/src/viewer2d.rs` |
+| Thumbnails are made from the whole decoded image and kept in memory only; upstream keeps them on disk | Decoding JPEG at a reduced size needs another decoder | `meshroom/src/images.rs` |
+| Images whose files change are only read again on F5 | Files are not watched | `meshroom` |
 | No icons, and no dialog to open a file: give it on the command line or drop it on the window | The icon font and a dialog crate are not decided | `meshroom` |
 | `--import`, `--importRecursive`, `--save`, `--new`, `--latest`, `--output`, `--submitLabel` and `--env-help` are refused | Not built yet | `meshroom/src/cli.rs` |
 | A node being computed by another program is not followed: press F5 | Not built yet | `meshroom` |

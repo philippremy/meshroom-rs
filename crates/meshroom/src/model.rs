@@ -14,6 +14,22 @@ use meshroom_core::{
     node_status, project,
 };
 
+/// The node types whose result the 3D viewer shows first: upstream's "sfm"
+/// category, with `SfMBootStrapping` spelled as the node is.
+const SFM_NODES: [&str; 8] = [
+    "StructureFromMotion",
+    "GlobalSfM",
+    "PanoramaEstimation",
+    "SfMTransform",
+    "SfMAlignment",
+    "SfMExpanding",
+    "SfMBootStrapping",
+    "NodalSfM",
+];
+
+/// Files the 3D viewer reads: SfMData in the forms the port reads.
+const SCENE_EXTENSIONS: [&str; 6] = ["sfm", "json", "usda", "usdc", "usd", "ply"];
+
 /// The node types that upstream leaves out of a new project from a pipeline.
 const OUTPUT_NODES: [&str; 1] = ["CopyFiles"];
 
@@ -37,6 +53,14 @@ pub struct Document {
     pub edges: Vec<Edge>,
     /// The nodes with those they depend on first.
     pub order: Vec<usize>,
+}
+
+/// An image of a `CameraInit` node.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Viewpoint {
+    pub view_id: i64,
+    pub pose_id: i64,
+    pub path: PathBuf,
 }
 
 pub struct GraphNode {
@@ -131,6 +155,111 @@ impl Document {
 
     pub fn find(&self, name: &str) -> Option<usize> {
         self.nodes.iter().position(|node| node.name == name)
+    }
+
+    pub fn camera_inits(&self) -> Vec<usize> {
+        let mut found: Vec<usize> = (0..self.nodes.len())
+            .filter(|&i| self.nodes[i].node_type == "CameraInit")
+            .collect();
+        found.sort_by_key(|i| self.order.iter().position(|o| o == i));
+        found
+    }
+
+    /// The `CameraInit` that a node's images come from: itself, or the first
+    /// one found going up its links.
+    pub fn camera_init_of(&self, node: usize) -> Option<usize> {
+        let mut seen = vec![false; self.nodes.len()];
+        let mut next = std::collections::VecDeque::from([node]);
+        while let Some(i) = next.pop_front() {
+            if std::mem::replace(&mut seen[i], true) {
+                continue;
+            }
+            if self.nodes[i].node_type == "CameraInit" {
+                return Some(i);
+            }
+            next.extend(self.edges.iter().filter(|e| e.to.0 == i).map(|e| e.from.0));
+        }
+        None
+    }
+
+    pub fn viewpoints(&self, camera_init: usize) -> Vec<Viewpoint> {
+        let Ok(node) = &self.nodes[camera_init].result else {
+            return Vec::new();
+        };
+        let Some(list) = node.inputs.iter().find(|a| a.name == "viewpoints") else {
+            return Vec::new();
+        };
+        let value = list.value();
+        let items = value.as_array().map(Vec::as_slice).unwrap_or_default();
+        let number = |item: &serde_json::Value, key: &str| {
+            let value = &item[key];
+            value
+                .as_i64()
+                .or_else(|| value.as_str()?.parse().ok())
+                .unwrap_or(-1)
+        };
+        items
+            .iter()
+            .filter_map(|item| {
+                Some(Viewpoint {
+                    view_id: number(item, "viewId"),
+                    pose_id: number(item, "poseId"),
+                    path: item["path"].as_str().filter(|p| !p.is_empty())?.into(),
+                })
+            })
+            .collect()
+    }
+
+    /// The node whose reconstruction is shown first: the last computed one.
+    pub fn default_scene_node(&self) -> Option<usize> {
+        self.order.iter().rev().copied().find(|&i| {
+            let node = &self.nodes[i];
+            SFM_NODES.contains(&node.node_type.as_str())
+                && node.status.status == meshroom_core::Status::Success
+                && self.scene_file(i).is_some()
+        })
+    }
+
+    /// The first output of a node that the 3D viewer reads, if it exists.
+    pub fn scene_file(&self, node: usize) -> Option<PathBuf> {
+        self.output_files(node)
+            .into_iter()
+            .map(|(_, path)| path)
+            .find(|path| {
+                let extension = path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or_default();
+                SCENE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
+                    && path.is_file()
+            })
+    }
+
+    /// The outputs of a node that are images for each view: (name, template).
+    pub fn image_outputs(&self, node: usize) -> Vec<(String, String)> {
+        let Ok(evaluated) = &self.nodes[node].result else {
+            return Vec::new();
+        };
+        evaluated
+            .outputs
+            .iter()
+            .filter(|a| a.enabled && a.desc.semantic == "image")
+            .filter_map(|a| Some((a.name.clone(), a.value().as_str()?.to_owned())))
+            .filter(|(_, template)| !template.is_empty())
+            .collect()
+    }
+
+    /// The enabled outputs of a node that name a file.
+    fn output_files(&self, node: usize) -> Vec<(String, PathBuf)> {
+        let Ok(evaluated) = &self.nodes[node].result else {
+            return Vec::new();
+        };
+        evaluated
+            .outputs
+            .iter()
+            .filter(|a| a.enabled)
+            .filter_map(|a| Some((a.name.clone(), a.value().as_str()?.into())))
+            .collect()
     }
 
     fn new(project: Project, source: Source, environment: HashMap<String, String>) -> Self {
@@ -265,6 +394,31 @@ fn order(count: usize, edges: &[Edge]) -> Vec<usize> {
     order
 }
 
+/// The file an image output has for one view: `<VIEW_ID>` and `<FILESTEM>`
+/// filled in, and a `*` matched against the files there.
+pub fn image_file(template: &str, view: &Viewpoint) -> Option<PathBuf> {
+    let stem = view.path.file_stem()?.to_string_lossy();
+    let path = template
+        .replace("<VIEW_ID>", &view.view_id.to_string())
+        .replace("<FILESTEM>", &stem);
+    let path = PathBuf::from(path);
+    let name = path.file_name()?.to_str()?;
+    let Some((start, end)) = name.split_once('*') else {
+        return Some(path);
+    };
+    let mut found: Vec<PathBuf> = std::fs::read_dir(path.parent()?)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|p| {
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+            name.len() >= start.len() + end.len() && name.starts_with(start) && name.ends_with(end)
+        })
+        .collect();
+    found.sort();
+    found.into_iter().next()
+}
+
 fn environment() -> HashMap<String, String> {
     std::env::vars_os()
         .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
@@ -361,6 +515,22 @@ mod tests {
         );
         assert_eq!(document.title(), "all_nodes");
         assert_eq!(document.reload().unwrap().edges, document.edges);
+    }
+
+    #[test]
+    fn image_files_of_a_view() {
+        let view = Viewpoint {
+            view_id: 12,
+            pose_id: 12,
+            path: "/images/IMG_1.JPG".into(),
+        };
+        let file = |template: &str| image_file(template, &view).map(|p| p.display().to_string());
+        assert_eq!(file("/c/<VIEW_ID>.exr").unwrap(), "/c/12.exr");
+        assert_eq!(file("/c/<FILESTEM>_x.png").unwrap(), "/c/IMG_1_x.png");
+        let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let pattern = format!("{}/mo*.rs", here.display());
+        assert!(file(&pattern).unwrap().ends_with("src/model.rs"));
+        assert_eq!(file(&format!("{}/none*.rs", here.display())), None);
     }
 
     #[test]

@@ -68,7 +68,13 @@ impl Canvas {
         self.fit = Some(Fit::All);
     }
 
-    pub fn ui(&mut self, ui: &mut egui::Ui, document: &Document, selected: &mut Option<usize>) {
+    /// Draws the graph; returns a node that was double-clicked.
+    pub fn ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        document: &Document,
+        selected: &mut Option<usize>,
+    ) -> Option<usize> {
         let (area, response) =
             ui.allocate_exact_size(ui.available_size(), egui::Sense::click_and_drag());
         let painter = ui.painter_at(area);
@@ -101,12 +107,18 @@ impl Canvas {
         let zoom = self.zoom;
         let origin = area.min + self.pan;
         let screen = |p: Pos2| origin + p.to_vec2() * zoom;
+        let under = |at: Option<Pos2>| {
+            let p = ((at? - origin) / zoom).to_pos2();
+            document.nodes.iter().rposition(|n| rect(n).contains(p))
+        };
         if response.clicked() {
-            *selected = response.interact_pointer_pos().and_then(|p| {
-                let p = ((p - origin) / zoom).to_pos2();
-                document.nodes.iter().rposition(|n| rect(n).contains(p))
-            });
+            *selected = under(response.interact_pointer_pos());
         }
+        let opened = if response.double_clicked() {
+            under(response.interact_pointer_pos())
+        } else {
+            None
+        };
 
         // A dot grid.
         let step = 40.0 * zoom;
@@ -235,6 +247,7 @@ impl Canvas {
                 ui.label(format!("{:.0}%", self.zoom * 100.0));
             });
         });
+        opened
     }
 
     /// The line under the header: a part for each chunk in its status colour.

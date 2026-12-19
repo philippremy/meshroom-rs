@@ -1,28 +1,54 @@
 //! The window: a toolbar, the docked panels and a line at the bottom.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use eframe::egui::{self, Color32, Id, Key, Rect, RichText, ViewportCommand, vec2};
+use eframe::egui_wgpu::RenderState;
 use egui_dock::tab_viewer::OnCloseResponse;
 use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
 
-use crate::{graph::Canvas, inspector::Inspector, log::Log, model::Document, theme};
+use crate::{
+    gallery::{self, Gallery},
+    graph::Canvas,
+    images::Images,
+    inspector::Inspector,
+    log::Log,
+    model::{self, Document, Viewpoint},
+    theme,
+    view3d::View3d,
+    viewer2d::{self, Viewer2d},
+};
 
 #[derive(Clone, Copy, PartialEq, Debug, Hash)]
 enum Tab {
+    Gallery,
+    Image,
+    Viewer3d,
     Graph,
     Node,
     Log,
 }
 
 /// What the tabs show.
-#[derive(Default)]
 struct Panels {
     document: Option<Document>,
     selected: Option<usize>,
     canvas: Canvas,
     inspector: Inspector,
     log: Log,
+    images: Images,
+    gallery: Gallery,
+    viewer2d: Viewer2d,
+    view3d: Option<View3d>,
+    /// The `CameraInit` whose images the gallery shows, and those images.
+    camera_init: Option<String>,
+    views: Vec<Viewpoint>,
+    /// The view shown in the 2D viewer.
+    picked: Option<i64>,
+    /// The node whose image outputs the 2D viewer can show, and which: 0 is
+    /// the gallery's image.
+    displayed: Option<String>,
+    source: usize,
     /// Why there is no project, or why the last one was not opened.
     message: Option<String>,
 }
@@ -35,14 +61,38 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(document: Option<Document>) -> Self {
-        let mut dock = DockState::new(vec![Tab::Graph]);
-        dock.main_surface_mut()
-            .split_right(NodeIndex::root(), 0.68, vec![Tab::Node, Tab::Log]);
-        let panels = Panels {
-            document,
-            ..Panels::default()
+    pub fn new(
+        ctx: &egui::Context,
+        render: Option<RenderState>,
+        document: Option<Document>,
+    ) -> Self {
+        // Upstream's arrangement: images above, graph below.
+        let mut dock = DockState::new(vec![Tab::Gallery]);
+        let surface = dock.main_surface_mut();
+        let [top, bottom] = surface.split_below(NodeIndex::root(), 0.55, vec![Tab::Graph]);
+        let [_, image] = surface.split_right(top, 0.27, vec![Tab::Image]);
+        surface.split_right(image, 0.42, vec![Tab::Viewer3d]);
+        surface.split_right(bottom, 0.6, vec![Tab::Node, Tab::Log]);
+        let mut panels = Panels {
+            document: None,
+            selected: None,
+            canvas: Canvas::default(),
+            inspector: Inspector::default(),
+            log: Log::default(),
+            images: Images::new(ctx),
+            gallery: Gallery::default(),
+            viewer2d: Viewer2d::default(),
+            view3d: render.map(View3d::new),
+            camera_init: None,
+            views: Vec::new(),
+            picked: None,
+            displayed: None,
+            source: 0,
+            message: None,
         };
+        if let Some(document) = document {
+            panels.show(document, ctx);
+        }
         Self {
             dock,
             panels,
@@ -53,7 +103,8 @@ impl App {
 
     #[cfg(feature = "screenshot")]
     pub fn select(&mut self, name: &str) {
-        self.panels.selected = self.panels.document.as_ref().and_then(|d| d.find(name));
+        let node = self.panels.document.as_ref().and_then(|d| d.find(name));
+        self.panels.select(node);
     }
 
     #[cfg(feature = "screenshot")]
@@ -65,20 +116,40 @@ impl App {
 }
 
 impl Panels {
-    fn open(&mut self, path: &Path) {
+    fn open(&mut self, path: &Path, ctx: &egui::Context) {
         match Document::open(path) {
             Ok(document) => {
-                *self = Panels {
-                    document: Some(document),
-                    ..Panels::default()
-                };
+                self.canvas = Canvas::default();
+                self.inspector = Inspector::default();
+                self.log = Log::default();
+                self.camera_init = None;
+                self.displayed = None;
+                self.picked = None;
+                self.selected = None;
+                self.show(document, ctx);
             }
             Err(error) => self.message = Some(format!("{}: {error}", path.display())),
         }
     }
 
+    /// Takes a project newly read, and what the viewers show of it first.
+    fn show(&mut self, document: Document, ctx: &egui::Context) {
+        let scene = document
+            .default_scene_node()
+            .and_then(|n| document.scene_file(n));
+        self.document = Some(document);
+        self.message = None;
+        self.views_changed();
+        if let Some(view3d) = &mut self.view3d {
+            match scene {
+                Some(file) => view3d.load(&file, ctx),
+                None => view3d.clear(None),
+            }
+        }
+    }
+
     /// Reads the project and its cache again, keeping the view.
-    fn reload(&mut self) {
+    fn reload(&mut self, ctx: &egui::Context) {
         let Some(document) = &self.document else {
             return;
         };
@@ -91,9 +162,103 @@ impl Panels {
                 self.selected = name.and_then(|name| new.find(&name));
                 self.document = Some(new);
                 self.log.forget();
+                self.images.clear();
                 self.message = None;
+                self.views_changed();
+                if let Some(view3d) = &mut self.view3d
+                    && let Some(file) = view3d.file().map(Path::to_owned)
+                {
+                    view3d.load(&file, ctx);
+                }
             }
             Err(error) => self.message = Some(error.to_string()),
+        }
+    }
+
+    /// Takes the images of the chosen `CameraInit`, or of the first one.
+    fn views_changed(&mut self) {
+        let Some(document) = &self.document else {
+            return;
+        };
+        let inits = document.camera_inits();
+        let chosen = self
+            .camera_init
+            .as_ref()
+            .and_then(|name| document.find(name));
+        let chosen = chosen
+            .filter(|i| inits.contains(i))
+            .or(inits.first().copied());
+        self.camera_init = chosen.map(|i| document.nodes[i].name.clone());
+        self.views = chosen.map(|i| document.viewpoints(i)).unwrap_or_default();
+        if !self.views.iter().any(|v| Some(v.view_id) == self.picked) {
+            self.picked = self.views.first().map(|v| v.view_id);
+        }
+    }
+
+    fn select(&mut self, node: Option<usize>) {
+        self.selected = node;
+        let Some(document) = &self.document else {
+            return;
+        };
+        // As upstream, the images are those that the selected node works on.
+        let init = node.and_then(|n| document.camera_init_of(n));
+        if let Some(init) = init.map(|i| document.nodes[i].name.clone())
+            && self.camera_init.as_ref() != Some(&init)
+        {
+            self.camera_init = Some(init);
+            self.views_changed();
+        }
+    }
+
+    /// Shows what a node computed in the viewers.
+    fn open_node(&mut self, node: usize, ctx: &egui::Context) {
+        let Some(document) = &self.document else {
+            return;
+        };
+        let images = document.image_outputs(node);
+        if !images.is_empty() {
+            self.displayed = Some(document.nodes[node].name.clone());
+            self.source = 1;
+        }
+        if let Some(view3d) = &mut self.view3d
+            && let Some(file) = document.scene_file(node)
+        {
+            view3d.load(&file, ctx);
+        }
+    }
+
+    /// The image the 2D viewer shows, and the names of what it can show.
+    fn image(&mut self) -> (Option<PathBuf>, Vec<String>) {
+        let mut names = vec!["Image Gallery".to_owned()];
+        let view = self.views.iter().find(|v| Some(v.view_id) == self.picked);
+        let mut templates = Vec::new();
+        if let Some(document) = &self.document
+            && let Some(node) = self.displayed.as_ref().and_then(|n| document.find(n))
+        {
+            for (name, template) in document.image_outputs(node) {
+                names.push(format!("{}.{name}", document.nodes[node].label));
+                templates.push(template);
+            }
+        }
+        self.source = self.source.min(names.len() - 1);
+        let file = match (self.source, view) {
+            (_, None) => None,
+            (0, Some(view)) => Some(view.path.clone()),
+            (i, Some(view)) => model::image_file(&templates[i - 1], view),
+        };
+        (file, names)
+    }
+
+    /// Picks the image before or after the picked one.
+    fn step(&mut self, by: isize) {
+        let at = self
+            .views
+            .iter()
+            .position(|v| Some(v.view_id) == self.picked);
+        if let Some(at) = at {
+            let next = (at as isize + by).clamp(0, self.views.len() as isize - 1);
+            self.picked = Some(self.views[next as usize].view_id);
+            self.gallery.reveal();
         }
     }
 }
@@ -107,6 +272,9 @@ impl TabViewer for Panels {
 
     fn title(&mut self, tab: &mut Tab) -> egui::WidgetText {
         match tab {
+            Tab::Gallery => "Image Gallery",
+            Tab::Image => "Image Viewer",
+            Tab::Viewer3d => "3D Viewer",
             Tab::Graph => "Graph Editor",
             Tab::Node => "Node Editor",
             Tab::Log => "Log",
@@ -115,7 +283,7 @@ impl TabViewer for Panels {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Tab) {
-        let Some(document) = &self.document else {
+        if self.document.is_none() {
             if *tab == Tab::Graph {
                 ui.centered_and_justified(|ui| {
                     ui.label(
@@ -126,15 +294,80 @@ impl TabViewer for Panels {
                 });
             }
             return;
-        };
+        }
         match tab {
-            Tab::Graph => self.canvas.ui(ui, document, &mut self.selected),
-            Tab::Node => {
-                if let Some(node) = self.inspector.ui(ui, document, self.selected) {
-                    self.selected = Some(node);
+            Tab::Gallery => {
+                let reconstructed = self
+                    .view3d
+                    .as_ref()
+                    .map(View3d::reconstructed)
+                    .unwrap_or_default();
+                let document = self.document.as_ref().expect("a project");
+                let inits = document.camera_inits();
+                let sources: Vec<String> = inits
+                    .iter()
+                    .map(|&i| document.nodes[i].label.clone())
+                    .collect();
+                let mut source = inits
+                    .iter()
+                    .position(|&i| Some(&document.nodes[i].name) == self.camera_init.as_ref())
+                    .unwrap_or(0);
+                let before = source;
+                let views = gallery::Views {
+                    views: &self.views,
+                    picked: &mut self.picked,
+                    reconstructed: &reconstructed,
+                    sources: &sources,
+                    source: &mut source,
+                };
+                self.gallery.ui(ui, &self.images, views);
+                if source != before {
+                    self.camera_init = Some(document.nodes[inits[source]].name.clone());
+                    self.views_changed();
                 }
             }
-            Tab::Log => self.log.ui(ui, document, self.selected),
+            Tab::Image => {
+                let (file, names) = self.image();
+                let sources = viewer2d::Sources {
+                    names: &names,
+                    chosen: &mut self.source,
+                };
+                self.viewer2d.ui(ui, &self.images, file.as_deref(), sources);
+            }
+            Tab::Viewer3d => match &mut self.view3d {
+                Some(view3d) => {
+                    if let Some(view) = view3d.ui(ui) {
+                        self.picked = Some(view);
+                        self.gallery.reveal();
+                    }
+                }
+                None => {
+                    ui.centered_and_justified(|ui| {
+                        ui.label(RichText::new("No GPU drawing available").color(theme::WEAK));
+                    });
+                }
+            },
+            Tab::Graph => {
+                let document = self.document.as_ref().expect("a project");
+                let mut selected = self.selected;
+                let opened = self.canvas.ui(ui, document, &mut selected);
+                if selected != self.selected {
+                    self.select(selected);
+                }
+                if let Some(node) = opened {
+                    self.open_node(node, ui.ctx());
+                }
+            }
+            Tab::Node => {
+                let document = self.document.as_ref().expect("a project");
+                if let Some(node) = self.inspector.ui(ui, document, self.selected) {
+                    self.select(Some(node));
+                }
+            }
+            Tab::Log => {
+                let document = self.document.as_ref().expect("a project");
+                self.log.ui(ui, document, self.selected);
+            }
         }
     }
 
@@ -156,7 +389,7 @@ impl eframe::App for App {
         }
         let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
         if let Some(path) = dropped {
-            self.panels.open(&path);
+            self.panels.open(&path, &ctx);
             if let Some(document) = &self.panels.document {
                 ctx.send_viewport_cmd(ViewportCommand::Title(window_title(Some(document))));
             }
@@ -164,11 +397,20 @@ impl eframe::App for App {
         // Keys typed into a field are not commands.
         if ctx.memory(|m| m.focused().is_none()) {
             if ctx.input(|i| i.key_pressed(Key::F5)) {
-                self.panels.reload();
+                self.panels.reload(&ctx);
             }
             if ctx.input(|i| i.key_pressed(Key::F)) {
                 self.panels.canvas.fit();
             }
+            if ctx.input(|i| i.key_pressed(Key::ArrowLeft)) {
+                self.panels.step(-1);
+            }
+            if ctx.input(|i| i.key_pressed(Key::ArrowRight)) {
+                self.panels.step(1);
+            }
+        }
+        if let Some(view3d) = &mut self.panels.view3d {
+            view3d.pick(self.panels.picked);
         }
 
         egui::Panel::top("toolbar").show(ui, |ui| {
@@ -184,7 +426,7 @@ impl eframe::App for App {
                     let button = egui::Button::new("Reload");
                     let ready = self.panels.document.is_some();
                     if ui.add_enabled(ready, button).on_hover_text("F5").clicked() {
-                        self.panels.reload();
+                        self.panels.reload(&ctx);
                     }
                 });
             });

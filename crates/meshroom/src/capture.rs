@@ -1,7 +1,8 @@
 //! For checking the interface without hands on it, behind the `screenshot`
 //! feature. With `MESHROOM_SCREENSHOT=file.png` set, saves a picture of the
 //! window, says how long the first one took and closes; `MESHROOM_SELECT=Node_1`
-//! selects a node first, and `MESHROOM_LOG=1` brings the log forward.
+//! selects a node first, `MESHROOM_LOG=1` brings the log forward, and
+//! `MESHROOM_WAIT=2` waits that many seconds, for images to be read.
 
 use std::{path::PathBuf, time::Instant};
 
@@ -14,6 +15,8 @@ pub struct Capture {
     file: PathBuf,
     started: Instant,
     frames: u32,
+    wait: std::time::Duration,
+    taken: bool,
 }
 
 impl Capture {
@@ -22,6 +25,13 @@ impl Capture {
             file: std::env::var_os("MESHROOM_SCREENSHOT")?.into(),
             started,
             frames: 0,
+            wait: std::time::Duration::from_secs_f32(
+                std::env::var("MESHROOM_WAIT")
+                    .ok()
+                    .and_then(|w| w.parse().ok())
+                    .unwrap_or(0.0),
+            ),
+            taken: false,
         })
     }
 
@@ -30,7 +40,8 @@ impl Capture {
         if self.frames == 1 {
             println!("first frame after {:?}", self.started.elapsed());
         }
-        if self.frames == SETTLE {
+        if self.frames >= SETTLE && self.started.elapsed() >= self.wait && !self.taken {
+            self.taken = true;
             let (file, ctx) = (self.file.clone(), ctx.clone());
             ctx.clone()
                 .send_viewport_cmd(ViewportCommand::Screenshot(ScreenshotCallback::new(

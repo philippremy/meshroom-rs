@@ -2630,11 +2630,15 @@ dependencies = [
 name = "meshroom"
 version = "0.1.0"
 dependencies = [
+ "av-image",
+ "av-sfmdata",
  "clap",
  "eframe",
  "egui_dock",
+ "exr",
  "image",
  "meshroom-core",
+ "nalgebra",
  "serde_json",
  "tracing",
  "tracing-subscriber",

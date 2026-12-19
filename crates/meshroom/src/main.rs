@@ -5,11 +5,16 @@ mod app;
 #[cfg(feature = "screenshot")]
 mod capture;
 mod cli;
+mod gallery;
 mod graph;
+mod images;
 mod inspector;
 mod log;
 mod model;
+mod scene;
 mod theme;
+mod view3d;
+mod viewer2d;
 
 use std::{process::ExitCode, time::Instant};
 
@@ -52,7 +57,7 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
         Box::new(move |cc| {
             theme::apply(&cc.egui_ctx);
             #[allow(unused_mut)]
-            let mut app = app::App::new(document);
+            let mut app = app::App::new(&cc.egui_ctx, cc.wgpu_render_state.clone(), document);
             #[cfg(feature = "screenshot")]
             {
                 app.capture = capture::Capture::from_environment(started);
