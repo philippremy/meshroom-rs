@@ -10,6 +10,7 @@ use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
 use crate::{
     gallery::{self, Gallery},
     graph::Canvas,
+    icons,
     images::Images,
     inspector::Inspector,
     log::Log,
@@ -271,15 +272,15 @@ impl TabViewer for Panels {
     }
 
     fn title(&mut self, tab: &mut Tab) -> egui::WidgetText {
-        match tab {
-            Tab::Gallery => "Image Gallery",
-            Tab::Image => "Image Viewer",
-            Tab::Viewer3d => "3D Viewer",
-            Tab::Graph => "Graph Editor",
-            Tab::Node => "Node Editor",
-            Tab::Log => "Log",
-        }
-        .into()
+        let (icon, name) = match tab {
+            Tab::Gallery => (icons::PHOTO_LIBRARY, "Image Gallery"),
+            Tab::Image => (icons::IMAGE, "Image Viewer"),
+            Tab::Viewer3d => (icons::VIDEOCAM, "3D Viewer"),
+            Tab::Graph => (icons::ACCOUNT_TREE, "Graph Editor"),
+            Tab::Node => (icons::TUNE, "Node Editor"),
+            Tab::Log => (icons::BUILD, "Log"),
+        };
+        icons::with(icon, name).into()
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Tab) {
@@ -420,10 +421,14 @@ impl eframe::App for App {
                 ui.separator();
                 if let Some(document) = &self.panels.document {
                     ui.label(document.title());
-                    ui.label(RichText::new("read only").small().color(theme::WEAK));
+                    ui.label(
+                        RichText::new(icons::with(icons::LOCK, "read only"))
+                            .small()
+                            .color(theme::WEAK),
+                    );
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let button = egui::Button::new("Reload");
+                    let button = egui::Button::new(icons::with(icons::REFRESH, "Reload"));
                     let ready = self.panels.document.is_some();
                     if ui.add_enabled(ready, button).on_hover_text("F5").clicked() {
                         self.panels.reload(&ctx);

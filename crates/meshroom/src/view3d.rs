@@ -11,6 +11,7 @@ use eframe::egui_wgpu::{RenderState, wgpu};
 use nalgebra::{Matrix4, Perspective3, Point3, Vector3, Vector4};
 
 use crate::{
+    icons,
     scene::{self, Camera, Scene, Vertex},
     theme,
 };
@@ -19,6 +20,14 @@ const STRIDE: u64 = 16;
 const UNIFORM_SIZE: u64 = 80;
 const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+/// Upstream's background, `SceneRenderer`'s clear colour. The target stores
+/// values as they are, as upstream's does.
+const BACKGROUND: wgpu::Color = wgpu::Color {
+    r: 0.15,
+    g: 0.15,
+    b: 0.15,
+    a: 1.0,
+};
 const CAMERA: [u8; 4] = [200, 200, 200, 255];
 const PICKED: [u8; 4] = [0x03, 0xa9, 0xf4, 255];
 
@@ -385,12 +394,7 @@ impl View3d {
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: 0.024,
-                            g: 0.026,
-                            b: 0.030,
-                            a: 1.0,
-                        }),
+                        load: wgpu::LoadOp::Clear(BACKGROUND),
                         store: wgpu::StoreOp::Store,
                     },
                 })],
@@ -553,15 +557,27 @@ impl View3d {
         egui::Frame::popup(bar.style()).show(&mut bar, |ui| {
             ui.horizontal(|ui| {
                 if ui
-                    .button("Fit")
+                    .button(icons::with(icons::CENTER_FOCUS_STRONG, "Fit"))
                     .on_hover_text("Reset the view (double-click)")
                     .clicked()
                 {
                     self.reset();
                 }
                 let mut changed = false;
-                changed |= ui.toggle_value(&mut self.show_cameras, "Cameras").changed();
-                changed |= ui.toggle_value(&mut self.show_grid, "Grid").changed();
+                changed |= ui
+                    .toggle_value(
+                        &mut self.show_cameras,
+                        icons::with(icons::VIDEOCAM, "Cameras"),
+                    )
+                    .changed();
+                let grid = if self.show_grid {
+                    icons::GRID_ON
+                } else {
+                    icons::GRID_OFF
+                };
+                changed |= ui
+                    .toggle_value(&mut self.show_grid, icons::with(grid, "Grid"))
+                    .changed();
                 let size = egui::Slider::new(&mut self.point_size, 1.0..=8.0).text("Points");
                 changed |= ui.add(size).changed();
                 if let Some(shown) = &self.shown {

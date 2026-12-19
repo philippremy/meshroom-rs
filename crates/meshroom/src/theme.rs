@@ -12,6 +12,7 @@ pub const TEXT: Color32 = Color32::from_gray(205);
 pub const WEAK: Color32 = Color32::from_gray(140);
 pub const SELECTED: Color32 = Color32::from_rgb(0x03, 0xa9, 0xf4);
 pub const HIGHLIGHT: Color32 = Color32::from_rgb(42, 130, 218);
+pub const SUCCESS: Color32 = Color32::from_rgb(0x4c, 0xaf, 0x50);
 pub const WARNING: Color32 = Color32::from_rgb(0xff, 0x98, 0x00);
 pub const ERROR: Color32 = Color32::from_rgb(0xf4, 0x43, 0x36);
 

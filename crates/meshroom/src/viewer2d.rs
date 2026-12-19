@@ -5,6 +5,7 @@ use std::path::Path;
 use eframe::egui::{self, Color32, Rect, RichText, Vec2, pos2, vec2};
 
 use crate::{
+    icons,
     images::{Entry, Images},
     theme,
 };
@@ -147,7 +148,7 @@ impl Viewer2d {
         egui::Frame::popup(bar.style()).show(&mut bar, |ui| {
             ui.horizontal(|ui| {
                 if ui
-                    .button("Fit")
+                    .button(icons::with(icons::CENTER_FOCUS_STRONG, "Fit"))
                     .on_hover_text("Fit the image (double-click)")
                     .clicked()
                 {

@@ -9,7 +9,7 @@ use std::{
 use eframe::egui::{self, Color32, RichText};
 use meshroom_core::chunk_file;
 
-use crate::{model::Document, theme};
+use crate::{icons, model::Document, theme};
 
 /// The most of a log that is read: its end.
 const BYTES: u64 = 16 << 20;
@@ -42,7 +42,10 @@ impl Log {
                 ui.label("chunk");
                 ui.add(egui::DragValue::new(&mut self.chunk).range(0..=chunks - 1));
             }
-            if ui.button("Read again").clicked() {
+            if ui
+                .button(icons::with(icons::REFRESH, "Read again"))
+                .clicked()
+            {
                 self.forget();
             }
         });

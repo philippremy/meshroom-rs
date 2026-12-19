@@ -173,7 +173,8 @@ The interface, so far read-only: `cargo run --release -p meshroom -- PROJECT.mg`
 
 - **Panels** are `egui_dock` tabs in upstream's arrangement: gallery, 2D and 3D viewers above, the graph editor and node editor below.
 - **Images** are read on three threads of their own, turned as their metadata says, and kept: 1500 thumbnails and 4 full images, the least recently shown dropped first. EXR images are shown as sRGB, clamped.
-- **The 3D viewer** draws with its own wgpu pipelines into a texture, only when something changed, and reads SfMData with `av-sfmdata` on a thread of its own.
+- **Icons** are upstream's Material Icons font, built into the program (Apache License 2.0, `crates/meshroom/assets`), with the icon upstream gives each control.
+- **The 3D viewer** has upstream's grey background and draws with its own wgpu pipelines into a texture, only when something changed, and reads SfMData with `av-sfmdata` on a thread of its own.
 - **The graph** follows upstream's rules for which attributes have a pin, and draws an edge dashed where a value is passed on from another node's input.
 - **A project is evaluated when opened**, not while drawing.
 - **Cost** (Apple M4 Pro, the 17-node project with 8 nodes computed): first frame 0.1 s after start (0.4 s the first time), a 17 MB program. Peak resident memory was 130 MB without the viewers and is 530 MB with them, most of it the six 12-megapixel images being decoded at once for their thumbnails. Nothing is drawn while nothing happens: in 50 s, frames only at the start and while the pointer was over the window. Upstream takes 2.5 to 3 s and 0.6 to 0.7 GB for the same project, but also shows the images.

@@ -5,6 +5,7 @@ use eframe::egui::{
 };
 
 use crate::{
+    icons,
     images::{Entry, Images},
     model::Viewpoint,
     theme,
@@ -49,14 +50,20 @@ impl Gallery {
         egui::Panel::bottom("gallery bar").show(ui, |ui| {
             ui.horizontal(|ui| {
                 let shown = views.views.len();
-                ui.label(format!("{shown} images"));
+                ui.label(icons::with(icons::IMAGE, &format!("{shown} images")));
                 if !views.reconstructed.is_empty() {
                     let done = views
                         .views
                         .iter()
                         .filter(|v| views.reconstructed.contains(&v.view_id))
                         .count();
-                    ui.label(RichText::new(format!("{done} reconstructed")).color(theme::WEAK));
+                    ui.label(
+                        RichText::new(icons::with(
+                            icons::VIDEOCAM,
+                            &format!("{done} reconstructed"),
+                        ))
+                        .color(theme::WEAK),
+                    );
                 }
                 if views.sources.len() > 1 {
                     egui::ComboBox::from_id_salt("camera init")
@@ -102,7 +109,9 @@ impl Gallery {
                 ui.horizontal(|ui| {
                     ui.add_space(GAP);
                     for view in views.views.iter().skip(line * columns).take(columns) {
-                        let done = views.reconstructed.contains(&view.view_id);
+                        // Like upstream, only marked once something was reconstructed.
+                        let done = (!views.reconstructed.is_empty())
+                            .then(|| views.reconstructed.contains(&view.view_id));
                         let picked = *views.picked == Some(view.view_id);
                         if cell(ui, images, view, side, picked, done) {
                             *views.picked = Some(view.view_id);
@@ -122,7 +131,7 @@ fn cell(
     view: &Viewpoint,
     side: f32,
     picked: bool,
-    done: bool,
+    done: Option<bool>,
 ) -> bool {
     let (rect, response) = ui.allocate_exact_size(vec2(side, side * 0.75 + LABEL), Sense::click());
     let painter = ui.painter_at(rect.expand(2.0));
@@ -141,21 +150,34 @@ fn cell(
             painter.text(
                 frame.center(),
                 Align2::CENTER_CENTER,
-                "cannot read",
-                FontId::proportional(11.0),
+                icons::IMAGE_NOT_SUPPORTED,
+                FontId::proportional(side * 0.25),
                 theme::WARNING,
             );
             response.clone().on_hover_text(error);
         }
     }
-    if done {
-        let dot = frame.left_top() + vec2(9.0, 9.0);
-        painter.circle(
-            dot,
-            5.0,
-            theme::status_color(meshroom_core::Status::Success).unwrap_or_default(),
-            Stroke::new(1.0, theme::BASE),
+    if let Some(done) = done {
+        let (icon, color, tip) = match done {
+            true => (icons::VIDEOCAM, theme::SUCCESS, "Camera: Reconstructed"),
+            false => (
+                icons::VIDEOCAM_OFF,
+                theme::ERROR,
+                "Camera: Not Reconstructed",
+            ),
+        };
+        let badge = Rect::from_min_size(frame.left_top() + vec2(4.0, 4.0), vec2(22.0, 20.0));
+        painter.rect_filled(badge, 4.0, theme::BASE.gamma_multiply(0.8));
+        painter.text(
+            badge.center(),
+            Align2::CENTER_CENTER,
+            icon,
+            FontId::proportional(15.0),
+            color,
         );
+        if response.hovered() && ui.rect_contains_pointer(badge) {
+            response.clone().on_hover_text(tip);
+        }
     }
     let label = Rect::from_min_size(frame.left_bottom(), vec2(side, LABEL));
     if picked {

@@ -6,6 +6,7 @@ use eframe::egui::{
 };
 
 use crate::{
+    icons,
     model::{Anchor, Document, GraphNode},
     theme,
 };
@@ -238,7 +239,7 @@ impl Canvas {
         egui::Frame::popup(bar.style()).show(&mut bar, |ui| {
             ui.horizontal(|ui| {
                 if ui
-                    .button("Fit")
+                    .button(icons::with(icons::FULLSCREEN, "Fit"))
                     .on_hover_text("Show the whole graph (F)")
                     .clicked()
                 {
