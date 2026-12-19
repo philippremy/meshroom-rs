@@ -152,20 +152,30 @@ Modernise: one spacing and type scale, clearer hierarchy between panel, card and
 
 ## In the repository
 
-- `crates/meshroom-core` (no GUI: nodes, graph, files, running; also the command line tools) and `crates/meshroom` (the interface, not started).
+- `crates/meshroom-core` (no GUI: nodes, graph, files, running; also the command line tools) and `crates/meshroom` (the interface).
 - A binary of its own, not part of `alicevision`: the programs must not carry the GUI.
-- `default-members` in `Cargo.toml` leaves Meshroom out, so that `cargo build` and the comparison scripts stay as fast as now: build and test it with `-p meshroom-core`.
+- `default-members` in `Cargo.toml` leaves Meshroom out, so that `cargo build` and the comparison scripts stay as fast as now: build and test it with `-p meshroom-core` and `-p meshroom`.
 - The workspace still has one `Cargo.lock`. For the GUI's sake, update only with `cargo update -p`, and review any change to a crate the port uses: decoded pixels depend on `image`, and `ocio` is pinned.
 - Meshroom runs AliceVision's programs as upstream does. It may read their files with `av-sfmdata` and `av-image`; nothing in `av-*` depends on it.
 
 ## meshroom-core
 
-Reads and writes project files, follows links, and computes each node's cache ID, output paths and command lines. It does not run anything yet, and cannot edit a graph.
+Reads and writes project files, follows links, and computes each node's cache ID, output paths, command lines and status in the cache. It does not run anything yet, and cannot edit a graph.
 
 - **Node descriptions** are the JSON files in `crates/meshroom-core/nodes`, one per AliceVision node, written from upstream's Python by `baseline/meshroom.sh export`. Lambdas become expressions of a small Python-like language (`src/expr.rs`); what was not translated is listed in the node's file. Run the export again for a new upstream version; do not edit the files by hand.
 - **Cache IDs** are the SHA-1 of Python's `str()` of values, so `src/python.rs` reproduces that, and the way `json.dump` writes files: saving an unchanged project gives the same bytes.
 - **Checked against upstream**: `tests/all_nodes.rs` compares the ID and command of 336 nodes, all 112 types as added, changed and linked, and the shapes with values for two views, with what upstream computes (`baseline/meshroom.sh reference` records them). `tests/upstream.rs` compares a project that upstream computed, command lines with their chunks included, if it is in `tmp/meshroom/projects/shots`.
 - **Cost** (Apple M4 Pro, a graph of 338 nodes): 10 ms to evaluate and 14 MB peak resident memory, against 0.26 s and 69 MB for upstream to load it, neither counting start-up. Upstream also builds the objects its interface edits, so this is not like for like.
+
+## meshroom
+
+The interface, so far read-only: `cargo run --release -p meshroom -- PROJECT.mg`, or `-p PIPELINE` with `MESHROOM_PIPELINE_TEMPLATES_PATH` set, as upstream. It shows the graph with each node's status, a node's attributes, command line and documentation, and its log. A project file can be dropped on the window; F5 reads it and the cache again, F shows the whole graph.
+
+- **Panels** are `egui_dock` tabs: the graph editor, and the node editor and log beside it. Images and 3D, which upstream has above, come later.
+- **The graph** follows upstream's rules for which attributes have a pin, and draws an edge dashed where a value is passed on from another node's input.
+- **A project is evaluated when opened**, not while drawing, so that an idle window costs nothing.
+- **Cost** (Apple M4 Pro, the 17-node project with 8 nodes computed): first frame 0.1 s after start (0.4 s the first time), 130 MB peak resident memory (290 MB footprint), no CPU while idle, a 17 MB program. Upstream takes 2.5 to 3 s and 0.6 to 0.7 GB for the same project, but also shows the images.
+- **Checking it by eye**: build with `--features screenshot` and set `MESHROOM_SCREENSHOT=picture.png` (see `src/capture.rs`).
 
 ## Seen in upstream
 

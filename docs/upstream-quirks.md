@@ -200,6 +200,8 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | With `{` or `}` in a name that an output path is made from (`panoramaName`), the path is not filled in, and linked nodes see the path from before the name was changed | The name is read as part of the template, and the failure leaves old values | Partly: the template stays unfilled as upstream, the old values are not kept |
 | Opening a project with a number linked into a list (`mmFocals`, `nbViewsPerLine`) turns the node into a "compatibility node" and can empty the value | The link is checked against the list's element type as if it were a value | Fixed: the link works |
 | A `-0.0` typed where the default is `0.0` makes a "UID conflict" when the project is opened again | A value equal to the current one is not assigned, and `-0.0 == 0.0` | Fixed: the saved value is used, so the ID stays |
+| Project and template files can hold `NaN` and `Infinity`, which are not JSON | Python's `json` writes them; a shipped template has `NaN` in its shapes | Kept: read, and written back as they are |
+| The output images path of `ImageProcessing` keeps naming the old cache folder after a project has moved | It is made from another output's filled-in path, and a stored output is used as it is | Kept |
 
 ## Not ported yet
 

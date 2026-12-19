@@ -15,4 +15,4 @@ pub mod status;
 pub use desc::{Registry, builtin};
 pub use evaluate::{Context, Evaluation, Node, evaluate};
 pub use project::Project;
-pub use status::{NodeStatus, Status, node_status};
+pub use status::{NodeStatus, Status, chunk_file, node_status};

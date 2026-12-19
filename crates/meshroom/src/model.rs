@@ -1,0 +1,409 @@
+//! A project as the panels show it: evaluated once when it is opened, with the
+//! pins and edges of its graph. Nothing here draws.
+
+use std::{
+    collections::{HashMap, HashSet},
+    path::{Path, PathBuf},
+};
+
+use meshroom_core::{
+    Context, NodeStatus, Project, builtin,
+    desc::NodeType,
+    evaluate,
+    evaluate::{Attribute, Error},
+    node_status, project,
+};
+
+/// The node types that upstream leaves out of a new project from a pipeline.
+const OUTPUT_NODES: [&str; 1] = ["CopyFiles"];
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Source {
+    /// A project file.
+    File(PathBuf),
+    /// A new project from a template, which has nowhere to be computed yet.
+    Pipeline(PathBuf),
+}
+
+pub struct Document {
+    pub source: Source,
+    pub cache_dir: Option<PathBuf>,
+    pub nodes: Vec<GraphNode>,
+    pub edges: Vec<Edge>,
+    /// The nodes with those they depend on first.
+    pub order: Vec<usize>,
+}
+
+pub struct GraphNode {
+    pub name: String,
+    pub label: String,
+    pub node_type: String,
+    pub position: [f32; 2],
+    /// The colour the user gave it, as `#rrggbb`.
+    pub color: Option<[u8; 3]>,
+    pub comment: String,
+    pub result: Result<meshroom_core::Node<'static>, Error>,
+    /// What the file holds for a node that could not be worked out.
+    pub raw: Option<String>,
+    /// The id the file has for it, which a template does not.
+    pub stored_uid: Option<String>,
+    /// Where it is computed, under that id or else the one worked out here.
+    pub folder: Option<PathBuf>,
+    pub status: NodeStatus,
+    /// The pins, those of the outputs above those of the inputs.
+    pub outputs: Vec<Pin>,
+    pub inputs: Vec<Pin>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pin {
+    pub name: String,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Anchor {
+    Output(usize),
+    Input(usize),
+    /// The node itself: the order of computation, or an attribute without a pin.
+    Node,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Edge {
+    pub from: (usize, Anchor),
+    pub to: (usize, Anchor),
+}
+
+impl Document {
+    pub fn open(path: &Path) -> Result<Self, project::Error> {
+        let project = Project::load(path)?;
+        // As upstream does, take a template for something to start from.
+        Ok(if project.is_template(path) {
+            Self::new(project, Source::Pipeline(path.into()), environment())
+        } else {
+            Self::new(project, Source::File(path.into()), environment())
+        })
+    }
+
+    /// A new project from a pipeline template.
+    pub fn from_pipeline(path: &Path) -> Result<Self, project::Error> {
+        let mut project = Project::load(path)?;
+        for node_type in OUTPUT_NODES {
+            project.remove_type(node_type);
+        }
+        Ok(Self::new(
+            project,
+            Source::Pipeline(path.into()),
+            environment(),
+        ))
+    }
+
+    /// Reads the project and the status of its nodes again.
+    pub fn reload(&self) -> Result<Self, project::Error> {
+        match &self.source {
+            Source::File(path) => Self::open(path),
+            Source::Pipeline(path) => Self::from_pipeline(path),
+        }
+    }
+
+    pub fn title(&self) -> String {
+        let (Source::File(path) | Source::Pipeline(path)) = &self.source;
+        let name = path.file_stem().unwrap_or_default().to_string_lossy();
+        match self.source {
+            Source::File(_) => name.into_owned(),
+            Source::Pipeline(_) => format!("New {name} project"),
+        }
+    }
+
+    pub fn find(&self, name: &str) -> Option<usize> {
+        self.nodes.iter().position(|node| node.name == name)
+    }
+
+    fn new(project: Project, source: Source, environment: HashMap<String, String>) -> Self {
+        let cache_dir = match &source {
+            Source::File(path) => Some(project.cache_dir(path)),
+            Source::Pipeline(_) => None,
+        };
+        let context = Context {
+            cache_dir: cache_dir
+                .as_ref()
+                .map_or("MeshroomCache".into(), |dir| dir.display().to_string()),
+            environment,
+            ..Context::default()
+        };
+        let results = evaluate(&project, builtin(), &context);
+
+        let links: Vec<Vec<(String, String)>> =
+            results.iter().map(|(n, _)| project.links(n)).collect();
+        // (node, attribute) of everything that something else is linked to.
+        let linked_from: HashSet<(&str, &str)> = links
+            .iter()
+            .flatten()
+            .filter_map(|(_, source)| source.split_once('.'))
+            .map(|(node, attribute)| (node, root(attribute)))
+            .collect();
+
+        let mut nodes = Vec::new();
+        for (i, (name, result)) in results.into_iter().enumerate() {
+            let stored = &project.nodes()[&name];
+            let node_type = stored["nodeType"].as_str().unwrap_or("?").to_owned();
+            let desc = builtin().get(&node_type);
+            let linked_in: Vec<&str> = links[i].iter().map(|(a, _)| root(a)).collect();
+            let used: Vec<&str> = linked_from
+                .iter()
+                .filter(|(node, _)| *node == name)
+                .map(|(_, attribute)| *attribute)
+                .collect();
+            let (outputs, inputs) = pins(desc, result.as_ref().ok(), &linked_in, &used);
+
+            let stored_uid = stored["uid"].as_str().map(str::to_owned);
+            let uid = stored_uid
+                .as_ref()
+                .or(result.as_ref().ok().map(|node| &node.uid));
+            let folder = match (&cache_dir, uid) {
+                (Some(cache), Some(uid)) => Some(cache.join(&node_type).join(uid)),
+                _ => None,
+            };
+            let status = folder.as_deref().map(node_status).unwrap_or_default();
+            let coordinate = |axis: usize| stored["position"][axis].as_f64().unwrap_or(0.0) as f32;
+            let internal = |key: &str| stored["internalInputs"][key].as_str().unwrap_or_default();
+            nodes.push(GraphNode {
+                label: project.label(&name),
+                position: [coordinate(0), coordinate(1)],
+                color: color(internal("color")),
+                comment: internal("comment").to_owned(),
+                name,
+                node_type,
+                raw: (result.is_err())
+                    .then(|| serde_json::to_string_pretty(&stored["inputs"]).unwrap_or_default()),
+                result,
+                stored_uid,
+                folder,
+                status,
+                outputs,
+                inputs,
+            });
+        }
+
+        let index: HashMap<&str, usize> = nodes
+            .iter()
+            .enumerate()
+            .map(|(i, node)| (node.name.as_str(), i))
+            .collect();
+        let mut edges = Vec::new();
+        for (to, node_links) in links.iter().enumerate() {
+            for (target, source) in node_links {
+                let Some((from_name, attribute)) = source.split_once('.') else {
+                    continue;
+                };
+                let Some(&from) = index.get(from_name) else {
+                    continue;
+                };
+                let position =
+                    |pins: &[Pin], name: &str| pins.iter().position(|p| p.name == root(name));
+                let from_anchor = position(&nodes[from].outputs, attribute)
+                    .map(Anchor::Output)
+                    .or_else(|| position(&nodes[from].inputs, attribute).map(Anchor::Input))
+                    .unwrap_or(Anchor::Node);
+                let edge = Edge {
+                    from: (from, from_anchor),
+                    to: (
+                        to,
+                        position(&nodes[to].inputs, target).map_or(Anchor::Node, Anchor::Input),
+                    ),
+                };
+                // Several items of a list may come from the same place.
+                if !edges.contains(&edge) {
+                    edges.push(edge);
+                }
+            }
+        }
+        let order = order(nodes.len(), &edges);
+        Self {
+            source,
+            cache_dir,
+            nodes,
+            edges,
+            order,
+        }
+    }
+}
+
+/// By the longest chain of nodes that leads to each, then as in the file.
+fn order(count: usize, edges: &[Edge]) -> Vec<usize> {
+    let mut depth = vec![0; count];
+    // A cycle, which only a broken file has, ends after as many rounds as nodes.
+    for _ in 0..count {
+        let mut changed = false;
+        for edge in edges {
+            let after = depth[edge.from.0] + 1;
+            if depth[edge.to.0] < after {
+                depth[edge.to.0] = after;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let mut order: Vec<usize> = (0..count).collect();
+    order.sort_by_key(|&i| depth[i]);
+    order
+}
+
+fn environment() -> HashMap<String, String> {
+    std::env::vars_os()
+        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
+        .collect()
+}
+
+/// The attribute that `list[0].item` belongs to.
+fn root(path: &str) -> &str {
+    path.split(['.', '[']).next().unwrap_or(path)
+}
+
+fn color(text: &str) -> Option<[u8; 3]> {
+    let hex = text.strip_prefix('#').filter(|h| h.len() == 6)?;
+    let channel = |i: usize| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok();
+    Some([channel(0)?, channel(2)?, channel(4)?])
+}
+
+/// Which attributes have a pin, as upstream's graph editor decides: the visible
+/// outputs, the visible exposed inputs, and whatever is linked.
+fn pins(
+    desc: Option<&NodeType>,
+    node: Option<&meshroom_core::Node>,
+    linked_in: &[&str],
+    used: &[&str],
+) -> (Vec<Pin>, Vec<Pin>) {
+    let (mut outputs, mut inputs) = (Vec::new(), Vec::new());
+    let pin = |name: &str, label: &str| Pin {
+        name: name.into(),
+        label: if label.is_empty() { name } else { label }.into(),
+    };
+    let linked = |name: &str| linked_in.contains(&name) || used.contains(&name);
+    let enabled = |list: Option<&[Attribute]>, name: &str, otherwise: bool| {
+        list.and_then(|list| list.iter().find(|a| a.name == name))
+            .map_or(otherwise, |a| a.enabled)
+    };
+    if let Some(desc) = desc {
+        for output in &desc.outputs {
+            let on = enabled(node.map(|n| &n.outputs[..]), &output.name, output.enabled);
+            if output.visible && on || linked(&output.name) {
+                outputs.push(pin(&output.name, &output.label));
+            }
+        }
+        for input in &desc.inputs {
+            let on = enabled(node.map(|n| &n.inputs[..]), &input.name, input.enabled);
+            if input.visible && input.exposed && on || linked(&input.name) {
+                inputs.push(pin(&input.name, &input.label));
+            }
+        }
+    }
+    // What no description names: every link of a node of an unknown type.
+    let extra = |list: &mut Vec<Pin>, other: &[Pin], name: &str| {
+        let known = |pins: &[Pin]| pins.iter().any(|p| p.name == name);
+        let internal = name == "flowInputs" || name == "flowOutput";
+        if !internal && !known(list) && !known(other) {
+            list.push(pin(name, name));
+        }
+    };
+    for name in linked_in {
+        extra(&mut inputs, &outputs, name);
+    }
+    let mut used = used.to_vec();
+    used.sort_unstable();
+    for name in used {
+        extra(&mut outputs, &inputs, name);
+    }
+    (outputs, inputs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn document(graph: &str) -> Document {
+        let project = Project::parse(&format!(r#"{{"graph": {graph}}}"#)).unwrap();
+        let source = Source::Pipeline("test.mgt".into());
+        Document::new(project, source, HashMap::new())
+    }
+
+    /// Every node type at once, as upstream saved them.
+    #[test]
+    fn opens_a_saved_project() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../meshroom-core/tests/data/all_nodes.mg");
+        let document = Document::open(&path).unwrap();
+        assert_eq!(document.nodes.len(), 338);
+        assert_eq!(document.order.len(), 338);
+        assert!(!document.edges.is_empty());
+        assert_eq!(
+            document.cache_dir,
+            path.parent().map(|p| p.join("MeshroomCache"))
+        );
+        assert_eq!(document.title(), "all_nodes");
+        assert_eq!(document.reload().unwrap().edges, document.edges);
+    }
+
+    #[test]
+    fn pins_and_edges() {
+        let document = document(
+            r##"{
+            "CameraInit_1": {"nodeType": "CameraInit", "position": [1, 2]},
+            "FeatureExtraction_1": {"nodeType": "FeatureExtraction",
+                "inputs": {"input": "{CameraInit_1.output}"},
+                "internalInputs": {"color": "#ff8000", "label": "Features"}},
+            "FeatureMatching_1": {"nodeType": "FeatureMatching",
+                "inputs": {"input": "{FeatureExtraction_1.input}",
+                           "featuresFolders": ["{FeatureExtraction_1.output}",
+                                               "{FeatureExtraction_1.output}"]},
+                "internalInputs": {"flowInputs": ["{CameraInit_1.flowOutput}"]}},
+            "Other_1": {"nodeType": "Unheard",
+                "inputs": {"a": "{FeatureMatching_1.output}"}}
+        }"##,
+        );
+        let [camera, extraction, matching, other] = &document.nodes[..] else {
+            panic!("four nodes");
+        };
+        assert_eq!(camera.position, [1.0, 2.0]);
+        assert_eq!(extraction.label, "Features");
+        assert_eq!(extraction.color, Some([255, 128, 0]));
+        assert!(other.result.is_err());
+        assert_eq!(other.inputs.len(), 1);
+        assert_eq!(document.title(), "New test project");
+        assert!(document.cache_dir.is_none());
+        assert_eq!(document.order, [0, 1, 2, 3]);
+        assert_eq!(order(3, &[]), [0, 1, 2]);
+        let backwards = |from, to| Edge {
+            from: (from, Anchor::Node),
+            to: (to, Anchor::Node),
+        };
+        assert_eq!(order(3, &[backwards(2, 1), backwards(1, 0)]), [2, 1, 0]);
+
+        let pin = |pins: &[Pin], name: &str| pins.iter().position(|p| p.name == name).unwrap();
+        let output = |node: &GraphNode, name: &str| Anchor::Output(pin(&node.outputs, name));
+        let input = |node: &GraphNode, name: &str| Anchor::Input(pin(&node.inputs, name));
+        let edge = |from, a, to, b| Edge {
+            from: (from, a),
+            to: (to, b),
+        };
+        assert_eq!(
+            document.edges,
+            [
+                edge(0, output(camera, "output"), 1, input(extraction, "input")),
+                // From an input, which passes its value on.
+                edge(1, input(extraction, "input"), 2, input(matching, "input")),
+                edge(
+                    1,
+                    output(extraction, "output"),
+                    2,
+                    input(matching, "featuresFolders")
+                ),
+                edge(0, Anchor::Node, 2, Anchor::Node),
+                edge(2, output(matching, "output"), 3, input(other, "a")),
+            ]
+        );
+    }
+}
