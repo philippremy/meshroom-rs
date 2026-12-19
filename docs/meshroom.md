@@ -14,7 +14,7 @@ A rewrite of [Meshroom](https://github.com/alicevision/Meshroom) in Rust, withou
 
 The baseline has no Python bindings, so `baseline/meshroom_shim` stands in for the little that the sparse chain needs. Without QtAliceVision the 3D viewer, HDR and panorama viewing and the feature overlays are missing. With this, the photogrammetry template runs on Monstree `mini6` up to `SfMExpanding` (6 views, 9156 landmarks).
 
-On an Apple M4 Pro with the six images: 2.5 to 3 s to start (24 s the first time), 0.6 to 0.7 GB peak memory for the Meshroom process alone, 1.2 GB for PySide6 as pip installs it (more than a release ships).
+On an Apple M4 Pro with the six images: 2.5 to 3 s to start (24 s the first time), 0.6 to 0.7 GB peak memory for the Meshroom process alone, without QtAliceVision's viewers, 1.2 GB for PySide6 as pip installs it (more than a release ships).
 
 ## What it is made of
 
@@ -59,20 +59,26 @@ The 3D viewer loads meshes through Assimp and scenes through `sfmDataIO`, which 
 
 ## Python in the nodes
 
-Node types are Python classes. AliceVision's 116:
+Node types are Python classes. AliceVision has 112:
 
 | | Node types |
 | --- | --- |
 | Only declarative: inputs, outputs, command line | 65 |
 | With lambdas, mostly to enable or compute an attribute | 39 |
 | Running Python to compute (`process`, `processChunk`) | 11 |
+| With other methods | 9 |
 | With `onXChanged` callbacks | 2 |
 
-The groups overlap. Plugins (mrSegmentation, those on MeshroomHub), submitters and the script editor are Python too.
+The groups overlap. Two things reach beyond computing:
+
+- **Chunk sizes** come from a few Python strategies that read `.sfm`, pair and JSON files, also for 7 of the declarative nodes. A declarative format needs them built in.
+- **Importing images** calls `CameraInit`'s own methods, which write the viewpoints, run `aliceVision_cameraInit` and read back views and intrinsics. The interface depends on this.
+
+Plugins (mrSegmentation, those on MeshroomHub), submitters and the script editor are Python too.
 
 | Option | For | Against |
 | --- | --- | --- |
-| **A.** Own declarative format with small expressions; AliceVision's nodes converted to it, the 11 computing ones rewritten in Rust | no Python | upstream's and third parties' nodes don't load |
+| **A.** Own declarative format with small expressions; AliceVision's nodes converted to it, their methods and chunk sizes rewritten in Rust | no Python | upstream's and third parties' nodes don't load |
 | **B.** A, plus loading Python nodes through a helper process that uses an installed Python, if there is one | plugins keep working; Python is not shipped | a protocol to design and keep in step with upstream's `desc` API |
 | **C.** Embed Python (PyO3) | full compatibility | Python is shipped again |
 
@@ -80,16 +86,21 @@ Recommended: A first, designed so that B can be added. Not decided. The script e
 
 ## GUI framework
 
-Not decided. Web views (Tauri, Dioxus desktop) and Qt bindings are excluded. Versions and licences are from crates.io, the GPU drawing from the crates' sources.
+Not decided. Web views (Tauri, Dioxus desktop) and Qt bindings are excluded. Versions and licences are from crates.io; drawing and docking from the crates' sources.
 
-| | Own GPU drawing | Docking | Licence | Notes |
+| | Own GPU drawing | Docking | C and C++ pulled in | Notes |
 | --- | --- | --- | --- | --- |
-| **egui** 0.38 (immediate) | `egui-wgpu` callbacks, wgpu 30 | `egui_dock`: splits, tabs, floating windows inside the main window | MIT/Apache | add-ons exist for charts, map and code editor; headless UI tests (`egui_kittest`) |
-| **iced** 0.14 (retained) | `shader` widget, wgpu 27 | splits only | MIT | no release since 2025-12; few add-ons |
-| **Slint** 1.19 (declarative, like QML) | import of wgpu textures behind an `unstable` feature | none | GPL, or royalty-free with attribution | best for styling |
-| **GPUI** 0.3 with `gpui-component` 1.0 (retained) | **no**: only video frames, only on macOS | yes | Apache | ruled out by the drawing |
+| **egui** 0.38 (immediate) | `egui-wgpu` callbacks, wgpu 30 | `egui_dock`: splits, tabs, floating windows inside the main window | none of its own | add-ons for charts, map and code editor; headless UI tests (`egui_kittest`) |
+| **iced** 0.14 (retained) | `shader` widget, wgpu 27 | `pane_grid`: splits and dragging, no tabs; several native windows | none of its own | no release since 2025-12; few add-ons |
+| **Slint** 1.19 (declarative, like QML) | import of wgpu textures behind an `unstable` feature | no widget among the standard ones | the optional Skia renderer | best for styling |
+| **GPUI** 0.3 with `gpui-component` 1.0 (retained) | **no**: only video frames, only on macOS | yes | not looked at | ruled out by the drawing |
 
-Freya, Xilem, Floem, Vizia and Makepad are too young or too little used for an application of this size.
+Licences: egui MIT or Apache-2.0, iced MIT, GPUI Apache-2.0. Slint is GPL-3.0, or royalty-free under its own terms, or paid:
+
+- With GPL the code can stay MPL-2.0, but the program as shipped is GPL.
+- The royalty-free licence is not an open source one. It covers desktop, mobile and web applications, asks for an attribution, and forbids distributing an application that exposes Slint's APIs, which would matter if plugins could ever add to the interface.
+
+Freya, Xilem, Floem, Vizia and Makepad looked too young or too little used for an application of this size, going by versions and downloads; their sources were not read.
 
 **Recommended: egui** (`eframe`), with our own renderer on `egui-wgpu`, and our own graph canvas. `egui-snarl`, the node graph crate, still needs egui 0.37.
 
@@ -103,7 +114,7 @@ What it costs:
 
 These are judgements from reading; no prototype has been built. Before committing: a throwaway program in `tmp/` with the point cloud of `mini6` in a docked panel, a second native window, the photogrammetry graph and a long log, measured for start time, memory and frame time.
 
-Each crate is decided individually. Candidates besides `eframe` and `egui-wgpu`: `egui_dock` or `egui_tiles`, `egui_plot`, `walkers` (map), `egui_code_editor`, `rfd` (dialogs), `muda` (menu bar).
+Each crate is decided individually. Candidates besides `eframe` and `egui-wgpu`: `egui_dock` or `egui_tiles`, `egui_plot`, `walkers` (map), `egui_code_editor`, `rfd` (dialogs; no GTK by default) and, on macOS only, `muda` (menu bar; on Linux it needs GTK, so there the menu is drawn by egui).
 
 ## Look
 
@@ -116,11 +127,12 @@ Modernise: one spacing and type scale, clearer hierarchy between panel, card and
 - `crates/meshroom-core` (no GUI: nodes, graph, files, running; also the command line tools) and `crates/meshroom` (the interface).
 - A binary of its own, not part of `alicevision`: the programs must not carry the GUI.
 - `default-members` in `Cargo.toml` leaves both out, so that `cargo build` and the comparison scripts stay as fast as now.
+- The workspace still has one `Cargo.lock`. For the GUI's sake, update only with `cargo update -p`, and review any change to a crate the port uses: decoded pixels depend on `image`, and `ocio` is pinned.
 - Meshroom runs AliceVision's programs as upstream does. It may read their files with `av-sfmdata` and `av-image`; nothing in `av-*` depends on it.
 
 ## Seen in upstream
 
-- Run from source, `ALICEVISION_SENSOR_DB` and the other file variables are not filled in from `ALICEVISION_ROOT`, and `cameraInit` fails. Only packaged releases set them.
+- INSTALL.md says the file variables such as `ALICEVISION_SENSOR_DB` default to `{ALICEVISION_ROOT}/share/aliceVision`. They are only filled in from a packaged release's own folder: run from source, `cameraInit` gets `${ALICEVISION_SENSOR_DB}` unexpanded and fails.
 - The statistics tab shows "4MHz" for the CPU on Apple silicon.
 
 ## Not looked at yet
