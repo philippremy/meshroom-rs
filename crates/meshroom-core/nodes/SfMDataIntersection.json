@@ -57,5 +57,39 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/sfmData.usda"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "inputA": {
+    "type": "File",
+    "value": ""
+   },
+   "inputB": {
+    "type": "File",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.usda"
+   }
+  }
+ }
 }

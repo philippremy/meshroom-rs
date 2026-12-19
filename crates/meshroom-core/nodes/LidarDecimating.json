@@ -66,6 +66,40 @@
    "value": "{nodeCacheFolder}/scene.json"
   }
  ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "errorLimit": {
+    "type": "FloatParam",
+    "value": 0.001
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "outputJson": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/scene.json"
+   }
+  }
+ },
  "unsupported": [
   "size: DynamicJsonListSize"
  ]

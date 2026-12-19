@@ -70,5 +70,43 @@
    "commandLineGroup": "",
    "value": "{nodeCacheFolder}/<VIEW_ID>_mask.exr"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "mesh": {
+    "type": "File",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "depth": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap.exr"
+   },
+   "mask": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_mask.exr"
+   }
+  }
+ }
 }

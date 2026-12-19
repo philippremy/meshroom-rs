@@ -155,5 +155,71 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/cameras.sfm"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "filterPosition": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "filterRotation": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "iterationCount": {
+    "type": "IntParam",
+    "value": 100
+   },
+   "scaleFactor": {
+    "type": "IntParam",
+    "value": 3
+   },
+   "limitReprojError": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "maxErrorIncreasePos": {
+    "type": "FloatParam",
+    "value": 0.1
+   },
+   "maxErrorIncreaseRot": {
+    "type": "FloatParam",
+    "value": 0.1
+   },
+   "minIterationCount": {
+    "type": "IntParam",
+    "value": 50
+   },
+   "minScaleFactor": {
+    "type": "IntParam",
+    "value": 3
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmFiltered.usda"
+   },
+   "outputViewsAndPoses": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/cameras.sfm"
+   }
+  }
+ }
 }

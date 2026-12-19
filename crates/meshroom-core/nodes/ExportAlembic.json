@@ -61,5 +61,39 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/animated.abc"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "frameRate": {
+    "type": "FloatParam",
+    "value": 24.0
+   },
+   "exportLandmarks": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/animated.abc"
+   }
+  }
+ }
 }

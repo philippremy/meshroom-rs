@@ -42,5 +42,31 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/sfmData.sfm"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.sfm"
+   }
+  }
+ }
 }

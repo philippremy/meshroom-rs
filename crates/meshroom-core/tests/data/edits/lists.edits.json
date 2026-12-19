@@ -1,0 +1,47 @@
+[
+ [
+  "append",
+  "CameraInit_1.viewpoints",
+  {
+   "viewId": 11,
+   "poseId": 11,
+   "path": "/images/a.jpg"
+  }
+ ],
+ [
+  "append",
+  "CameraInit_1.viewpoints",
+  {
+   "viewId": 12,
+   "poseId": 12,
+   "path": "/images/b.jpg"
+  }
+ ],
+ [
+  "append",
+  "CameraInit_1.viewpoints"
+ ],
+ [
+  "set",
+  "CameraInit_1.viewpoints[2].path",
+  "/images/c.jpg"
+ ],
+ [
+  "remove",
+  "CameraInit_1.viewpoints[0]"
+ ],
+ [
+  "append",
+  "CameraInit_1.intrinsics",
+  {
+   "intrinsicId": 5,
+   "width": 4000,
+   "height": 3000
+  }
+ ],
+ [
+  "set",
+  "CameraInit_1.intrinsics[0].principalPoint.x",
+  3.5
+ ]
+]

@@ -86,5 +86,59 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/panorama.{outputFileTypeValue}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "compositingFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "outputFileType": {
+    "type": "ChoiceParam",
+    "value": "exr",
+    "values": [
+     "jpg",
+     "png",
+     "tif",
+     "exr"
+    ]
+   },
+   "useTiling": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "storageDataType": {
+    "type": "ChoiceParam",
+    "value": "float",
+    "values": [
+     "float",
+     "half",
+     "halfFinite",
+     "auto"
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputPanorama": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/panorama.{outputFileTypeValue}"
+   }
+  }
+ }
 }

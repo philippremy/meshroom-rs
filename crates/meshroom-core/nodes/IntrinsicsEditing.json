@@ -255,5 +255,124 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/sfmData.usda"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "cameraType": {
+    "type": "ChoiceParam",
+    "value": "pinhole",
+    "values": [
+     "pinhole",
+     "equidistant",
+     "equirectangular"
+    ]
+   },
+   "intrinsicLocked": {
+    "type": "ChoiceParam",
+    "value": "keep",
+    "values": [
+     "keep",
+     "lock",
+     "unlock"
+    ]
+   },
+   "focalLength": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "focalLengthLocked": {
+    "type": "ChoiceParam",
+    "value": "keep",
+    "values": [
+     "keep",
+     "lock",
+     "unlock"
+    ]
+   },
+   "pixelAspectRatio": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "pixelAspectRatioLocked": {
+    "type": "ChoiceParam",
+    "value": "keep",
+    "values": [
+     "keep",
+     "lock",
+     "unlock"
+    ]
+   },
+   "sensorWidth": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "sensorHeight": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "principalPoint": {
+    "type": "GroupAttribute",
+    "name": "principalPoint",
+    "items": {
+     "x": {
+      "type": "FloatParam",
+      "value": -1000000.0
+     },
+     "y": {
+      "type": "FloatParam",
+      "value": -1000000.0
+     }
+    }
+   },
+   "principalPointLocked": {
+    "type": "ChoiceParam",
+    "value": "keep",
+    "values": [
+     "keep",
+     "lock",
+     "unlock"
+    ]
+   },
+   "circleCenter": {
+    "type": "GroupAttribute",
+    "name": "circleCenter",
+    "items": {
+     "x": {
+      "type": "FloatParam",
+      "value": -1000000.0
+     },
+     "y": {
+      "type": "FloatParam",
+      "value": -1000000.0
+     }
+    }
+   },
+   "circleRadius": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.usda"
+   }
+  }
+ }
 }

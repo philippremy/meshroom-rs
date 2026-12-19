@@ -119,5 +119,63 @@
    "commandLineGroup": "",
    "value": "{nodeCacheFolder}/<VIEW_ID>.png"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "useNestedGrids": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "doubleSize": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "ignorePixelAspectRatio": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "useAllSeeds": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "maxLevels": {
+    "type": "IntParam",
+    "value": 2
+   },
+   "minConsensus": {
+    "type": "IntParam",
+    "value": 5
+   },
+   "exportDebugImages": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "checkerLines": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>.png"
+   }
+  }
+ }
 }

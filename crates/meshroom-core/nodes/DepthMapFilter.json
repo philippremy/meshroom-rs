@@ -196,5 +196,83 @@
    "commandLineGroup": "",
    "value": "{nodeCacheFolder}/<VIEW_ID>_normalMap.exr"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "depthMapsFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "minViewAngle": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "maxViewAngle": {
+    "type": "FloatParam",
+    "value": 70.0
+   },
+   "nNearestCams": {
+    "type": "IntParam",
+    "value": 10
+   },
+   "minNumOfConsistentCams": {
+    "type": "IntParam",
+    "value": 3
+   },
+   "minNumOfConsistentCamsWithLowSimilarity": {
+    "type": "IntParam",
+    "value": 4
+   },
+   "pixToleranceFactor": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "pixSizeBall": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "pixSizeBallWithLowSimilarity": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "computeNormalMaps": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "depth": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap.exr"
+   },
+   "sim": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_simMap.exr"
+   },
+   "normal": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_normalMap.exr"
+   }
+  }
+ }
 }

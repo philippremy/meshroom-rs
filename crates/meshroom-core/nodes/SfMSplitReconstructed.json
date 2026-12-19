@@ -50,5 +50,35 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/sfmNonReconstructed.usda"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "reconstructedOutput": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmReconstructed.usda"
+   },
+   "notReconstructedOutput": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmNonReconstructed.usda"
+   }
+  }
+ }
 }

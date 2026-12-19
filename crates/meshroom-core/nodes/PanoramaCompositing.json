@@ -137,5 +137,80 @@
    "exposed": true,
    "value": "{nodeCacheFolder}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "warpingFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "labels": {
+    "type": "File",
+    "value": ""
+   },
+   "compositerType": {
+    "type": "ChoiceParam",
+    "value": "multiband",
+    "values": [
+     "replace",
+     "alpha",
+     "multiband"
+    ]
+   },
+   "forceMinPyramidLevels": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "maxThreads": {
+    "type": "IntParam",
+    "value": 4
+   },
+   "useTiling": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "storageDataType": {
+    "type": "ChoiceParam",
+    "value": "float",
+    "values": [
+     "float",
+     "half",
+     "halfFinite",
+     "auto"
+    ]
+   },
+   "overlayType": {
+    "type": "ChoiceParam",
+    "value": "none",
+    "values": [
+     "none",
+     "borders",
+     "seams",
+     "all"
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   }
+  }
+ }
 }

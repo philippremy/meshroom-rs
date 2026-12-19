@@ -56,5 +56,38 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/sfmData.sfm"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "isSequence": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.sfm"
+   }
+  }
+ }
 }

@@ -78,5 +78,47 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/panorama.sfm"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "warpingFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "maxWidth": {
+    "type": "IntParam",
+    "value": 5000
+   },
+   "useGraphCut": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/labels.exr"
+   },
+   "outputSfm": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/panorama.sfm"
+   }
+  }
+ }
 }

@@ -160,6 +160,9 @@ pub struct NodeType {
     pub python_methods: Vec<String>,
     pub inputs: Vec<Attribute>,
     pub outputs: Vec<Attribute>,
+    /// What a project file says of the type, in `nodeDescriptions`.
+    #[serde(default)]
+    pub file_description: Option<Value>,
     /// What the export could not translate.
     #[serde(default)]
     pub unsupported: Vec<String>,

@@ -102,5 +102,60 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/tracksFile.json"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "inputTracks": {
+    "type": "File",
+    "value": ""
+   },
+   "type": {
+    "type": "ChoiceParam",
+    "value": "pinhole",
+    "values": [
+     "pinhole",
+     "equidistant",
+     "equirectangular"
+    ]
+   },
+   "fakeFov": {
+    "type": "FloatParam",
+    "value": 90.0
+   },
+   "scaleFactor": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "correctPrincipalPoint": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.usda"
+   },
+   "outputTracks": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/tracksFile.json"
+   }
+  }
+ }
 }

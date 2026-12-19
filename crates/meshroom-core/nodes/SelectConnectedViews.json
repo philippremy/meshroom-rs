@@ -80,5 +80,43 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/connectedViews.txt"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "maxTCams": {
+    "type": "IntParam",
+    "value": 10
+   },
+   "minViewAngle": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "maxViewAngle": {
+    "type": "FloatParam",
+    "value": 70.0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/connectedViews.txt"
+   }
+  }
+ }
 }

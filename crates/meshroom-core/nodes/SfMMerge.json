@@ -136,6 +136,92 @@
    "value": "{nodeCacheFolder}/sfmData.{fileExtValue}"
   }
  ],
+ "fileDescription": {
+  "inputs": {
+   "inputs": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "method": {
+    "type": "ChoiceParam",
+    "value": "simple_copy",
+    "values": [
+     "simple_copy",
+     "from_landmarks"
+    ]
+   },
+   "ignoreDuplicates": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "matchesFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "describerTypes": {
+    "type": "ChoiceParam",
+    "value": [
+     "dspsift"
+    ],
+    "values": [
+     "sift",
+     "sift_float",
+     "sift_upright",
+     "dspsift",
+     "akaze",
+     "akaze_liop",
+     "akaze_mldb",
+     "cctag3",
+     "cctag4",
+     "sift_ocv",
+     "akaze_ocv",
+     "tag16h5",
+     "survey",
+     "roma",
+     "unknown"
+    ],
+    "exclusive": false
+   },
+   "fileExt": {
+    "type": "ChoiceParam",
+    "value": "usda",
+    "values": [
+     "abc",
+     "sfm",
+     "json",
+     "usda"
+    ]
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.{fileExtValue}"
+   }
+  }
+ },
  "unsupported": [
   "size: MergeNodeSize"
  ]

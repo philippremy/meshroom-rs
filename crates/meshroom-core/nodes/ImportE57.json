@@ -84,5 +84,46 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/inputset.json"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "maxDensity": {
+    "type": "FloatParam",
+    "value": 0.01
+   },
+   "minIntensity": {
+    "type": "FloatParam",
+    "value": 0.03
+   },
+   "maxPointsPerBlock": {
+    "type": "IntParam",
+    "value": 5000000
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/inputset.json"
+   }
+  }
+ }
 }

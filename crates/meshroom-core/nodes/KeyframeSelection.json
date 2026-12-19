@@ -456,6 +456,215 @@
    "value": "{nodeCacheFolder}/frames.sfm"
   }
  ],
+ "fileDescription": {
+  "inputs": {
+   "inputPaths": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "brands": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "models": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "mmFocals": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "FloatParam",
+     "value": 0.0
+    }
+   },
+   "sensorDbPath": {
+    "type": "File",
+    "value": "${ALICEVISION_SENSOR_DB}"
+   },
+   "maskPaths": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "selectionMethod": {
+    "type": "GroupAttribute",
+    "name": "selectionMethod",
+    "items": {
+     "useSmartSelection": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "regularSelection": {
+      "type": "GroupAttribute",
+      "name": "regularSelection",
+      "items": {
+       "minFrameStep": {
+        "type": "IntParam",
+        "value": 12
+       },
+       "maxFrameStep": {
+        "type": "IntParam",
+        "value": 0
+       },
+       "maxNbOutFrames": {
+        "type": "IntParam",
+        "value": 0
+       }
+      }
+     },
+     "smartSelection": {
+      "type": "GroupAttribute",
+      "name": "smartSelection",
+      "items": {
+       "pxDisplacement": {
+        "type": "FloatParam",
+        "value": 10.0
+       },
+       "minNbOutFrames": {
+        "type": "IntParam",
+        "value": 40
+       },
+       "maxNbOutFrames": {
+        "type": "IntParam",
+        "value": 2000
+       },
+       "rescaledWidthSharpness": {
+        "type": "IntParam",
+        "value": 720
+       },
+       "rescaledWidthFlow": {
+        "type": "IntParam",
+        "value": 720
+       },
+       "sharpnessWindowSize": {
+        "type": "IntParam",
+        "value": 200
+       },
+       "flowCellSize": {
+        "type": "IntParam",
+        "value": 90
+       },
+       "minBlockSize": {
+        "type": "IntParam",
+        "value": 10
+       }
+      }
+     }
+    }
+   },
+   "renameKeyframes": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "outputExtension": {
+    "type": "ChoiceParam",
+    "value": "none",
+    "values": [
+     "none",
+     "exr",
+     "jpg",
+     "png"
+    ]
+   },
+   "storageDataType": {
+    "type": "ChoiceParam",
+    "value": "float",
+    "values": [
+     "float",
+     "half",
+     "halfFinite",
+     "auto"
+    ]
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": -1
+   },
+   "debugOptions": {
+    "type": "GroupAttribute",
+    "name": "debugOptions",
+    "items": {
+     "debugScores": {
+      "type": "GroupAttribute",
+      "name": "debugScores",
+      "items": {
+       "exportScores": {
+        "type": "BoolParam",
+        "value": false
+       },
+       "csvFilename": {
+        "type": "StringParam",
+        "value": "scores.csv"
+       },
+       "exportSelectedFrames": {
+        "type": "BoolParam",
+        "value": false
+       }
+      }
+     },
+     "opticalFlowVisualisation": {
+      "type": "GroupAttribute",
+      "name": "opticalFlowVisualisation",
+      "items": {
+       "exportFlowVisualisation": {
+        "type": "BoolParam",
+        "value": false
+       },
+       "flowVisualisationOnly": {
+        "type": "BoolParam",
+        "value": false
+       }
+      }
+     },
+     "skipSharpnessComputation": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "skipSelection": {
+      "type": "BoolParam",
+      "value": false
+     }
+    }
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputFolder": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "outputSfMDataKeyframes": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/keyframes.sfm"
+   },
+   "outputSfMDataFrames": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/frames.sfm"
+   }
+  }
+ },
  "unsupported": [
   "size: KeyframeSelectionNodeSize"
  ]

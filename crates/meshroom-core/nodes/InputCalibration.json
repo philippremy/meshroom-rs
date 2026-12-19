@@ -99,5 +99,34 @@
    "autoLabel": "Unknown"
   }
  ],
- "outputs": []
+ "outputs": [],
+ "fileDescription": {
+  "inputs": {
+   "focalLength": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "lensGridSensorWidth": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "lensGridSensorHeight": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "shotIsCropped": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "shotSensorWidth": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "shotSensorHeight": {
+    "type": "FloatParam",
+    "value": -1.0
+   }
+  },
+  "outputs": {}
+ }
 }

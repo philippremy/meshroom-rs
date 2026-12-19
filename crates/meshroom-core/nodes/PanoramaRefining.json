@@ -82,5 +82,51 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/cameras.sfm"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "pairs": {
+    "type": "File",
+    "value": ""
+   },
+   "tracksFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "intermediateRefineWithFocal": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "intermediateRefineWithFocalDist": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/panorama.usda"
+   },
+   "outputViewsAndPoses": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/cameras.sfm"
+   }
+  }
+ }
 }

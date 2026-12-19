@@ -165,5 +165,87 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/mesh.{outputMeshFileTypeValue}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputMesh": {
+    "type": "File",
+    "value": ""
+   },
+   "outputMeshFileType": {
+    "type": "ChoiceParam",
+    "value": "obj",
+    "values": [
+     "gltf",
+     "obj",
+     "fbx",
+     "stl"
+    ]
+   },
+   "keepLargestMeshOnly": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "smoothingSubset": {
+    "type": "ChoiceParam",
+    "value": "all",
+    "values": [
+     "all",
+     "surface_boundaries",
+     "surface_inner_part"
+    ]
+   },
+   "smoothingBoundariesNeighbours": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "smoothingIterations": {
+    "type": "IntParam",
+    "value": 5
+   },
+   "smoothingLambda": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "filteringSubset": {
+    "type": "ChoiceParam",
+    "value": "all",
+    "values": [
+     "all",
+     "surface_boundaries",
+     "surface_inner_part"
+    ]
+   },
+   "filteringIterations": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "filterLargeTrianglesFactor": {
+    "type": "FloatParam",
+    "value": 60.0
+   },
+   "filterTrianglesRatio": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputMesh": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/mesh.{outputMeshFileTypeValue}"
+   }
+  }
+ }
 }

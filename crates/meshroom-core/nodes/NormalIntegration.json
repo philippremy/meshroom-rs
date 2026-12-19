@@ -65,5 +65,39 @@
    "commandLineGroup": "",
    "value": "{nodeCacheFolder}/<POSE_ID>_depthMap.exr"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputPath": {
+    "type": "File",
+    "value": ""
+   },
+   "sfmDataFile": {
+    "type": "File",
+    "value": ""
+   },
+   "downscale": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "depthMap": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<POSE_ID>_depthMap.exr"
+   }
+  }
+ }
 }

@@ -81,5 +81,51 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/sfm.usda"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "tracksFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "pairs": {
+    "type": "File",
+    "value": ""
+   },
+   "rotationAveragingMethod": {
+    "type": "ChoiceParam",
+    "value": "L2_minimization",
+    "values": [
+     "L1_minimization",
+     "L2_minimization"
+    ]
+   },
+   "angularTolerance": {
+    "type": "FloatParam",
+    "value": 5.0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfm.usda"
+   }
+  }
+ }
 }

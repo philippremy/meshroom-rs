@@ -60,5 +60,39 @@
    "commandLineGroup": "",
    "value": "{nodeCacheFolder}/<VIEW_ID>_normalMap.exr"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "mesh": {
+    "type": "File",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "normal": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_normalMap.exr"
+   }
+  }
+ }
 }

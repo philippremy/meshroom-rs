@@ -706,5 +706,281 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/densePointCloud.usda"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "depthMapsFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "outputMeshFileType": {
+    "type": "ChoiceParam",
+    "value": "obj",
+    "values": [
+     "gltf",
+     "obj",
+     "fbx",
+     "stl"
+    ]
+   },
+   "useBoundingBox": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "boundingBox": {
+    "type": "GroupAttribute",
+    "name": "boundingBox",
+    "items": {
+     "bboxTranslation": {
+      "type": "GroupAttribute",
+      "name": "bboxTranslation",
+      "items": {
+       "x": {
+        "type": "FloatParam",
+        "value": 0.0
+       },
+       "y": {
+        "type": "FloatParam",
+        "value": 0.0
+       },
+       "z": {
+        "type": "FloatParam",
+        "value": 0.0
+       }
+      }
+     },
+     "bboxRotation": {
+      "type": "GroupAttribute",
+      "name": "bboxRotation",
+      "items": {
+       "x": {
+        "type": "FloatParam",
+        "value": 0.0
+       },
+       "y": {
+        "type": "FloatParam",
+        "value": 0.0
+       },
+       "z": {
+        "type": "FloatParam",
+        "value": 0.0
+       }
+      }
+     },
+     "bboxScale": {
+      "type": "GroupAttribute",
+      "name": "bboxScale",
+      "items": {
+       "x": {
+        "type": "FloatParam",
+        "value": 1.0
+       },
+       "y": {
+        "type": "FloatParam",
+        "value": 1.0
+       },
+       "z": {
+        "type": "FloatParam",
+        "value": 1.0
+       }
+      }
+     }
+    }
+   },
+   "estimateSpaceFromSfM": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "estimateSpaceMinObservations": {
+    "type": "IntParam",
+    "value": 3
+   },
+   "estimateSpaceMinObservationAngle": {
+    "type": "FloatParam",
+    "value": 10.0
+   },
+   "maxInputPoints": {
+    "type": "IntParam",
+    "value": 50000000
+   },
+   "maxPoints": {
+    "type": "IntParam",
+    "value": 5000000
+   },
+   "maxPointsPerVoxel": {
+    "type": "IntParam",
+    "value": 1000000
+   },
+   "minStep": {
+    "type": "IntParam",
+    "value": 2
+   },
+   "partitioning": {
+    "type": "ChoiceParam",
+    "value": "singleBlock",
+    "values": [
+     "singleBlock",
+     "auto"
+    ]
+   },
+   "repartition": {
+    "type": "ChoiceParam",
+    "value": "multiResolution",
+    "values": [
+     "multiResolution",
+     "regularGrid"
+    ]
+   },
+   "angleFactor": {
+    "type": "FloatParam",
+    "value": 15.0
+   },
+   "simFactor": {
+    "type": "FloatParam",
+    "value": 15.0
+   },
+   "minVis": {
+    "type": "IntParam",
+    "value": 2
+   },
+   "pixSizeMarginInitCoef": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "pixSizeMarginFinalCoef": {
+    "type": "FloatParam",
+    "value": 4.0
+   },
+   "voteMarginFactor": {
+    "type": "FloatParam",
+    "value": 4.0
+   },
+   "contributeMarginFactor": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "simGaussianSizeInit": {
+    "type": "FloatParam",
+    "value": 10.0
+   },
+   "simGaussianSize": {
+    "type": "FloatParam",
+    "value": 10.0
+   },
+   "minAngleThreshold": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "refineFuse": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "helperPointsGridSize": {
+    "type": "IntParam",
+    "value": 10
+   },
+   "densify": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "densifyNbFront": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "densifyNbBack": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "densifyScale": {
+    "type": "FloatParam",
+    "value": 20.0
+   },
+   "nPixelSizeBehind": {
+    "type": "FloatParam",
+    "value": 4.0
+   },
+   "fullWeight": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "voteFilteringForWeaklySupportedSurfaces": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "addLandmarksToTheDensePointCloud": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "invertTetrahedronBasedOnNeighborsNbIterations": {
+    "type": "IntParam",
+    "value": 10
+   },
+   "minSolidAngleRatio": {
+    "type": "FloatParam",
+    "value": 0.2
+   },
+   "nbSolidAngleFilteringIterations": {
+    "type": "IntParam",
+    "value": 2
+   },
+   "colorizeOutput": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "addMaskHelperPoints": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "maskHelperPointsWeight": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "maskBorderSize": {
+    "type": "IntParam",
+    "value": 4
+   },
+   "maxNbConnectedHelperPoints": {
+    "type": "IntParam",
+    "value": 50
+   },
+   "saveRawDensePointCloud": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "exportDebugTetrahedralization": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "seed": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputMesh": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/mesh.{outputMeshFileTypeValue}"
+   },
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/densePointCloud.usda"
+   }
+  }
+ }
 }

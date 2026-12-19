@@ -122,5 +122,59 @@
    "exposed": true,
    "value": "{nodeCacheFolder}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "tracksFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "enforcePureRotation": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "countIterations": {
+    "type": "IntParam",
+    "value": 1024
+   },
+   "minInliers": {
+    "type": "IntParam",
+    "value": 35
+   },
+   "distanceThreshold": {
+    "type": "FloatParam",
+    "value": 4.0
+   },
+   "imagePairsList": {
+    "type": "File",
+    "value": ""
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   }
+  }
+ }
 }

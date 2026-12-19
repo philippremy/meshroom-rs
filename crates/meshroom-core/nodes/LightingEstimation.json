@@ -109,5 +109,69 @@
    "exposed": true,
    "value": "{nodeCacheFolder}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "depthMapsFilterFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "imagesFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "lightingEstimationMode": {
+    "type": "ChoiceParam",
+    "value": "global",
+    "values": [
+     "global",
+     "per_image"
+    ]
+   },
+   "lightingColor": {
+    "type": "ChoiceParam",
+    "value": "RGB",
+    "values": [
+     "RGB",
+     "Luminance"
+    ]
+   },
+   "albedoEstimationName": {
+    "type": "ChoiceParam",
+    "value": "constant",
+    "values": [
+     "constant",
+     "picture",
+     "median_filter",
+     "blur_filter"
+    ]
+   },
+   "albedoEstimationFilterSize": {
+    "type": "IntParam",
+    "value": 3
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   }
+  }
+ }
 }

@@ -125,5 +125,63 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/mesh.obj"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "denoisingIterations": {
+    "type": "IntParam",
+    "value": 5
+   },
+   "meshUpdateClosenessWeight": {
+    "type": "FloatParam",
+    "value": 0.001
+   },
+   "lambda": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "eta": {
+    "type": "FloatParam",
+    "value": 1.5
+   },
+   "mu": {
+    "type": "FloatParam",
+    "value": 1.5
+   },
+   "nu": {
+    "type": "FloatParam",
+    "value": 0.3
+   },
+   "meshUpdateMethod": {
+    "type": "ChoiceParam",
+    "value": 0,
+    "values": [
+     0,
+     1
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/mesh.obj"
+   }
+  }
+ }
 }

@@ -101,5 +101,51 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/sfm.usda"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "tracksFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "minNumberOfObservationsForTriangulation": {
+    "type": "IntParam",
+    "value": 2
+   },
+   "minAngleForTriangulation": {
+    "type": "FloatParam",
+    "value": 3.0
+   },
+   "maxTriangulationError": {
+    "type": "FloatParam",
+    "value": 8.0
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfm.usda"
+   }
+  }
+ }
 }

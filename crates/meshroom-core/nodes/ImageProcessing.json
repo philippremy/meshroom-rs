@@ -895,5 +895,494 @@
    "commandLineGroup": "",
    "valueExpr": "output + '/' + ('<FILESTEM>' if keepImageFilename else '<VIEW_ID>') + (('.' + extension) if extension else '.*')"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "metadataFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "extension": {
+    "type": "ChoiceParam",
+    "value": "",
+    "values": [
+     "",
+     "exr",
+     "jpg",
+     "tiff",
+     "png"
+    ]
+   },
+   "customOutputFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "reconstructedViewsOnly": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "keepImageFilename": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "channelSelection": {
+    "type": "ChoiceParam",
+    "value": "all",
+    "values": [
+     "all",
+     "red",
+     "green",
+     "blue"
+    ]
+   },
+   "forcedPixelAspectRatio": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "reorient": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "fixNonFinite": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "exposureCompensation": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "rawAutoBright": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "rawExposureAdjust": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "lensCorrection": {
+    "type": "GroupAttribute",
+    "name": "lensCorrection",
+    "items": {
+     "lensCorrectionEnabled": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "geometry": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "vignetting": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "chromaticAberration": {
+      "type": "BoolParam",
+      "value": false
+     }
+    }
+   },
+   "scaleFactor": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "maxWidth": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "maxHeight": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "contrast": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "medianFilter": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "fillHoles": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "sharpenFilter": {
+    "type": "GroupAttribute",
+    "name": "sharpenFilter",
+    "items": {
+     "sharpenFilterEnabled": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "width": {
+      "type": "IntParam",
+      "value": 3
+     },
+     "contrast": {
+      "type": "FloatParam",
+      "value": 1.0
+     },
+     "threshold": {
+      "type": "FloatParam",
+      "value": 0.0
+     }
+    }
+   },
+   "bilateralFilter": {
+    "type": "GroupAttribute",
+    "name": "bilateralFilter",
+    "items": {
+     "bilateralFilterEnabled": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "bilateralFilterDistance": {
+      "type": "IntParam",
+      "value": 0
+     },
+     "bilateralFilterSigmaSpace": {
+      "type": "FloatParam",
+      "value": 0.0
+     },
+     "bilateralFilterSigmaColor": {
+      "type": "FloatParam",
+      "value": 0.0
+     }
+    }
+   },
+   "claheFilter": {
+    "type": "GroupAttribute",
+    "name": "claheFilter",
+    "items": {
+     "claheEnabled": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "claheClipLimit": {
+      "type": "FloatParam",
+      "value": 4.0
+     },
+     "claheTileGridSize": {
+      "type": "IntParam",
+      "value": 8
+     }
+    }
+   },
+   "noiseFilter": {
+    "type": "GroupAttribute",
+    "name": "noiseFilter",
+    "items": {
+     "noiseEnabled": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "noiseMethod": {
+      "type": "ChoiceParam",
+      "value": "uniform",
+      "values": [
+       "uniform",
+       "gaussian",
+       "salt"
+      ]
+     },
+     "noiseA": {
+      "type": "FloatParam",
+      "value": 0.0
+     },
+     "noiseB": {
+      "type": "FloatParam",
+      "value": 1.0
+     },
+     "noiseMono": {
+      "type": "BoolParam",
+      "value": true
+     }
+    }
+   },
+   "nlmFilter": {
+    "type": "GroupAttribute",
+    "name": "nlmFilter",
+    "items": {
+     "nlmFilterEnabled": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "nlmFilterH": {
+      "type": "FloatParam",
+      "value": 5.0
+     },
+     "nlmFilterHColor": {
+      "type": "FloatParam",
+      "value": 10.0
+     },
+     "nlmFilterTemplateWindowSize": {
+      "type": "IntParam",
+      "value": 7
+     },
+     "nlmFilterSearchWindowSize": {
+      "type": "IntParam",
+      "value": 21
+     }
+    }
+   },
+   "parFilter": {
+    "type": "GroupAttribute",
+    "name": "parFilter",
+    "items": {
+     "parEnabled": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "parRowDecimation": {
+      "type": "BoolParam",
+      "value": false
+     }
+    }
+   },
+   "outputFormat": {
+    "type": "ChoiceParam",
+    "value": "rgba",
+    "values": [
+     "rgba",
+     "rgb",
+     "grayscale"
+    ]
+   },
+   "inputColorSpace": {
+    "type": "ChoiceParam",
+    "value": "AUTO",
+    "values": [
+     "AUTO",
+     "sRGB",
+     "rec709",
+     "Linear",
+     "ACES2065-1",
+     "ACEScg",
+     "Linear ARRI Wide Gamut 3",
+     "ARRI LogC3 (EI800)",
+     "Linear ARRI Wide Gamut 4",
+     "ARRI LogC4",
+     "Linear BMD WideGamut Gen5",
+     "BMDFilm WideGamut Gen5",
+     "CanonLog2 CinemaGamut D55",
+     "CanonLog3 CinemaGamut D55",
+     "Linear CinemaGamut D55",
+     "Linear V-Gamut",
+     "V-Log V-Gamut",
+     "Linear REDWideGamutRGB",
+     "Log3G10 REDWideGamutRGB",
+     "Linear Venice S-Gamut3.Cine",
+     "S-Log3 Venice S-Gamut3.Cine",
+     "no_conversion"
+    ]
+   },
+   "outputColorSpace": {
+    "type": "ChoiceParam",
+    "value": "AUTO",
+    "values": [
+     "AUTO",
+     "sRGB",
+     "rec709",
+     "Linear",
+     "ACES2065-1",
+     "ACEScg",
+     "Linear ARRI Wide Gamut 3",
+     "ARRI LogC3 (EI800)",
+     "Linear ARRI Wide Gamut 4",
+     "ARRI LogC4",
+     "Linear BMD WideGamut Gen5",
+     "BMDFilm WideGamut Gen5",
+     "CanonLog2 CinemaGamut D55",
+     "CanonLog3 CinemaGamut D55",
+     "Linear CinemaGamut D55",
+     "Linear V-Gamut",
+     "V-Log V-Gamut",
+     "Linear REDWideGamutRGB",
+     "Log3G10 REDWideGamutRGB",
+     "Linear Venice S-Gamut3.Cine",
+     "S-Log3 Venice S-Gamut3.Cine",
+     "no_conversion"
+    ]
+   },
+   "workingColorSpace": {
+    "type": "ChoiceParam",
+    "value": "Linear",
+    "values": [
+     "AUTO",
+     "sRGB",
+     "rec709",
+     "Linear",
+     "ACES2065-1",
+     "ACEScg",
+     "Linear ARRI Wide Gamut 3",
+     "ARRI LogC3 (EI800)",
+     "Linear ARRI Wide Gamut 4",
+     "ARRI LogC4",
+     "Linear BMD WideGamut Gen5",
+     "BMDFilm WideGamut Gen5",
+     "CanonLog2 CinemaGamut D55",
+     "CanonLog3 CinemaGamut D55",
+     "Linear CinemaGamut D55",
+     "Linear V-Gamut",
+     "V-Log V-Gamut",
+     "Linear REDWideGamutRGB",
+     "Log3G10 REDWideGamutRGB",
+     "Linear Venice S-Gamut3.Cine",
+     "S-Log3 Venice S-Gamut3.Cine",
+     "no_conversion"
+    ]
+   },
+   "rawColorInterpretation": {
+    "type": "ChoiceParam",
+    "value": "LibRawWhiteBalancing",
+    "values": [
+     "None",
+     "LibRawNoWhiteBalancing",
+     "LibRawWhiteBalancing",
+     "DCPLinearProcessing",
+     "DCPMetadata",
+     "Auto"
+    ]
+   },
+   "applyDcpMetadata": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "colorProfileDatabase": {
+    "type": "File",
+    "value": "${ALICEVISION_COLOR_PROFILE_DB}"
+   },
+   "errorOnMissingColorProfile": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "useDCPColorMatrixOnly": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "doWBAfterDemosaicing": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "demosaicingAlgo": {
+    "type": "ChoiceParam",
+    "value": "AHD",
+    "values": [
+     "linear",
+     "VNG",
+     "PPG",
+     "AHD",
+     "DCB",
+     "AHD-Mod",
+     "AFD",
+     "VCD",
+     "Mixed",
+     "LMMSE",
+     "AMaZE",
+     "DHT",
+     "AAHD",
+     "none"
+    ]
+   },
+   "highlightMode": {
+    "type": "ChoiceParam",
+    "value": 0,
+    "values": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   },
+   "correlatedColorTemperature": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "lensCorrectionProfileInfo": {
+    "type": "File",
+    "value": "${ALICEVISION_LENS_PROFILE_INFO}"
+   },
+   "lensCorrectionProfileSearchIgnoreCameraModel": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "storageDataType": {
+    "type": "ChoiceParam",
+    "value": "float",
+    "values": [
+     "float",
+     "half",
+     "halfFinite",
+     "auto"
+    ]
+   },
+   "exrCompressionMethod": {
+    "type": "ChoiceParam",
+    "value": "auto",
+    "values": [
+     "none",
+     "auto",
+     "rle",
+     "zip",
+     "zips",
+     "piz",
+     "pxr24",
+     "b44",
+     "b44a",
+     "dwaa",
+     "dwab"
+    ]
+   },
+   "exrCompressionLevel": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "jpegCompress": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "jpegQuality": {
+    "type": "IntParam",
+    "value": 90
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outSfMData": {
+    "type": "File",
+    "value": ""
+   },
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "outputImages": {
+    "type": "File",
+    "value": "/ImageProcessing/5f8a78a19cc27a4e2d82f68ee0105a90e350ab48/<VIEW_ID>.*"
+   }
+  }
+ }
 }

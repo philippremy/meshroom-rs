@@ -270,5 +270,145 @@
    "exposed": true,
    "value": "{nodeCacheFolder}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "featuresFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "imagePairsList": {
+    "type": "File",
+    "value": ""
+   },
+   "describerTypes": {
+    "type": "ChoiceParam",
+    "value": [
+     "dspsift"
+    ],
+    "values": [
+     "sift",
+     "sift_float",
+     "sift_upright",
+     "dspsift",
+     "akaze",
+     "akaze_liop",
+     "akaze_mldb",
+     "cctag3",
+     "cctag4",
+     "sift_ocv",
+     "akaze_ocv",
+     "tag16h5",
+     "survey",
+     "roma",
+     "unknown"
+    ],
+    "exclusive": false
+   },
+   "photometricMatchingMethod": {
+    "type": "ChoiceParam",
+    "value": "ANN_L2",
+    "values": [
+     "BRUTE_FORCE_L2",
+     "ANN_L2",
+     "CASCADE_HASHING_L2",
+     "FAST_CASCADE_HASHING_L2",
+     "BRUTE_FORCE_HAMMING"
+    ]
+   },
+   "geometricEstimator": {
+    "type": "ChoiceParam",
+    "value": "acransac",
+    "values": [
+     "acransac",
+     "loransac"
+    ]
+   },
+   "geometricFilterType": {
+    "type": "ChoiceParam",
+    "value": "fundamental_matrix",
+    "values": [
+     "fundamental_matrix",
+     "fundamental_with_distortion",
+     "essential_matrix",
+     "homography_matrix",
+     "homography_growing",
+     "no_filtering"
+    ]
+   },
+   "distanceRatio": {
+    "type": "FloatParam",
+    "value": 0.8
+   },
+   "maxIteration": {
+    "type": "IntParam",
+    "value": 50000
+   },
+   "geometricError": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "knownPosesGeometricErrorMax": {
+    "type": "FloatParam",
+    "value": 5.0
+   },
+   "minRequired2DMotion": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "maxMatches": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "savePutativeMatches": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "crossMatching": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "guidedMatching": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "matchFromKnownCameraPoses": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "exportDebugFiles": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   }
+  }
+ }
 }

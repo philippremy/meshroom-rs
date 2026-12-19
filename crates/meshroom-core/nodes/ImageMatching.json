@@ -150,5 +150,75 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/imageMatches.txt"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "featuresFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "method": {
+    "type": "ChoiceParam",
+    "value": "SequentialAndVocabularyTree",
+    "values": [
+     "VocabularyTree",
+     "Sequential",
+     "SequentialAndVocabularyTree",
+     "Exhaustive",
+     "Frustum",
+     "FrustumOrVocabularyTree",
+     "Mirror"
+    ]
+   },
+   "tree": {
+    "type": "File",
+    "value": "${ALICEVISION_VOCTREE}"
+   },
+   "weights": {
+    "type": "File",
+    "value": ""
+   },
+   "minNbImages": {
+    "type": "IntParam",
+    "value": 200
+   },
+   "maxDescriptors": {
+    "type": "IntParam",
+    "value": 500
+   },
+   "nbMatches": {
+    "type": "IntParam",
+    "value": 40
+   },
+   "nbNeighbors": {
+    "type": "IntParam",
+    "value": 5
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/imageMatches.txt"
+   }
+  }
+ }
 }

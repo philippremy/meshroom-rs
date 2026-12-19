@@ -152,5 +152,101 @@
    ]
   }
  ],
- "outputs": []
+ "outputs": [],
+ "fileDescription": {
+  "inputs": {
+   "inputFiles": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "apiToken": {
+    "type": "StringParam",
+    "value": ""
+   },
+   "title": {
+    "type": "StringParam",
+    "value": ""
+   },
+   "description": {
+    "type": "StringParam",
+    "value": ""
+   },
+   "license": {
+    "type": "ChoiceParam",
+    "value": "CC Attribution",
+    "values": [
+     "CC Attribution",
+     "CC Attribution-ShareAlike",
+     "CC Attribution-NoDerivs",
+     "CC Attribution-NonCommercial",
+     "CC Attribution-NonCommercial-ShareAlike",
+     "CC Attribution-NonCommercial-NoDerivs"
+    ]
+   },
+   "tags": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "StringParam",
+     "value": ""
+    }
+   },
+   "category": {
+    "type": "ChoiceParam",
+    "value": "none",
+    "values": [
+     "none",
+     "animals-pets",
+     "architecture",
+     "art-abstract",
+     "cars-vehicles",
+     "characters-creatures",
+     "cultural-heritage-history",
+     "electronics-gadgets",
+     "fashion-style",
+     "food-drink",
+     "furniture-home",
+     "music",
+     "nature-plants",
+     "news-politics",
+     "people",
+     "places-travel",
+     "science-technology",
+     "sports-fitness",
+     "weapons-military"
+    ]
+   },
+   "isPublished": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "isInspectable": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "isPrivate": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "password": {
+    "type": "StringParam",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {}
+ }
 }

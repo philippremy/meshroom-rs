@@ -495,5 +495,187 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/cameras.sfm"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "tracksFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "meshFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "localizerEstimatorMaxIterations": {
+    "type": "IntParam",
+    "value": 50000
+   },
+   "localizerEstimatorError": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "enableDepthPrior": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "ignoreMultiviewOnPrior": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "lockScenePreviouslyReconstructed": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "useLocalBA": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "useTemporalConstraint": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "tscPositionWeight": {
+    "type": "FloatParam",
+    "value": 10.0
+   },
+   "tscOrientationWeight": {
+    "type": "FloatParam",
+    "value": 10.0
+   },
+   "tscC0positionWeight": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "tscC1positionWeight": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "tscC2positionWeight": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "tscC0orientationWeight": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "tscC1orientationWeight": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "tscC2orientationWeight": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "tscLand2ViewsRegWeight": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "tscTrajLengthRegWeight": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "localBAGraphDistance": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "nbFirstUnstableCameras": {
+    "type": "IntParam",
+    "value": 30
+   },
+   "maxImagesPerGroup": {
+    "type": "IntParam",
+    "value": 30
+   },
+   "bundleAdjustmentMaxOutliers": {
+    "type": "IntParam",
+    "value": 50
+   },
+   "weakResectionSize": {
+    "type": "IntParam",
+    "value": 100
+   },
+   "minNumberOfObservationsForTriangulation": {
+    "type": "IntParam",
+    "value": 2
+   },
+   "minAngleForTriangulation": {
+    "type": "FloatParam",
+    "value": 3.0
+   },
+   "minAngleForLandmark": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "maxReprojectionError": {
+    "type": "FloatParam",
+    "value": 4.0
+   },
+   "maxTriangulationError": {
+    "type": "FloatParam",
+    "value": 8.0
+   },
+   "maxIterationCount": {
+    "type": "IntParam",
+    "value": 50
+   },
+   "lockAllIntrinsics": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "enableStructureRefinement": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "enableObservationsWeighting": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "lossParameter": {
+    "type": "FloatParam",
+    "value": 16.0
+   },
+   "minNbCamerasToRefinePrincipalPoint": {
+    "type": "IntParam",
+    "value": 3
+   },
+   "useRigConstraint": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "rigMinNbCamerasForCalibration": {
+    "type": "IntParam",
+    "value": 20
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmExpanded.usda"
+   },
+   "outputViewsAndPoses": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/cameras.sfm"
+   }
+  }
+ }
 }

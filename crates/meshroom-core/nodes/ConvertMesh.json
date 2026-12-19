@@ -74,5 +74,51 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/mesh.{outputMeshFileTypeValue}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputMesh": {
+    "type": "File",
+    "value": ""
+   },
+   "outputMeshFileType": {
+    "type": "ChoiceParam",
+    "value": "obj",
+    "values": [
+     "obj",
+     "fbx",
+     "gltf",
+     "glb",
+     "stl",
+     "ply"
+    ]
+   },
+   "flipNormals": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "copyTextures": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/mesh.{outputMeshFileTypeValue}"
+   }
+  }
+ }
 }

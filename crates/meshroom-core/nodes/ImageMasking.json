@@ -187,5 +187,89 @@
    "exposed": true,
    "value": "{nodeCacheFolder}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "algorithm": {
+    "type": "ChoiceParam",
+    "value": "HSV",
+    "values": [
+     "HSV",
+     "AutoGrayscaleThreshold"
+    ]
+   },
+   "hsv": {
+    "type": "GroupAttribute",
+    "name": "hsv",
+    "items": {
+     "hsvHue": {
+      "type": "FloatParam",
+      "value": 0.33
+     },
+     "hsvHueRange": {
+      "type": "FloatParam",
+      "value": 0.1
+     },
+     "hsvMinSaturation": {
+      "type": "FloatParam",
+      "value": 0.3
+     },
+     "hsvMaxSaturation": {
+      "type": "FloatParam",
+      "value": 1.0
+     },
+     "hsvMinValue": {
+      "type": "FloatParam",
+      "value": 0.3
+     },
+     "hsvMaxValue": {
+      "type": "FloatParam",
+      "value": 1.0
+     }
+    }
+   },
+   "invert": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "growRadius": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "shrinkRadius": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "depthMapFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "depthMapExp": {
+    "type": "StringParam",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   }
+  }
+ }
 }

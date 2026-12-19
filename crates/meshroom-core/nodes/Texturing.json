@@ -500,5 +500,303 @@
    "commandLineGroup": "",
    "valueExpr": "('{nodeCacheFolder}/texture_*.' + colorMapping.colorMappingFileType) if colorMapping.enable else ''"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "imagesFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "normalsFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "inputMesh": {
+    "type": "File",
+    "value": ""
+   },
+   "inputRefMesh": {
+    "type": "File",
+    "value": ""
+   },
+   "textureSide": {
+    "type": "ChoiceParam",
+    "value": 8192,
+    "values": [
+     1024,
+     2048,
+     4096,
+     8192,
+     16384
+    ]
+   },
+   "downscale": {
+    "type": "ChoiceParam",
+    "value": 2,
+    "values": [
+     1,
+     2,
+     4,
+     8
+    ]
+   },
+   "outputMeshFileType": {
+    "type": "ChoiceParam",
+    "value": "obj",
+    "values": [
+     "obj",
+     "gltf",
+     "fbx",
+     "stl"
+    ]
+   },
+   "colorMapping": {
+    "type": "GroupAttribute",
+    "name": "colorMapping",
+    "items": {
+     "enable": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "colorMappingFileType": {
+      "type": "ChoiceParam",
+      "value": "exr",
+      "values": [
+       "exr",
+       "png",
+       "tiff",
+       "jpg"
+      ]
+     }
+    }
+   },
+   "bumpMapping": {
+    "type": "GroupAttribute",
+    "name": "bumpMapping",
+    "items": {
+     "enable": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "bumpType": {
+      "type": "ChoiceParam",
+      "value": "Normal",
+      "values": [
+       "Height",
+       "Normal"
+      ]
+     },
+     "normalFileType": {
+      "type": "ChoiceParam",
+      "value": "exr",
+      "values": [
+       "exr",
+       "png",
+       "tiff",
+       "jpg"
+      ]
+     },
+     "heightFileType": {
+      "type": "ChoiceParam",
+      "value": "exr",
+      "values": [
+       "exr"
+      ]
+     }
+    }
+   },
+   "displacementMapping": {
+    "type": "GroupAttribute",
+    "name": "displacementMapping",
+    "items": {
+     "enable": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "displacementMappingFileType": {
+      "type": "ChoiceParam",
+      "value": "exr",
+      "values": [
+       "exr"
+      ]
+     }
+    }
+   },
+   "unwrapMethod": {
+    "type": "ChoiceParam",
+    "value": "Basic",
+    "values": [
+     "Basic",
+     "LSCM",
+     "ABF"
+    ]
+   },
+   "useUDIM": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "fillHoles": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "padding": {
+    "type": "IntParam",
+    "value": 5
+   },
+   "multiBandDownscale": {
+    "type": "IntParam",
+    "value": 4
+   },
+   "multiBandNbContrib": {
+    "type": "GroupAttribute",
+    "name": "multiBandNbContrib",
+    "items": {
+     "high": {
+      "type": "IntParam",
+      "value": 1
+     },
+     "midHigh": {
+      "type": "IntParam",
+      "value": 5
+     },
+     "midLow": {
+      "type": "IntParam",
+      "value": 10
+     },
+     "low": {
+      "type": "IntParam",
+      "value": 0
+     }
+    }
+   },
+   "useScore": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "bestScoreThreshold": {
+    "type": "FloatParam",
+    "value": 0.1
+   },
+   "angleHardThreshold": {
+    "type": "FloatParam",
+    "value": 90.0
+   },
+   "workingColorSpace": {
+    "type": "ChoiceParam",
+    "value": "sRGB",
+    "values": [
+     "AUTO",
+     "sRGB",
+     "rec709",
+     "Linear",
+     "ACES2065-1",
+     "ACEScg",
+     "Linear ARRI Wide Gamut 3",
+     "ARRI LogC3 (EI800)",
+     "Linear ARRI Wide Gamut 4",
+     "ARRI LogC4",
+     "Linear BMD WideGamut Gen5",
+     "BMDFilm WideGamut Gen5",
+     "CanonLog2 CinemaGamut D55",
+     "CanonLog3 CinemaGamut D55",
+     "Linear CinemaGamut D55",
+     "Linear V-Gamut",
+     "V-Log V-Gamut",
+     "Linear REDWideGamutRGB",
+     "Log3G10 REDWideGamutRGB",
+     "Linear Venice S-Gamut3.Cine",
+     "S-Log3 Venice S-Gamut3.Cine",
+     "no_conversion"
+    ]
+   },
+   "outputColorSpace": {
+    "type": "ChoiceParam",
+    "value": "AUTO",
+    "values": [
+     "AUTO",
+     "sRGB",
+     "rec709",
+     "Linear",
+     "ACES2065-1",
+     "ACEScg",
+     "Linear ARRI Wide Gamut 3",
+     "ARRI LogC3 (EI800)",
+     "Linear ARRI Wide Gamut 4",
+     "ARRI LogC4",
+     "Linear BMD WideGamut Gen5",
+     "BMDFilm WideGamut Gen5",
+     "CanonLog2 CinemaGamut D55",
+     "CanonLog3 CinemaGamut D55",
+     "Linear CinemaGamut D55",
+     "Linear V-Gamut",
+     "V-Log V-Gamut",
+     "Linear REDWideGamutRGB",
+     "Log3G10 REDWideGamutRGB",
+     "Linear Venice S-Gamut3.Cine",
+     "S-Log3 Venice S-Gamut3.Cine",
+     "no_conversion"
+    ]
+   },
+   "correctEV": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "forceVisibleByAllVertices": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "flipNormals": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "visibilityRemappingMethod": {
+    "type": "ChoiceParam",
+    "value": "PullPush",
+    "values": [
+     "Pull",
+     "Push",
+     "PullPush",
+     "MeshItself"
+    ]
+   },
+   "subdivisionTargetRatio": {
+    "type": "FloatParam",
+    "value": 0.8
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "outputMesh": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/texturedMesh.{outputMeshFileTypeValue}"
+   },
+   "outputMaterial": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/texturedMesh.mtl"
+   },
+   "outputTextures": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/texture_*.exr"
+   }
+  }
+ }
 }

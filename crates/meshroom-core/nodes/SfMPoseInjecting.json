@@ -88,5 +88,54 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/sfmData.usda"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "posesFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "framerate": {
+    "type": "FloatParam",
+    "value": 24.0
+   },
+   "rotationFormat": {
+    "type": "ChoiceParam",
+    "value": "EulerZXY",
+    "values": [
+     "EulerZXY"
+    ]
+   },
+   "offset": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "lockPoses": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.usda"
+   }
+  }
+ }
 }

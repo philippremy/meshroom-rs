@@ -805,5 +805,335 @@
    "commandLineGroup": "",
    "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap_refinedFused.exr"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "imagesFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "downscale": {
+    "type": "ChoiceParam",
+    "value": 2,
+    "values": [
+     1,
+     2,
+     4,
+     8,
+     16
+    ]
+   },
+   "minViewAngle": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "maxViewAngle": {
+    "type": "FloatParam",
+    "value": 70.0
+   },
+   "tiling": {
+    "type": "GroupAttribute",
+    "name": "tiling",
+    "items": {
+     "tileBufferWidth": {
+      "type": "IntParam",
+      "value": 1024
+     },
+     "tileBufferHeight": {
+      "type": "IntParam",
+      "value": 1024
+     },
+     "tilePadding": {
+      "type": "IntParam",
+      "value": 64
+     },
+     "autoAdjustSmallImage": {
+      "type": "BoolParam",
+      "value": true
+     }
+    }
+   },
+   "chooseTCamsPerTile": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "maxTCams": {
+    "type": "IntParam",
+    "value": 10
+   },
+   "sgm": {
+    "type": "GroupAttribute",
+    "name": "sgm",
+    "items": {
+     "sgmScale": {
+      "type": "IntParam",
+      "value": 2
+     },
+     "sgmStepXY": {
+      "type": "IntParam",
+      "value": 2
+     },
+     "sgmStepZ": {
+      "type": "IntParam",
+      "value": -1
+     },
+     "sgmMaxTCamsPerTile": {
+      "type": "IntParam",
+      "value": 4
+     },
+     "sgmWSH": {
+      "type": "IntParam",
+      "value": 4
+     },
+     "sgmUseSfmSeeds": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "sgmSeedsRangeInflate": {
+      "type": "FloatParam",
+      "value": 0.2
+     },
+     "sgmDepthThicknessInflate": {
+      "type": "FloatParam",
+      "value": 0.0
+     },
+     "sgmMaxSimilarity": {
+      "type": "FloatParam",
+      "value": 1.0
+     },
+     "sgmGammaC": {
+      "type": "FloatParam",
+      "value": 5.5
+     },
+     "sgmGammaP": {
+      "type": "FloatParam",
+      "value": 8.0
+     },
+     "sgmP1": {
+      "type": "FloatParam",
+      "value": 10.0
+     },
+     "sgmP2Weighting": {
+      "type": "FloatParam",
+      "value": 100.0
+     },
+     "sgmMaxDepths": {
+      "type": "IntParam",
+      "value": 1500
+     },
+     "sgmDepthListPerTile": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "sgmUseConsistentScale": {
+      "type": "BoolParam",
+      "value": false
+     }
+    }
+   },
+   "refine": {
+    "type": "GroupAttribute",
+    "name": "refine",
+    "items": {
+     "refineEnabled": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "refineScale": {
+      "type": "IntParam",
+      "value": 1
+     },
+     "refineStepXY": {
+      "type": "IntParam",
+      "value": 1
+     },
+     "refineMaxTCamsPerTile": {
+      "type": "IntParam",
+      "value": 4
+     },
+     "refineSubsampling": {
+      "type": "IntParam",
+      "value": 10
+     },
+     "refineHalfNbDepths": {
+      "type": "IntParam",
+      "value": 15
+     },
+     "refineWSH": {
+      "type": "IntParam",
+      "value": 3
+     },
+     "refineSigma": {
+      "type": "FloatParam",
+      "value": 15.0
+     },
+     "refineGammaC": {
+      "type": "FloatParam",
+      "value": 15.5
+     },
+     "refineGammaP": {
+      "type": "FloatParam",
+      "value": 8.0
+     },
+     "refineInterpolateMiddleDepth": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "refineUseConsistentScale": {
+      "type": "BoolParam",
+      "value": false
+     }
+    }
+   },
+   "colorOptimization": {
+    "type": "GroupAttribute",
+    "name": "colorOptimization",
+    "items": {
+     "colorOptimizationEnabled": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "colorOptimizationNbIterations": {
+      "type": "IntParam",
+      "value": 100
+     }
+    }
+   },
+   "customPatchPattern": {
+    "type": "GroupAttribute",
+    "name": "customPatchPattern",
+    "items": {
+     "sgmUseCustomPatchPattern": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "refineUseCustomPatchPattern": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "customPatchPatternSubparts": {
+      "type": "ListAttribute",
+      "elementDesc": {
+       "type": "GroupAttribute",
+       "name": "customPatchPatternSubpart",
+       "items": {
+        "customPatchPatternSubpartType": {
+         "type": "ChoiceParam",
+         "value": "full",
+         "values": [
+          "full",
+          "circle"
+         ]
+        },
+        "customPatchPatternSubpartRadius": {
+         "type": "FloatParam",
+         "value": 2.5
+        },
+        "customPatchPatternSubpartNbCoords": {
+         "type": "IntParam",
+         "value": 12
+        },
+        "customPatchPatternSubpartLevel": {
+         "type": "IntParam",
+         "value": 0
+        },
+        "customPatchPatternSubpartWeight": {
+         "type": "FloatParam",
+         "value": 1.0
+        }
+       }
+      }
+     },
+     "customPatchPatternGroupSubpartsPerLevel": {
+      "type": "BoolParam",
+      "value": false
+     }
+    }
+   },
+   "intermediateResults": {
+    "type": "GroupAttribute",
+    "name": "intermediateResults",
+    "items": {
+     "exportIntermediateDepthSimMaps": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "exportIntermediateNormalMaps": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "exportIntermediateVolumes": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "exportIntermediateCrossVolumes": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "exportIntermediateTopographicCutVolumes": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "exportIntermediateVolume9pCsv": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "exportTilePattern": {
+      "type": "BoolParam",
+      "value": false
+     }
+    }
+   },
+   "nbGPUs": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "depth": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap.exr"
+   },
+   "sim": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_simMap.exr"
+   },
+   "tilePattern": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_tilePattern.obj"
+   },
+   "depthSgm": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap_sgm.exr"
+   },
+   "depthSgmUpscaled": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap_sgmUpscaled.exr"
+   },
+   "depthRefined": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap_refinedFused.exr"
+   }
+  }
+ }
 }

@@ -96,5 +96,60 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/sfmData.sfm"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "checkerboards": {
+    "type": "File",
+    "value": ""
+   },
+   "undistortionModelName": {
+    "type": "ChoiceParam",
+    "value": "3deanamorphic4",
+    "values": [
+     "3deanamorphic4",
+     "3declassicld",
+     "3deradial4"
+    ]
+   },
+   "bestOnly": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "handleSqueeze": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "isDesqueezed": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "forcedPixelAspectRatio": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.sfm"
+   }
+  }
+ }
 }

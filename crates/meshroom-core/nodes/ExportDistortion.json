@@ -113,5 +113,63 @@
    "commandLineGroup": "",
    "value": "{nodeCacheFolder}/stmap_<INTRINSIC_ID>_undistort.exr"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "exportNukeNode": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "exportAnimatedNukeNode": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "exportLensGridsUndistorted": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "exportSTMaps": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "distortionNukeNode": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/nukeLensDistortion_<INTRINSIC_ID>.nk"
+   },
+   "lensGridsUndistorted": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/lensgrid_<VIEW_ID>_undistort.exr"
+   },
+   "distortionStMap": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/stmap_<INTRINSIC_ID>_distort.exr"
+   },
+   "undistortionStMap": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/stmap_<INTRINSIC_ID>_undistort.exr"
+   }
+  }
+ }
 }

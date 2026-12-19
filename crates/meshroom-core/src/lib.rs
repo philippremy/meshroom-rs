@@ -5,6 +5,7 @@
 //! node has to come out the same, which is why [`python`] exists.
 
 pub mod desc;
+pub mod edit;
 pub mod evaluate;
 pub mod expr;
 pub mod format;

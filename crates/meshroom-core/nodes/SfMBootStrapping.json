@@ -156,5 +156,81 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/cameras.sfm"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "method": {
+    "type": "ChoiceParam",
+    "value": "classic",
+    "values": [
+     "classic",
+     "mesh",
+     "mesh_single",
+     "depth"
+    ]
+   },
+   "tracksFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "meshFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "pairs": {
+    "type": "File",
+    "value": ""
+   },
+   "minAngleSoftInitialPair": {
+    "type": "FloatParam",
+    "value": 5.0
+   },
+   "minAngleHardInitialPair": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "maxAngleInitialPair": {
+    "type": "FloatParam",
+    "value": 40.0
+   },
+   "initialPairA": {
+    "type": "File",
+    "value": ""
+   },
+   "initialPairB": {
+    "type": "File",
+    "value": ""
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/bootstrap.usda"
+   },
+   "outputViewsAndPoses": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/cameras.sfm"
+   }
+  }
+ }
 }

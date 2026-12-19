@@ -182,5 +182,112 @@
    "commandLineGroup": "",
    "valueExpr": "('{nodeCacheFolder}/' + withoutExtension(panoramaName)) + '_level_*.exr'"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputPanorama": {
+    "type": "File",
+    "value": ""
+   },
+   "fillHoles": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "exportLevels": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "lastLevelMaxSize": {
+    "type": "IntParam",
+    "value": 3840
+   },
+   "previewSize": {
+    "type": "IntParam",
+    "value": 1000
+   },
+   "outputColorSpace": {
+    "type": "ChoiceParam",
+    "value": "Linear",
+    "values": [
+     "AUTO",
+     "sRGB",
+     "rec709",
+     "Linear",
+     "ACES2065-1",
+     "ACEScg",
+     "Linear ARRI Wide Gamut 3",
+     "ARRI LogC3 (EI800)",
+     "Linear ARRI Wide Gamut 4",
+     "ARRI LogC4",
+     "Linear BMD WideGamut Gen5",
+     "BMDFilm WideGamut Gen5",
+     "CanonLog2 CinemaGamut D55",
+     "CanonLog3 CinemaGamut D55",
+     "Linear CinemaGamut D55",
+     "Linear V-Gamut",
+     "V-Log V-Gamut",
+     "Linear REDWideGamutRGB",
+     "Log3G10 REDWideGamutRGB",
+     "Linear Venice S-Gamut3.Cine",
+     "S-Log3 Venice S-Gamut3.Cine",
+     "no_conversion"
+    ]
+   },
+   "compressionMethod": {
+    "type": "ChoiceParam",
+    "value": "auto",
+    "values": [
+     "none",
+     "auto",
+     "rle",
+     "zip",
+     "zips",
+     "piz",
+     "pxr24",
+     "b44",
+     "b44a",
+     "dwaa",
+     "dwab"
+    ]
+   },
+   "compressionLevel": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "panoramaName": {
+    "type": "StringParam",
+    "value": "panorama.exr"
+   },
+   "previewName": {
+    "type": "StringParam",
+    "value": "panoramaPreview.jpg"
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputPanoramaPreview": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/panoramaPreview.jpg"
+   },
+   "outputPanorama": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/panorama.exr"
+   },
+   "downscaledPanoramaLevels": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/panorama_level_*.exr"
+   }
+  }
+ }
 }

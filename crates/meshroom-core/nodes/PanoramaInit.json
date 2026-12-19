@@ -210,5 +210,110 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/sfmData.sfm"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "initializeCameras": {
+    "type": "ChoiceParam",
+    "value": "No",
+    "values": [
+     "No",
+     "File",
+     "Horizontal",
+     "Horizontal+Zenith",
+     "Zenith+Horizontal",
+     "Spherical"
+    ]
+   },
+   "config": {
+    "type": "File",
+    "value": ""
+   },
+   "yawCW": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "buildContactSheet": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "nbViewsPerLine": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "IntParam",
+     "value": -1
+    }
+   },
+   "useFisheye": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "estimateFisheyeCircle": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "fisheyeCenterOffset": {
+    "type": "GroupAttribute",
+    "name": "fisheyeCenterOffset",
+    "items": {
+     "fisheyeCenterOffset_x": {
+      "type": "FloatParam",
+      "value": 0.0
+     },
+     "fisheyeCenterOffset_y": {
+      "type": "FloatParam",
+      "value": 0.0
+     }
+    }
+   },
+   "fisheyeRadius": {
+    "type": "FloatParam",
+    "value": 96.0
+   },
+   "inputAngle": {
+    "type": "ChoiceParam",
+    "value": "None",
+    "values": [
+     "None",
+     "rotate90",
+     "rotate180",
+     "rotate270"
+    ]
+   },
+   "debugFisheyeCircleEstimation": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "contactSheet": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/contactSheetImage.jpg"
+   },
+   "outSfMData": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.sfm"
+   }
+  }
+ }
 }

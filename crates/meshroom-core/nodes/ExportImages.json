@@ -157,5 +157,96 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/sfm.usda"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "target": {
+    "type": "File",
+    "value": ""
+   },
+   "masksFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "outputFileType": {
+    "type": "ChoiceParam",
+    "value": "exr",
+    "values": [
+     "jpg",
+     "png",
+     "tif",
+     "exr"
+    ]
+   },
+   "evCorrection": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "exportFullROD": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "namingMode": {
+    "type": "ChoiceParam",
+    "value": "viewid",
+    "values": [
+     "viewid",
+     "frameid",
+     "keep"
+    ]
+   },
+   "maskExtension": {
+    "type": "ChoiceParam",
+    "value": "png",
+    "values": [
+     "exr",
+     "jpg",
+     "png"
+    ]
+   },
+   "storageDataType": {
+    "type": "ChoiceParam",
+    "value": "halfFinite",
+    "values": [
+     "float",
+     "half",
+     "halfFinite",
+     "auto"
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "undistorted": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>.{outputFileTypeValue}"
+   },
+   "outputSfMData": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfm.usda"
+   }
+  }
+ }
 }

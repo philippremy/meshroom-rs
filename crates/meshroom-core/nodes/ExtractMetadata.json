@@ -77,5 +77,52 @@
    "exposed": true,
    "value": "{nodeCacheFolder}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "keepFilename": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "extension": {
+    "type": "ChoiceParam",
+    "value": "txt",
+    "values": [
+     "txt",
+     "xml",
+     "xmp"
+    ]
+   },
+   "arguments": {
+    "type": "StringParam",
+    "value": ""
+   },
+   "insertInSfm": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   }
+  }
+ }
 }

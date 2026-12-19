@@ -120,5 +120,79 @@
    "commandLineGroup": "",
    "valueExpr": "('{nodeCacheFolder}/' + ('<FILESTEM>' if keepImageName else '<VIEW_ID>') + (('.' + extension) if extension else '.*')) if (extension(input) in ['.abc', '.sfm', '.usda']) else (('{nodeCacheFolder}/' + withoutExtension(name(input)) + (('.' + extension) if extension else extension(input))) if extension(input) else (('{nodeCacheFolder}/' + name(input) + (('.' + extension) if extension else '.*')) if ('*' in name(input)) else ('{nodeCacheFolder}/*' + (('.' + extension) if extension else '.*'))))"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputData": {
+    "type": "File",
+    "value": ""
+   },
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "correctionMethod": {
+    "type": "ChoiceParam",
+    "value": "luminance",
+    "values": [
+     "luminance",
+     "whiteBalance",
+     "full",
+     "bypass"
+    ]
+   },
+   "useBestColorCheckerOnly": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "keepImageName": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "extension": {
+    "type": "ChoiceParam",
+    "value": "exr",
+    "values": [
+     "exr",
+     ""
+    ]
+   },
+   "storageDataType": {
+    "type": "ChoiceParam",
+    "value": "float",
+    "values": [
+     "float",
+     "half",
+     "halfFinite",
+     "auto"
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outSfMData": {
+    "type": "File",
+    "value": ""
+   },
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "outputImages": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/*.exr"
+   }
+  }
+ }
 }

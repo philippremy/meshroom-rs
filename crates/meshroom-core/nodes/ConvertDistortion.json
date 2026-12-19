@@ -64,5 +64,47 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/sfm.usda"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "from": {
+    "type": "ChoiceParam",
+    "value": "distortion",
+    "values": [
+     "distortion",
+     "undistortion"
+    ]
+   },
+   "to": {
+    "type": "ChoiceParam",
+    "value": "undistortion",
+    "values": [
+     "distortion",
+     "undistortion"
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfm.usda"
+   }
+  }
+ }
 }

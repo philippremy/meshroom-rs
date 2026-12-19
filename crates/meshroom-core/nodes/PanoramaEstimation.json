@@ -254,5 +254,138 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/cameras.sfm"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "featuresFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "matchesFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "describerTypes": {
+    "type": "ChoiceParam",
+    "value": [
+     "sift"
+    ],
+    "values": [
+     "sift",
+     "sift_float",
+     "sift_upright",
+     "dspsift",
+     "akaze",
+     "akaze_liop",
+     "akaze_mldb",
+     "cctag3",
+     "cctag4",
+     "sift_ocv",
+     "akaze_ocv",
+     "tag16h5",
+     "survey",
+     "roma",
+     "unknown"
+    ],
+    "exclusive": false
+   },
+   "offsetLongitude": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "offsetLatitude": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "rotationAveraging": {
+    "type": "ChoiceParam",
+    "value": "L2_minimization",
+    "values": [
+     "L1_minimization",
+     "L2_minimization"
+    ]
+   },
+   "relativeRotation": {
+    "type": "ChoiceParam",
+    "value": "rotation_matrix",
+    "values": [
+     "essential_matrix",
+     "homography_matrix",
+     "rotation_matrix"
+    ]
+   },
+   "rotationAveragingWeighting": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "filterMatches": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "refine": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "lockAllIntrinsics": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "maxAngleToPrior": {
+    "type": "FloatParam",
+    "value": 20.0
+   },
+   "maxAngleToPriorRefined": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "maxAngularError": {
+    "type": "FloatParam",
+    "value": 100.0
+   },
+   "intermediateRefineWithFocal": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "intermediateRefineWithFocalDist": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/panorama.usda"
+   },
+   "outputViewsAndPoses": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/cameras.sfm"
+   }
+  }
+ }
 }

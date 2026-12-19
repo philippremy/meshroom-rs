@@ -98,5 +98,60 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/ccheckers.json"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "ccType": {
+    "type": "ChoiceParam",
+    "value": "mcc24",
+    "values": [
+     "mcc24",
+     "sg140",
+     "Vinyl18"
+    ]
+   },
+   "modelFolder": {
+    "type": "File",
+    "value": "${ALICEVISION_COLORCHARTDETECTION_MODEL_FOLDER}"
+   },
+   "maxCount": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "debug": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "processAllImages": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "filter": {
+    "type": "File",
+    "value": "*_macbeth.*"
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputData": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/ccheckers.json"
+   }
+  }
+ }
 }

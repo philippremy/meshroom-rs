@@ -167,5 +167,88 @@
    "commandLineGroup": "",
    "value": "{nodeCacheFolder}/<POSE_ID>_albedo.png"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputPath": {
+    "type": "File",
+    "value": ""
+   },
+   "pathToJSONLightFile": {
+    "type": "File",
+    "value": "defaultJSON.txt"
+   },
+   "maskPath": {
+    "type": "File",
+    "value": ""
+   },
+   "SHOrder": {
+    "type": "ChoiceParam",
+    "value": "0",
+    "values": [
+     "0",
+     "1",
+     "2"
+    ]
+   },
+   "removeAmbient": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "isRobust": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "downscale": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputPath": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "outputSfmDataAlbedo": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/albedoMaps.sfm"
+   },
+   "outputSfmDataNormal": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/normalMaps.sfm"
+   },
+   "outputSfmDataNormalPNG": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/normalMapsPNG.sfm"
+   },
+   "normals": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<POSE_ID>_normals.exr"
+   },
+   "normalsPNG": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<POSE_ID>_normals.png"
+   },
+   "normalsWorld": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<POSE_ID>_normals_w.exr"
+   },
+   "albedo": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<POSE_ID>_albedo.png"
+   }
+  }
+ }
 }

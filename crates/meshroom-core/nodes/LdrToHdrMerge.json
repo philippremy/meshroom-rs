@@ -300,6 +300,147 @@
    "value": "{nodeCacheFolder}/sfmData.sfm"
   }
  ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "response": {
+    "type": "File",
+    "value": ""
+   },
+   "luminanceStatistics": {
+    "type": "File",
+    "value": ""
+   },
+   "userNbBrackets": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "nbBrackets": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "offsetRefBracketIndexEnabled": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "offsetRefBracketIndex": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "meanTargetedLumaForMerging": {
+    "type": "FloatParam",
+    "value": 0.4
+   },
+   "minSignificantValue": {
+    "type": "FloatParam",
+    "value": 0.05
+   },
+   "maxSignificantValue": {
+    "type": "FloatParam",
+    "value": 0.995
+   },
+   "computeLightMasks": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "byPass": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "keepSourceImageName": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "fusionWeight": {
+    "type": "ChoiceParam",
+    "value": "gaussian",
+    "values": [
+     "gaussian",
+     "triangle",
+     "plateau"
+    ]
+   },
+   "channelQuantizationPower": {
+    "type": "IntParam",
+    "value": 10
+   },
+   "workingColorSpace": {
+    "type": "ChoiceParam",
+    "value": "AUTO",
+    "values": [
+     "AUTO",
+     "sRGB",
+     "rec709",
+     "Linear",
+     "ACES2065-1",
+     "ACEScg",
+     "Linear ARRI Wide Gamut 3",
+     "ARRI LogC3 (EI800)",
+     "Linear ARRI Wide Gamut 4",
+     "ARRI LogC4",
+     "Linear BMD WideGamut Gen5",
+     "BMDFilm WideGamut Gen5",
+     "CanonLog2 CinemaGamut D55",
+     "CanonLog3 CinemaGamut D55",
+     "Linear CinemaGamut D55",
+     "Linear V-Gamut",
+     "V-Log V-Gamut",
+     "Linear REDWideGamutRGB",
+     "Log3G10 REDWideGamutRGB",
+     "Linear Venice S-Gamut3.Cine",
+     "S-Log3 Venice S-Gamut3.Cine",
+     "no_conversion"
+    ]
+   },
+   "enableHighlight": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "highlightCorrectionFactor": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "highlightTargetLux": {
+    "type": "FloatParam",
+    "value": 120000.0
+   },
+   "storageDataType": {
+    "type": "ChoiceParam",
+    "value": "float",
+    "values": [
+     "float",
+     "half",
+     "halfFinite",
+     "auto"
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputFolder": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "outSfMData": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.sfm"
+   }
+  }
+ },
  "unsupported": [
   "size: DynamicDividedViewsSize"
  ]

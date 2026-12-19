@@ -172,5 +172,56 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/detection.json"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "modelPath": {
+    "type": "File",
+    "value": "${ALICEVISION_SPHERE_DETECTION_MODEL}"
+   },
+   "autoDetect": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "sphereShape": {
+    "type": "Circle",
+    "name": "sphereShape",
+    "keyable": true
+   },
+   "sphereFile": {
+    "type": "File",
+    "value": ""
+   },
+   "fillMissingSpheres": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "minScore": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/detection.json"
+   }
+  }
+ }
 }

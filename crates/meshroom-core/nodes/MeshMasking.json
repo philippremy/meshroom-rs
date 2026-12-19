@@ -130,5 +130,81 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/mesh.{outputMeshFileTypeValue}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "inputMesh": {
+    "type": "File",
+    "value": ""
+   },
+   "outputMeshFileType": {
+    "type": "ChoiceParam",
+    "value": "obj",
+    "values": [
+     "obj",
+     "gltf",
+     "fbx",
+     "stl"
+    ]
+   },
+   "masksFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "maskExtension": {
+    "type": "ChoiceParam",
+    "value": "png",
+    "values": [
+     "exr",
+     "jpg",
+     "png"
+    ]
+   },
+   "threshold": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "smoothBoundary": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "invert": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "undistortMasks": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "usePointsVisibilities": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputMesh": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/mesh.{outputMeshFileTypeValue}"
+   }
+  }
+ }
 }

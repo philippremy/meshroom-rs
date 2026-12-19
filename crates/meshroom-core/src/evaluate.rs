@@ -93,6 +93,12 @@ struct Output {
     invalidation: String,
     /// The node's id, for an output that the computation writes.
     dynamic: Option<String>,
+    /// What a project file stores: for a value with `{}` in it, the template
+    /// read from the file, else the one the node type gives.
+    serialized: Value,
+    /// The template the node type gives now, which a project file's
+    /// description of the type holds.
+    fresh: Option<Value>,
 }
 
 #[derive(Debug, Clone)]
@@ -366,6 +372,8 @@ impl<'a, 'r> Graph<'a, 'r> {
                     .and_then(Value::as_str)
                     .is_some_and(|v| v.contains('{'));
             let mut invalidation = String::new();
+            let mut fresh = None;
+            let mut serialized = Value::Null;
             if let Some(condition) = &output.enabled_expr {
                 let scope = &mut Attributes {
                     attributes: &node.inputs,
@@ -377,24 +385,43 @@ impl<'a, 'r> Graph<'a, 'r> {
                 attribute.data = Data::Value(Value::Null);
             }
             if expression {
-                let template = if !attribute.enabled {
-                    Some(String::new())
-                } else if let Some(template) =
-                    stored["outputs"].get(&output.name).and_then(Value::as_str)
+                // As upstream, what the type gives is worked out even for a
+                // disabled output, and is none where that fails.
+                let given = match &output.value_expr {
+                    Some(value) => {
+                        let scope = &mut Attributes {
+                            attributes: &node.inputs,
+                            outputs: &node.outputs,
+                        };
+                        value.evaluate(scope).ok().filter(Value::is_string)
+                    }
+                    None => output.value.clone(),
+                };
+                let stored_template = stored["outputs"].get(&output.name).and_then(Value::as_str);
+                serialized = stored_template
+                    .map(Value::from)
+                    .or_else(|| given.clone())
+                    .unwrap_or_default();
+                // An error in the expression of an enabled output is the
+                // node's.
+                if attribute.enabled
+                    && stored_template.is_none()
+                    && given.is_none()
+                    && let Some(value) = &output.value_expr
                 {
-                    Some(template.into())
-                } else if let Some(value) = &output.value_expr {
                     let scope = &mut Attributes {
                         attributes: &node.inputs,
                         outputs: &node.outputs,
                     };
-                    value.evaluate(scope)?.as_str().map(String::from)
+                    value.evaluate(scope)?;
+                }
+                fresh = given.clone();
+                let template = if !attribute.enabled {
+                    Some(String::new())
                 } else {
-                    output
-                        .value
-                        .as_ref()
-                        .and_then(Value::as_str)
+                    stored_template
                         .map(String::from)
+                        .or_else(|| given.as_ref().and_then(Value::as_str).map(String::from))
                 };
                 // As upstream, a template that does not format leaves what it
                 // has not filled in empty.
@@ -410,9 +437,14 @@ impl<'a, 'r> Graph<'a, 'r> {
                 }
                 attribute.data = Data::Value(coerce(output, value.into())?);
             }
+            if !expression {
+                serialized = attribute.value();
+            }
             attribute.output = Some(Output {
                 invalidation,
                 dynamic: dynamic.then(|| node.uid.clone()),
+                serialized,
+                fresh,
             });
             let text = self.value_text(&attribute, false, &variables)?;
             variables.insert(format!("{}Value", output.name), text);
@@ -757,6 +789,20 @@ impl Attribute<'_> {
         }
     }
 
+    /// What a project file stores for an output: none for one that the
+    /// computation writes, and for an input.
+    pub fn serialized_output(&self) -> Option<&Value> {
+        let output = self.output.as_ref()?;
+        let expandable = matches!(self.desc.kind, Type::ListAttribute | Type::GroupAttribute);
+        (output.dynamic.is_none() || expandable).then_some(&output.serialized)
+    }
+
+    /// The template the node type gives an output now, for a value with `{}`
+    /// in it.
+    pub fn fresh_template(&self) -> Option<&Value> {
+        self.output.as_ref()?.fresh.as_ref()
+    }
+
     fn invalidates(&self) -> bool {
         self.output.is_none() && self.desc.invalidate
     }
@@ -904,7 +950,7 @@ fn node_uid<'a, 'r: 'a>(
 
 /// The value a parameter has when neither the project nor its description
 /// gives one.
-fn empty_value(kind: Type) -> Value {
+pub(crate) fn empty_value(kind: Type) -> Value {
     match kind {
         Type::BoolParam => false.into(),
         Type::IntParam => 0.into(),
@@ -916,7 +962,7 @@ fn empty_value(kind: Type) -> Value {
 
 /// Upstream's `validateValue`: what a stored value becomes, which its hash and
 /// its text on a command line depend on.
-fn coerce(desc: &desc::Attribute, value: Value) -> Result<Value, Error> {
+pub(crate) fn coerce(desc: &desc::Attribute, value: Value) -> Result<Value, Error> {
     let wrong = || {
         Error::Value(format!(
             "{}: {value} does not fit a {:?}",

@@ -226,5 +226,118 @@
    "exposed": true,
    "value": "{nodeCacheFolder}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "featuresFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "matchesFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "describerTypes": {
+    "type": "ChoiceParam",
+    "value": [
+     "dspsift"
+    ],
+    "values": [
+     "sift",
+     "sift_float",
+     "sift_upright",
+     "dspsift",
+     "akaze",
+     "akaze_liop",
+     "akaze_mldb",
+     "cctag3",
+     "cctag4",
+     "sift_ocv",
+     "akaze_ocv",
+     "tag16h5",
+     "survey",
+     "roma",
+     "unknown"
+    ],
+    "exclusive": false
+   },
+   "maxNumberOfMatches": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "minNumberOfMatches": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "minNumberOfObservationsForTriangulation": {
+    "type": "IntParam",
+    "value": 2
+   },
+   "minAngleForTriangulation": {
+    "type": "FloatParam",
+    "value": 3.0
+   },
+   "minAngleForLandmark": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "useRigConstraint": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "rigMinNbCamerasForCalibration": {
+    "type": "IntParam",
+    "value": 20
+   },
+   "computeStructureColor": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "interFileExtension": {
+    "type": "ChoiceParam",
+    "value": ".usda",
+    "values": [
+     ".abc",
+     ".ply",
+     ".usda"
+    ]
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfm.usda"
+   },
+   "extraInfoFolder": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   }
+  }
+ }
 }

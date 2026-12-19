@@ -86,5 +86,66 @@
    ]
   }
  ],
- "outputs": []
+ "outputs": [],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "objectType": {
+    "type": "ChoiceParam",
+    "value": "landmarks",
+    "values": [
+     "landmarks",
+     "cameras"
+    ]
+   },
+   "landmarksDescriberTypes": {
+    "type": "ChoiceParam",
+    "value": [
+     "cctag3"
+    ],
+    "values": [
+     "sift",
+     "sift_float",
+     "sift_upright",
+     "dspsift",
+     "akaze",
+     "akaze_liop",
+     "akaze_mldb",
+     "cctag3",
+     "cctag4",
+     "sift_ocv",
+     "akaze_ocv",
+     "tag16h5",
+     "survey",
+     "roma",
+     "unknown"
+    ],
+    "exclusive": false
+   },
+   "A": {
+    "type": "StringParam",
+    "value": ""
+   },
+   "B": {
+    "type": "StringParam",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {}
+ }
 }

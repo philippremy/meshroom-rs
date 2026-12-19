@@ -66,5 +66,39 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/importedAbc.usda"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "framerate": {
+    "type": "FloatParam",
+    "value": 24.0
+   },
+   "imageWidth": {
+    "type": "IntParam",
+    "value": 1920
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/importedAbc.usda"
+   }
+  }
+ }
 }

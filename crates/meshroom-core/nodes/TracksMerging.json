@@ -49,5 +49,34 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/tracks.json"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputs": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/tracks.json"
+   }
+  }
+ }
 }

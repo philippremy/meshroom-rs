@@ -182,5 +182,47 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/output.usda"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "mesh": {
+    "type": "File",
+    "value": ""
+   },
+   "observations": {
+    "type": "ShapeList",
+    "shape": {
+     "type": "SurveyPoint",
+     "name": "point",
+     "keyable": true
+    }
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "json": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/output.json"
+   },
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/output.usda"
+   }
+  }
+ }
 }

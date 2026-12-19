@@ -70,6 +70,48 @@
    "value": "{nodeCacheFolder}/*.exr"
   }
  ],
+ "fileDescription": {
+  "inputs": {
+   "inputs": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "operator": {
+    "type": "ChoiceParam",
+    "value": "and",
+    "values": [
+     "or",
+     "and",
+     "not"
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "masks": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/*.exr"
+   }
+  }
+ },
  "unsupported": [
   "size: MaskProcessingNodeSize"
  ]

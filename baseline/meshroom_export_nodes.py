@@ -17,6 +17,8 @@ import sys
 
 import meshroom.core
 from meshroom.core import desc, initNodes, nodeVersion, pluginManager
+from meshroom.core.graph import Graph
+from meshroom.core.node import Node
 
 logging.getLogger().setLevel(logging.ERROR)
 
@@ -275,6 +277,17 @@ class Exporter:
             out["pythonMethods"] = sorted(methods)
         out["inputs"] = [self.attribute(d, d.name) for d in cls.inputs]
         out["outputs"] = [self.attribute(d, d.name) for d in cls.outputs]
+        # What a project file stores about the type, as a new node of it has it.
+        # A value computed from other attributes follows the node in a project;
+        # `meshroom-core` works those out again.
+        try:
+            described = Graph("").addNewNode(self.name).getNodeDescription()
+        except ImportError as error:
+            # The update of some nodes needs bindings that the baseline has not;
+            # outside a graph, a node is not updated.
+            print(f"{self.name}: described outside a graph ({error})")
+            described = Node(self.name).getNodeDescription()
+        out["fileDescription"] = {"inputs": described["inputs"], "outputs": described["outputs"]}
         if self.unsupported:
             out["unsupported"] = self.unsupported
         return out

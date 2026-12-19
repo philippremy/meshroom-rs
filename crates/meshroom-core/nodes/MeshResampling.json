@@ -109,5 +109,55 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/mesh.obj"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "simplificationFactor": {
+    "type": "FloatParam",
+    "value": 0.5
+   },
+   "nbVertices": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "minVertices": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "maxVertices": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "nbLloydIter": {
+    "type": "IntParam",
+    "value": 40
+   },
+   "flipNormals": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/mesh.obj"
+   }
+  }
+ }
 }

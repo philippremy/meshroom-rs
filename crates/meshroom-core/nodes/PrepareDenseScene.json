@@ -138,5 +138,80 @@
    "commandLineGroup": "",
    "value": "{nodeCacheFolder}/<VIEW_ID>.{outputFileTypeValue}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "imagesFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "masksFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "maskExtension": {
+    "type": "ChoiceParam",
+    "value": "png",
+    "values": [
+     "exr",
+     "jpg",
+     "png"
+    ]
+   },
+   "outputFileType": {
+    "type": "ChoiceParam",
+    "value": "exr",
+    "values": [
+     "jpg",
+     "png",
+     "tif",
+     "exr"
+    ]
+   },
+   "saveMetadata": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "saveMatricesTxtFiles": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "evCorrection": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "undistorted": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>.{outputFileTypeValue}"
+   }
+  }
+ }
 }

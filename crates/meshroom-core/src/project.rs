@@ -4,6 +4,7 @@
 //! written back unchanged.
 
 use std::{
+    collections::BTreeMap,
     fs, io,
     path::{Path, PathBuf},
 };
@@ -27,14 +28,21 @@ pub enum Error {
 
 #[derive(Debug, Clone)]
 pub struct Project {
-    root: Value,
+    pub(crate) root: Value,
+    /// The values of inputs while they are linked, which unlinking gives back:
+    /// (node, path) to value. Not in the file: a link read from it hides the
+    /// default.
+    pub(crate) held: BTreeMap<(String, String), Value>,
 }
 
 impl Project {
     pub fn parse(text: &str) -> Result<Self, Error> {
         let root = python::parse_json(text)?;
         match root.get("graph") {
-            Some(Value::Object(_)) => Ok(Self { root }),
+            Some(Value::Object(_)) => Ok(Self {
+                root,
+                held: BTreeMap::new(),
+            }),
             _ => Err(Error::NotAProject),
         }
     }

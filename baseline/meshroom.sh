@@ -5,6 +5,7 @@
 #        baseline/meshroom.sh shots <what>     save screenshots (see meshroom_shots.py)
 #        baseline/meshroom.sh export <dir>     write the node descriptions for meshroom-core
 #        baseline/meshroom.sh reference <dir>  record what upstream computes, for its tests
+#        baseline/meshroom.sh edits <dir>      record what upstream saves after edits
 # Everything goes to tmp/meshroom, including Meshroom's settings and caches.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
@@ -16,8 +17,8 @@ QTAV_URL=https://github.com/alicevision/QtAliceVision.git
 QTAV_COMMIT=145b6c6dc485567039e8b2e9a15ddcb2c0e7db16 # 2026-12-09
 PYSIDE=6.12.0
 
-MR="$ROOT/tmp/meshroom"
-MRSRC="$ROOT/tmp/upstream/Meshroom"
+MR="$TMP/meshroom"
+MRSRC="$TMP/upstream/Meshroom"
 VENV="$MR/venv"
 
 fetch() { # url commit dir
@@ -28,7 +29,7 @@ fetch() { # url commit dir
 
 setup() {
     fetch "$MESHROOM_URL" "$MESHROOM_COMMIT" "$MRSRC"
-    fetch "$QTAV_URL" "$QTAV_COMMIT" "$ROOT/tmp/upstream/QtAliceVision"
+    fetch "$QTAV_URL" "$QTAV_COMMIT" "$TMP/upstream/QtAliceVision"
     local uv="$TOOLS/venv/bin/uv"
     command -v "$uv" >/dev/null || uv=uv
     [ -d "$VENV" ] || "$uv" venv --python 3.12 "$VENV"
@@ -61,5 +62,6 @@ case "${1:-}" in
     shots) shift; meshroom_env "$VENV/bin/python" "$ROOT/baseline/meshroom_shots.py" "$MR" "$@" ;;
     export) shift; meshroom_env "$VENV/bin/python" "$ROOT/baseline/meshroom_export_nodes.py" "$@" ;;
     reference) shift; meshroom_env "$VENV/bin/python" "$ROOT/baseline/meshroom_reference.py" "$@" ;;
-    *) sed -n '2,8p' "$0"; exit 2 ;;
+    edits) shift; meshroom_env "$VENV/bin/python" "$ROOT/baseline/meshroom_edits.py" "$@" ;;
+    *) sed -n '2,9p' "$0"; exit 2 ;;
 esac

@@ -76,5 +76,52 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/mesh.stl"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputFirstMesh": {
+    "type": "File",
+    "value": ""
+   },
+   "inputSecondMesh": {
+    "type": "File",
+    "value": ""
+   },
+   "mergeOperation": {
+    "type": "ChoiceParam",
+    "value": "boolean_union",
+    "values": [
+     "boolean_union",
+     "boolean_intersection",
+     "boolean_difference"
+    ]
+   },
+   "preProcess": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "postProcess": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/mesh.stl"
+   }
+  }
+ }
 }

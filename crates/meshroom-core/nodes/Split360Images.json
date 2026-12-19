@@ -172,6 +172,109 @@
    "value": "{nodeCacheFolder}/rig.sfm"
   }
  ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "splitMode": {
+    "type": "ChoiceParam",
+    "value": "equirectangular",
+    "values": [
+     "equirectangular",
+     "dualfisheye"
+    ]
+   },
+   "dualFisheyeGroup": {
+    "type": "GroupAttribute",
+    "name": "dualFisheyeGroup",
+    "items": {
+     "dualFisheyeOffsetPresetX": {
+      "type": "ChoiceParam",
+      "value": "center",
+      "values": [
+       "center",
+       "left",
+       "right"
+      ]
+     },
+     "dualFisheyeOffsetPresetY": {
+      "type": "ChoiceParam",
+      "value": "center",
+      "values": [
+       "center",
+       "top",
+       "bottom"
+      ]
+     },
+     "dualFisheyeCameraModel": {
+      "type": "ChoiceParam",
+      "value": "fisheye4",
+      "values": [
+       "fisheye4",
+       "equidistant_r3"
+      ]
+     }
+    }
+   },
+   "equirectangularGroup": {
+    "type": "GroupAttribute",
+    "name": "equirectangularGroup",
+    "items": {
+     "equirectangularNbSplits": {
+      "type": "IntParam",
+      "value": 2
+     },
+     "equirectangularSplitResolution": {
+      "type": "IntParam",
+      "value": 1200
+     },
+     "equirectangularPreviewMode": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "fov": {
+      "type": "FloatParam",
+      "value": 110.0
+     }
+    }
+   },
+   "extension": {
+    "type": "ChoiceParam",
+    "value": "",
+    "values": [
+     "",
+     "exr",
+     "jpg",
+     "tiff",
+     "png"
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "outSfMData": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/rig.sfm"
+   }
+  }
+ },
  "unsupported": [
   "size: Split360InputNodeSize"
  ]

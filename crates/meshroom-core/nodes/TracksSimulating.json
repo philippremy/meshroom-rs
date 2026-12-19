@@ -87,5 +87,51 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/tracksFile.json"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "sigmaNoise": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "outlierRatio": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "outlierEpipolarRatio": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "randomNoiseVariancePerView": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/tracksFile.json"
+   }
+  }
+ }
 }

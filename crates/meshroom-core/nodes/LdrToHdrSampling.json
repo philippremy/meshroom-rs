@@ -219,6 +219,107 @@
    "value": "{nodeCacheFolder}"
   }
  ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "userNbBrackets": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "nbBrackets": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "byPass": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "calibrationMethod": {
+    "type": "ChoiceParam",
+    "value": "auto",
+    "values": [
+     "auto",
+     "linear",
+     "debevec",
+     "grossberg",
+     "laguerre"
+    ]
+   },
+   "channelQuantizationPower": {
+    "type": "IntParam",
+    "value": 10
+   },
+   "workingColorSpace": {
+    "type": "ChoiceParam",
+    "value": "AUTO",
+    "values": [
+     "AUTO",
+     "sRGB",
+     "rec709",
+     "Linear",
+     "ACES2065-1",
+     "ACEScg",
+     "Linear ARRI Wide Gamut 3",
+     "ARRI LogC3 (EI800)",
+     "Linear ARRI Wide Gamut 4",
+     "ARRI LogC4",
+     "Linear BMD WideGamut Gen5",
+     "BMDFilm WideGamut Gen5",
+     "CanonLog2 CinemaGamut D55",
+     "CanonLog3 CinemaGamut D55",
+     "Linear CinemaGamut D55",
+     "Linear V-Gamut",
+     "V-Log V-Gamut",
+     "Linear REDWideGamutRGB",
+     "Log3G10 REDWideGamutRGB",
+     "Linear Venice S-Gamut3.Cine",
+     "S-Log3 Venice S-Gamut3.Cine",
+     "no_conversion"
+    ]
+   },
+   "blockSize": {
+    "type": "IntParam",
+    "value": 256
+   },
+   "radius": {
+    "type": "IntParam",
+    "value": 5
+   },
+   "maxCountSample": {
+    "type": "IntParam",
+    "value": 200
+   },
+   "debug": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   }
+  }
+ },
  "unsupported": [
   "size: DynamicDividedViewsSize"
  ]

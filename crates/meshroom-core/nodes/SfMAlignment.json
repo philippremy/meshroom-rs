@@ -129,5 +129,79 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/cameras.sfm"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "reference": {
+    "type": "File",
+    "value": ""
+   },
+   "method": {
+    "type": "ChoiceParam",
+    "value": "from_cameras_viewid",
+    "values": [
+     "from_cameras_viewid",
+     "from_cameras_poseid",
+     "from_cameras_filepath",
+     "from_cameras_metadata",
+     "from_single_camera_viewid",
+     "from_markers",
+     "from_landmarks"
+    ]
+   },
+   "fileMatchingPattern": {
+    "type": "StringParam",
+    "value": ".*\\/(.*?)\\.\\w{3}"
+   },
+   "metadataMatchingList": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": "Metadata that should match to create the correspondences."
+    }
+   },
+   "applyScale": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "applyRotation": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "applyTranslation": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.usda"
+   },
+   "outputViewsAndPoses": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/cameras.sfm"
+   }
+  }
+ }
 }

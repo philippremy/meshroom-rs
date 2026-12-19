@@ -86,5 +86,56 @@
    "commandLineGroup": null,
    "value": "{nodeCacheFolder}/<FILESTEM>_{methodValue}.png"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputPath": {
+    "type": "File",
+    "value": ""
+   },
+   "inputDetection": {
+    "type": "File",
+    "value": ""
+   },
+   "saveAsModel": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "ellipticEstimation": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "method": {
+    "type": "ChoiceParam",
+    "value": "brightestPoint",
+    "values": [
+     "brightestPoint",
+     "whiteSphere",
+     "SH"
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputFile": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/lights.json"
+   },
+   "lightingEstimationVisualization": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<FILESTEM>_{methodValue}.png"
+   }
+  }
+ }
 }

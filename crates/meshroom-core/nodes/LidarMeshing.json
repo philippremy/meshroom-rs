@@ -220,6 +220,104 @@
    "value": "{nodeCacheFolder}/scene.json"
   }
  ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "useBoundingBox": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "boundingBox": {
+    "type": "GroupAttribute",
+    "name": "boundingBox",
+    "items": {
+     "bboxTranslation": {
+      "type": "GroupAttribute",
+      "name": "bboxTranslation",
+      "items": {
+       "x": {
+        "type": "FloatParam",
+        "value": 0.0
+       },
+       "y": {
+        "type": "FloatParam",
+        "value": 0.0
+       },
+       "z": {
+        "type": "FloatParam",
+        "value": 0.0
+       }
+      }
+     },
+     "bboxRotation": {
+      "type": "GroupAttribute",
+      "name": "bboxRotation",
+      "items": {
+       "x": {
+        "type": "FloatParam",
+        "value": 0.0
+       },
+       "y": {
+        "type": "FloatParam",
+        "value": 0.0
+       },
+       "z": {
+        "type": "FloatParam",
+        "value": 0.0
+       }
+      }
+     },
+     "bboxScale": {
+      "type": "GroupAttribute",
+      "name": "bboxScale",
+      "items": {
+       "x": {
+        "type": "FloatParam",
+        "value": 1.0
+       },
+       "y": {
+        "type": "FloatParam",
+        "value": 1.0
+       },
+       "z": {
+        "type": "FloatParam",
+        "value": 1.0
+       }
+      }
+     }
+    }
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": -1
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "outputJson": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/scene.json"
+   }
+  }
+ },
  "unsupported": [
   "size: DynamicJsonListSize"
  ]

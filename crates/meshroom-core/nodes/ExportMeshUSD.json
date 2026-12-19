@@ -53,5 +53,40 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/output.{fileTypeValue}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "fileType": {
+    "type": "ChoiceParam",
+    "value": "usda",
+    "values": [
+     "usda",
+     "usdc",
+     "usdz"
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/output.{fileTypeValue}"
+   }
+  }
+ }
 }

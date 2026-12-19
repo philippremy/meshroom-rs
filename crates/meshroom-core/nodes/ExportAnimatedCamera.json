@@ -142,5 +142,81 @@
    "commandLineGroup": "",
    "value": "{nodeCacheFolder}/undistort/<INTRINSIC_ID>_<FILESTEM>.{undistortedImageTypeValue}"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "sfmDataFilter": {
+    "type": "File",
+    "value": ""
+   },
+   "viewFilter": {
+    "type": "File",
+    "value": ""
+   },
+   "exportSTMaps": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "exportUndistortedImages": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "undistortedImageType": {
+    "type": "ChoiceParam",
+    "value": "exr",
+    "values": [
+     "jpg",
+     "png",
+     "tif",
+     "exr"
+    ]
+   },
+   "exportFullROD": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "correctPrincipalPoint": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "frameRate": {
+    "type": "FloatParam",
+    "value": 24.0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "outputCamera": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/camera.abc"
+   },
+   "outputUndistorted": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/undistort/"
+   },
+   "outputImages": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/undistort/<INTRINSIC_ID>_<FILESTEM>.{undistortedImageTypeValue}"
+   }
+  }
+ }
 }

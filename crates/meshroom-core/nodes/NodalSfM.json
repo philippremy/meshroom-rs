@@ -139,5 +139,67 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/cameras.sfm"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "tracksFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "pairs": {
+    "type": "File",
+    "value": ""
+   },
+   "maxReprojectionError": {
+    "type": "FloatParam",
+    "value": 4.0
+   },
+   "minInliers": {
+    "type": "IntParam",
+    "value": 35
+   },
+   "maxRansacIterations": {
+    "type": "IntParam",
+    "value": 1024
+   },
+   "outlierThreshold": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "minObservations": {
+    "type": "IntParam",
+    "value": 2
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfm.usda"
+   },
+   "outputViewsAndPoses": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/cameras.sfm"
+   }
+  }
+ }
 }

@@ -43,5 +43,27 @@
    "exposed": true,
    "value": "{nodeCacheFolder}/sampleScene.sfm"
   }
- ]
+ ],
+ "fileDescription": {
+  "inputs": {
+   "scene": {
+    "type": "ChoiceParam",
+    "value": "sphere",
+    "values": [
+     "cube",
+     "sphere"
+    ]
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 1
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sampleScene.sfm"
+   }
+  }
+ }
 }
