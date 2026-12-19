@@ -24,8 +24,12 @@ pub const PHOTO_LIBRARY: &str = "\u{e413}";
 pub const PLAY_CIRCLE: &str = "\u{e1c4}";
 pub const REFRESH: &str = "\u{e5d5}";
 pub const REPEAT: &str = "\u{e040}";
+pub const SCATTER_PLOT: &str = "\u{e268}";
 pub const SEARCH: &str = "\u{e8b6}";
+pub const SETTINGS: &str = "\u{e8b8}";
 pub const SHUTTER_SPEED: &str = "\u{e43d}";
+pub const SYNC: &str = "\u{e627}";
+pub const TIMELINE: &str = "\u{e922}";
 pub const TUNE: &str = "\u{e429}";
 pub const VIDEOCAM: &str = "\u{e04b}";
 pub const VIDEOCAM_OFF: &str = "\u{e04c}";
@@ -85,8 +89,12 @@ mod tests {
             PLAY_CIRCLE,
             REFRESH,
             REPEAT,
+            SCATTER_PLOT,
             SEARCH,
+            SETTINGS,
             SHUTTER_SPEED,
+            SYNC,
+            TIMELINE,
             TUNE,
             VIDEOCAM,
             VIDEOCAM_OFF,

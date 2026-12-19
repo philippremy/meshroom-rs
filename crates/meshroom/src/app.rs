@@ -8,6 +8,7 @@ use egui_dock::tab_viewer::OnCloseResponse;
 use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
 
 use crate::{
+    features,
     gallery::{self, Gallery},
     graph::Canvas,
     icons,
@@ -15,6 +16,7 @@ use crate::{
     inspector::Inspector,
     log::Log,
     model::{self, Document, Viewpoint},
+    shapes,
     theme::{self, Tip},
     view3d::View3d,
     viewer2d::{self, Viewer2d},
@@ -51,6 +53,10 @@ struct Panels {
     /// the gallery's image.
     displayed: Option<String>,
     source: usize,
+    /// The nodes the features overlay takes its data from.
+    active: features::Active,
+    /// The shapes of the selected node in the picked view, read once.
+    shapes: Option<((usize, i64), Vec<shapes::Shape>)>,
     /// Why there is no project, or why the last one was not opened.
     message: Option<String>,
 }
@@ -83,7 +89,7 @@ impl App {
             log: Log::default(),
             images: Images::new(ctx),
             gallery: Gallery::default(),
-            viewer2d: Viewer2d::default(),
+            viewer2d: Viewer2d::new(render.clone()),
             view3d: render.map(View3d::new),
             camera_init: None,
             views: Vec::new(),
@@ -91,6 +97,8 @@ impl App {
             picked: None,
             displayed: None,
             source: 0,
+            active: features::Active::default(),
+            shapes: None,
             message: None,
         };
         if let Some(document) = document {
@@ -116,6 +124,14 @@ impl App {
     }
 
     #[cfg(feature = "screenshot")]
+    pub fn show_features(&mut self, tracks: bool) {
+        self.panels.viewer2d.features.on = true;
+        if tracks {
+            self.panels.viewer2d.features.show_tracks();
+        }
+    }
+
+    #[cfg(feature = "screenshot")]
     pub fn show_log(&mut self) {
         if let Some(path) = self.dock.find_tab(&Tab::Log) {
             let _ = self.dock.set_active_tab(path);
@@ -131,6 +147,7 @@ impl Panels {
                 self.inspector = Inspector::default();
                 self.log = Log::default();
                 self.camera_init = None;
+                self.shapes = None;
                 self.displayed = None;
                 self.picked = None;
                 self.selected = None;
@@ -147,6 +164,7 @@ impl Panels {
             .and_then(|n| document.scene_file(n));
         self.document = Some(document);
         self.message = None;
+        self.camera_init = None;
         self.views_changed();
         if let Some(view3d) = &mut self.view3d {
             match scene {
@@ -171,8 +189,15 @@ impl Panels {
                 self.document = Some(new);
                 self.log.forget();
                 self.images.clear();
+                self.viewer2d.features.forget();
+                self.shapes = None;
                 self.message = None;
                 self.views_changed();
+                // Nodes computed since may now provide the overlays.
+                if let Some(document) = &self.document {
+                    let init = self.camera_init.as_ref().and_then(|n| document.find(n));
+                    self.active.reset(document, init);
+                }
                 if let Some(view3d) = &mut self.view3d
                     && let Some(file) = view3d.file().map(Path::to_owned)
                 {
@@ -196,6 +221,9 @@ impl Panels {
         let chosen = chosen
             .filter(|i| inits.contains(i))
             .or(inits.first().copied());
+        if self.camera_init != chosen.map(|i| document.nodes[i].name.clone()) {
+            self.active.reset(document, chosen);
+        }
         self.camera_init = chosen.map(|i| document.nodes[i].name.clone());
         self.views = chosen.map(|i| document.viewpoints(i)).unwrap_or_default();
         // As upstream's gallery and sequence player: by file name, then path.
@@ -227,6 +255,7 @@ impl Panels {
         let Some(document) = &self.document else {
             return;
         };
+        self.active.activate(document, node);
         let images = document.image_outputs(node);
         if !images.is_empty() {
             self.displayed = Some(document.nodes[node].name.clone());
@@ -237,6 +266,26 @@ impl Panels {
         {
             view3d.load(&file, ctx);
         }
+    }
+
+    /// The shapes of the selected node in the picked view.
+    fn shapes(&mut self) -> Vec<shapes::Shape> {
+        let (Some(document), Some(node), Some(picked)) =
+            (&self.document, self.selected, self.picked)
+        else {
+            return Vec::new();
+        };
+        if self.shapes.as_ref().map(|(key, _)| *key) != Some((node, picked)) {
+            let found = match shapes::has_shapes(document, node) {
+                true => shapes::of_node(document, node, picked),
+                false => Vec::new(),
+            };
+            self.shapes = Some(((node, picked), found));
+        }
+        self.shapes
+            .as_ref()
+            .map(|(_, s)| s.clone())
+            .unwrap_or_default()
     }
 
     /// The image the 2D viewer shows, the names of what it can show, and the
@@ -338,13 +387,35 @@ impl TabViewer for Panels {
                 }
             }
             Tab::Image => {
+                let shapes = self.shapes();
                 let (file, names, template) = self.image();
                 // The metadata of the view, when its own image is shown.
                 let metadata = (template.is_none())
                     .then(|| self.views.iter().find(|v| Some(v.view_id) == self.picked))
                     .flatten()
                     .map(|v| &v.metadata);
+                let view = self.views.iter().find(|v| Some(v.view_id) == self.picked);
+                let document = self.document.as_ref().expect("a project");
+                let view_ids: Vec<u32> = self.views.iter().map(|v| v.view_id as u32).collect();
+                let (request, providers) = self.active.request(document, &view_ids);
+                // Features and shapes are in the pixels of the file, which the
+                // gallery's images are shown turned by their orientation.
+                let orientation = match (&template, view) {
+                    (None, Some(view)) => view
+                        .metadata("Orientation")
+                        .and_then(|o| o.trim().parse().ok())
+                        .unwrap_or(1),
+                    _ => 1,
+                };
+                let overlays = viewer2d::Overlays {
+                    request,
+                    providers,
+                    shapes,
+                    orientation,
+                    view: self.picked.map(|v| v as u32),
+                };
                 let shown = viewer2d::Shown {
+                    overlays,
                     file: file.as_deref(),
                     sources: viewer2d::Sources {
                         names: &names,

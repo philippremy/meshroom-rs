@@ -1,5 +1,6 @@
-//! The 2D viewer: one image, panned and zoomed, upstream's sequence player
-//! under it and its metadata beside it.
+//! The 2D viewer: one image, panned and zoomed, with upstream's overlays of
+//! features and shapes, its sequence player under it and its metadata beside
+//! it.
 
 use std::{
     path::{Path, PathBuf},
@@ -10,10 +11,16 @@ use eframe::egui::{
     self, Align2, Color32, FontId, Rect, RichText, Sense, Stroke, Vec2, pos2, vec2,
 };
 
+use eframe::egui_wgpu::RenderState;
+
 use crate::{
+    canvas::Canvas,
+    features::{Features, Providers, Request},
     icons,
     images::{Entry, Images},
     model::Viewpoint,
+    overlay::Placement,
+    shapes::{self, Shape},
     theme::{self, Tip},
 };
 
@@ -30,6 +37,9 @@ pub struct Viewer2d {
     search: String,
     /// Where the metadata's values start, as a part of its width.
     split: f32,
+    pub features: Features,
+    /// Where large overlays are drawn, when there is a GPU.
+    canvas: Option<Canvas>,
 }
 
 /// Upstream's `SequencePlayer`: steps through the images at a frame rate.
@@ -41,9 +51,19 @@ struct Player {
     stepped: Instant,
 }
 
+impl Viewer2d {
+    pub fn new(render: Option<RenderState>) -> Self {
+        Self {
+            canvas: render.map(Canvas::new),
+            ..Self::default()
+        }
+    }
+}
+
 impl Default for Viewer2d {
     fn default() -> Self {
         Self {
+            canvas: None,
             zoom: 1.0,
             pan: Vec2::ZERO,
             size: None,
@@ -57,6 +77,7 @@ impl Default for Viewer2d {
             metadata: false,
             search: String::new(),
             split: 0.4,
+            features: Features::default(),
         }
     }
 }
@@ -67,8 +88,21 @@ pub struct Sources<'a> {
     pub chosen: &'a mut usize,
 }
 
+/// What is drawn over the image.
+pub struct Overlays {
+    /// What the features overlay reads, and the nodes it comes from.
+    pub request: Request,
+    pub providers: Providers,
+    /// The shapes of the selected node in this view.
+    pub shapes: Vec<Shape>,
+    /// The Exif orientation the image is shown turned by.
+    pub orientation: u8,
+    pub view: Option<u32>,
+}
+
 /// What the viewer shows and changes.
 pub struct Shown<'a> {
+    pub overlays: Overlays,
     pub file: Option<&'a Path>,
     pub sources: Sources<'a>,
     /// The images in the gallery's order, which the player steps through.
@@ -105,7 +139,26 @@ impl Viewer2d {
                     shown.file_of,
                 )
             });
-        let area = self.image(ui, images, shown.file, shown.sources);
+        self.features
+            .update(ui.ctx(), shown.overlays.request.clone());
+        let area = self.image(ui, images, shown.file, shown.sources, &shown.overlays);
+        if self.features.on {
+            // Upstream's information on the features, at the bottom left.
+            egui::Area::new(egui::Id::unique("features info"))
+                .pivot(Align2::LEFT_BOTTOM)
+                .fixed_pos(pos2(area.left() + 4.0, area.bottom() - 34.0))
+                .constrain_to(area)
+                .show(ui.ctx(), |ui| {
+                    egui::Frame::NONE
+                        .fill(theme::window().gamma_multiply(0.85))
+                        .corner_radius(2)
+                        .inner_margin(egui::Margin::same(4))
+                        .show(ui, |ui| {
+                            self.features
+                                .info(ui, &shown.overlays.providers, shown.overlays.view);
+                        });
+                });
+        }
         if self.metadata {
             // Over the image's right side, above the toolbar, as upstream's.
             let width = 350.0f32.min(area.width() * 0.7);
@@ -136,6 +189,7 @@ impl Viewer2d {
         images: &Images,
         file: Option<&Path>,
         sources: Sources,
+        overlays: &Overlays,
     ) -> Rect {
         let (area, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         let painter = ui.painter_at(area);
@@ -162,6 +216,19 @@ impl Viewer2d {
             let shown = Rect::from_min_size(area.min + self.pan, full * self.zoom);
             let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
             painter.image(texture.id(), shown, uv, Color32::WHITE);
+            let place = Placement {
+                orientation: overlays.orientation,
+                shown: full,
+                origin: shown.min,
+                zoom: self.zoom,
+            };
+            shapes::paint(&painter, &overlays.shapes, &place);
+            if self.features.on
+                && let Some(view) = overlays.view
+            {
+                self.features
+                    .paint(&painter, view, &place, area, self.canvas.as_mut());
+            }
             if let Some(at) = response.hover_pos() {
                 let p = (at - shown.min) / self.zoom;
                 if p.x >= 0.0 && p.y >= 0.0 && p.x < full.x && p.y < full.y {
@@ -263,6 +330,8 @@ impl Viewer2d {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     theme::check(ui, &mut self.metadata, icons::INFO_OUTLINE).tip("Image Metadata");
+                    theme::check(ui, &mut self.features.on, icons::SCATTER_PLOT)
+                        .tip("Display Features");
                     if sources.names.len() > 1 {
                         egui::ComboBox::from_id_salt("2d source")
                             .selected_text(&sources.names[*sources.chosen])

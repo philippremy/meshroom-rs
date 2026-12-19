@@ -9,7 +9,10 @@ license.workspace = true
 screenshot = []
 
 [dependencies]
+av-core = { workspace = true }
+av-features = { workspace = true }
 av-image = { workspace = true }
+av-matching = { workspace = true }
 av-sfmdata = { workspace = true }
 clap = { workspace = true }
 eframe = { workspace = true }

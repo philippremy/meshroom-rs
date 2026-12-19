@@ -204,6 +204,8 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | The output images path of `ImageProcessing` keeps naming the old cache folder after a project has moved | It is made from another output's filled-in path, and a stored output is used as it is | Kept for now: fixing it changes the ID of anything linked to that output |
 | The gallery's camera tooltip can show the lens as the camera: "Model: iPhone 7 back camera 3.99mm f/1.8" | `IntrinsicsIndicator.qml` takes the first metadata key that ends with the name, so "Make" finds `Exif:LensMake` and "Model" `Exif:LensModel` when they come first | Fixed: the key itself, then `Exif:`, then another namespace |
 | `SfMBootStrapping` is never the reconstruction shown in 3D | Upstream's list of such nodes spells it `SfMBootstraping` | Fixed |
+| With several describer types, the features overlay marks features as landmarks and joins them into tracks with the landmarks and tracks of every type: each type's feature numbers index the others' features | QtAliceVision's `FeaturesViewer::updateReconstruction` never compares the describer types | Fixed: each type's own |
+| A track through a view missing from the SfMData is placed after the last frame | Its frame is `UndefinedIndexT`, the largest index | Fixed: such views are left out of the track's path |
 | The help of `meshroom` says `PROJECT` can be a folder of images, and such a folder is refused | Only a file is accepted | Kept |
 
 ## Not ported yet

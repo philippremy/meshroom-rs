@@ -2,9 +2,11 @@
 //! projects, and changes nothing.
 
 mod app;
+mod canvas;
 #[cfg(feature = "screenshot")]
 mod capture;
 mod cli;
+mod features;
 mod fonts;
 mod gallery;
 mod graph;
@@ -13,7 +15,9 @@ mod images;
 mod inspector;
 mod log;
 mod model;
+mod overlay;
 mod scene;
+mod shapes;
 mod theme;
 mod view3d;
 mod viewer2d;
@@ -67,17 +71,26 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
                 if let Ok(name) = std::env::var("MESHROOM_SELECT") {
                     app.select(&name);
                 }
-                if std::env::var_os("MESHROOM_LIGHT").is_some() {
+                if flag("MESHROOM_LIGHT") {
                     theme::toggle(&cc.egui_ctx);
                 }
-                if std::env::var_os("MESHROOM_METADATA").is_some() {
+                if flag("MESHROOM_FEATURES") {
+                    app.show_features(flag("MESHROOM_TRACKS"));
+                }
+                if flag("MESHROOM_METADATA") {
                     app.show_metadata();
                 }
-                if std::env::var_os("MESHROOM_LOG").is_some() {
+                if flag("MESHROOM_LOG") {
                     app.show_log();
                 }
             }
             Ok(Box::new(app))
         }),
     )
+}
+
+/// Whether a screenshot setting is given a value.
+#[cfg(feature = "screenshot")]
+fn flag(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|v| !v.is_empty())
 }

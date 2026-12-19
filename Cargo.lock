@@ -2630,7 +2630,10 @@ dependencies = [
 name = "meshroom"
 version = "0.1.0"
 dependencies = [
+ "av-core",
+ "av-features",
  "av-image",
+ "av-matching",
  "av-sfmdata",
  "clap",
  "eframe",

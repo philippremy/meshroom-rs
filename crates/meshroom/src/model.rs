@@ -16,7 +16,7 @@ use meshroom_core::{
 
 /// The node types whose result the 3D viewer shows first: upstream's "sfm"
 /// category, with `SfMBootStrapping` spelled as the node is.
-const SFM_NODES: [&str; 8] = [
+pub const SFM_NODES: [&str; 8] = [
     "StructureFromMotion",
     "GlobalSfM",
     "PanoramaEstimation",
@@ -319,6 +319,70 @@ impl Document {
             .filter_map(|a| Some((a.name.clone(), a.value().as_str()?.to_owned())))
             .filter(|(_, template)| !template.is_empty())
             .collect()
+    }
+
+    /// The value of a node's attribute, input or output, by name.
+    pub fn value(&self, node: usize, name: &str) -> Option<serde_json::Value> {
+        let evaluated = self.nodes[node].result.as_ref().ok()?;
+        evaluated
+            .inputs
+            .iter()
+            .chain(&evaluated.outputs)
+            .find(|a| a.name == name)
+            .map(Attribute::value)
+    }
+
+    /// The input attributes of a node.
+    pub fn inputs(&self, node: usize) -> &[Attribute<'static>] {
+        match &self.nodes[node].result {
+            Ok(evaluated) => &evaluated.inputs,
+            Err(_) => &[],
+        }
+    }
+
+    /// The output attributes of a node.
+    pub fn outputs(&self, node: usize) -> &[Attribute<'static>] {
+        match &self.nodes[node].result {
+            Ok(evaluated) => &evaluated.outputs,
+            Err(_) => &[],
+        }
+    }
+
+    /// Upstream's `lastNodeOfType`: of the nodes of these types that depend on
+    /// `start`, the deepest (then the last by name), a computed one first.
+    pub fn last_of(&self, types: &[&str], start: usize) -> Option<usize> {
+        let mut seen = vec![false; self.nodes.len()];
+        let mut next = vec![start];
+        let mut found = Vec::new();
+        while let Some(i) = next.pop() {
+            if std::mem::replace(&mut seen[i], true) {
+                continue;
+            }
+            if types.contains(&self.nodes[i].node_type.as_str()) {
+                found.push(i);
+            }
+            next.extend(self.edges.iter().filter(|e| e.from.0 == i).map(|e| e.to.0));
+        }
+        let depth = self.depths();
+        found.sort_by(|&a, &b| {
+            (depth[a], &self.nodes[a].name).cmp(&(depth[b], &self.nodes[b].name))
+        });
+        let computed = found
+            .iter()
+            .rev()
+            .find(|&&i| self.nodes[i].status.status == meshroom_core::Status::Success);
+        computed.or(found.last()).copied()
+    }
+
+    /// How far each node is from the nodes that depend on nothing.
+    fn depths(&self) -> Vec<usize> {
+        let mut depth = vec![0; self.nodes.len()];
+        for &i in &self.order {
+            for edge in self.edges.iter().filter(|e| e.to.0 == i) {
+                depth[i] = depth[i].max(depth[edge.from.0] + 1);
+            }
+        }
+        depth
     }
 
     /// The enabled outputs of a node that name a file.
