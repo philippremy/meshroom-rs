@@ -482,11 +482,11 @@ fn submit(name: &str, node: &Node, force: bool) {
 }
 
 /// Sets what is still submitted of a node back to nothing, as upstream's
-/// `clearSubmittedChunks`.
-fn clear(name: &str, node: &Node) {
+/// `clearSubmittedChunks`: also what a computation that ended without saying
+/// so, such as one killed, left behind.
+pub fn clear_submitted(name: &str, node: &Node) {
     let folder = Path::new(&node.internal_folder);
     let setup = cached_setup(folder).or_else(|| node.chunk_setup());
-    let mut cleared = false;
     for chunk in setup.map(chunk_names).unwrap_or_default() {
         let path = chunk_path(folder, &chunk, "status");
         if let Some(mut status) = ChunkStatus::read(&path)
@@ -495,7 +495,6 @@ fn clear(name: &str, node: &Node) {
             status.status = "NONE".into();
             status.exec_mode = "NONE".into();
             let _ = write_json(&path, &status);
-            cleared = true;
         }
     }
     let node_file: Value = fs::read(folder.join("nodeStatus"))
@@ -504,9 +503,15 @@ fn clear(name: &str, node: &Node) {
         .unwrap_or_default();
     if node_file["status"] == "SUBMITTED" {
         let _ = write_node_status(folder, name, node, Some("NONE"), None);
-        cleared = true;
     }
-    let _ = cleared;
+}
+
+/// Removes what a node computed, its folder, as upstream's `clearData`.
+pub fn delete_data(node: &Node) -> std::io::Result<()> {
+    match fs::remove_dir_all(&node.internal_folder) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        other => other,
+    }
 }
 
 struct Worker {
@@ -569,7 +574,7 @@ impl Worker {
         let evaluation = evaluate(&self.project, self.registry, &self.context);
         for name in &self.nodes[done..] {
             if let Some((_, Ok(node))) = evaluation.iter().find(|(n, _)| n == name) {
-                clear(name, node);
+                clear_submitted(name, node);
             }
         }
         let _ = self.events.send(Event::Changed);

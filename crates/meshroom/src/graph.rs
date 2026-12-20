@@ -9,7 +9,7 @@ use eframe::egui::{
     self, Align2, Color32, FontId, Key, Modifiers, PointerButton, Pos2, Rect, Stroke, StrokeKind,
     Vec2, epaint::CubicBezierShape, pos2, vec2,
 };
-use meshroom_core::{builtin, desc::Type};
+use meshroom_core::{Status, builtin, desc::Type};
 
 use crate::{
     history::Change,
@@ -39,6 +39,12 @@ pub enum Action {
     /// A node double-clicked: show what it computed.
     Open(usize),
     Change(Change),
+    /// Compute these nodes and what they need.
+    Compute(Vec<String>),
+    /// Remove what these nodes computed.
+    DeleteData(Vec<String>),
+    /// Set what is left submitted of these nodes back to nothing.
+    ClearPending(Vec<String>),
 }
 
 enum Drag {
@@ -71,6 +77,8 @@ pub struct Canvas {
     adding: Option<(Pos2, String)>,
     /// Whether keys typed are for the graph: the last click was in it.
     focused: bool,
+    /// A computation runs: nothing else can be computed or removed.
+    pub computing: bool,
 }
 
 impl Default for Canvas {
@@ -84,6 +92,7 @@ impl Default for Canvas {
             menu: None,
             adding: None,
             focused: false,
+            computing: false,
         }
     }
 }
@@ -684,6 +693,51 @@ impl Canvas {
                     if let Some(folder) = folder {
                         reveal(folder);
                     }
+                    ui.close();
+                }
+                ui.separator();
+                let nodes: Vec<&GraphNode> = names
+                    .iter()
+                    .filter_map(|n| document.find(n))
+                    .map(|i| &document.nodes[i])
+                    .collect();
+                let idle = !self.computing;
+                if ui
+                    .add_enabled(
+                        idle,
+                        egui::Button::new(icons::with(icons::PLAY_ARROW, "Compute")),
+                    )
+                    .tip("Compute the selected Node(s) and the nodes they need")
+                    .clicked()
+                {
+                    actions.push(Action::Compute(names.clone()));
+                    ui.close();
+                }
+                let pending = nodes
+                    .iter()
+                    .any(|n| matches!(n.status.status, Status::Submitted | Status::Running));
+                if ui
+                    .add_enabled(
+                        idle && pending,
+                        egui::Button::new(icons::with(icons::CLEAR, "Clear Pending Status")),
+                    )
+                    .tip("What a computation that is gone left submitted")
+                    .clicked()
+                {
+                    actions.push(Action::ClearPending(names.clone()));
+                    ui.close();
+                }
+                let computed = nodes
+                    .iter()
+                    .any(|n| n.folder.as_deref().is_some_and(Path::is_dir));
+                if ui
+                    .add_enabled(
+                        idle && computed,
+                        egui::Button::new(icons::with(icons::DELETE_SWEEP, "Delete Data")),
+                    )
+                    .clicked()
+                {
+                    actions.push(Action::DeleteData(names.clone()));
                     ui.close();
                 }
                 ui.separator();

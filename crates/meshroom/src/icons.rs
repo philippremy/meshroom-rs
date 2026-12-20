@@ -16,6 +16,7 @@ pub const CHEVRON_RIGHT: &str = "\u{e5cc}";
 pub const CLEAR: &str = "\u{e14c}";
 pub const CONTENT_COPY: &str = "\u{e14d}";
 pub const DELETE: &str = "\u{e872}";
+pub const DELETE_SWEEP: &str = "\u{e16c}";
 pub const DESCRIPTION: &str = "\u{e873}";
 pub const ERROR_OUTLINE: &str = "\u{e001}";
 pub const EXPAND_LESS: &str = "\u{e5ce}";
@@ -34,11 +35,13 @@ pub const INFO_OUTLINE: &str = "\u{e88f}";
 pub const ISO: &str = "\u{e3f6}";
 pub const LINK: &str = "\u{e157}";
 pub const LINK_OFF: &str = "\u{e16f}";
+pub const LIST: &str = "\u{e896}";
 pub const NAVIGATE_BEFORE: &str = "\u{e408}";
 pub const NAVIGATE_NEXT: &str = "\u{e409}";
 pub const OPEN_IN_NEW: &str = "\u{e89e}";
 pub const PAUSE_CIRCLE: &str = "\u{e1a2}";
 pub const PHOTO_LIBRARY: &str = "\u{e413}";
+pub const PLAY_ARROW: &str = "\u{e037}";
 pub const PLAY_CIRCLE: &str = "\u{e1c4}";
 pub const RADIO_BUTTON_UNCHECKED: &str = "\u{e836}";
 pub const REDO: &str = "\u{e15a}";
@@ -51,6 +54,7 @@ pub const SCATTER_PLOT: &str = "\u{e268}";
 pub const SEARCH: &str = "\u{e8b6}";
 pub const SETTINGS: &str = "\u{e8b8}";
 pub const SHUTTER_SPEED: &str = "\u{e43d}";
+pub const STOP: &str = "\u{e047}";
 pub const SYNC: &str = "\u{e627}";
 pub const TIMELINE: &str = "\u{e922}";
 pub const TUNE: &str = "\u{e429}";
@@ -233,6 +237,7 @@ mod tests {
             CLEAR,
             CONTENT_COPY,
             DELETE,
+            DELETE_SWEEP,
             DESCRIPTION,
             ERROR_OUTLINE,
             EXPAND_LESS,
@@ -251,11 +256,13 @@ mod tests {
             ISO,
             LINK,
             LINK_OFF,
+            LIST,
             NAVIGATE_BEFORE,
             NAVIGATE_NEXT,
             OPEN_IN_NEW,
             PAUSE_CIRCLE,
             PHOTO_LIBRARY,
+            PLAY_ARROW,
             PLAY_CIRCLE,
             RADIO_BUTTON_UNCHECKED,
             REDO,
@@ -268,6 +275,7 @@ mod tests {
             SEARCH,
             SETTINGS,
             SHUTTER_SPEED,
+            STOP,
             SYNC,
             TIMELINE,
             TUNE,

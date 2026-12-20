@@ -99,6 +99,12 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
                 if flag("MESHROOM_LOG") {
                     app.show_log();
                 }
+                if flag("MESHROOM_TASKS") {
+                    app.show_tasks();
+                }
+                if let Ok(name) = std::env::var("MESHROOM_COMPUTE") {
+                    app.compute(&name);
+                }
             }
             Ok(Box::new(app))
         }),

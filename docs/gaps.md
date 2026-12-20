@@ -102,7 +102,11 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Nothing runs a graph | Work in progress | `meshroom`, `meshroom-core` |
+| Computing runs on this machine only: no render-farm submitters, and no `meshroom_compute` or `meshroom_batch` command line | Not built yet | `meshroom-core/src/compute.rs` |
+| Stop stops the whole computation: a single node cannot be stopped while the others go on, nor a computation run by another program | Not built yet | `meshroom/src/app.rs` |
+| The project cannot be edited while it computes; upstream locks only the nodes being computed | Simpler; the computation works on a copy of the project | `meshroom/src/app.rs` |
+| Computing writes no `<chunk>.statistics` (CPU, memory and GPU use over time) | Not built yet | `meshroom-core/src/compute.rs` |
+| `--maxMemory` and `--maxCores` are not given to programs from a Linux cgroup's limits | Upstream reads cgroup files; not ported | `meshroom-core/src/evaluate.rs` |
 | The graph editor has no cut, copy and paste, alignment, colour menu, backdrops, auto-layout, search, Alt-click to select the following nodes, Ctrl+Alt line to cut edges, or Delete Data; groups and list items are not expanded as pins | Not built yet | `meshroom/src/graph.rs` |
 | Save As takes a typed path, and there is no Save New Version or Save As Template | A dialog crate is not decided; not built yet | `meshroom/src/app.rs` |
 | Keyable (animated) values and shapes are not edited in the node editor; it has no file browser for paths | Not built yet | `meshroom/src/inspector.rs` |
@@ -122,9 +126,9 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | No dialog to open a file: give it on the command line, drop it on the window, or type its path in the home page's Open | A dialog crate is not decided | `meshroom` |
 | `--import`, `--importRecursive`, `--save`, `--new`, `--latest`, `--output`, `--submitLabel` and `--env-help` are refused | Not built yet | `meshroom/src/cli.rs` |
 | A node being computed by another program is not followed: press F5 | Not built yet | `meshroom` |
-| Nodes that are Python code upstream have an ID but cannot run; a new or imported image gets no intrinsics (`CameraInit` does that in Python) | Not ported | `meshroom-core` |
+| Nodes that are Python code upstream (`SfMChecking`, `SfMFilter`, `SfMPoseFlattening`, `SfMRigApplying`, `IntrinsicsEditing`, `ExtractMetadata`, `SketchfabUpload`) have an ID but cannot run: a computation that needs one is refused; `MeshResection`'s Python preprocessing is not run; a new or imported image gets no intrinsics (`CameraInit` does that in Python) | Not ported yet | `meshroom-core/src/process.rs` |
 | Nodes of another major version than here are reported, not opened | Upstream's compatibility mode is not ported | `meshroom-core/src/evaluate.rs` |
-| Dynamic outputs have no value | They are read from what a computation wrote | `meshroom-core` |
+| Dynamic outputs have no value, and computing writes no values file for them | They are read from what a computation wrote | `meshroom-core` |
 | Nodes of third-party plugins are unknown; their project data is kept | Out of scope by decision | `meshroom-core` |
 | Meshroom's own node types (`Backdrop`, `CopyFiles`, `InputFile`, among others) are unknown too, as are those of other plugins (`ImageSegmentationSam3`, `MoGe`); AliceVision's pipelines use both | Only AliceVision's descriptions were exported | `meshroom-core/nodes` |
 | A node linked to one of an unknown type gets no id, command line or attributes in the node editor | Its values depend on what that node gives | `meshroom-core/src/evaluate.rs` |

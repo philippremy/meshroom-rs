@@ -1,11 +1,19 @@
 //! The window: a toolbar, the docked panels and a line at the bottom.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::mpsc,
+    time::{Duration, Instant},
+};
 
 use eframe::egui::{self, Id, Key, Rect, RichText, ViewportCommand, vec2};
 use eframe::egui_wgpu::RenderState;
 use egui_dock::tab_viewer::OnCloseResponse;
 use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
+use meshroom_core::{
+    Status, builtin,
+    compute::{self, Computation, Event, Outcome},
+};
 
 use crate::{
     features,
@@ -33,6 +41,7 @@ enum Tab {
     Graph,
     Node,
     Log,
+    Tasks,
 }
 
 /// What the tabs show.
@@ -75,6 +84,22 @@ struct Panels {
     recent: Recent,
     /// The project is let go: back to the home page.
     go_home: bool,
+    /// The computation running.
+    computing: Option<Computing>,
+    /// The nodes of the last computation, for the task manager.
+    tasks: Vec<String>,
+    /// Quitting waits for an answer about the computation running.
+    quit_computing: bool,
+    /// The nodes whose data waits to be deleted, once confirmed.
+    delete: Option<Vec<String>>,
+}
+
+/// A computation, what it tells, and when the status shown was last read.
+struct Computing {
+    computation: Computation,
+    events: mpsc::Receiver<Event>,
+    changed: bool,
+    refreshed: Instant,
 }
 
 /// What discards the changes made, once they are saved or let go.
@@ -83,6 +108,8 @@ enum Pending {
     Close,
     Open(PathBuf),
     Home,
+    /// A new project must be saved before it is computed: it has no cache.
+    Compute(Vec<String>),
 }
 
 pub struct App {
@@ -108,7 +135,7 @@ impl App {
         let [top, bottom] = surface.split_below(NodeIndex::root(), 0.55, vec![Tab::Graph]);
         let [_, image] = surface.split_right(top, 0.27, vec![Tab::Image]);
         surface.split_right(image, 0.42, vec![Tab::Viewer3d]);
-        surface.split_right(bottom, 0.6, vec![Tab::Node, Tab::Log]);
+        surface.split_right(bottom, 0.6, vec![Tab::Node, Tab::Log, Tab::Tasks]);
         let mut panels = Panels {
             document: None,
             selected: None,
@@ -135,6 +162,10 @@ impl App {
             gestures: 0,
             recent: Recent::load(ctx),
             go_home: false,
+            computing: None,
+            tasks: Vec::new(),
+            quit_computing: false,
+            delete: None,
         };
         if let Some(document) = document {
             panels.start(document, ctx);
@@ -203,6 +234,19 @@ impl App {
     }
 
     #[cfg(feature = "screenshot")]
+    pub fn show_tasks(&mut self) {
+        if let Some(path) = self.dock.find_tab(&Tab::Tasks) {
+            let _ = self.dock.set_active_tab(path);
+        }
+    }
+
+    /// Computes a node, as its menu's Compute does.
+    #[cfg(feature = "screenshot")]
+    pub fn compute(&mut self, name: &str) {
+        self.panels.request_compute(vec![name.into()]);
+    }
+
+    #[cfg(feature = "screenshot")]
     pub fn show_log(&mut self) {
         if let Some(path) = self.dock.find_tab(&Tab::Log) {
             let _ = self.dock.set_active_tab(path);
@@ -213,6 +257,9 @@ impl App {
 impl Panels {
     /// Opens a project, once the changes to this one are saved or let go.
     fn request_open(&mut self, path: &Path, ctx: &egui::Context) {
+        if self.busy() {
+            return;
+        }
         if self.history.modified() {
             self.pending = Some(Pending::Open(path.into()));
         } else {
@@ -230,6 +277,7 @@ impl Panels {
     /// Shows another project from the start; a file goes first in the
     /// recent projects, as upstream does.
     fn start(&mut self, document: Document, ctx: &egui::Context) {
+        self.tasks.clear();
         self.canvas = Canvas::default();
         self.inspector = Inspector::default();
         self.log = Log::default();
@@ -246,6 +294,9 @@ impl Panels {
 
     /// Back to the home page, once the changes are saved or let go.
     fn request_home(&mut self) {
+        if self.busy() {
+            return;
+        }
         if self.history.modified() {
             self.pending = Some(Pending::Home);
         } else {
@@ -327,6 +378,9 @@ impl Panels {
         } else {
             None
         };
+        if self.busy() {
+            return;
+        }
         let Some(document) = &self.document else {
             return;
         };
@@ -349,6 +403,9 @@ impl Panels {
     }
 
     fn undo(&mut self) {
+        if self.busy() {
+            return;
+        }
         let Some(document) = &self.document else {
             return;
         };
@@ -358,6 +415,9 @@ impl Panels {
     }
 
     fn redo(&mut self) {
+        if self.busy() {
+            return;
+        }
         let Some(document) = &self.document else {
             return;
         };
@@ -435,6 +495,7 @@ impl Panels {
                 self.history.mark_saved();
                 self.go_home = true;
             }
+            Some(Pending::Compute(targets)) => self.compute(targets),
             None => {}
         }
     }
@@ -480,7 +541,12 @@ impl Panels {
 
     /// Upstream's question about unsaved changes, and the file to save to.
     fn dialogs(&mut self, ctx: &egui::Context) {
-        if self.pending.is_some() && self.save_as.is_none() {
+        if self
+            .pending
+            .as_ref()
+            .is_some_and(|p| !matches!(p, Pending::Compute(_)))
+            && self.save_as.is_none()
+        {
             let named = matches!(
                 self.document.as_ref().map(|d| &d.source),
                 Some(model::Source::File(_))
@@ -709,6 +775,295 @@ impl Panels {
     }
 }
 
+/// Computing, as upstream's task manager does on this machine.
+impl Panels {
+    /// Whether a computation runs, which nothing may change the project
+    /// under; says so when it does.
+    fn busy(&mut self) -> bool {
+        if self.computing.is_some() {
+            self.message = Some("A computation is running: stop it first".into());
+        }
+        self.computing.is_some()
+    }
+
+    /// Computes the nodes, or the whole graph when none are given. A new
+    /// project is saved first, which gives it its cache; changes are saved.
+    fn request_compute(&mut self, targets: Vec<String>) {
+        if self.busy() {
+            return;
+        }
+        let Some(document) = &self.document else {
+            return;
+        };
+        match document.source {
+            model::Source::File(_) => {
+                if !self.history.modified() || self.save() {
+                    self.compute(targets);
+                }
+            }
+            model::Source::Pipeline { .. } | model::Source::Empty => {
+                self.pending = Some(Pending::Compute(targets));
+                self.save_as = Some(String::new());
+            }
+        }
+    }
+
+    fn compute(&mut self, targets: Vec<String>) {
+        let Some(document) = &self.document else {
+            return;
+        };
+        let context = document.context();
+        match compute::plan(&document.project, builtin(), &context, &targets, false) {
+            Err(error) => self.message = Some(error),
+            Ok(nodes) if nodes.is_empty() => {
+                self.message = Some("Nothing to compute: it is computed already".into());
+            }
+            Ok(nodes) => {
+                let (sender, events) = mpsc::channel();
+                self.tasks = nodes.clone();
+                let computation = Computation::start(
+                    document.project.clone(),
+                    builtin(),
+                    context,
+                    nodes,
+                    false,
+                    sender,
+                );
+                self.computing = Some(Computing {
+                    computation,
+                    events,
+                    changed: true,
+                    refreshed: Instant::now(),
+                });
+                self.message = None;
+            }
+        }
+    }
+
+    fn stop(&mut self) {
+        if let Some(computing) = &self.computing {
+            computing.computation.stop();
+        }
+    }
+
+    /// Takes what the computation tells: the statuses are read again a few
+    /// times a second while it runs, and the project once it ends.
+    fn poll(&mut self, ctx: &egui::Context) {
+        let Some(computing) = &mut self.computing else {
+            return;
+        };
+        let mut outcome = None;
+        for event in computing.events.try_iter() {
+            match event {
+                Event::Changed => computing.changed = true,
+                Event::Done(done) => outcome = Some(done),
+            }
+        }
+        if let Some(outcome) = outcome {
+            self.computing = None;
+            self.reload(ctx);
+            self.message = match outcome {
+                Outcome::Finished => None,
+                Outcome::Stopped => Some("Computation stopped".into()),
+                Outcome::Failed { node, message } => Some(format!("{node} failed: {message}")),
+            };
+            return;
+        }
+        if computing.changed && computing.refreshed.elapsed() > Duration::from_millis(300) {
+            computing.changed = false;
+            computing.refreshed = Instant::now();
+            if let Some(document) = &self.document {
+                // The same project: the nodes keep their places.
+                self.document = Some(document.with(document.project.clone()));
+                self.log.forget();
+            }
+        }
+        ctx.request_repaint_after(Duration::from_millis(200));
+    }
+
+    fn clear_pending(&mut self, names: &[String]) {
+        let Some(document) = &self.document else {
+            return;
+        };
+        for name in names {
+            if let Some(Ok(node)) = document.find(name).map(|i| &document.nodes[i].result) {
+                compute::clear_submitted(name, node);
+            }
+        }
+        self.refresh();
+    }
+
+    fn delete_data(&mut self, names: &[String]) {
+        let Some(document) = &self.document else {
+            return;
+        };
+        let mut failed = Vec::new();
+        for name in names {
+            if let Some(Ok(node)) = document.find(name).map(|i| &document.nodes[i].result)
+                && let Err(error) = compute::delete_data(node)
+            {
+                failed.push(format!("{}: {error}", node.internal_folder));
+            }
+        }
+        self.refresh();
+        if !failed.is_empty() {
+            self.message = Some(failed.join("; "));
+        }
+    }
+
+    /// The statuses read again; the project as it is.
+    fn refresh(&mut self) {
+        if let Some(document) = &self.document {
+            self.document = Some(document.with(document.project.clone()));
+            self.log.forget();
+        }
+    }
+
+    /// Asks before quitting while computing, and before deleting data.
+    fn computing_dialogs(&mut self, ctx: &egui::Context) {
+        if self.quit_computing {
+            let mut answer = None;
+            egui::Modal::new(Id::unique("quit computing")).show(ctx, |ui| {
+                ui.set_width(340.0);
+                ui.heading("Computation in Progress");
+                ui.add_space(4.0);
+                ui.label("Nodes are being computed.");
+                ui.label(RichText::new("Stop the computation and quit?").color(theme::weak()));
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Stop and Quit").clicked() {
+                        answer = Some(true);
+                    }
+                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                        answer = Some(false);
+                    }
+                });
+            });
+            match answer {
+                Some(true) => {
+                    self.quit_computing = false;
+                    // Dropped, it stops and waits for the program it runs.
+                    self.computing = None;
+                    ctx.send_viewport_cmd(ViewportCommand::Close);
+                }
+                Some(false) => self.quit_computing = false,
+                None => {}
+            }
+        }
+        if let Some(names) = &self.delete {
+            let mut answer = None;
+            egui::Modal::new(Id::unique("delete data")).show(ctx, |ui| {
+                ui.set_width(340.0);
+                ui.heading("Delete Data");
+                ui.add_space(4.0);
+                let what = match names.as_slice() {
+                    [one] => format!("Delete what {one} computed?"),
+                    many => format!("Delete what these {} nodes computed?", many.len()),
+                };
+                ui.label(what);
+                ui.label(
+                    RichText::new("Their folders in the cache are removed.").color(theme::weak()),
+                );
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Delete").clicked() {
+                        answer = Some(true);
+                    }
+                    if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                        answer = Some(false);
+                    }
+                });
+            });
+            if let Some(answer) = answer {
+                let names = self.delete.take().unwrap_or_default();
+                if answer {
+                    self.delete_data(&names);
+                }
+            }
+        }
+    }
+
+    /// Upstream's Compute and Stop, with how far the computation is.
+    fn compute_buttons(&mut self, ui: &mut egui::Ui) {
+        if self.computing.is_some() {
+            let stop = egui::Button::new(icons::with(icons::STOP, "Stop"));
+            if ui.add(stop).tip("Stop the computation").clicked() {
+                self.stop();
+            }
+            if let Some(document) = &self.document {
+                let done = (self.tasks.iter())
+                    .filter_map(|n| document.find(n))
+                    .filter(|&i| document.nodes[i].status.status == Status::Success)
+                    .count();
+                let running = (self.tasks.iter())
+                    .filter_map(|n| document.find(n))
+                    .find(|&i| document.nodes[i].status.status == Status::Running)
+                    .map(|i| document.nodes[i].label.clone());
+                ui.spinner();
+                let text = format!("{done}/{}", self.tasks.len());
+                let text = running.map_or(text.clone(), |r| format!("{text} {r}"));
+                ui.label(RichText::new(text).color(theme::weak()));
+            }
+        } else {
+            let ready = self.document.as_ref().is_some_and(|d| !d.nodes.is_empty());
+            let compute = egui::Button::new(icons::with(icons::PLAY_ARROW, "Compute"));
+            if ui
+                .add_enabled(ready, compute)
+                .tip("Compute the whole graph")
+                .clicked()
+            {
+                self.request_compute(Vec::new());
+            }
+        }
+    }
+
+    /// The nodes of the last computation, in order, with their status;
+    /// the one clicked, to select.
+    fn task_manager(&mut self, ui: &mut egui::Ui) -> Option<usize> {
+        let document = self.document.as_ref()?;
+        if self.tasks.is_empty() {
+            ui.centered_and_justified(|ui| {
+                ui.label(RichText::new("Nothing computed yet").color(theme::weak()));
+            });
+            return None;
+        }
+        let mut clicked = None;
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                egui::Grid::new("tasks")
+                    .striped(true)
+                    .num_columns(4)
+                    .spacing(vec2(16.0, 4.0))
+                    .show(ui, |ui| {
+                        for header in ["#", "Node", "Status", "Chunks"] {
+                            ui.label(RichText::new(header).strong());
+                        }
+                        ui.end_row();
+                        for (n, name) in self.tasks.iter().enumerate() {
+                            let Some(i) = document.find(name) else {
+                                continue;
+                            };
+                            let node = &document.nodes[i];
+                            ui.label((n + 1).to_string());
+                            let selected = self.selected == Some(i);
+                            if ui.selectable_label(selected, &node.label).clicked() {
+                                clicked = Some(i);
+                            }
+                            let status = node.status.status;
+                            let color = theme::status_color(status).unwrap_or(theme::weak());
+                            ui.label(RichText::new(theme::status_name(status)).color(color));
+                            let chunks = &node.status.chunks;
+                            let done = chunks.iter().filter(|&&c| c == Status::Success).count();
+                            ui.label(format!("{done}/{}", chunks.len().max(1)));
+                            ui.end_row();
+                        }
+                    });
+            });
+        clicked
+    }
+}
+
 impl TabViewer for Panels {
     type Tab = Tab;
 
@@ -724,6 +1079,7 @@ impl TabViewer for Panels {
             Tab::Graph => (icons::ACCOUNT_TREE, "Graph Editor"),
             Tab::Node => (icons::TUNE, "Node Editor"),
             Tab::Log => (icons::BUILD, "Log"),
+            Tab::Tasks => (icons::LIST, "Task Manager"),
         };
         icons::with(icon, name).into()
     }
@@ -833,6 +1189,7 @@ impl TabViewer for Panels {
             Tab::Graph => {
                 let document = self.document.as_ref().expect("a project");
                 let mut selected = self.selected;
+                self.canvas.computing = self.computing.is_some();
                 let actions = self.canvas.ui(ui, document, &mut selected);
                 if selected != self.selected {
                     self.select(selected);
@@ -841,6 +1198,9 @@ impl TabViewer for Panels {
                     match action {
                         Action::Open(node) => self.open_node(node, ui.ctx()),
                         Action::Change(change) => self.change(change),
+                        Action::Compute(names) => self.request_compute(names),
+                        Action::DeleteData(names) => self.delete = Some(names),
+                        Action::ClearPending(names) => self.clear_pending(&names),
                     }
                 }
             }
@@ -857,6 +1217,11 @@ impl TabViewer for Panels {
             Tab::Log => {
                 let document = self.document.as_ref().expect("a project");
                 self.log.ui(ui, document, self.selected);
+            }
+            Tab::Tasks => {
+                if let Some(node) = self.task_manager(ui) {
+                    self.select(Some(node));
+                }
             }
         }
     }
@@ -928,14 +1293,28 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
             self.title = title;
         }
+        // A screenshot closes the window without asking: dropped, the
+        // computation stops.
+        #[cfg(feature = "screenshot")]
+        let capturing = self.capture.is_some();
+        #[cfg(not(feature = "screenshot"))]
+        let capturing = false;
         if ctx.input(|i| i.viewport().close_requested())
+            && self.panels.computing.is_some()
+            && !capturing
+        {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.panels.quit_computing = true;
+        } else if ctx.input(|i| i.viewport().close_requested())
             && self.panels.history.modified()
             && self.panels.pending.is_none()
         {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             self.panels.pending = Some(Pending::Close);
         }
+        self.panels.poll(&ctx);
         self.panels.dialogs(&ctx);
+        self.panels.computing_dialogs(&ctx);
         // Keys typed into a field are not commands.
         if ctx.memory(|m| m.focused().is_none()) {
             // Upstream's shortcut for its light and dark palettes.
@@ -1011,6 +1390,8 @@ impl eframe::App for App {
                         if ui.add_enabled(ready, button).tip("F5").clicked() {
                             self.panels.reload(&ctx);
                         }
+                        ui.separator();
+                        self.panels.compute_buttons(ui);
                     });
                 });
                 if let Some(document) = &self.panels.document {

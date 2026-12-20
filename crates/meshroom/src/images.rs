@@ -253,7 +253,8 @@ mod tests {
 
     #[test]
     fn turned_and_made_small() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/meshroom-test");
+        // Its own folder: the others' tests run at the same time.
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/meshroom-test/images");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("wide.png");
         image::RgbaImage::from_pixel(400, 100, image::Rgba([10, 20, 30, 255]))
