@@ -2721,6 +2721,7 @@ dependencies = [
 name = "meshroom-core"
 version = "0.1.0"
 dependencies = [
+ "av-camera",
  "av-core",
  "av-hdr",
  "av-ingest",

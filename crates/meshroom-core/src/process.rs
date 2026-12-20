@@ -7,8 +7,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use av_camera::{CameraModel, FocalAxis, Projection};
 use av_core::IndexT;
 use av_sfmdata::{CameraPose, Parts, SfmData, SubPoseStatus};
+use nalgebra::Vector2;
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -124,6 +126,7 @@ pub fn ported(node: &Node) -> bool {
 pub fn run(node: &Node, _chunk: usize, log: &mut dyn Write) -> Result<(), String> {
     let mut log = Log(log);
     let result = match node.desc.name.as_str() {
+        "IntrinsicsEditing" => intrinsics_editing(node, &mut log),
         "SfMChecking" => sfm_checking(node, &mut log),
         "SfMFilter" => sfm_filter(node, &mut log),
         "SfMPoseFlattening" => sfm_pose_flattening(node, &mut log),
@@ -270,6 +273,207 @@ fn sfm_filter(node: &Node, log: &mut Log) -> Result<(), String> {
         log.info(&format!("Saving {which} sfmData to {}.", file.display()));
         save(&part, &file)?;
     }
+    Ok(())
+}
+
+/// What `IntrinsicsEditing` takes as "keep": for values that must be
+/// positive, and for offsets and coordinates, which can be negative.
+const AUTO: f64 = -1.0;
+
+/// The value of an `IntrinsicsEditing` field, or `None` when it keeps the
+/// input's or is not shown for the camera type.
+fn edited(node: &Node, name: &str) -> Result<Option<f64>, String> {
+    let Some(attribute) = find(&node.inputs, name).filter(|a| a.enabled) else {
+        return Ok(None);
+    };
+    let value = attribute.value().as_f64().unwrap_or(AUTO);
+    let auto = attribute.desc.auto_value.as_ref().and_then(Value::as_f64);
+    if Some(value) == auto {
+        return Ok(None);
+    }
+    if auto == Some(AUTO) && value <= 0.0 {
+        return Err(format!(
+            "Invalid value for {name}: {} (must be positive).",
+            python::float(value)
+        ));
+    }
+    Ok(Some(value))
+}
+
+fn pair(v: Vector2<f64>) -> String {
+    format!("({}, {})", python::float(v.x), python::float(v.y))
+}
+
+/// Sets by hand what the one intrinsic of a scene has: sensor, focal length,
+/// pixel ratio, principal point, fisheye circle and locks.
+fn intrinsics_editing(node: &Node, log: &mut Log) -> Result<(), String> {
+    let text = |name: &str| {
+        find(&node.inputs, name)
+            .and_then(|a| a.value().as_str().map(str::to_owned))
+            .unwrap_or_default()
+    };
+    let input = path(node, "input")?;
+    let mut data = av_sfmdata::load(&input)
+        .map_err(|e| format!("Can't open the SfMData file at {}: {e}", input.display()))?;
+    if data.intrinsics.len() != 1 {
+        return Err(format!(
+            "The input SfMData must contain exactly one intrinsic, found {}.",
+            data.intrinsics.len()
+        ));
+    }
+    let (&id, intrinsic) = data.intrinsics.iter_mut().next().expect("one intrinsic");
+    let camera_type = text("cameraType");
+    let input_type = match intrinsic.model() {
+        CameraModel::Pinhole => "pinhole",
+        CameraModel::Equidistant => "equidistant",
+        CameraModel::Equirectangular => "equirectangular",
+    };
+    if input_type != camera_type {
+        return Err(format!(
+            "The input intrinsic {id} is of type '{input_type}', but the selected camera type is '{camera_type}'."
+        ));
+    }
+    let mut change =
+        |label: &str, old: String, new: String| log.info(&format!("{label}: {old} -> {new}"));
+    let float = python::float;
+
+    // In millimetres, before the sensor changes: a new sensor width keeps it
+    // in millimetres, not in pixels.
+    let input_focal = intrinsic.focal_length();
+    let input_ratio = intrinsic.pixel_aspect_ratio();
+    let sensor_width = edited(node, "sensorWidth")?;
+    if let Some(width) = sensor_width {
+        change(
+            "Sensor width (mm)",
+            float(intrinsic.sensor_width),
+            float(width),
+        );
+        intrinsic.sensor_width = width;
+    }
+    if let Some(height) = edited(node, "sensorHeight")? {
+        change(
+            "Sensor height (mm)",
+            float(intrinsic.sensor_height),
+            float(height),
+        );
+        intrinsic.sensor_height = height;
+    }
+
+    let focal = edited(node, "focalLength")?;
+    let ratio = edited(node, "pixelAspectRatio")?;
+    if focal.is_some() || ratio.is_some() || sensor_width.is_some() {
+        let (millimetres, ratio) = (focal.unwrap_or(input_focal), ratio.unwrap_or(input_ratio));
+        // A value kept from the input can be invalid, such as a ratio from a
+        // null scale.
+        for (label, value) in [
+            ("focal length (mm)", millimetres),
+            ("pixel aspect ratio", ratio),
+            ("sensor width (mm)", intrinsic.sensor_width),
+        ] {
+            if !value.is_finite() || value <= 0.0 {
+                return Err(format!(
+                    "Invalid {label}: {}. Set it explicitly to a positive value.",
+                    float(value)
+                ));
+            }
+        }
+        change("Focal length (mm)", float(input_focal), float(millimetres));
+        change("Pixel aspect ratio", float(input_ratio), float(ratio));
+        let old = intrinsic.scale;
+        intrinsic.set_focal_length(millimetres, ratio, FocalAxis::Y);
+        let scale = intrinsic.scale;
+        if scale.iter().any(|s| !s.is_finite() || *s <= 0.0) {
+            return Err(format!(
+                "The focal length edit gives an invalid focal length in pixels: [{}, {}].",
+                float(scale.x),
+                float(scale.y)
+            ));
+        }
+        change("Focal length (px)", pair(old), pair(scale));
+        // The prior follows the focal length; an unused one stays unused,
+        // unless the focal length itself is edited.
+        let old = intrinsic.initial_scale;
+        if old.x > 0.0 || focal.is_some() {
+            intrinsic.initial_scale = scale;
+            change("Initial focal length (px)", pair(old), pair(scale));
+        }
+    }
+
+    let (x, y) = (
+        edited(node, "principalPoint.x")?,
+        edited(node, "principalPoint.y")?,
+    );
+    if x.is_some() || y.is_some() {
+        let old = intrinsic.offset;
+        let new = Vector2::new(x.unwrap_or(old.x), y.unwrap_or(old.y));
+        change("Principal point offset (px)", pair(old), pair(new));
+        intrinsic.offset = new;
+    }
+
+    if camera_type == "equidistant"
+        && let Projection::Equidistant(circle) = &mut intrinsic.projection
+    {
+        if let Some(x) = edited(node, "circleCenter.x")? {
+            change(
+                "Fisheye circle center X (px)",
+                float(circle.center.x),
+                float(x),
+            );
+            circle.center.x = x;
+        }
+        if let Some(y) = edited(node, "circleCenter.y")? {
+            change(
+                "Fisheye circle center Y (px)",
+                float(circle.center.y),
+                float(y),
+            );
+            circle.center.y = y;
+        }
+        if let Some(radius) = edited(node, "circleRadius")? {
+            change(
+                "Fisheye circle radius (px)",
+                float(circle.radius),
+                float(radius),
+            );
+            circle.radius = radius;
+        }
+    }
+
+    for (name, label, flag) in [
+        ("intrinsicLocked", "Intrinsic", &mut intrinsic.locked),
+        (
+            "focalLengthLocked",
+            "Focal length",
+            &mut intrinsic.scale_locked,
+        ),
+        (
+            "pixelAspectRatioLocked",
+            "Pixel aspect ratio",
+            &mut intrinsic.ratio_locked,
+        ),
+        (
+            "principalPointLocked",
+            "Principal point",
+            &mut intrinsic.offset_locked,
+        ),
+    ] {
+        let locked = match text(name).as_str() {
+            "lock" => true,
+            "unlock" => false,
+            _ => continue,
+        };
+        let python_bool = |b: bool| if b { "True" } else { "False" }.to_owned();
+        change(
+            &format!("{label} locked"),
+            python_bool(*flag),
+            python_bool(locked),
+        );
+        *flag = locked;
+    }
+
+    let output = path(node, "output")?;
+    save(&data, &output).map_err(|e| format!("Can't save the SfMData file: {e}"))?;
+    log.info(&format!("Saved the edited SfMData to {}", output.display()));
     Ok(())
 }
 
@@ -561,5 +765,86 @@ mod tests {
         assert_eq!(Vec::from_iter(unselected.poses.keys().copied()), [20]);
         assert_eq!(unselected.intrinsics.len(), 1);
         assert!(unselected.landmarks.is_empty());
+    }
+
+    /// Runs a node of a type on the test scene with these inputs.
+    fn run_node(
+        dir: &Path,
+        node_type: &str,
+        inputs: &str,
+    ) -> (Result<(), String>, String, PathBuf) {
+        let project = crate::Project::parse(&format!(
+            r#"{{"header": {{}}, "graph": {{"{node_type}_1": {{"nodeType": "{node_type}",
+                "inputs": {inputs}}}}}}}"#
+        ))
+        .unwrap();
+        let context = crate::Context {
+            cache_dir: dir.join("cache").to_str().unwrap().into(),
+            ..crate::Context::default()
+        };
+        let (_, node) = crate::evaluate(&project, crate::builtin(), &context).remove(0);
+        let node = node.unwrap();
+        let mut log = Vec::new();
+        let result = run(&node, 0, &mut log);
+        (
+            result,
+            String::from_utf8(log).unwrap(),
+            path(&node, "output").unwrap(),
+        )
+    }
+
+    #[test]
+    fn intrinsic_edited() {
+        let dir = folder("intrinsics");
+        let input = scene(&dir, "in.sfm", true, "estimated");
+        let input = format!("{:?}", input.to_str().unwrap());
+        // The sensor twice as wide, the focal length twice as long: the same
+        // focal length in pixels, 4 mm over 4.89 for 100 pixels.
+        let (result, log, output) = run_node(
+            &dir,
+            "IntrinsicsEditing",
+            &format!(
+                r#"{{"input": {input}, "sensorWidth": 9.78, "focalLength": 8.0,
+                    "principalPoint": {{"x": 2.5}}, "focalLengthLocked": "lock",
+                    "intrinsicLocked": "unlock"}}"#
+            ),
+        );
+        assert_eq!(result, Ok(()), "{log}");
+        assert!(
+            log.contains("[info] Focal length (mm): 4.0 -> 8.0"),
+            "{log}"
+        );
+        assert!(
+            log.contains("[info] Focal length locked: False -> True"),
+            "{log}"
+        );
+        let data = av_sfmdata::load(&output).unwrap();
+        let intrinsic = &data.intrinsics[&0];
+        let pixels = 8.0 * 100.0 / 9.78;
+        assert_eq!(intrinsic.scale, Vector2::new(pixels, pixels));
+        assert_eq!(intrinsic.initial_scale, intrinsic.scale);
+        assert_eq!(intrinsic.offset, Vector2::new(2.5, 0.0));
+        assert_eq!(intrinsic.sensor_width, 9.78);
+        assert!(intrinsic.scale_locked && !intrinsic.locked);
+        assert!((intrinsic.focal_length() - 8.0).abs() < 1e-12);
+
+        let (result, ..) = run_node(
+            &dir,
+            "IntrinsicsEditing",
+            &format!(r#"{{"input": {input}, "focalLength": -5.0}}"#),
+        );
+        assert_eq!(
+            result,
+            Err("Invalid value for focalLength: -5.0 (must be positive).".into())
+        );
+        let (result, ..) = run_node(
+            &dir,
+            "IntrinsicsEditing",
+            &format!(r#"{{"input": {input}, "cameraType": "equidistant"}}"#),
+        );
+        assert_eq!(
+            result,
+            Err("The input intrinsic 0 is of type 'pinhole', but the selected camera type is 'equidistant'.".into())
+        );
     }
 }

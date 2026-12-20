@@ -73,6 +73,9 @@ pub struct Attribute {
     pub keyable: bool,
     #[serde(default)]
     pub range: Option<Vec<Value>>,
+    /// The value that means "computed" or "kept" (upstream's `autoValue`).
+    #[serde(default)]
+    pub auto_value: Option<Value>,
     #[serde(default)]
     pub values: Vec<Value>,
     #[serde(default = "yes")]
