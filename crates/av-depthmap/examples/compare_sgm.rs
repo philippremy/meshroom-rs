@@ -150,11 +150,11 @@ fn main() -> Result<()> {
     let start = Instant::now();
     let pyramid = |index: usize| -> Result<Pyramid> {
         let linear = av_image::read_linear(&cameras.cameras[index].path)?;
-        let (pixels, width, height) = av_image::downscale(
+        let (pixels, width, height) = av_depthmap::downscale(
+            &client,
             &linear.pixels,
             linear.width,
             linear.height,
-            4,
             DOWNSCALE as usize,
         );
         Ok(Pyramid::build(

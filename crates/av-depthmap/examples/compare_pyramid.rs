@@ -20,9 +20,11 @@ fn main() -> Result<()> {
     let start = Instant::now();
     let linear = av_image::read_linear(Path::new(&image))?;
     let read = start.elapsed();
+    let client = cubecl::metal::MetalDevice::default();
+    let client = cubecl::Device::metal(client)?.client();
     let start = Instant::now();
     let (pixels, width, height) =
-        av_image::downscale(&linear.pixels, linear.width, linear.height, 4, factor);
+        av_depthmap::downscale(&client, &linear.pixels, linear.width, linear.height, factor);
     println!(
         "read {:.2} s, downscaled to {width}x{height} in {:.2} s",
         read.as_secs_f64(),
@@ -35,8 +37,6 @@ fn main() -> Result<()> {
         .iter()
         .map(|b| f16::from_le_bytes(*b))
         .collect();
-    let client = cubecl::metal::MetalDevice::default();
-    let client = cubecl::Device::metal(client)?.client();
     let mut ours = Vec::new();
     for run in 0..2 {
         let start = Instant::now();

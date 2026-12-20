@@ -18,7 +18,7 @@ pub use metadata::{
     ImageSpec, is_image, is_raw, is_unread_image, read as read_spec, read_exr_doubles,
 };
 pub use pixels::{GrayImage, Mask, RgbImage, read_gray, read_mask, read_rgb};
-pub use resize::downscale;
+pub use resize::{Taps, downscale};
 pub use sensor_db::{Sensor, SensorDatabase};
 
 #[derive(Debug, thiserror::Error)]

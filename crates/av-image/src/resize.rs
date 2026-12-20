@@ -59,14 +59,17 @@ fn clamp(index: isize, size: usize) -> usize {
 }
 
 /// The source pixels that make each new pixel along one side, and their weights.
-struct Taps {
-    count: usize,
-    first: Vec<isize>,
-    weights: Vec<f32>,
+pub struct Taps {
+    /// How many source pixels make each new one.
+    pub count: usize,
+    /// The first of them for each new pixel. It and those after may lie past the border.
+    pub first: Vec<i32>,
+    /// `count` weights for each new pixel, adding up to one.
+    pub weights: Vec<f32>,
 }
 
 impl Taps {
-    fn new(size: usize, new_size: usize) -> Self {
+    pub fn new(size: usize, new_size: usize) -> Self {
         let ratio = new_size as f32 / size as f32;
         // The filter is six new pixels wide.
         let radius = (3.0 / ratio).ceil() as isize;
@@ -78,7 +81,7 @@ impl Taps {
             let centre = (x as f32 + 0.5) * new_pixel * size as f32;
             let floor = centre.floor();
             let fraction = centre - floor;
-            first.push(floor as isize - radius);
+            first.push((floor as isize - radius) as i32);
             let start = weights.len();
             let mut total = 0.0f32;
             for i in 0..count as isize {
@@ -101,7 +104,7 @@ impl Taps {
 
     fn at(&self, pixel: usize) -> (isize, &[f32]) {
         let weights = &self.weights[pixel * self.count..(pixel + 1) * self.count];
-        (self.first[pixel], weights)
+        (self.first[pixel] as isize, weights)
     }
 }
 
