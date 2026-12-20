@@ -31,4 +31,6 @@ for set in "${sets[@]}"; do
     av sfmBootstrapping "$OUT/bootstrap.usda" --input "$IN/cameraInit.sfm" --tracksFilename "$OUT/tracks.json" \
         --method classic --pairs "$OUT/relativePoses" --output "$OUT/bootstrap.usda" \
         --outputViewsAndPoses "$OUT/cameras.sfm"
+    av sfmExpanding "$OUT/expanded.sfm" --input "$OUT/bootstrap.usda" --tracksFilename "$OUT/tracks.json" \
+        --output "$OUT/expanded.sfm"
 done

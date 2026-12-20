@@ -35,6 +35,14 @@ const PROGRAMS: &[Program] = &[
         run: programs::image_matching::run,
     },
     Program {
+        name: "depthMapEstimation",
+        run: programs::depth_map_estimation::run,
+    },
+    Program {
+        name: "depthMapFiltering",
+        run: programs::depth_map_filtering::run,
+    },
+    Program {
         name: "convertSfMFormat",
         run: programs::convert_sfm_format::run,
     },
@@ -45,6 +53,18 @@ const PROGRAMS: &[Program] = &[
     Program {
         name: "sfmBootstrapping",
         run: programs::sfm_bootstrapping::run,
+    },
+    Program {
+        name: "sfmExpanding",
+        run: programs::sfm_expanding::run,
+    },
+    Program {
+        name: "sfmColorizing",
+        run: programs::sfm_colorizing::run,
+    },
+    Program {
+        name: "sfmTransform",
+        run: programs::sfm_transform::run,
     },
     Program {
         name: "relativePoseEstimating",

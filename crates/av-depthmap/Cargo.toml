@@ -1,0 +1,25 @@
+[package]
+name = "av-depthmap"
+description = "Depth maps on the GPU"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+av-image.workspace = true
+av-mesh.workspace = true
+av-sfmdata.workspace = true
+cubecl.workspace = true
+nalgebra.workspace = true
+half.workspace = true
+rayon.workspace = true
+
+# Prototype: only Apple's GPUs are wired up so far. CubeCL's `metal` feature goes through wgpu;
+# `metal-native` is its own backend, which turns fast math off.
+[target.'cfg(target_os = "macos")'.dependencies]
+cubecl = { workspace = true, features = ["metal-native"] }
+
+[dev-dependencies]
+anyhow.workspace = true
+exr.workspace = true

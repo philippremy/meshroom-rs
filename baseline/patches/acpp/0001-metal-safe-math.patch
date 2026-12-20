@@ -1,0 +1,14 @@
+diff --git a/src/runtime/metal/metal_code_object.cpp b/src/runtime/metal/metal_code_object.cpp
+index b9f76f1c..be2d8622 100644
+--- a/src/runtime/metal/metal_code_object.cpp
++++ b/src/runtime/metal/metal_code_object.cpp
+@@ -34,6 +34,9 @@ result build_metal_library_from_source(MTL::Library*& library,
+   NS::SharedPtr<MTL::CompileOptions> options = NS::TransferPtr(MTL::CompileOptions::alloc()->init());
+   options->setLanguageVersion(MTL::LanguageVersion4_0);
+   options->setOptimizationLevel(MTL::LibraryOptimizationLevel::LibraryOptimizationLevelSize);
++  // Metal's default is fast math, which assumes no NaN and rounds loosely.
++  options->setMathMode(MTL::MathModeSafe);
++  options->setMathFloatingPointFunctions(MTL::MathFloatingPointFunctionsPrecise);
+ 
+   NS::String* sourceString = NS::String::string(source.c_str(),
+                                                 NS::UTF8StringEncoding);

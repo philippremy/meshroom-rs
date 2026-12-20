@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 use std::fs::{self, File};
-use std::io::{self, BufWriter, Write};
+use std::io::{self, BufWriter, Read, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -51,16 +51,9 @@ impl Regions {
         if values.len() != features.len() * size {
             return Err(invalid("unexpected descriptor size"));
         }
-        let descriptors = if floats {
-            let (values, _) = values.as_chunks::<4>();
-            let (rows, _) = values.as_chunks::<128>();
-            Descriptors::Floats(rows.iter().map(|r| r.map(f32::from_le_bytes)).collect())
-        } else {
-            Descriptors::Bytes(values.as_chunks::<128>().0.to_vec())
-        };
         Ok(Self {
             features,
-            descriptors,
+            descriptors: decode(values, floats),
         })
     }
 
@@ -109,6 +102,40 @@ impl Regions {
                     .try_for_each(|v| file.write_all(&v.to_le_bytes())),
             }
         })
+    }
+}
+
+/// Reads the first `limit` descriptors of a `.desc` file, or all for 0.
+pub fn read_descriptors(path: &Path, floats: bool, limit: usize) -> io::Result<Descriptors> {
+    let mut file = File::open(path)?;
+    let length = file.metadata()?.len();
+    let mut count = [0; 8];
+    file.read_exact(&mut count)?;
+    let count = u64::from_le_bytes(count);
+    let size = if floats { 512 } else { 128 };
+    if count.checked_mul(size).and_then(|n| n.checked_add(8)) != Some(length) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{}: unexpected descriptor size", path.display()),
+        ));
+    }
+    let wanted = match limit {
+        0 => count,
+        limit => count.min(limit as u64),
+    };
+    let mut values = Vec::new();
+    file.take(wanted * size).read_to_end(&mut values)?;
+    Ok(decode(&values, floats))
+}
+
+/// The descriptors in the bytes of a `.desc` file that follow their count.
+fn decode(values: &[u8], floats: bool) -> Descriptors {
+    if floats {
+        let (values, _) = values.as_chunks::<4>();
+        let (rows, _) = values.as_chunks::<128>();
+        Descriptors::Floats(rows.iter().map(|r| r.map(f32::from_le_bytes)).collect())
+    } else {
+        Descriptors::Bytes(values.as_chunks::<128>().0.to_vec())
     }
 }
 

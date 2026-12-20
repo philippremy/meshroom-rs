@@ -1,15 +1,15 @@
 //! One bundle adjustment of a scene, as upstream's `BundleAdjustmentCeres` poses it to Ceres.
 //!
-//! A prototype: pinhole cameras with no distortion or `radialk3`, and reprojection errors only.
-//! What else upstream's adjuster knows is refused: rigs, depths, landmarks held in a view's
-//! frame, surveys, constraints and priors.
+//! Pinhole cameras with no distortion or `radialk3`, and reprojection errors only. What else
+//! upstream's adjuster knows is refused: rigs, depths, landmarks held in a view's frame,
+//! surveys, constraints and priors.
 
 use std::collections::BTreeMap;
 
-use av_camera::{DistortionKind, InitMode, Projection, rotation_exp};
+use av_camera::{DistortionKind, InitMode, Intrinsic, Projection, rotation_exp};
 use av_core::IndexT;
-use av_sfmdata::SfmData;
-use av_solver::{BlockId, CostFunction, Loss, Manifold, Options, Problem, Summary};
+use av_sfmdata::{Pose, SfmData};
+use av_solver::{BlockId, CostFunction, Loss, Manifold, Options, Problem, Summary, Termination};
 use nalgebra::{Matrix2x3, Matrix3, Vector2, Vector3};
 
 /// The largest correction to the focal length's prior, as a part of the longer image side.
@@ -21,7 +21,7 @@ const CENTER_RANGE: f64 = 0.05;
 pub enum Error {
     #[error("bundle adjustment does not handle {0} yet")]
     Unsupported(&'static str),
-    #[error("view {0} observes a landmark but has no pose or no intrinsic")]
+    #[error("view {0} observes a landmark but is unknown or has no intrinsic")]
     IncompleteView(IndexT),
 }
 
@@ -139,7 +139,7 @@ impl Manifold for PoseFrame {
 }
 
 /// `[fx, fy, cx, cy]` with what is locked taken out of the step.
-struct Intrinsics {
+struct FocalAndCenter {
     /// `fx / fy`, held while the ratio is locked.
     ratio: f64,
     focal_locked: bool,
@@ -147,7 +147,7 @@ struct Intrinsics {
     center_locked: bool,
 }
 
-impl Manifold for Intrinsics {
+impl Manifold for FocalAndCenter {
     fn tangent_size(&self) -> usize {
         let focal = match (self.focal_locked, self.ratio_locked) {
             (true, _) => 0,
@@ -207,6 +207,17 @@ struct Reprojection {
     scale: f64,
     half_size: Vector2<f64>,
     distorted: bool,
+}
+
+impl Reprojection {
+    fn new(intrinsic: &Intrinsic, observed: Vector2<f64>, scale: f64) -> Self {
+        Self {
+            observed,
+            scale: if scale > 1e-12 { scale } else { 1.0 },
+            half_size: Vector2::new(f64::from(intrinsic.width), f64::from(intrinsic.height)) * 0.5,
+            distorted: intrinsic.distortion.is_some(),
+        }
+    }
 }
 
 impl CostFunction for Reprojection {
@@ -313,16 +324,93 @@ impl CostFunction for Reprojection {
     }
 }
 
-struct Bundle {
-    problem: Problem<Reprojection>,
-    poses: BTreeMap<IndexT, BlockId>,
-    /// Intrinsics and distortion.
-    intrinsics: BTreeMap<IndexT, (BlockId, BlockId)>,
-    landmarks: BTreeMap<IndexT, BlockId>,
+/// Whether the adjuster knows how this camera projects.
+pub fn supports(intrinsic: &Intrinsic) -> Result<(), Error> {
+    if intrinsic.projection != Projection::Pinhole {
+        return Err(Error::Unsupported("cameras other than pinhole"));
+    }
+    if intrinsic.undistortion.is_some() {
+        return Err(Error::Unsupported("undistortion models"));
+    }
+    match &intrinsic.distortion {
+        Some(distortion) if distortion.kind != DistortionKind::RadialK3 => {
+            Err(Error::Unsupported("distortion models other than radialk3"))
+        }
+        _ => Ok(()),
+    }
 }
 
-/// The problem of the whole scene with everything free that is not locked.
-fn build(data: &SfmData, huber: f64, min_views_for_center: usize) -> Result<Bundle, Error> {
+/// The intrinsics block of a camera and its distortion block, which holds a zero if it has
+/// no distortion.
+fn camera_values(intrinsic: &Intrinsic) -> ([f64; 4], Vec<f64>) {
+    let scale_and_offset = [
+        intrinsic.scale.x,
+        intrinsic.scale.y,
+        intrinsic.offset.x,
+        intrinsic.offset.y,
+    ];
+    let distortion = intrinsic
+        .distortion
+        .as_ref()
+        .map_or_else(|| vec![0.0], |d| d.params.clone());
+    (scale_and_offset, distortion)
+}
+
+fn pose_values(pose: &Pose) -> [f64; 6] {
+    let turn = rotation_vector(&pose.rotation);
+    let c = &pose.center;
+    [turn.x, turn.y, turn.z, c.x, c.y, c.z]
+}
+
+fn pose_from(values: &[f64]) -> Pose {
+    Pose {
+        rotation: rotation_exp(&Vector3::new(values[0], values[1], values[2])),
+        center: Vector3::new(values[3], values[4], values[5]),
+    }
+}
+
+/// What an adjustment does with a part of the scene.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum State {
+    #[default]
+    Refined,
+    /// Takes part as it is.
+    Constant,
+    /// Left out, with its observations.
+    Ignored,
+}
+
+/// The parts of a scene an adjustment is not simply to refine. What is locked is held
+/// whatever is said here.
+#[derive(Clone, Debug, Default)]
+pub struct States {
+    pub poses: BTreeMap<IndexT, State>,
+    pub intrinsics: BTreeMap<IndexT, State>,
+    pub landmarks: BTreeMap<IndexT, State>,
+}
+
+fn state(states: &BTreeMap<IndexT, State>, id: IndexT) -> State {
+    states.get(&id).copied().unwrap_or_default()
+}
+
+/// A block of the problem and whether it may move.
+#[derive(Clone, Copy)]
+struct Part {
+    block: BlockId,
+    refined: bool,
+}
+
+struct Bundle {
+    problem: Problem<Reprojection>,
+    poses: BTreeMap<IndexT, Part>,
+    /// Intrinsics and distortion.
+    intrinsics: BTreeMap<IndexT, (Part, Part)>,
+    landmarks: BTreeMap<IndexT, Part>,
+}
+
+/// The problem of the scene, with everything free that is neither locked nor held by
+/// `states`.
+fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bundle, Error> {
     if !data.survey_points.is_empty() {
         return Err(Error::Unsupported("surveyed points"));
     }
@@ -336,21 +424,24 @@ fn build(data: &SfmData, huber: f64, min_views_for_center: usize) -> Result<Bund
 
     let mut poses = BTreeMap::new();
     for (&id, camera) in &data.poses {
-        let turn = rotation_vector(&camera.pose.rotation);
-        let c = &camera.pose.center;
-        let block = problem.add_block(&[turn.x, turn.y, turn.z, c.x, c.y, c.z]);
-        if camera.locked {
-            problem.set_constant(block);
-        } else {
-            problem.set_manifold(block, Box::new(PoseFrame));
+        let state = state(&states.poses, id);
+        if state == State::Ignored {
+            continue;
         }
-        poses.insert(id, block);
+        let block = problem.add_block(&pose_values(&camera.pose));
+        let refined = !camera.locked && state == State::Refined;
+        if refined {
+            problem.set_manifold(block, Box::new(PoseFrame));
+        } else {
+            problem.set_constant(block);
+        }
+        poses.insert(id, Part { block, refined });
     }
 
     let mut usage: BTreeMap<IndexT, usize> = BTreeMap::new();
     for view in data.views.values() {
         if let (Some(intrinsic), Some(pose)) = (view.intrinsic, view.pose)
-            && poses.contains_key(&pose)
+            && data.poses.contains_key(&pose)
         {
             *usage.entry(intrinsic).or_default() += 1;
         }
@@ -361,21 +452,14 @@ fn build(data: &SfmData, huber: f64, min_views_for_center: usize) -> Result<Bund
         let Some(&views) = usage.get(&id) else {
             continue;
         };
-        if intrinsic.projection != Projection::Pinhole {
-            return Err(Error::Unsupported("cameras other than pinhole"));
+        let state = state(&states.intrinsics, id);
+        if state == State::Ignored {
+            continue;
         }
-        if intrinsic.undistortion.is_some() {
-            return Err(Error::Unsupported("undistortion models"));
-        }
-        let block = problem.add_block(&[
-            intrinsic.scale.x,
-            intrinsic.scale.y,
-            intrinsic.offset.x,
-            intrinsic.offset.y,
-        ]);
-        if intrinsic.locked {
-            problem.set_constant(block);
-        } else {
+        supports(intrinsic)?;
+        let block = problem.add_block(&camera_values(intrinsic).0);
+        let refined = !intrinsic.locked && state == State::Refined;
+        if refined {
             let (width, height) = (f64::from(intrinsic.width), f64::from(intrinsic.height));
             let mut ratio = 1.0;
             let mut ratio_locked = true;
@@ -396,64 +480,61 @@ fn build(data: &SfmData, huber: f64, min_views_for_center: usize) -> Result<Bund
                 ratio_locked = intrinsic.ratio_locked;
             }
             let center_locked = intrinsic.offset_locked
-                || min_views_for_center == 0
-                || views < min_views_for_center;
+                || options.min_views_for_center == 0
+                || views < options.min_views_for_center;
             if !center_locked {
                 problem.set_bounds(block, 2, -CENTER_RANGE * width, CENTER_RANGE * width);
                 problem.set_bounds(block, 3, -CENTER_RANGE * height, CENTER_RANGE * height);
             }
             problem.set_manifold(
                 block,
-                Box::new(Intrinsics {
+                Box::new(FocalAndCenter {
                     ratio,
                     focal_locked: intrinsic.scale_locked,
                     ratio_locked,
                     center_locked,
                 }),
             );
+        } else {
+            problem.set_constant(block);
         }
-        blocks.push((id, block));
+        blocks.push((id, Part { block, refined }));
     }
 
     let mut intrinsics = BTreeMap::new();
-    for (id, block) in blocks {
+    for (id, own) in blocks {
         let intrinsic = &data.intrinsics[&id];
-        let distortion = match &intrinsic.distortion {
-            None => {
-                let none = problem.add_block(&[0.0]);
-                problem.set_constant(none);
-                none
-            }
-            Some(distortion) => {
-                if distortion.kind != DistortionKind::RadialK3 {
-                    return Err(Error::Unsupported("distortion models other than radialk3"));
-                }
-                let own = problem.add_block(&distortion.params);
-                if intrinsic.distortion_initialization_mode == InitMode::Calibrated
-                    || distortion.locked
-                    || intrinsic.locked
-                {
-                    problem.set_constant(own);
-                }
-                own
-            }
-        };
-        intrinsics.insert(id, (block, distortion));
+        let block = problem.add_block(&camera_values(intrinsic).1);
+        // A locked camera's distortion is held too.
+        let refined = own.refined
+            && intrinsic.distortion.as_ref().is_some_and(|distortion| {
+                !distortion.locked
+                    && intrinsic.distortion_initialization_mode != InitMode::Calibrated
+            });
+        if !refined {
+            problem.set_constant(block);
+        }
+        intrinsics.insert(id, (own, Part { block, refined }));
     }
 
     let loss = Loss {
-        huber: Some(huber),
+        huber: Some(options.huber),
         weight: 1.0,
     };
     let mut landmarks = BTreeMap::new();
     for (&id, landmark) in &data.landmarks {
+        let state = state(&states.landmarks, id);
+        if state == State::Ignored {
+            continue;
+        }
         if landmark.reference_view.is_some() {
             return Err(Error::Unsupported("landmarks held in a view's frame"));
         }
         let x = &landmark.position;
         let point = problem.add_block(&[x.x, x.y, x.z]);
         problem.set_eliminated(point);
-        if landmark.locked {
+        let refined = options.refine_structure && !landmark.locked && state == State::Refined;
+        if !refined {
             problem.set_constant(point);
         }
         for (&view_id, observation) in &landmark.observations {
@@ -465,27 +546,28 @@ fn build(data: &SfmData, huber: f64, min_views_for_center: usize) -> Result<Bund
             if !view.is_pose_independent() {
                 return Err(Error::Unsupported("rigs"));
             }
-            let pose = view
-                .pose
-                .and_then(|p| poses.get(&p))
-                .ok_or_else(incomplete)?;
+            // An observation of a view whose pose is unknown or left out plays no part, as
+            // upstream has it.
+            let Some(pose) = view.pose.and_then(|id| poses.get(&id)) else {
+                continue;
+            };
             let intrinsic_id = view.intrinsic.ok_or_else(incomplete)?;
             let &(own, distortion) = intrinsics.get(&intrinsic_id).ok_or_else(incomplete)?;
-            let intrinsic = &data.intrinsics[&intrinsic_id];
-            let cost = Reprojection {
-                observed: observation.position,
-                scale: if observation.scale > 1e-12 {
-                    observation.scale
-                } else {
-                    1.0
-                },
-                half_size: Vector2::new(f64::from(intrinsic.width), f64::from(intrinsic.height))
-                    * 0.5,
-                distorted: intrinsic.distortion.is_some(),
-            };
-            problem.add_residual(cost, loss, &[own, distortion, *pose, point]);
+            let cost = Reprojection::new(
+                &data.intrinsics[&intrinsic_id],
+                observation.position,
+                observation.scale,
+            );
+            let blocks = [own.block, distortion.block, pose.block, point];
+            problem.add_residual(cost, loss, &blocks);
         }
-        landmarks.insert(id, point);
+        landmarks.insert(
+            id,
+            Part {
+                block: point,
+                refined,
+            },
+        );
     }
 
     Ok(Bundle {
@@ -501,8 +583,10 @@ fn build(data: &SfmData, huber: f64, min_views_for_center: usize) -> Result<Bund
 pub struct BundleOptions {
     pub max_iterations: usize,
     pub huber: f64,
-    /// The principal point is refined for a camera with at least this many views.
+    /// The principal point is refined for a camera with at least this many views; 0: never.
     pub min_views_for_center: usize,
+    /// Whether the points move.
+    pub refine_structure: bool,
 }
 
 impl Default for BundleOptions {
@@ -511,6 +595,18 @@ impl Default for BundleOptions {
             max_iterations: 50,
             huber: 16.0,
             min_views_for_center: 3,
+            refine_structure: true,
+        }
+    }
+}
+
+impl BundleOptions {
+    fn solver(&self) -> Options {
+        Options {
+            max_iterations: self.max_iterations,
+            // Upstream raises Ceres's 5.
+            max_invalid_steps: 10,
+            ..Options::default()
         }
     }
 }
@@ -520,55 +616,86 @@ pub fn linearize(
     data: &SfmData,
     options: &BundleOptions,
 ) -> Result<av_solver::Linearization, Error> {
-    Ok(build(data, options.huber, options.min_views_for_center)?
+    Ok(build(data, options, &States::default())?
         .problem
         .linearize())
 }
 
 /// Refines the poses, intrinsics and points of the scene. The scene is left as it was if the
 /// solver fails.
-pub fn adjust(data: &mut SfmData, options: &BundleOptions) -> Result<Summary, Error> {
-    let mut bundle = build(data, options.huber, options.min_views_for_center)?;
-    let summary = av_solver::solve(
-        &mut bundle.problem,
-        &Options {
-            max_iterations: options.max_iterations,
-            // Upstream raises Ceres's 5.
-            max_invalid_steps: 10,
-            ..Options::default()
-        },
-    );
-    if summary.termination == av_solver::Termination::Failure {
+pub fn adjust(
+    data: &mut SfmData,
+    options: &BundleOptions,
+    states: &States,
+) -> Result<Summary, Error> {
+    let mut bundle = build(data, options, states)?;
+    let summary = av_solver::solve(&mut bundle.problem, &options.solver());
+    if summary.termination == Termination::Failure {
         return Ok(summary);
     }
 
+    // What was held is not written back: going through the parameters would round it.
     let problem = &bundle.problem;
-    for (id, block) in &bundle.poses {
-        let v = problem.values(*block);
-        if let Some(camera) = data.poses.get_mut(id)
-            && !camera.locked
-        {
-            camera.pose.rotation = rotation_exp(&Vector3::new(v[0], v[1], v[2]));
-            camera.pose.center = Vector3::new(v[3], v[4], v[5]);
+    for (id, part) in bundle.poses.iter().filter(|(_, part)| part.refined) {
+        if let Some(camera) = data.poses.get_mut(id) {
+            camera.pose = pose_from(problem.values(part.block));
         }
     }
-    for (id, (block, distortion)) in &bundle.intrinsics {
-        let v = problem.values(*block);
-        if let Some(intrinsic) = data.intrinsics.get_mut(id) {
+    for (id, (own, distortion)) in &bundle.intrinsics {
+        let Some(intrinsic) = data.intrinsics.get_mut(id) else {
+            continue;
+        };
+        if own.refined {
+            let v = problem.values(own.block);
             intrinsic.scale = Vector2::new(v[0], v[1]);
             intrinsic.offset = Vector2::new(v[2], v[3]);
-            if let Some(own) = &mut intrinsic.distortion {
-                own.params = problem.values(*distortion).to_vec();
-            }
+        }
+        if let Some(values) = &mut intrinsic.distortion
+            && distortion.refined
+        {
+            values.params = problem.values(distortion.block).to_vec();
         }
     }
-    for (id, block) in &bundle.landmarks {
-        let v = problem.values(*block);
+    for (id, part) in bundle.landmarks.iter().filter(|(_, part)| part.refined) {
         if let Some(landmark) = data.landmarks.get_mut(id) {
+            let v = problem.values(part.block);
             landmark.position = Vector3::new(v[0], v[1], v[2]);
         }
     }
     Ok(summary)
+}
+
+/// Moves a camera so that the points project closest to where it saw them, with the points
+/// and the camera's intrinsics held. `None` if the solver fails.
+pub fn refine_pose(
+    intrinsic: &Intrinsic,
+    pose: &Pose,
+    points: &[Vector3<f64>],
+    observed: &[Vector2<f64>],
+    options: &BundleOptions,
+) -> Result<Option<Pose>, Error> {
+    supports(intrinsic)?;
+    let mut problem = Problem::default();
+    let (scale_and_offset, distortion) = camera_values(intrinsic);
+    let own = problem.add_block(&scale_and_offset);
+    let distortion = problem.add_block(&distortion);
+    problem.set_constant(own);
+    problem.set_constant(distortion);
+    let moved = problem.add_block(&pose_values(pose));
+    problem.set_manifold(moved, Box::new(PoseFrame));
+    let loss = Loss {
+        huber: Some(options.huber),
+        weight: 1.0,
+    };
+    for (x, &seen) in points.iter().zip(observed) {
+        let point = problem.add_block(&[x.x, x.y, x.z]);
+        problem.set_constant(point);
+        let cost = Reprojection::new(intrinsic, seen, 1.0);
+        problem.add_residual(cost, loss, &[own, distortion, moved, point]);
+    }
+    let summary = av_solver::solve(&mut problem, &options.solver());
+    let usable = summary.termination != Termination::Failure;
+    Ok(usable.then(|| pose_from(problem.values(moved))))
 }
 
 #[cfg(test)]

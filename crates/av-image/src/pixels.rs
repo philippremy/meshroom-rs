@@ -46,6 +46,67 @@ pub fn read_gray(path: &Path, colors: &ColorConfig) -> Result<GrayImage, Error> 
     gray(image, alpha).ok_or_else(|| Error::TwoChannels(path.to_owned()))
 }
 
+/// An 8-bit color image, row by row from the top.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RgbImage {
+    pub width: usize,
+    pub height: usize,
+    pub pixels: Vec<[u8; 3]>,
+}
+
+/// Reads an image as 8-bit colors; gray is repeated. `colors` is only needed for linear images.
+pub fn read_rgb(path: &Path, colors: &ColorConfig) -> Result<RgbImage, Error> {
+    if is_raw(path) {
+        return Err(Error::Raw(path.to_owned()));
+    }
+    if is_exr(path)? {
+        return linear::read_rgb(path, colors);
+    }
+    let (image, alpha) = decode(path)?;
+    rgb_bytes(image, alpha).ok_or_else(|| Error::TwoChannels(path.to_owned()))
+}
+
+/// The 8-bit value of a sample from 0 to 1, as OpenImageIO rounds it.
+pub(crate) fn byte(v: f32) -> u8 {
+    (v * 255.0 + 0.5).clamp(0.0, 255.0) as u8
+}
+
+/// The colors of a decoded image, or `None` for gray with alpha.
+fn rgb_bytes(image: DynamicImage, alpha: Alpha) -> Option<RgbImage> {
+    let (width, height) = (image.width() as usize, image.height() as usize);
+    let channels = image.color().channel_count();
+    // The largest stored integer of a sample.
+    let max = if image.color().bytes_per_pixel() / channels == 2 {
+        f32::from(u16::MAX)
+    } else {
+        f32::from(u8::MAX)
+    };
+    let pixels = match image {
+        DynamicImage::ImageRgb8(image) => image.as_raw().as_chunks::<3>().0.to_vec(),
+        _ if channels == 2 => return None,
+        image => image
+            .to_rgba32f()
+            .pixels()
+            .map(|pixel| {
+                let [r, g, b, a] = pixel.0;
+                [r, g, b].map(|value| {
+                    byte(match alpha {
+                        _ if channels != 4 => value,
+                        Alpha::Associated => value,
+                        Alpha::Stored => (value * a).mul_add(max, 0.5).floor() / max,
+                        Alpha::Converted => value * a,
+                    })
+                })
+            })
+            .collect(),
+    };
+    Some(RgbImage {
+        width,
+        height,
+        pixels,
+    })
+}
+
 /// The pixels of a mask image that are not black.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mask {
@@ -223,9 +284,10 @@ fn rgba<T: Copy + Into<f32>>(samples: &[T], max: f32, alpha: Alpha) -> Vec<f32> 
 
 #[cfg(test)]
 mod tests {
-    use image::{GrayAlphaImage, GrayImage as Luma, Rgb, RgbImage, Rgba, RgbaImage};
+    use image::{GrayAlphaImage, GrayImage as Luma, Rgb, Rgba, RgbaImage};
 
     use super::*;
+    use image::RgbImage;
 
     fn first(image: impl Into<DynamicImage>, alpha: Alpha) -> f32 {
         gray(image.into(), alpha).unwrap().pixels[0]
@@ -251,6 +313,19 @@ mod tests {
             first(pixel(), Alpha::Converted),
             level((101.0 * unit) * (100.0 * unit))
         );
+    }
+
+    #[test]
+    fn colors_are_read_in_8_bits() {
+        let colors = |image: DynamicImage, alpha| rgb_bytes(image, alpha).unwrap().pixels[0];
+        let pixel = RgbImage::from_pixel(1, 1, Rgb([1, 2, 3]));
+        assert_eq!(colors(pixel.into(), Alpha::Associated), [1, 2, 3]);
+        let level = Luma::from_pixel(1, 1, image::Luma([51]));
+        assert_eq!(colors(level.into(), Alpha::Associated), [51; 3]);
+        // 101 * 100 / 255 = 39.6.
+        let pixel = RgbaImage::from_pixel(1, 1, Rgba([101, 101, 101, 100]));
+        assert_eq!(colors(pixel.into(), Alpha::Stored), [40; 3]);
+        assert!(rgb_bytes(GrayAlphaImage::new(1, 1).into(), Alpha::Associated).is_none());
     }
 
     #[test]

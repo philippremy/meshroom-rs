@@ -9,6 +9,7 @@ publish = false
 [dependencies]
 image.workspace = true
 imagesize.workspace = true
+rayon.workspace = true
 thiserror.workspace = true
 exr.workspace = true
 kamadak-exif.workspace = true

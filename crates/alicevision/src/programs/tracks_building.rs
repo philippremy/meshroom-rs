@@ -77,8 +77,8 @@ fn command() -> Command {
                 .help("Ignore the matches folders the SfMData file names."),
         )
         .arg(av_cli::boolean("filterTrackForks", true).help(
-            "Drop tracks with two features in one image. Without this, one of the two is \
-             kept. Meshroom passes False.",
+            "Drop tracks with two features in one image. Without this, the one with the \
+             most matches is kept. Meshroom passes False.",
         ))
 }
 

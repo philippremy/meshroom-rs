@@ -1,0 +1,332 @@
+--- a/src/aliceVision/depthMap_sycl/sycl/eig33.hpp
++++ b/src/aliceVision/depthMap_sycl/sycl/eig33.hpp
+@@ -9,12 +9,23 @@
+ namespace aliceVision {
+ namespace depthMap_sycl {
+ 
++// Metal has no double precision: ALICEVISION_SYCL_NO_FP64 solves in float.
++#ifdef ALICEVISION_SYCL_NO_FP64
++using eig_real = float;
++constexpr eig_real eig_eps = 1.1920928955078125e-7f; // 2 ^ -23
++#else
++using eig_real = double;
++constexpr eig_real eig_eps = 2.220446049250313080847263336181640625e-16; // 2 ^ -52
++#endif
++// Far more than a 3x3 matrix needs; only keeps a device from looping forever.
++constexpr int eig_max_iterations = 30;
++
+ // Symmetric Householder reductio3 to tridiago3al form.
+ 
+-static inline void sycl_tred2(double V[3][3], double d[3], double e[3])
++static inline void sycl_tred2(eig_real V[3][3], eig_real d[3], eig_real e[3])
+ {
+     int i, j, k;
+-    double scale, h, f, g, hh;
++    eig_real scale, h, f, g, hh;
+ 
+     for(j = 0; j < 3; j++)
+     {
+@@ -28,20 +39,20 @@
+ 
+         // Scale to avoid u3der/overflow.
+ 
+-        scale = 0.0;
+-        h = 0.0;
++        scale = 0.0f;
++        h = 0.0f;
+         for(k = 0; k < i; k++)
+         {
+             scale = scale + sycl::fabs(d[k]);
+         }
+-        if(scale == 0.0)
++        if(scale == 0.0f)
+         {
+             e[i] = d[i - 1];
+             for(j = 0; j < i; j++)
+             {
+                 d[j] = V[i - 1][j];
+-                V[i][j] = 0.0;
+-                V[j][i] = 0.0;
++                V[i][j] = 0.0f;
++                V[j][i] = 0.0f;
+             }
+         }
+         else
+@@ -65,7 +76,7 @@
+             d[i - 1] = f - g;
+             for(j = 0; j < i; j++)
+             {
+-                e[j] = 0.0;
++                e[j] = 0.0f;
+             }
+ 
+             // Apply similarity tra3sformatio3 to remai3i3g colum3s.
+@@ -82,7 +93,7 @@
+                 }
+                 e[j] = g;
+             }
+-            f = 0.0;
++            f = 0.0f;
+             for(j = 0; j < i; j++)
+             {
+                 e[j] /= h;
+@@ -102,7 +113,7 @@
+                     V[k][j] -= (f * e[k] + g * d[k]);
+                 }
+                 d[j] = V[i - 1][j];
+-                V[i][j] = 0.0;
++                V[i][j] = 0.0f;
+             }
+         }
+         d[i] = h;
+@@ -113,9 +124,9 @@
+     for(i = 0; i < 3 - 1; i++)
+     {
+         V[3 - 1][i] = V[i][i];
+-        V[i][i] = 1.0;
++        V[i][i] = 1.0f;
+         h = d[i + 1];
+-        if(h != 0.0)
++        if(h != 0.0f)
+         {
+             for(k = 0; k <= i; k++)
+             {
+@@ -123,7 +134,7 @@
+             }
+             for(j = 0; j <= i; j++)
+             {
+-                g = 0.0;
++                g = 0.0f;
+                 for(k = 0; k <= i; k++)
+                 {
+                     g += V[k][i + 1] * V[k][j];
+@@ -136,35 +147,34 @@
+         }
+         for(k = 0; k <= i; k++)
+         {
+-            V[k][i + 1] = 0.0;
++            V[k][i + 1] = 0.0f;
+         }
+     }
+     for(j = 0; j < 3; j++)
+     {
+         d[j] = V[3 - 1][j];
+-        V[3 - 1][j] = 0.0;
++        V[3 - 1][j] = 0.0f;
+     }
+-    V[3 - 1][3 - 1] = 1.0;
+-    e[0] = 0.0;
++    V[3 - 1][3 - 1] = 1.0f;
++    e[0] = 0.0f;
+ }
+ 
+ // Symmetric tridiago3al QL algorithm.
+ 
+-static inline void sycl_tql2(double V[3][3], double d[3], double e[3])
++static inline void sycl_tql2(eig_real V[3][3], eig_real d[3], eig_real e[3])
+ {
+     int i, l, m, iter, k, j;
+-    double f, g, p, r, dl1, h, c, c2, c3, el1, s, s2;
+-    double tst1;
++    eig_real f, g, p, r, dl1, h, c, c2, c3, el1, s, s2;
++    eig_real tst1;
+ 
+     for(i = 1; i < 3; i++)
+     {
+         e[i - 1] = e[i];
+     }
+-    e[3 - 1] = 0.0;
++    e[3 - 1] = 0.0f;
+ 
+-    f = 0.0;
+-    tst1 = 0.0;
+-    constexpr double eps = 2.220446049250313080847263336181640625e-16; // 2 ^ -52
++    f = 0.0f;
++    tst1 = 0.0f;
+     for(l = 0; l < 3; l++)
+     {
+ 
+@@ -174,7 +184,7 @@
+         m = l;
+         while(m < 3)
+         {
+-            if(sycl::fabs(e[m]) <= eps * tst1)
++            if(sycl::fabs(e[m]) <= eig_eps * tst1)
+             {
+                 break;
+             }
+@@ -194,8 +204,8 @@
+                 // Compute implicit shift
+ 
+                 g = d[l];
+-                p = (d[l + 1] - g) / (2.0 * e[l]);
+-                r = sycl::hypot(p, 1.0);
++                p = (d[l + 1] - g) / (2.0f * e[l]);
++                r = sycl::hypot(p, 1.0f);
+                 if(p < 0)
+                 {
+                     r = -r;
+@@ -213,12 +223,12 @@
+                 // Implicit QL tra3sformatio3.
+ 
+                 p = d[m];
+-                c = 1.0;
++                c = 1.0f;
+                 c2 = c;
+                 c3 = c;
+                 el1 = e[l + 1];
+-                s = 0.0;
+-                s2 = 0.0;
++                s = 0.0f;
++                s2 = 0.0f;
+                 for(i = m - 1; i >= l; i--)
+                 {
+                     c3 = c2;
+@@ -248,10 +258,10 @@
+ 
+                 // Check for co3verge3ce.
+ 
+-            } while(sycl::fabs(e[l]) > eps * tst1);
++            } while(iter < eig_max_iterations && sycl::fabs(e[l]) > eig_eps * tst1);
+         }
+         d[l] = d[l] + f;
+-        e[l] = 0.0;
++        e[l] = 0.0f;
+     }
+ 
+     // Sort eige3values a3d correspo3di3g vectors.
+@@ -282,9 +292,9 @@
+     }
+ }
+ 
+-static inline void sycl_eigen_decomposition(double V[3][3], double d[3])
++static inline void sycl_eigen_decomposition(eig_real V[3][3], eig_real d[3])
+ {
+-    double e[3];
++    eig_real e[3];
+ 
+     sycl_tred2(V, d, e);
+     sycl_tql2(V, d, e);
+@@ -292,34 +302,34 @@
+ 
+ struct sycl_stat3d
+ {
+-    double xsum;
+-    double ysum;
+-    double zsum;
+-    double xxsum;
+-    double yysum;
+-    double zzsum;
+-    double xysum;
+-    double xzsum;
+-    double yzsum;
+-    double count;
++    eig_real xsum;
++    eig_real ysum;
++    eig_real zsum;
++    eig_real xxsum;
++    eig_real yysum;
++    eig_real zzsum;
++    eig_real xysum;
++    eig_real xzsum;
++    eig_real yzsum;
++    eig_real count;
+ 
+     constexpr sycl_stat3d()
+     {
+-        xsum = 0.0;
+-        ysum = 0.0;
+-        zsum = 0.0;
+-        xxsum = 0.0;
+-        yysum = 0.0;
+-        zzsum = 0.0;
+-        xysum = 0.0;
+-        xzsum = 0.0;
+-        yzsum = 0.0;
+-        count = 0.0;
++        xsum = 0.0f;
++        ysum = 0.0f;
++        zsum = 0.0f;
++        xxsum = 0.0f;
++        yysum = 0.0f;
++        zzsum = 0.0f;
++        xysum = 0.0f;
++        xzsum = 0.0f;
++        yzsum = 0.0f;
++        count = 0.0f;
+     }
+ 
+-    inline void update(const sycl::float3& pf, const double w)
++    inline void update(const sycl::float3& pf, const eig_real w)
+     {
+-        const sycl::double3 p = pf.convert<double>();
++        const sycl::vec<eig_real, 3> p = pf.convert<eig_real>();
+         xxsum += sycl::pown(p.x(), 2);
+         yysum += sycl::pown(p.y(), 2);
+         zzsum += sycl::pown(p.z(), 2);
+@@ -334,13 +344,13 @@
+ 
+     inline void getEigenVectorsDesc(sycl::float3& cg, /*sycl::float3& v1, sycl::float3& v2, */sycl::float3& v3/*, float& d1, float& d2, float& d3*/) const
+     {
+-        double V[3][3], d[3];
++        eig_real V[3][3], d[3];
+ 
+-        const double xmean = xsum / count;
+-        const double ymean = ysum / count;
+-        const double zmean = zsum / count;
++        const eig_real xmean = xsum / count;
++        const eig_real ymean = ysum / count;
++        const eig_real zmean = zsum / count;
+ 
+-        cg = sycl::double3(xmean, ymean, zmean).convert<float>();
++        cg = sycl::vec<eig_real, 3>(xmean, ymean, zmean).template convert<float>();
+ 
+         V[0][0] = (xxsum - xsum * xmean - xsum * xmean + xmean * xmean * count) / count;
+         V[0][1] = (xysum - ysum * xmean - xsum * ymean + xmean * ymean * count) / count;
+@@ -370,7 +380,7 @@
+ 
+     inline bool computePlaneByPCA(sycl::float3& p, sycl::float3& n) const
+     {
+-        if(count < 3.0) return false;
++        if(count < 3.0f) return false;
+ 
+         //sycl::float3 cg, v1, v2, v3;
+         //float d1, d2, d3;
+--- a/src/aliceVision/depthMap_sycl/sycl/matrix.hpp
++++ b/src/aliceVision/depthMap_sycl/sycl/matrix.hpp
+@@ -132,10 +132,16 @@
+     const sycl::float3 V1 = sycl::normalize(B - A);
+     const sycl::float3 V2 = sycl::normalize(C - A);
+ 
++#ifdef ALICEVISION_SYCL_NO_FP64
++    // Rounding can put the dot product of two unit vectors just outside [-1, 1], where acos is NaN.
++    const float x = sycl::clamp(sycl::dot(V1, V2), -1.0f, 1.0f);
++    return sycl::fabs(sycl::acos(x)) / float(std::numbers::pi / 180.0);
++#else
+     const double x = double(sycl::dot(V1,V2));
+     double a = sycl::acos(x);
+     a = sycl::isinf(a) ? 0.0 : a;
+     return float(sycl::fabs(a) / (std::numbers::pi / 180.0));
++#endif
+ }
+ 
+ /**
+--- a/src/aliceVision/depthMap_sycl/sycl/planeSweeping/deviceDepthSimilarityMap.cpp
++++ b/src/aliceVision/depthMap_sycl/sycl/planeSweeping/deviceDepthSimilarityMap.cpp
+@@ -433,10 +433,15 @@
+ 
+                     if((depthP > 0.0f) && (sycl::fabs(depthP - in_depth) < 30.0f * pixSize))
+                     {
+-                        constexpr double w = 1.0;
++                        constexpr eig_real w = 1.0f;
+                         const sycl::float2 pixP = (iCoords.convert<int>()+sycl::int2(xp, yp)).convert<float>();
+                         const sycl::float3 pP = get3DPointForPixelAndDepthFromRC(camParams, pixP, depthP);
++#ifdef ALICEVISION_SYCL_NO_FP64
++                        // Sums in float need points near the origin. The fit only yields a direction.
++                        s3d.update(pP - p, w);
++#else
+                         s3d.update(pP, w);
++#endif
+                     }
+                 }
+             }

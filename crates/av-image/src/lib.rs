@@ -4,17 +4,26 @@
 
 mod color;
 mod linear;
+mod map;
 mod metadata;
 mod pixels;
+mod resize;
 mod sensor_db;
+mod write;
 
 use std::io;
 use std::path::{Path, PathBuf};
 
 pub use color::ColorConfig;
-pub use metadata::{ImageSpec, is_image, is_raw, is_unread_image, read as read_spec};
-pub use pixels::{GrayImage, Mask, read_gray, read_mask};
+pub use linear::{LinearImage, read_linear};
+pub use map::{Map, read_exr_map, write_png_gray};
+pub use metadata::{
+    ImageSpec, is_image, is_raw, is_unread_image, read as read_spec, read_exr_doubles,
+};
+pub use pixels::{GrayImage, Mask, RgbImage, read_gray, read_mask, read_rgb};
+pub use resize::{Taps, downscale};
 pub use sensor_db::{Sensor, SensorDatabase};
+pub use write::{Attribute, Storage, exr_attributes, write_exr_channel, write_exr_rgb};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -27,6 +36,11 @@ pub enum Error {
     Io { path: PathBuf, source: io::Error },
     #[error("cannot read the image '{path}': {source}")]
     Exr {
+        path: PathBuf,
+        source: exr::error::Error,
+    },
+    #[error("cannot write the image '{path}': {source}")]
+    Write {
         path: PathBuf,
         source: exr::error::Error,
     },
@@ -49,6 +63,8 @@ pub enum Error {
     Color { path: PathBuf, source: ocio::Error },
     #[error("cannot read the image '{0}': camera RAW files are not supported yet")]
     Raw(PathBuf),
+    #[error("cannot read the image '{path}': its colors are {space}, not linear")]
+    NotLinear { path: PathBuf, space: String },
     #[error("cannot read the image '{0}': its format is not supported")]
     Unsupported(PathBuf),
 }

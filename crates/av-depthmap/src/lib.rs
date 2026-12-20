@@ -1,0 +1,29 @@
+//! Depth maps on the GPU: upstream's `depthMap` library, with kernels in CubeCL.
+//!
+//! A prototype: the normal map kernel, and semi-global matching from the images to a depth map.
+
+mod camera;
+mod depth_list;
+mod downscale;
+mod eigen;
+mod math;
+mod normal_map;
+mod optimize;
+mod pyramid;
+mod refine;
+mod retrieve;
+mod sgm;
+mod similarity;
+
+pub use camera::Camera;
+pub use cubecl::prelude::Client;
+pub use depth_list::{DepthList, DepthListSettings, depth_list};
+pub use downscale::downscale;
+pub use math::Float3;
+pub use normal_map::normal_map;
+pub use optimize::OptimizeSettings;
+pub use pyramid::Pyramid;
+pub use refine::{RefineSettings, Refined, refine, smooth_thickness};
+pub use retrieve::{DepthMap, RetrieveSettings};
+pub use sgm::{Image, SgmSettings, client, image_pyramid, semi_global_matching};
+pub use similarity::{SimilaritySettings, SimilarityVolume, View};

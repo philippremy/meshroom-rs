@@ -286,6 +286,41 @@ fn tiff_resolution(metadata: &mut BTreeMap<String, String>) {
     }
 }
 
+/// The numbers of an EXR attribute of doubles, such as `prepareDenseScene`'s 4x4 projection
+/// matrix `AliceVision:P`, row by row. [`read`] leaves these out, as text would not keep them
+/// exactly. `None` if the file has no such attribute.
+pub fn read_exr_doubles(path: &Path, name: &str) -> Result<Option<Vec<f64>>, Error> {
+    let file = MetaData::read_from_file(path, false).map_err(|source| Error::Exr {
+        path: path.to_owned(),
+        source,
+    })?;
+    let header = file
+        .headers
+        .first()
+        .ok_or_else(|| Error::Unsupported(path.to_owned()))?;
+    let found = header
+        .shared_attributes
+        .other
+        .iter()
+        .chain(&header.own_attributes.other)
+        .find(|(key, _)| *key == name);
+    Ok(match found {
+        Some((_, AttributeValue::Custom { kind, bytes }))
+            if matches!(kind.to_string().as_str(), "m33d" | "m44d" | "v3d") =>
+        {
+            Some(
+                bytes
+                    .as_chunks::<8>()
+                    .0
+                    .iter()
+                    .map(|b| f64::from_le_bytes(*b))
+                    .collect(),
+            )
+        }
+        _ => None,
+    })
+}
+
 fn exr_value(value: &AttributeValue) -> Option<String> {
     Some(match value {
         AttributeValue::Text(text) => text.to_string(),

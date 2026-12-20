@@ -23,6 +23,12 @@ baseline/reference_chain.sh          # then Meshroom's chain of programs, as far
 
 `meshroom.sh` runs upstream Meshroom on this build (see [docs/meshroom.md](../docs/meshroom.md)).
 
+`baseline/build_sycl.sh metal|omp|omp-float` also builds `depthMapEstimation` and `depthMapFiltering` with the SYCL backend: on the GPU, on the CPU as upstream wrote it, or on the CPU with the kernels in `float`. The CPU builds need `brew install adaptivecpp` and are slow: one Monstree view at the default settings had not finished after 12 minutes, but `--downscale 8 --maxTCams 1` takes under half a minute. Compare against the CPU build. Metal's depth maps were wrong until patch `0007`; with it, they are as good as the CPU's against the SfM points, though not identical to them.
+
+With `ALICEVISION_SGM_DUMP=<folder>`, `depthMapEstimation` writes the inputs and results of the similarity volume and its optimisation there, for `av-depthmap`'s `compare_volume` example, and prints their times.
+
+`baseline/setup_acpp_metal.sh` builds AdaptiveCpp's experimental Metal backend into `tmp/metal/acpp` (needs `brew install llvm@22 lld@22`). A kernel that uses `double` fails to compile when it is first run; the program prints an error, carries on and exits 0, so check its log.
+
 ## Needed on the machine
 
 Xcode, CMake 3.30 or later but below 4.0, `uv` and network access. Homebrew is not needed: `setup.sh` puts Python 3.12 and `pkg-config` into `tmp/tools`. The other tools in upstream's list (autotools, gettext, Bison, NASM) are only needed by parts this configuration doesn't build.
@@ -37,13 +43,20 @@ Differences from upstream's defaults (see `build.sh`):
 
 - Off: SWIG and its Python bindings (only Meshroom needs them), CUDA.
 - On: ONNX Runtime, photometric stereo, tests, sensor database, vocabulary tree.
-- Not built on macOS: DepthMap and its programs, PopSift.
+- Not built on macOS by `build.sh`: DepthMap and its programs (see `build_sycl.sh`), PopSift.
 
 The deployment target is this machine's macOS version. Without it, Embree 4.4.1 compiles for macOS 10.7 (hard-coded in its `clang.cmake`) and fails against current TBB headers.
 
 ## Patches
 
 - `0001-superbuild-embree-bundle-target.patch`: configuring fails in superbuild mode, because the `bundle` target asks for the file of `embree`, which there is the `ExternalProject` target. Affects packaging only, not the programs.
+- `0002-sycl-allow-other-acpp-targets.patch`: upstream always sets `ACPP_TARGETS` to `generic`, which an AdaptiveCpp without its compiler plugin (Homebrew's) can't build.
+- `0003-sycl-missing-includes.patch`: `<shared_mutex>` and `<numbers>` are missing from `depthMap_sycl`; Apple's libc++ doesn't pull them in.
+- `0004-sycl-no-fp64.patch`: with `ALICEVISION_SYCL_NO_FP64`, the two kernels that use `double` use `float` (Metal has no `double`). The angle's input is clamped, and the plane fit sums around the centre point.
+- `0005-sycl-prefer-gpu.patch`: with a CPU and one GPU, upstream takes whichever comes first, which was the CPU.
+- `0006-sycl-dump-sgm.patch`: writes the inputs and results of the similarity volume and its optimisation when `ALICEVISION_SGM_DUMP` is set.
+- `0007-sycl-path-average.patch`: the running average over the optimisation paths cast the sum to 8 bits before dividing, unlike CUDA. It made Metal's depth maps wrong.
+- `acpp/0001-metal-safe-math.patch`: applied to AdaptiveCpp by `setup_acpp_metal.sh`; Metal's default fast math is turned off.
 
 ## Known upstream issues on macOS
 
@@ -76,6 +89,10 @@ python3 -I baseline/compare_tracks.py    # tracksBuilding against upstream's, tr
 python3 -I baseline/compare_relative_poses.py  # relativePoseEstimating, against upstream and against rounding
 python3 -I baseline/compare_bootstrap.py       # sfmBootstrapping's choice of pair and first cloud
 python3 -I baseline/compare_bundle_adjustment.py  # one bundle adjustment, iteration by iteration (see its head)
+python3 -I baseline/compare_expanding.py         # sfmExpanding over several seeds (--set full: 41 views, about 6 min)
+python3 -I baseline/compare_transform.py         # sfmTransform's methods and sfmColorizing's colors
+python3 -I baseline/compare_depth_maps.py        # depthMapEstimation against the SYCL build (needs build_sycl.sh omp)
+python3 -I baseline/compare_chain.py             # Meshroom's chain, upstream only and port only (--set mini6: 1 min)
 ```
 
 The VLFeat port and the decoded gray values are bit-exact against this build; elsewhere exact equality should not be assumed: AppleClang fuses `a*b+c` into one instruction on arm64 and Rust doesn't, upstream tunes for the build machine's CPU, and OpenMP and randomised estimators can change the order of operations. Tolerances still have to be agreed.

@@ -1,0 +1,13 @@
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -819,7 +819,9 @@
+         endif()
+     endif()
+ 
+-    set(ACPP_TARGETS generic) # Use runtime compilation for selected hardware device. Supports host CPU and GPUs from NVIDIA, AMD and Intel
++    if (NOT ACPP_TARGETS) # An AdaptiveCpp without its compiler plugin can only build for "omp".
++        set(ACPP_TARGETS generic) # Use runtime compilation for selected hardware device. Supports host CPU and GPUs from NVIDIA, AMD and Intel
++    endif()
+     find_package(AdaptiveCpp)
+     if (AdaptiveCpp_FOUND)
+         set(ALICEVISION_HAVE_SYCL 1)

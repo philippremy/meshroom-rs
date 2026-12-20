@@ -44,7 +44,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| No vocabulary tree: `VocabularyTree` and `SequentialAndVocabularyTree`, Meshroom's default, fail from `--minNbImages` (200) images on. Below that they pair every image with every other, as upstream does | Not ported; upstream's bugs in it are listed in [upstream-quirks.md](upstream-quirks.md) | `av-matching` |
+| The vocabulary tree (`vlfeat_K80L3.SIFT.tree`, 266 MB) is not shipped: the methods that use it need `--tree`, which Meshroom takes from `ALICEVISION_VOCTREE` | Upstream downloads it at build time; packaging is undecided | packaging |
 | No `Frustum` method, nor `FrustumOrVocabularyTree` on scenes with all poses known | Upstream tests whether two view cones meet with a linear programming solver, not yet chosen | `av-matching` |
 
 ## featureMatching
@@ -69,18 +69,34 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| `--method depth` is refused (Meshroom's camera tracking with depth) | Needs resection, whose pose refinement is bundle adjustment, not yet chosen | `av-sfm` |
-| `--method mesh` and `mesh_single` are refused (Meshroom's camera tracking with LiDAR) | Need mesh reading and ray casting, upstream's from Geogram, not yet chosen; `mesh` also needs resection | `av-sfm` |
+| `--method depth` is refused (Meshroom's camera tracking with depth) | Not ported; resection, which it needs, now is | `av-sfm` |
+| `--method mesh` and `mesh_single` are refused (Meshroom's camera tracking with LiDAR) | Need mesh reading and ray casting, upstream's from Geogram, not yet chosen | `av-sfm` |
 
-## Bundle adjustment (prototype)
+## sfmExpanding
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| No program uses it | Whether to keep it is to be decided | `av-solver`, `av-sfm/src/bundle.rs` |
-| Only pinhole cameras with `radialk3` or no distortion | Prototype | `av-sfm/src/bundle.rs` |
-| Rigs, depths, mesh landmarks, surveys, constraints and rotation priors are refused; temporal smoothness is not known | Prototype | `av-sfm/src/bundle.rs` |
-| Everything not locked is refined: no local bundle adjustment with constant and ignored views, which `sfmExpanding` needs | Prototype | `av-sfm/src/bundle.rs` |
-| The reduced system of the cameras is solved dense, on one thread: fine for hundreds of cameras, not for thousands | Prototype | `av-solver/src/schur.rs` |
+| Camera rigs are refused | Calibrating a rig and adjusting it are not ported | `av-sfm` |
+| `--meshFilename` is refused (Meshroom's camera tracking with LiDAR) | Needs mesh reading and ray casting, as `sfmBootstrapping` | `av-sfm` |
+| Tracks with depths are refused unless `--enableDepthPrior 0` | Depths are not part of the port's adjustment | `av-sfm/src/expand.rs`, `bundle.rs` |
+| `--useTemporalConstraint` and `--enableObservationsWeighting` are refused; both are off by default | Not ported | `av-sfm` |
+| The local bundle adjustment, which starts at 100 poses, is not compared with upstream | No test set that large | `av-sfm/src/local.rs` |
+| On macOS the peak memory on 41 views is 2.5 GB, of which about 2 GB was freed and is still held by the system allocator: with `MallocLargeCache=0` it is 0.4 GB (0.8 GB writing `.sfm`), in the same time. Still below upstream's 3.7 to 4.1 GB (2.7 GB with the same setting) | As in `featureExtraction`; the adjustment allocates its arrays anew each time, ever larger | `av-solver`, `av-sfm` |
+
+## sfmTransform
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| `--method from_lineup` is refused (placing an object by hand in Meshroom) | Needs mesh reading and ray casting, as `sfmBootstrapping` | `av-sfm/src/align.rs` |
+| `from_gps`, `from_markers` and `from_depthmaps` are only compared on data made from a scene | No images with markers or depth maps | `baseline/compare_transform.py` |
+
+## Bundle adjustment
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Only pinhole cameras with `radialk3` or no distortion, so `sfmExpanding` refuses fisheye, 360° and other distortion models | Each needs its derivatives written | `av-sfm/src/bundle.rs` |
+| Surveys, constraints and rotation priors are refused | Not ported | `av-sfm/src/bundle.rs` |
+| The reduced system of the cameras is solved dense, on one thread: fine for hundreds of cameras, not for thousands | Not needed yet | `av-solver/src/schur.rs` |
 | The linear step is three times slower than upstream's on one thread | Not optimised yet; most of its time is in assembling the cameras' system | `av-solver/src/schur.rs` |
 
 ## Scenes
@@ -93,8 +109,8 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
-| `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating` and `sfmBootstrapping`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
+| `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmColorizing` and `imageMatching`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
 
@@ -134,11 +150,23 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Meshroom's own node types (`Backdrop`, `CopyFiles`, `InputFile`, among others) are unknown too, as are those of other plugins (`ImageSegmentationSam3`, `MoGe`); AliceVision's pipelines use both | Only AliceVision's descriptions were exported | `meshroom-core/nodes` |
 | A node linked to one of an unknown type gets no id, command line or attributes in the node editor | Its values depend on what that node gives | `meshroom-core/src/evaluate.rs` |
 
+## depthMapEstimation, depthMapFiltering
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| `depthMapFiltering` ignores `--backend` and has one CPU path; its normal maps use the GPU kernel | There is one backend | `depth_map_filtering.rs` |
+| No custom patch patterns | Not on by default | `similarity.rs` |
+| Not ported: custom patch patterns (`--sgmUseCustomPatchPattern`, `--refineUseCustomPatchPattern`), a scale that is not a power of two, `--sgmScale` and `--refineScale` both above 1, the intermediate exports but the depth, similarity and pixel size maps of the steps (`_sgm`, `_sgmUpscaled`, `_refinedFused`), the tile pattern. One GPU only | Not on by default | `depth_map_estimation.rs` |
+| Depth map headers lack what OpenImageIO adds itself: a `capDate` of now for a view without `DateTime`, and `colorInteropID` | Nothing reads them | `av-image/src/write.rs` |
+| The pyramid's first level is not blurred and downscaled, as upstream does when the scales of semi-global matching and refinement are both above 1 | Not on by default | `pyramid.rs` |
+| Depth map images must be linear EXR, as `prepareDenseScene` writes them | No other format or color space is converted to linear | `av-image/src/linear.rs` |
+| Half-precision math is matched to upstream's CPU build for the pyramid; the similarity volume still differs in 2 % of values | Unexplained | `similarity.rs` |
+| GPU kernels run on macOS only | Other CubeCL backends aren't wired up or tested | `av-depthmap/Cargo.toml` |
+
 ## Deferred by decision
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Depth maps | CUDA only; upstream's macOS version has not landed | not started |
 | PopSift and other CUDA code | Optional in upstream | `av-features` |
 | GPU computing across platforms | To be discussed | not started |
 | C or C++ API | Executables first | not started |

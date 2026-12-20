@@ -14,7 +14,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | Crate | Upstream modules | Depends on |
 | --- | --- | --- |
 | `av-core` | system, stl, utils, numeric | |
-| `av-solver` | none: what upstream uses Ceres for (a prototype) | |
+| `av-solver` | none: what upstream uses Ceres for | |
 | `av-cli` | cmdline (and logging setup) | core |
 | `av-image` | image, lensCorrectionProfile, sensorDB, imageMasking | core |
 | `av-robust` | robustEstimation, graph | core |
@@ -24,9 +24,10 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-sfmdata` | sfmData, sfmDataIO | core, image, camera, features |
 | `av-ingest` | cameraInit, dataio, featureEngine, imageProcessing, keyframe | sfmdata and below |
 | `av-mesh` | mesh, mvsData, mvsUtils, fuseCut, sfmMvsUtils | sfmdata and below |
+| `av-depthmap` | depthMap | mesh and below |
 | `av-hdr` | hdr | sfmdata and below |
 | `av-photometry` | photometricStereo, lightingEstimation, sphereDetection | sfmdata and below |
-| `av-matching` | matching, matchingImageCollection, imageMatching, voctree, track | ingest, multiview and below |
+| `av-matching` | matching, matchingImageCollection, imageMatching, voctree, track | ingest, multiview, solver and below |
 | `av-sfm` | sfm, calibration | matching and below, solver |
 | `av-panorama` | panorama, colorHarmonization | matching and below |
 
@@ -47,7 +48,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | --- | --- |
 | VLFeat SIFT | ported to Rust (`av-features`), with bit-exact results; AliceVision's code around it only has to give the same results |
 | Eigen | `nalgebra`; `faer` may be looked at later |
-| Eigen's `JacobiSVD` | our own one-sided Jacobi (`av_core::svd`), see "To revisit". `nalgebra`'s SVD is wrong in the sixth digit or later for a few matrices in ten thousand |
+| Eigen's `JacobiSVD` | `faer`'s, through `av_core::svd`. `nalgebra`'s SVD is wrong in the sixth digit or later for a few matrices in ten thousand |
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
 | Assimp, for PLY point clouds | `ply-rs-bw` |
@@ -63,6 +64,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | `std::regex` | `regex` |
 | Exceptions | `thiserror` in the libraries, `anyhow` in the programs |
 | TBB, OpenMP | `rayon` |
+| Ceres, for bundle adjustment | our own Levenberg-Marquardt on `faer`'s dense factorisations (`av-solver`): see "Bundle adjustment" below |
 | FLANN | our own randomised k-d forest, built the same way as FLANN's; matches differ, recall is about the same |
 | SIMD | `std::arch`, picked at run time: dot products on arm64, AVX2 on x86_64 |
 | LEMON, for tracks | our own union-find: the numbering of tracks comes from how LEMON's lists them, which no crate reproduces |
@@ -86,7 +88,6 @@ The rest of this section lists candidates.
 
 | Upstream | Options | Concern |
 | --- | --- | --- |
-| Ceres | our own loop on `faer` (`av-solver`, a prototype: see "Bundle adjustment" below), `ceres-solver` (bindings), or `apex-solver` / `tiny-solver` (Rust) | A different solver gives different bundle adjustment results. |
 | Geogram (3D Delaunay) | C++ shim, or a Rust crate such as `axiolid-tetrahedralize` (two months old) | A different tetrahedralisation gives a different mesh. |
 | Clp / Osi | `highs`, `clarabel`, `good_lp` | Another solver can return another optimum. |
 | LibRaw | bind its C API, or `rawler` | Raw development differs a lot between decoders. |
@@ -97,9 +98,7 @@ Provisional code that stands in until a choice above is made.
 
 | When | What | Where |
 | --- | --- | --- |
-| The solver for bundle adjustment is chosen | Replace our own small Levenberg-Marquardt, which refines the homographies of `homography_growing` in upstream's place for Ceres, or decide to keep it | `av-matching/src/geometry/provisional_lm.rs` |
-| The solver for bundle adjustment is chosen | If `faer` stays in the build (`av-solver` uses it), take its SVD instead of our own | `av-core/src/svd.rs` |
-| `sfmExpanding` runs, so the effect on a reconstruction can be measured | With `--filterTrackForks False`, as Meshroom passes it, `tracksBuilding` keeps upstream's arbitrary choice between two features of one image. Decide whether to keep it, drop that image from the track, or drop the track; and measure the duplicate filter of `featureMatching` again on Meshroom's chain, which keeps such tracks | `av-matching/src/tracks.rs`, `matches.rs` |
+| Now: `tracksBuilding` keeps the best-matched feature at a fork | Measure the duplicate filter of `featureMatching` again on Meshroom's chain, which keeps such tracks | `av-matching/src/matches.rs` |
 
 ### No good crate
 
@@ -167,7 +166,7 @@ It differs from upstream in how it works, besides the fixes:
 
 ## Fourth port
 
-`imageMatching`, in `av-matching` (selecting pairs, the pair file) and the program. The vocabulary tree and frustum methods are not ported (see [gaps.md](gaps.md)).
+`imageMatching`, in `av-matching` (selecting pairs, the pair file) and the program. The vocabulary tree followed ("Eleventh port"); the frustum method is not ported (see [gaps.md](gaps.md)).
 
 `baseline/compare_image_matching.py` compares it with upstream on the same scenes: apart from the fixes, the pair files are identical, and combined scenes hold the same values.
 
@@ -176,6 +175,7 @@ It differs from upstream in how it works, besides the fixes:
 `featureMatching`: the search and the geometric filtering in `av-matching`, solvers and kernels in `av-multiview`, AC-RANSAC, LO-RANSAC and libc++'s random numbers in `av-robust`, undistortion in `av-camera`.
 
 - **Search.** `BRUTE_FORCE_L2` is exact and compares four queries with four descriptors at a time; upstream adds up distances in single precision, about ten times slower. `ANN_L2` builds four randomised k-d trees for each image, seeded by the view, and compares 128 descriptors per query, as upstream sets FLANN up. Both cascade hashing methods are upstream's.
+- **Homography growing** refines each homography with `av-solver`, as upstream does with Ceres. A small optimiser of our own stood in until the solver was chosen; with it, 80% of the matches were shared.
 - **Repeatable.** The results do not depend on the number of threads, nor on how the pairs are split into chunks, except for `FAST_CASCADE_HASHING_L2` (see [upstream-quirks.md](upstream-quirks.md)). Each pair's geometry is seeded as upstream seeds it.
 - **Numbers.** The random numbers are upstream's, so both sample the same points from the same matches. The results still part: the errors of the sampled points are rounding noise, their order decides which points later samples take, and a change in the 13th digit of the input moves the port's own inliers by as much as they differ from upstream's.
 
@@ -187,7 +187,7 @@ It differs from upstream in how it works, besides the fixes:
 | `ANN_L2` | finds 92% of the port's exact matches; upstream's finds 93% of upstream's |
 | Cascade hashing | likewise 69%; upstream 68% |
 | Fundamental and homography filters, same input | 97 to 99% of the matches shared |
-| Homography growing, upstream's putative matches | 80% shared, as many matches; not quite the same input, as match files hold no distance ratios and the seeds grow in another order |
+| Homography growing, upstream's putative matches | the same matches |
 
 On 149 pairs of `dspsift` features (20,000 per image, Apple M4 Pro), a run with an approximate method takes about half of upstream's time, with about the same memory or less; the exact search takes 8 s, upstream's 93 s.
 
@@ -204,9 +204,9 @@ The duplicate filter matters here. Dropping only matches identical in both point
 
 `tracksBuilding`: tracks and the reading of match files in `av-matching`.
 
-Later programs refer to tracks by number, so the tracks are numbered as upstream numbers them, and a track with two features of one view keeps the same one (see [upstream-quirks.md](upstream-quirks.md)).
+Later programs refer to tracks by number, so the tracks are numbered as upstream numbers them. A track with two features of one view keeps another than upstream's (see "Track forks").
 
-`baseline/compare_tracks.py` compares it with upstream on the same matches: every track has the same number, features, positions and scales, and upstream's `relativePoseEstimating` gives the same output from either file. On 41 views with 142,000 matches (65,600 tracks) it takes 0.65 s and 48 MB, upstream 1.2 s and 262 MB.
+`baseline/compare_tracks.py` compares it with upstream on the same matches: every track has the same number, features, positions and scales, but for that choice at forks, and upstream's `relativePoseEstimating` reads the port's file as its own. On 41 views with 142,000 matches (65,600 tracks) it takes 0.65 s and 48 MB, upstream 1.2 s and 262 MB.
 
 ## Seventh port
 
@@ -227,12 +227,14 @@ On 41 views (298 pairs, 65,600 tracks) it takes 0.4 s and 80 MB, upstream 1.0 s 
 
 Nothing in it is random, and `baseline/compare_bootstrap.py` asks for the same pair and the same scene. Over its cases, and on 41 views, both choose alike, with the same landmarks and observations, and numbers equal to about 1e-14. Upstream's `sfmExpanding` reads the port's `bootstrap.usda` and, on six images, reconstructs the same number of cameras and landmarks as from upstream's. On 41 views it takes 0.1 s and 81 MB, upstream 0.8 s and 405 MB.
 
-Porting it showed that `nalgebra`'s SVD is not accurate enough: three of 2221 points were off by up to 7e-7. All SVDs are now `av_core::svd`. Geometric filtering in `featureMatching` takes 2.4 s instead of 1.9 s on 41 views (the whole program still about half of upstream's time), and its results agree with upstream's as closely as before.
+Porting it showed that `nalgebra`'s SVD is not accurate enough: three of 2221 points were off by up to 7e-7. All SVDs became `av_core::svd`, at first our own Jacobi rotations. Geometric filtering in `featureMatching` takes 2.4 s instead of 1.9 s on 41 views (the whole program still about half of upstream's time), and its results agree with upstream's as closely as before.
+
+Once `faer` was in the build for bundle adjustment, `av_core::svd` took its SVD instead. It is as accurate (residuals of about 1e-15), 1.5 to 2 times slower on matrices up to 6x4, about as fast around 9x9, and 2 to 11 times faster on the 5x9 and the tall systems. The programs take as long as before, matching agrees with upstream as before, and `relativePoseEstimating` agrees with it a little better.
 
 
-## Bundle adjustment (prototype)
+## Bundle adjustment
 
-No program uses it yet. `av-solver` repeats what Ceres 2.2 does with the options upstream sets: Levenberg-Marquardt in a trust region, parameters with their own update rule, bounds with a projected line search, the Huber loss, and the points taken out of the linear system first. Of `faer` it uses the dense factorisations, about 30 more crates. `av-sfm/src/bundle.rs` poses a scene to it as upstream's `BundleAdjustmentCeres` does.
+`av-solver` repeats what Ceres 2.2 does with the options upstream sets: Levenberg-Marquardt in a trust region, parameters with their own update rule, bounds with a projected line search, the Huber loss, and the points taken out of the linear system first. Of `faer` it uses the dense factorisations, about 30 more crates. `av-sfm/src/bundle.rs` poses a scene to it as upstream's `BundleAdjustmentCeres` does. It began as a prototype and was kept.
 
 `baseline/compare_bundle_adjustment.py` gives both the same scene. On seven of its eight cases, from 2,640 to 188,273 observations, both take the same steps with costs equal to about 1e-10. The eighth starts so far from the solution that upstream does not agree with itself when its points move in their thirteenth digit; the two agree there as far as upstream does with itself. Ceres inverts each point's matrix by cofactors, which the port does too: with a Cholesky factorisation it was steadier on that case than upstream, and over nine starts ended about 12% higher.
 
@@ -244,3 +246,183 @@ On 41 views (188,273 observations), 50 iterations with bounds, the solver's own 
 | Port | 9.4 s | 3.5 s | 0.6 GB |
 
 The port gives the same result with any number of threads; upstream does not. Its derivatives are written out and take a seventh of the time of upstream's. Its linear step takes three times as long as upstream's on one thread (6.2 s against 2.1 s), and is what to speed up next.
+
+## Ninth port
+
+`sfmExpanding`: resection, triangulation, the outlier filters, the local adjustment strategy and the loop around them in `av-sfm`; the pose from three points and the point from several rays in `av-multiview`.
+
+Random numbers are upstream's and each view and track is seeded as upstream seeds it, so nothing depends on the order or number of threads. Depths in tracks, meshes, rigs and temporal smoothness are not ported (see [gaps.md](gaps.md)).
+
+`baseline/compare_expanding.py` runs both with several seeds from the same start. On six views, every seed gives the same poses and the same landmarks and observations to within two. On 41 views, over four seeds:
+
+| | Upstream | Port |
+| --- | --- | --- |
+| Poses | 41 | 41 |
+| Landmarks | 80,997 to 81,013 | 81,007 to 81,011 |
+| Observations | 335,509 to 335,577 | 335,533 to 335,567 |
+| RMS reprojection error | 1.910 to 1.913 px | 1.909 to 1.913 px |
+| Focal length | 3324.37 to 3324.53 px | 3324.35 to 3324.55 px |
+| Time, 12 cores | 58 s | 29 s |
+| Peak memory | 3.7 to 4.1 GB | 2.6 GB (0.4 GB with `MallocLargeCache=0`: see [gaps.md](gaps.md)) |
+
+Cameras, aligned to upstream's first run, lie within 0.008% of the scene's radius and 0.01°, for the port's seeds as for upstream's.
+
+Most of the port's time, 17 of 27 s, is in resection: about 5,000 poses are tried against all of a view's points, one view at a time until the scene has 30.
+
+## Tenth port
+
+`sfmColorizing` and `sfmTransform`, which follow `sfmExpanding` in Meshroom's photogrammetry. `av-sfm` has the colors (`colorize.rs`), similarities and their robust estimation (`similarity.rs`) and the ways to choose one (`align.rs`). All methods but `from_lineup` are ported (see [gaps.md](gaps.md)).
+
+`baseline/compare_transform.py` runs both on one scene with each method and option. On 6 and on 41 views, the colors are equal and the moved scenes agree to rounding, except where [upstream-quirks.md](upstream-quirks.md) says the port differs on purpose. GPS coordinates are Earth-centred, millions of metres, so their parsing and conversion round as upstream's do; otherwise `auto` differs by 1e-9 of the scene.
+
+On 41 views, the whole process:
+
+| | Time, upstream | port | Peak memory, upstream | port |
+| --- | --- | --- | --- | --- |
+| `sfmColorizing` | 10 to 15 s | 4 s | 4.7 to 5.0 GB | 1.9 GB |
+| `sfmTransform` | 9.5 s | 4 to 5 s | 2.6 to 2.7 GB | 1.1 to 1.2 GB |
+
+## Eleventh port
+
+The vocabulary tree, in `av-matching/src/voctree.rs`: reading a trained tree, giving each descriptor its word, and finding the images that share most. Upstream's `createVoctree` and the other tools of the tree are not ported.
+
+On 41 views, the number of words every pair of images shares is upstream's, with 500 descriptors per image and with all (`compare_image_matching.py`, which asks upstream's `voctreeQueryUtility`). The pairs themselves differ from upstream's where its bugs did (see [upstream-quirks.md](upstream-quirks.md)). The whole process, with the tree of 512,000 words:
+
+| Descriptors per image | Time, upstream | port | Peak memory, upstream | port |
+| --- | --- | --- | --- | --- |
+| 500 (Meshroom's) | 0.41 s | 0.08 s | 350 MB | 290 MB |
+| All | 2.2 s | 0.5 s | 440 MB | 390 MB |
+
+The tree is read with plain file reads and its centres are laid out eight side by side, which the compiler turns into SIMD without changing a result. Images are compared through a list per word, so that only images that share a word cost anything.
+
+## Track forks
+
+41 Monstree views, upstream's features and matches, the port from `tracksBuilding` to `sfmExpanding`. 2.7% of tracks have two features of one view, but they are long ones, with 8% of all observations. Judged against cameras built without any forked track:
+
+| Feature at a fork | Within 4 (error / scale) | Within 1 |
+| --- | --- | --- |
+| Joined last (upstream) | 97.7% | 77.6% |
+| Most matches (the port) | 99.4% | 87.5% |
+| Better of the candidates | 100% | 92.5% |
+| For comparison, views of tracks without forks | 99.7% | 90.3% |
+
+Ties in match count (a fifth of forks) are best broken by the lowest feature number.
+
+| Tracks | Landmarks | Observations | RMS px | Cameras from two halves of the tracks: position, degrees |
+| --- | --- | --- | --- | --- |
+| Joined last (upstream) | 81,009 | 335,548 | 1.91 | 0.027%, 0.033 |
+| Most matches | 81,010 | 335,700 | 1.90 | 0.023%, 0.029 |
+| View dropped from the track | 80,993 | 332,350 | 1.89 | 0.022%, 0.026 |
+| Track dropped (the program's default) | 78,610 | 308,330 | 1.84 | 0.024%, 0.026 |
+
+The port keeps the feature with the most matches. It leaves no view out, and lands almost as close as features of tracks without forks. The cameras of all four lie within 0.011% of the scene's radius and 0.012° of those of the joined-last rule. The last column is a mean of three splits and noisy. The lower RMS of the last two rows comes partly from having fewer observations.
+
+## DepthMap prototype
+
+`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds the normal map and all of semi-global matching, from a scene and its images to a depth map. `aliceVision_depthMapEstimation` runs the latter; its maps and their headers are upstream's (`av-mesh/src/maps.rs`), and `depthMapFiltering` and upstream's `meshing` read them.
+
+The normal map:
+
+- On Monstree's six views at an eighth of the resolution, it has normals on the same 515,854 pixels as upstream's CPU build, 99 % within 0.017 degrees. 99 are reversed, all of planes seen edge-on.
+- A 504x378 map takes about 2 ms after the kernel's first compilation (170 ms).
+- Metal has no `f64`, so the plane fit sums in `f32` around the centre point; upstream's `double` sums and the same change in `f32` agree on the CPU.
+
+The similarity volume of semi-global matching, where the time goes. One Monstree view against five others, 252x189 pixels by 201 depths:
+
+| | per other view |
+| --- | --- |
+| Upstream's SYCL kernel on the CPU (M4 Pro, 12 cores) | 14 s |
+| Upstream's SYCL kernel on the GPU (AdaptiveCpp's Metal backend) | 0.11 s |
+| CubeCL on the GPU | 0.06 s |
+
+- 98.1 % of values equal upstream's CPU ones and 99.6 % are within one step of 254; of 8.3 million, a handful differ by more than 10, at most by 31. With consistent scale turned on, checked against upstream's Metal volume, 97.6 % are equal.
+- Texels are stored and interpolated in half precision, as upstream does (the `half` crate is CubeCL's type for it). Doing it in `f32` left only 85 % equal and was slower, 0.08 s. Keeping the sampling's products from being fused (below) raised it from 95 % to 98 %. The remaining differences are unexplained.
+- 0.4 % are valid on one side only, all on reference pixels lying exactly on the margin to the image's edge.
+- The volume is 9.6 MB here; upstream allocates 393 MB for each of its two, sized for the largest tile and depth list.
+- Dispatches cover 16 depth planes each, to stay under the system's limit on a GPU command.
+
+What CubeCL asks of a kernel: no `continue` or `return`; a struct can't be copied or assigned as a whole, only field by field; literals in mixed arithmetic need their type (`30.0f32`); there is no `log2`.
+
+The optimisation of that volume, with the same `p1` and `p2` as upstream:
+
+| | time |
+| --- | --- |
+| Upstream on the CPU | 8.0 s |
+| Upstream on the GPU | 0.26 to 0.51 s |
+| CubeCL on the GPU | 0.05 s |
+
+- From upstream's similarity volume, every value equals upstream's, on its CPU and its Metal volumes.
+- From ours, 65 % of values are equal and 94 % of pixels have their best depth on the same plane: the optimisation carries small differences along its paths. Upstream's CPU and Metal builds differ as much from each other (66 % and 95 %).
+- Most of it comes from the reference pixels on the margin, where rounding decides whether there is a value at all. With upstream's values on those alone (a temporary experiment), 98 % of pixels had the same best plane.
+- Upstream runs the paths over its 512x512 buffers, five times this volume. We run over the volume; the margin makes the results the same.
+- One dispatch per slice finds the cheapest of each column and the cost of a jump, another updates the slice.
+
+The depth map taken from the optimised volume:
+
+- From upstream's optimised volume, the same pixels get a depth, every depth is within 4e-7 of upstream's and every similarity equals it.
+- With all three steps ours, 92.2 % of the SfM points seen by the view are within 1 % of their depth, against 92.1 % for upstream's CPU and Metal builds. The maps differ by more than 1 % on 4.3 % of pixels; upstream's two builds do on 3.9 %.
+- The three steps take about 0.35 s here, with the kernels' compilation; upstream's take about 1 s on the GPU and 80 s on the CPU.
+
+What comes before the volume, against the same run of upstream (`compare_sgm`):
+
+- The cameras are equal bit for bit, but for three values of one of them, one unit in the last place apart. The same five views are chosen.
+- All 201 depths of the list equal upstream's, and so does the range each view is compared at.
+- All six image pyramids equal upstream's bit for bit, which also covers the port of OpenImageIO's Lanczos filter that shrinks the images. It runs on the GPU (`downscale.rs`), equal bit for bit to the CPU's `av_image::downscale`; `image`'s `imageops` was tried and left 6 % of the first level's values different (it clips to 0..1, cuts the filter at the borders and sums in two passes).
+- With the images read before, the whole of semi-global matching takes 0.95 s, of which 0.6 s is reading, shrinking and halving six images; reading them from the disk when they aren't cached takes about 8 s more. Peak memory is 0.76 GB. Shrinking the images on the CPU took 0.25 s longer and peaked at 0.6 GB. They go to the GPU 16 MB at a time: a whole 195 MB image at once peaked at 1.47 GB. Upstream's depth estimation of one view peaks at 0.6 to 0.7 GB with its Metal build and 1.4 GB on the CPU.
+
+Semi-global matching, against upstream's `_sgm` maps (`compare_depth_maps.py`):
+
+- On Monstree's six views at `--downscale 8`, depths differ by more than 1 % on 2.0 to 4.3 % of pixels, against 3.9 % between upstream's CPU and Metal builds. Header values are upstream's; the `exr` crate adds `type` and `chunkCount`. Upstream's `depthMapFiltering` and `meshing` make 9962 vertices from our maps and 10098 from upstream's.
+- The six take 3 s with the images cached (0.9 GB at the peak).
+- One 2016x1512 view as one tile (801 depths) takes 22 s and 5.3 GB, nearly all of it in the similarity volume; upstream's Metal build takes 50 s and 4.7 GB on one tile. In its default four tiles it needs 19 s, refinement included.
+
+Images larger than the tile buffer are cut into overlapping tiles (`av-mesh/src/tiles.rs`), each with its own views and, with `--sgmDepthListPerTile`, its own depths, and the tiles' maps are blended across the overlaps. Checked at `--downscale 8` with a 256x256 buffer and a padding of 32, six tiles per view:
+
+- On two views, all 24 tiles (with and without per-tile depth lists) get the views, depth counts and depth ranges that upstream logs.
+- Depths differ from upstream's by more than 1 % on 9.0 % and 6.7 % of pixels, against 7.1 % and 4.1 % for one tile with the same step and views. The difference between the two is the optimisation: upstream runs its paths over the whole 64x64 buffer, starts the backward ones at the first slice and swaps the tile's offsets. With all three imitated (a temporary experiment), the figures were 7.1 % and 4.3 %, the same as one tile's.
+- Neither way is measurably better: on all six views 78.86 % of the SfM points are within 1 % of their depth, against 78.92 % upstream, and 78.73 % against 78.67 % with per-tile depth lists.
+- At the default settings (`--downscale 2`, per-tile depth lists) one 2016x1512 view is six tiles of 165 to 894 depths: semi-global matching alone takes 3.2 s with the images cached (6.4 s with a cold file cache) and 1.3 GB at the peak. 3.0 % of its depths differ by more than 1 % from upstream's Metal build's `_sgm` maps; see below for the whole run, refinement included.
+
+### Refinement
+
+`av-depthmap/src/refine.rs` ports upstream's `Refine`: SGM's depth and thickness map (the thickness smoothed on the CPU) is upscaled to one value per pixel of the refine scale; 31 depths a step apart around each are compared with up to four views into a volume of half-precision sums; a sliding Gaussian window over that, tried 10 times finer than the steps, picks the depth; and 100 iterations pull each depth between the fine depth, SGM's depth and its neighbours', depending on how bent the surface is and how much the image varies. Each iteration reads the last one's depths (upstream's SYCL port updates in place, see `upstream-quirks.md`). The window's weights are a table, as they depend only on the distance in samples; that gives the same values as computing them for every pixel and is 300 times fewer `exp`s. The volume is added to view by view in single precision and stored in half, as upstream does.
+
+Against upstream's CPU build on Monstree's six views at `--downscale 8` (`compare_depth_maps.py --upstream tmp/compare_depth/mini6/sgm_cpu`):
+
+- The upscaled depths and the sizes of the steps agree wherever SGM's depths do: on the first view, on no pixel where they are equal does a step differ by more than 1 %.
+- The refined and fused depths differ by more than 1 % on 1.3 to 3.8 % of pixels (SGM's: 2.0 to 4.3 %), and 17 to 43 % of them are the same to the last digit. On 158,860 of the first view's pixels both agree to 5 digits, which is where the optimisation was compared.
+- After one iteration the optimised depths are mostly those of upstream's, the same clamped step; the similarities are not, as the energies reach nearly 90 degrees and depend on whether the neighbours have moved. After 100 iterations 4.4 to 7.7 % of depths differ by more than 1 %.
+- Neither is measurably better against the SfM points: 87.76 % within 1 % for both, 73.6 % against 74.0 % within 0.3 % (final), 88.6 % and 75.9 % for both before the optimisation. With tiles of 256x256 and a padding of 32: 86.2 % against 86.4 %, 88.9 % against 88.6 %.
+- `--refineInterpolateMiddleDepth` was checked on the upscaled maps (without refining): depths differ by more than 1 % on 7.3 % of pixels, steps on 2.4 %.
+- The six views take 4.1 s with the images cached (0.78 GB resident at the peak); upstream's CPU build takes 82 to 133 s for one. At the default settings one 2016x1512 view takes 6.1 s, of which semi-global matching is 3.2 s, with a peak memory footprint of 1.34 GB; upstream's Metal build takes 13.9 s and 3.26 GB (1.09 GB against 1.19 GB resident).
+
+### Filtering
+
+`aliceVision_depthMapFiltering` (`av-mesh/src/filter.rs`, `programs/depth_map_filtering.rs`) ports `Fuser::filterGroups` and `filterDepthMaps` on the CPU: each depth of the ten nearest views is placed in 3D and projected into the view, and the views whose depth lands within `pixToleranceFactor` pixel sizes of the view's own count; the count (`_nmodMap.png`) then decides which depths stay and which weak similarities become strong. `Cameras::load_depth_maps` takes the cameras from the maps' headers (`AliceVision:downscale`, `P`); `--computeNormalMaps` runs the GPU normal map kernel on the result.
+
+- Upstream does not clear its counts between views (`upstream-quirks.md`). With that put back for a test, the port's depth, similarity and count maps are equal to upstream's on Monstree's six views except for 0.5 % of one view's counts. The same holds with `--pixSizeBall 1 --pixSizeBallWithLowSimilarity 2 --minNumOfConsistentCams 4 --rangeStart 1 --rangeSize 2`; the normal maps of that run are those of the kernel, which equals upstream's on upstream's own depths.
+- It takes 0.13 s with warm caches (40 MB resident) for the six views, against 2.9 s (136 MB) for upstream's.
+
+`python3 -I baseline/compare_depth_filtering.py <port folder> <upstream folder>` compares the two folders' depth, similarity and count maps and headers.
+
+
+### CubeCL on Metal
+
+Three things changed results without any error, and are worked around:
+
+- CubeCL fuses every `a * b + c` into an `fma` in its own optimisation pass, whatever the math mode, and has no switch for it. Upstream's CPU build fuses single-precision math as its compiler sees fit, but rounds every half-precision operation. A product that must stay one is computed through `f32` casts (`product` in `pyramid.rs`), which rounds the same.
+- A half-precision division by a constant is not rounded correctly: one in six results was one step low. A divisor that comes in at runtime is exact, as are single-precision divisions.
+- Looking up two pyramid levels with two loops in one kernel gave the second a wrong offset, although the generated Metal reads correctly; presumably Apple's compiler. The second is now taken as one step from the first.
+
+`#[comptime]` fixes a value when the kernel is compiled. It pays where it lets the kernel skip work: sampling one level instead of two made the similarity volume a quarter faster (a runtime branch did as well). Unrolling its patch loops made it up to twice slower and its compilation take 9 s. For the pyramid's filter, comptime weights and unrolling made no measurable difference to a 4032x3024 image's 4 to 6 ms; the weights stay comptime so that they are the host's, bit for bit.
+
+The reference is upstream's SYCL backend on the CPU (`baseline/build_sycl.sh omp`). Its Metal build computed wrong depth maps until a misplaced parenthesis in upstream's path averaging was patched (`0007`).
+
+```sh
+cargo run --release -p av-depthmap --example compare_normals -- <folder of upstream depth and normal maps>
+cargo run --release -p av-depthmap --example compare_volume -- <folder written with ALICEVISION_SGM_DUMP>
+cargo run --release -p av-depthmap --example compare_pyramid -- <dense image> <dumped .mipmap> <downscale>
+cargo run --release -p av-depthmap --example compare_sgm -- <scene> <images folder> <dump folder> <view id>
+python3 -I baseline/compare_depth_maps.py   # the program against upstream's, pixels and headers
+```
+

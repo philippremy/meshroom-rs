@@ -24,6 +24,8 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | With two scenes, `Sequential` only pairs images of A with each other, whatever `--matchingMode` says | B is not used | `crates/alicevision` |
 | With `--removeDuplicates false`, images are paired with themselves, and pairs appear in both orders | A view in both scenes counts for each | `av-matching/src/image_matching.rs` |
 | `--outputCombinedSfM` has no landmarks, even if a scene had them | Only views, intrinsics, poses and surveys are read | `crates/alicevision` |
+| `--weights` changes nothing, and nor do the weights computed without it | Pairs are scored by the number of words seen exactly once in both images, which no weight enters. A word seen twice in an image counts for nothing | `av-matching/src/voctree.rs` |
+| Images are paired up to `--nbMatches` however little they share | No score is too low. Of 41 Monstree images, about half of all pairs share no more than 1 word of 500 | `av-matching/src/voctree.rs` |
 
 ### featureMatching
 
@@ -38,12 +40,6 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | `fundamental_with_distortion` solves for the distortion and then ignores it | The errors are measured without it | `av-multiview/src/fundamental.rs` |
 | Between equidistant cameras, the probability of a chance match is not a probability (π is used as its logarithm) | No value was derived | `av-multiview/src/kernels.rs` |
 | On images of odd width or height, undistortion is centred half a pixel off the middle | The centre is computed in whole pixels, and calibrations may rely on it | `av-camera/src/undistort.rs` |
-
-### tracksBuilding
-
-| What happens | Cause | Where |
-| --- | --- | --- |
-| With `--filterTrackForks False`, which Meshroom passes, a track with two features in one image silently keeps one of them. The program's own default is `True`, which drops such tracks | The feature that was joined last wins, whatever its quality | `av-matching/src/tracks.rs` |
 
 ### relativePoseEstimating
 
@@ -61,7 +57,26 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | With one view whose pose is known, a pair holding it is taken, and the pose is then replaced | The first camera is always put at the origin | `av-sfm/src/bootstrap.rs` |
 | Rigs are not taken into account: each view's pose is set as if it were alone, and two views sharing a pose overwrite each other | Sub-poses are not looked at | `av-sfm/src/bootstrap.rs` |
 
-### Bundle adjustment (prototype)
+### sfmExpanding
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| `--maxReprojectionError` is not in pixels: an observation of a feature of scale 40 may be 160 pixels off at the default of 4 | The error is divided by the feature's scale | `av-sfm/src/filters.rs` |
+| With no view posed, the program succeeds and writes nothing | Taken as nothing to do | `crates/alicevision` |
+| Landmarks of the input whose first observation is in no track are dropped | Landmarks are renumbered by the tracks they belong to | `av-sfm/src/expand.rs` |
+| A focal length which has not moved at all counts as still moving, in the local adjustment | Its spread over its range is 0 / 0 | `av-sfm/src/local.rs` |
+
+### sfmTransform
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| The GPS alignment judges an inlier by the fourth power of its distance | The squared distance is squared again. The inliers chosen follow from it | `av-sfm/src/similarity.rs` |
+| With few views with GPS (6, with one far off), no model is told from chance, and the alignment is the best one through three of them, not fitted to the rest | The best model is kept either way; only the inliers are dropped | `av-sfm/src/similarity.rs` |
+| `auto`, the method Meshroom passes, ignores GPS with fewer than 10 such views | A fixed minimum | `av-sfm/src/align.rs` |
+| With GPS positions that are no more exact than the cameras are apart, the heading is arbitrary: on Monstree (3 m spread, 2.9 m left after the best fit) other seeds, or a slightly different reconstruction, turn the scene by up to 155° | The alignment is taken however badly it fits. Upstream and the port turn alike for the same input and seed | `av-sfm/src/align.rs` |
+| `from_markers` takes a landmark's marker number from the red of its color | Markers have no field of their own | `av-sfm/src/align.rs` |
+
+### Bundle adjustment
 
 | What happens | Cause | Where |
 | --- | --- | --- |
@@ -77,12 +92,67 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | A scene written to `.ply` and read back is turned by half a turn about the x axis | Reading flips the sign of y and z, writing does not | `av-sfmdata` |
 | `.baf` loses distortion and cannot describe rigs | The layout names poses, not views, in observations, and the views of a rig share a pose ID | `av-sfmdata` |
 
+### depthMapEstimation (SYCL)
+
+Found while building upstream's backend as the reference and porting it.
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| SGM's optimised volume is wrong where costs add up past 255; on Metal the depth maps are bad (31 % of SfM points within 1 %, 83 % once fixed) | The SYCL port writes `TSim(a * i + cost) / (i + 1)` where CUDA has `TSim((a * i + cost) / (i + 1))`. Fixed in the port and patched in the baseline | `depthMap_sycl/sycl/planeSweeping/deviceSimilarityVolume.cpp` |
+| SGM's backward paths start from the first slice, the far end, not the last. No effect on a whole image, whose margin is empty at both ends; it would have one on tiles. Fixed in the port | The same slice is copied for both directions, in CUDA too | `deviceSimilarityVolume.cpp`, `sycl_volumeAggregatePath` |
+| On a tile away from the image's corner, the paths along rows would compare the wrong pixels' colours. Fixed in the port | The tile's x and y offsets are swapped, in CUDA too | The same |
+| Each path resets the first slice of the optimised volume to "no value", over what the earlier paths put there. Kept | | The same |
+| Whether pixels on the margin get a similarity at all depends on rounding, and the optimisation spreads the difference: the CPU and Metal builds pick another best depth on 5 % of pixels. Kept | The patch's centre is projected back to the pixel it came from and then compared with the margin | `sycl_volumeComputeSimilarity` |
+| With the CPU and one GPU, the CPU may be chosen | The first of two devices is taken to be the accelerator. Patched in the baseline | `depthMap_sycl/computeOnMultiDevices.cpp` |
+| The angle between neighbouring points can be NaN, which counts as flat | Rounding puts the cosine outside [-1, 1] and the guard tests for infinity. Clamped in the baseline's `float` build | `depthMap_sycl/sycl/matrix.hpp` |
+| `--tileBufferWidth 0 --tileBufferHeight 0` still cuts a landscape image into tiles, and a buffer narrower than the image can count as one tile. The port compares width with width | The test for one tile compares the image's width with the buffer's height | `mvsUtils/TileParams.hpp`, `hasOnlyOneTile` |
+| Where overlapping tiles disagree on whether there is a depth, the map gets one that none of them found: a surface in mid-air along the seam. Fixed in the port, which averages the tiles that have one | The `-1` of a tile without a depth is blended like a depth | `mvsUtils/mapIO.cpp`, `addSingleTileMapWeighted` |
+| Depths along a seam come out too small or up to twice too large where tiles are less than twice the padding in size, or a last tile lies within the one before. Fixed in the port, which divides by the sum of the weights | The weights are taken to add up to one | `mapIO.cpp`, `weightTileBorder`; `mvsUtils/TileParams.cpp` |
+| Merged depth and similarity maps always say in their header that the tile buffer was 1024x1024 with a padding of 64. The port writes what was used | They are written through the `writeMap` without tile parameters | `depthMap_sycl/depthMapUtils.cpp`, `writeDepthSimMapFromTileList` |
+| `--refineEnabled false` still refines; it only leaves out the fusion | The option is bound to another setting than its name says | `main_depthMapEstimation.cpp` |
+| Depth maps carry the color space of the photo (`colorInteropID`: sRGB). Not copied | OpenImageIO derives it from the view's metadata | `mvsUtils/mapIO.cpp` |
+| `--exportIntermediateNormalMaps` aborts | An assertion in the copy of the SGM normal map | `depthMap_sycl/Sgm.cpp` |
+| Which of two views that score the same is taken depends on the C library. The port takes them in the order of their view ids | `qsort` with a comparison that never answers "equal" | `mvsUtils/MultiViewParams.cpp`, `findNearestCamsFromLandmarks` |
+| A view's weight in the choice per image drops to nothing below 2 degrees, not 1, and steps with whole degrees. Kept, so that the same views are chosen | The angle is passed as an `int` | `MultiViewParams::findTileNearestCams` |
+| A depth a view does not reach still takes that view's first step | The nearest depth of its list is looked up, also when all are farther. Kept | `depthMap_sycl/SgmDepthList.cpp`, `computeRcDepthList` |
+| With both scales above 1, the first level's blur reads outside the image at its top and left edges. Not ported yet | Negative coordinates converted to `uint` | `depthMap_sycl/sycl/deviceMipmapBuilder.hpp` |
+| Refinement's smoothing of SGM's thickness gives every pixel with three neighbours that have a depth the thickness `min_inflate` times its own, whatever the neighbours' depths. At the defaults the two inflates are equal, so it makes no difference there. Fixed in the port, which follows CUDA | The SYCL port reads a pixel's own depth where CUDA reads the neighbour's | `depthMap_sycl/sycl/planeSweeping/deviceDepthSimilarityMap.cpp`, `sycl_depthThicknessSmoothThickness` |
+| The optimisation of the refined depths reads and writes one buffer: a pixel's neighbours may or may not have taken their step yet, so what comes out depends on the order the threads run in. CUDA reads the last iteration's depths. The port does too; its similarities differ from upstream's CPU build's on most pixels (the depths on 3 % more than the fusion's), without being worse | The SYCL port has no second buffer | `deviceDepthSimilarityMap.cpp`, `sycl_depthSimMapOptimizeGradientDescent` |
+| A pixel at the edge of a depth map is its own neighbour in that optimisation, which makes the direction to it undefined, and the angle NaN, which counts as flat. In the port a neighbour outside the map has no depth | The neighbours' coordinates are clamped to the map | `getCellSmoothStepEnergy` |
+| With `--refineStepXY` above 1, the optimisation looks at the 3D points of the wrong pixels: it does not multiply its coordinates by the step. Fixed in the port | | The same |
+| The depth map of SGM is upscaled with the ratio of the two maps' sizes, which drifts from the true one where a tile's size is not a multiple of it. The port divides the coordinates by the whole ratio of the scales | A float ratio of sizes | `sycl_computeSgmUpscaledDepthPixSizeMap` |
+| Pixels masked by their alpha get a depth of -2 in the intermediate maps and the unblended output. The port's blended maps say -1, as for any pixel without a depth | `-2` is below the range the tile blending counts as a depth | `depthMap_sycl/sycl/planeSweeping/deviceDepthSimilarityMap.cpp` |
+
 ## Fixed
 
-### Bundle adjustment (prototype)
+### sfmExpanding
+
+- **Points in a line** are not caught when finding a pose from three: the test takes its second difference from the point (1, 1, 1) instead of the first point.
+- **A scene that cannot be written** is reported as a success.
+
+### sfmTransform
+
+- **`auto_from_landmarks`** never counts the points it averages over, so it looks for principal axes among none, and only turns by 90°. The port takes the axes of all landmarks of the asked types; the flattest keeps the images' down, the widest their right. Its scale and centre are upstream's.
+- **`auto_from_cameras_x_axis`**, turning towards the reference view, keeps the old translation, so the cameras' centre leaves the origin. The port turns the translation too.
+- **The default reference view** of that method is meant to be the middle one in time. Upstream takes the last.
+- **`from_depthmaps`** takes the median ratio one below its place for an odd count, and reads outside the list for a single ratio.
+- **The GPS fit** is refined with numerical derivatives and stops short of the least squares: on 41 views with one position far off, positions differ by up to 1e-4 of the scene's size, and the port's squared error is the smaller (4.1085 against 4.1099 m²).
+- **A cameras file that cannot be written** (`--outputViewsAndPoses`) is reported as a success.
+
+### sfmColorizing
+
+- **A scene that cannot be written** is reported as a success.
+
+### Bundle adjustment
 
 - **A locked focal ratio other than 1** has its derivatives the wrong way round: `fx` follows the step by the ratio and `fy` by 1, upstream says the opposite.
 - **Results change with the number of threads.** The port's do not.
+
+### depthMapFiltering
+
+- **The counts of agreeing views are never cleared between two views** (`Fuser::filterGroupsRC` fills a map with `resize_with(n, 0)`, which does not reset a vector of that size). A pixel one view agreed with counts as agreed with by every view after it, so the filter keeps far more than it says. Fixed: each view counts for itself. On Monstree's six views at the defaults, 391 155 of 1 143 072 depths stay, against upstream's 559 542 (6 views, `--nNearestCams 10` takes the five others); the share of the SfM points that keep a depth drops from 84 % to 66 %. With the bug put back, the port's maps equal upstream's on every pixel but 0.5 % of one view's counts (a different order of views that score alike).
+- **A view whose `_nmodMap.png` is there is skipped** and its filtered maps are not written, so a second run with other settings does nothing. The port always recomputes.
+- **A map is taken to have the size of the view divided by the scale as integers**, so a depth map from a size that does not divide fails the size check. The port uses the size of the file.
 
 ### featureExtraction
 
@@ -104,6 +174,12 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 - **`Mirror`** needs no features. Upstream stops without them, though it does not use them.
 - **A list that cannot be written** is a failure. Upstream reports success.
 - **Folders in the combined file** are relative to it. Upstream leaves them relative to the folder of B, so they break if the file is written elsewhere.
+- **`SequentialAndVocabularyTree`**, Meshroom's default, pairs neighbours and alike images. Upstream empties the list before adding the tree's pairs, so from `--minNbImages` (200) images on it gives no sequential pairs: on 41 images, 19 of the 117 remain, those the tree found too.
+- **`--nbMatches`** counts other images. Upstream counts the image itself, so each gets one fewer than asked, and 1 selects nothing.
+- **Pairs found by one side only** are kept. Upstream drops one that only the image with the higher view ID found, if the other has no pairs of its own.
+- **Two scenes** with the vocabulary tree: upstream never pairs an image with one of B that has a lower view ID; with `a/a+a/b` it takes B's only to fill up; and `--nbMatches 0` stops at as many matches as A has images. The port takes the best `--nbMatches` of each database, whatever their IDs.
+- **Equal scores**, which are common, are broken by the lower view ID. Upstream's choice depends on how the C++ library sorts, so it differs between platforms.
+- **`sift_float` descriptors** are read as the numbers they are. Upstream reads the file as bytes.
 
 ### featureMatching
 
@@ -123,6 +199,7 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 
 ### tracksBuilding
 
+- **Track forks.** Where a track has two features of one view and `--filterTrackForks` is `False`, as Meshroom passes it, upstream keeps the one its union-find happens to list last. The port keeps the one with the most matches, of equals the one numbered first: see [design.md](design.md), "Track forks".
 - **Match files** are all files whose path contains `matches.txt`, so a folder of that name, or a file left half written under such a name, counts. The port takes files whose name ends with it.
 - **Order of match files** is that in which three threads finish, which changes what `--maxNumberOfMatches` keeps of a pair that several files hold. The port reads them by name.
 - **A match file that ends early** is not noticed: the list is filled up to its declared length with matches of feature 0. The port fails.
@@ -224,13 +301,6 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | The home page can show a project's status from another cache folder than the one the project uses when opened, when its header names only one of `absoluteCacheDir` and `relativeCacheDir` | `projectInfo.cacheDirectory` takes either alone; `Graph._deserializeCacheDir` needs both | Fixed: the home page reads the folder that opening uses |
 
 ## Not ported yet
-
-To be fixed when the vocabulary tree is ported (`imageMatching`):
-
-- **`SequentialAndVocabularyTree`**, Meshroom's default, gives no sequential pairs: converting the tree's matches empties the list first. From `--minNbImages` (200) images on, it selects what `VocabularyTree` alone does. Seen with the baseline.
-- **`--weights`** is ignored: the flag that would load the file is never set.
-- **`--nbMatches`** counts the image itself among its matches, so each gets one fewer than asked, and 1 selects nothing.
-- **Pairs are lost:** one that only the later view found is dropped if the earlier view has no pairs of its own.
 
 To be fixed when the mesh methods of `sfmBootstrapping` are ported:
 

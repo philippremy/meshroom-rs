@@ -8,6 +8,11 @@ resolved (upstream does not rebase them onto the output) and camera centres with
 
 `--nbNeighbors 0` differs on purpose: upstream selects nothing, the port all neighbours.
 
+The vocabulary tree methods differ on purpose too (see docs/upstream-quirks.md), so their pairs
+are checked against upstream's scores instead: upstream's `voctreeQueryUtility` prints how many
+words each pair of images shares, and the port's pairs must be exactly the best of those. Its
+features are extracted by the port, which `compare_features.py` holds to upstream's.
+
 Usage: python3 -I baseline/compare_image_matching.py   (after `cargo build --release`)
 """
 import json
@@ -24,6 +29,9 @@ PHOTOS = ROOT / "tmp/datasets/monstree/full"
 MINI = ROOT / "tmp/baseline/reference/mini3"
 RECONSTRUCTION = MINI / "sfm.sfm"
 WORK = ROOT / "tmp/compare_image_matching"
+# Kept from run to run: extraction is the slow part.
+FEATURES = ROOT / "tmp/compare_image_matching_features"
+TREE = INSTALL / "share/aliceVision/vlfeat_K80L3.SIFT.tree"
 
 ENV = dict(os.environ, ALICEVISION_ROOT=str(INSTALL))
 
@@ -169,6 +177,101 @@ def combined(s):
         yield name, problem
 
 
+def scores_of(scene, limit):
+    """How many words each pair of views shares, as upstream counts them."""
+    output, links = WORK / "scores.txt", WORK / "links"
+    shutil.rmtree(links, ignore_errors=True)
+    # Without --outdir the utility reads no scene, and without a query it fails.
+    upstream("voctreeQueryUtility", [
+        "-i", scene, "-q", scene, "-t", str(TREE), "-f", str(FEATURES), "-n", str(limit),
+        "-r", "0", "--outdir", str(links), "-o", str(output)]).check_returncode()
+    scores = {}
+    for line in output.read_text().splitlines():
+        if len(fields := line.split()) == 3:
+            scores[int(fields[0]), int(fields[1])] = -int(float(fields[2]))
+    return scores
+
+
+def best(scores, view, others, count):
+    """The `count` of `others` that share most words with `view`, itself aside; all for 0."""
+    ranked = sorted((other for other in others if other != view),
+                    key=lambda other: (-scores[view, other], other))
+    return ranked[:count] if count else ranked
+
+
+def expected_pairs(scores, a, b, mode, count):
+    """The pairs the vocabulary tree should give for the views `a` and `b`."""
+    databases = {"a/a": [a], "a/b": [b], "a/ab": [a | b], "a/a+a/b": [a, b]}[mode]
+    return {(min(q, o), max(q, o)) if o in a else (q, o)
+            for database in databases for q in a for o in best(scores, q, database, count)}
+
+
+def read_pairs(data):
+    pairs = set()
+    for line in data.decode().splitlines():
+        first, *others = map(int, line.split())
+        pairs.update((first, other) for other in others)
+    return pairs
+
+
+def vocabulary_tree(s):
+    """Yields each case and what is wrong with it, if anything."""
+    if not list(FEATURES.glob("*.desc")):
+        FEATURES.mkdir(parents=True, exist_ok=True)
+        port("featureExtraction", ["--input", s["full"], "--describerTypes", "sift",
+                                   "--output", str(FEATURES)]).check_returncode()
+    views = lambda name: {int(v["viewId"]) for v in json.loads(Path(s[name]).read_text())["views"]}
+    full, third = views("full"), views("third")
+    common = ["--tree", str(TREE), "-f", str(FEATURES), "--minNbImages", "0"]
+    one = ["-i", s["full"]]
+    for limit in [500, 0]:
+        scores = scores_of(s["full"], limit)
+        with_limit = common + ["--maxDescriptors", str(limit)]
+        for count in [0, 1, 2, 5, 40]:
+            args = one + with_limit + ["--method", "VocabularyTree", "--nbMatches", str(count)]
+            found = read_pairs(pairs_of(port, args, WORK / "port.txt"))
+            expected = expected_pairs(scores, full, set(), "a/a", count)
+            name = f"tree, {limit or 'all'} descriptors, {count or 'all'} matches"
+            note = f"{len(found)} pairs"
+            if count:
+                theirs = read_pairs(pairs_of(upstream, args, WORK / "upstream.txt"))
+                # Upstream counts the image itself, and its order among equals is its own.
+                lowest = {q: sorted((scores[q, o] for o in full), reverse=True)[count - 1]
+                          for q in full}
+                stray = [p for p in theirs
+                         if scores[p] < min(lowest[p[0]], lowest[p[1]])]
+                note += f", upstream {len(theirs)}, {len(theirs & found)} in both"
+                if stray:
+                    yield name, f"upstream pairs outside its best by these scores: {stray[:3]}"
+                    continue
+            yield name, None if found == expected else (
+                f"{len(found - expected)} pairs too many, {len(expected - found)} missing"), note
+
+        args = one + with_limit + ["--method", "SequentialAndVocabularyTree",
+                                   "--nbMatches", "5", "--nbNeighbors", "3"]
+        found = read_pairs(pairs_of(port, args, WORK / "port.txt"))
+        sequential = read_pairs(pairs_of(upstream, one + [
+            "--method", "Sequential", "--nbNeighbors", "3"], WORK / "upstream.txt"))
+        expected = sequential | expected_pairs(scores, full, set(), "a/a", 5)
+        theirs = read_pairs(pairs_of(upstream, args, WORK / "upstream.txt"))
+        yield (f"sequential and tree, {limit or 'all'} descriptors",
+               None if found == expected else "other pairs",
+               f"{len(found)} pairs; upstream keeps {len(theirs & sequential)} of "
+               f"{len(sequential)} sequential ones")
+
+    scores = scores_of(s["full"], 500)
+    for mode in ["a/a+a/b", "a/ab", "a/b"]:
+        for remove in [True, False]:
+            a = full - third if remove else full
+            args = one + common + ["--method", "VocabularyTree", "--nbMatches", "5",
+                                   "--inputB", s["third"], "--matchingMode", mode,
+                                   "--removeDuplicates", str(remove)]
+            found = read_pairs(pairs_of(port, args, WORK / "port.txt"))
+            expected = expected_pairs(scores, a, third, mode, 5)
+            yield (f"tree, two scenes {mode}, remove {remove}",
+                   None if found == expected else "other pairs", f"{len(found)} pairs")
+
+
 def main():
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True)
@@ -191,6 +294,10 @@ def main():
     for name, problem in combined(s):
         failures += problem is not None
         print(f"{name:40} {'same' if problem is None else 'DIFFERENT: ' + problem}")
+    for name, problem, *note in vocabulary_tree(s):
+        failures += problem is not None
+        print(f"{name:40} {'as scored' if problem is None else 'DIFFERENT: ' + problem}"
+              f"{'; ' + note[0] if note else ''}")
     print(f"{failures} differ")
     return failures != 0
 

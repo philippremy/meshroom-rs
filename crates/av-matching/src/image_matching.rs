@@ -6,6 +6,7 @@ use av_core::IndexT;
 use av_sfmdata::SfmData;
 
 use crate::pairs::Pairs;
+use crate::voctree::{Database, Document};
 
 /// Every view with every other.
 pub fn exhaustive(data: &SfmData, pairs: &mut Pairs) {
@@ -49,6 +50,26 @@ pub fn sequential(data: &SfmData, neighbours: usize, pairs: &mut Pairs) {
     for (i, &(_, view)) in views.iter().enumerate() {
         for &(_, other) in views[i + 1..].iter().take(neighbours) {
             pairs.insert(ordered(view, other));
+        }
+    }
+}
+
+/// Each query with the `count` images of the database most like it, or with all of them for 0.
+/// The queries are the views of one scene: pairs within it are ordered, pairs across it keep
+/// the query first.
+pub fn similar(
+    queries: &BTreeMap<IndexT, Document>,
+    database: &Database,
+    count: usize,
+    pairs: &mut Pairs,
+) {
+    for (&view, document) in queries {
+        for other in database.most_similar(document, view, count) {
+            pairs.insert(if queries.contains_key(&other) {
+                ordered(view, other)
+            } else {
+                (view, other)
+            });
         }
     }
 }

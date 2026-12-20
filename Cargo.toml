@@ -13,11 +13,13 @@ license = "MPL-2.0"
 av-camera = { path = "crates/av-camera" }
 av-cli = { path = "crates/av-cli" }
 av-core = { path = "crates/av-core" }
+av-depthmap = { path = "crates/av-depthmap" }
 av-features = { path = "crates/av-features" }
 av-hdr = { path = "crates/av-hdr" }
 av-image = { path = "crates/av-image" }
 av-ingest = { path = "crates/av-ingest" }
 av-matching = { path = "crates/av-matching" }
+av-mesh = { path = "crates/av-mesh" }
 av-multiview = { path = "crates/av-multiview" }
 av-robust = { path = "crates/av-robust" }
 av-sfm = { path = "crates/av-sfm" }
@@ -30,8 +32,12 @@ clap = { version = "4", features = ["string"] }
 # Meshroom only. egui_dock has to be built for the same egui as eframe.
 eframe = "=0.38.1"
 egui_dock = "=0.23.0"
+# GPU kernels written in Rust. Backends are chosen per platform by av-depthmap.
+cubecl = { version = "0.11.4", default-features = false, features = ["std", "stdlib"] }
 exr = "1.74"
 # Only the dense factorisations; our own loops do the threading.
+# Half floats, the CubeCL type: depth map images are stored and interpolated in them.
+half = "2.7"
 faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
 kamadak-exif = "0.6"
 nalgebra = "0.35"

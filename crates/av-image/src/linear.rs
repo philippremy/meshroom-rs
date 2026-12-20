@@ -4,11 +4,92 @@ use std::path::Path;
 
 use exr::prelude::{FlatSamples, ReadChannels, ReadLayers, read};
 
-use crate::pixels::weigh;
-use crate::{ColorConfig, Error, GrayImage, metadata};
+use crate::pixels::{byte, weigh};
+use crate::{ColorConfig, Error, GrayImage, RgbImage, metadata};
+
+/// The pixels of an EXR file in sRGB, as red, green, blue and alpha.
+struct Srgb {
+    width: usize,
+    height: usize,
+    /// The file has one channel, held in the first three.
+    gray: bool,
+    pixels: Vec<[f32; 4]>,
+}
 
 /// Reads an EXR image as gray values: the data window of its first part.
 pub(crate) fn read_gray(path: &Path, colors: &ColorConfig) -> Result<GrayImage, Error> {
+    let image = read_srgb(path, colors)?;
+    Ok(GrayImage {
+        width: image.width,
+        height: image.height,
+        pixels: image
+            .pixels
+            .iter()
+            .map(
+                |&[r, g, b, _]| {
+                    if image.gray { r } else { weigh([r, g, b]) }
+                },
+            )
+            .collect(),
+    })
+}
+
+/// Reads an EXR image in 8-bit color.
+pub(crate) fn read_rgb(path: &Path, colors: &ColorConfig) -> Result<RgbImage, Error> {
+    let image = read_srgb(path, colors)?;
+    Ok(RgbImage {
+        width: image.width,
+        height: image.height,
+        pixels: image
+            .pixels
+            .iter()
+            .map(|&[r, g, b, _]| [r, g, b].map(byte))
+            .collect(),
+    })
+}
+
+/// An image in linear color, with alpha.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LinearImage {
+    pub width: usize,
+    pub height: usize,
+    /// Red, green, blue and alpha, row by row from the top.
+    pub pixels: Vec<f32>,
+}
+
+/// Reads an EXR image whose values are linear already, such as those of `prepareDenseScene`.
+/// A file without an alpha channel is opaque.
+pub fn read_linear(path: &Path) -> Result<LinearImage, Error> {
+    let stored = read_stored(path)?;
+    let space = stored_space(path, |_| true)?;
+    if !space.eq_ignore_ascii_case("linear") {
+        return Err(Error::NotLinear {
+            path: path.to_owned(),
+            space,
+        });
+    }
+    let opaque = stored.channels != 4;
+    let pixels = stored
+        .pixels
+        .iter()
+        .flat_map(|&[r, g, b, a]| [r, g, b, if opaque { 1.0 } else { a }])
+        .collect();
+    Ok(LinearImage {
+        width: stored.width,
+        height: stored.height,
+        pixels,
+    })
+}
+
+/// The channels of an EXR file as red, green, blue and alpha, as stored.
+struct Stored {
+    width: usize,
+    height: usize,
+    channels: usize,
+    pixels: Vec<[f32; 4]>,
+}
+
+fn read_stored(path: &Path) -> Result<Stored, Error> {
     let image = read()
         .no_deep_data()
         .largest_resolution_level()
@@ -44,8 +125,6 @@ pub(crate) fn read_gray(path: &Path, colors: &ColorConfig) -> Result<GrayImage, 
     {
         return Err(Error::Channels(path.to_owned()));
     }
-    let gray = chosen.len() == 1;
-
     let mut pixels = vec![[0.0f32; 4]; width * height];
     for (index, channel) in chosen.iter().enumerate() {
         let targets = pixels.iter_mut();
@@ -60,10 +139,19 @@ pub(crate) fn read_gray(path: &Path, colors: &ColorConfig) -> Result<GrayImage, 
             }
         }
     }
-    if gray {
+    if chosen.len() == 1 {
         pixels.iter_mut().for_each(|p| *p = [p[0], p[0], p[0], 0.0]);
     }
+    Ok(Stored {
+        width,
+        height,
+        channels: chosen.len(),
+        pixels,
+    })
+}
 
+/// The name of the color space the file says, or implies, its values are in.
+fn stored_space(path: &Path, has: impl Fn(&str) -> bool) -> Result<String, Error> {
     let attributes = metadata::read(path)?.metadata;
     let named = |key: &str| {
         attributes
@@ -72,14 +160,26 @@ pub(crate) fn read_gray(path: &Path, colors: &ColorConfig) -> Result<GrayImage, 
             .map(|(_, value)| value.as_str())
     };
     let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    let space = source_space(
+    Ok(source_space(
         named("AliceVision:ColorSpace").or_else(|| named(":workPlateColourSpace")),
         file_name,
-        |name| colors.has(name),
-    );
+        has,
+    )
+    .to_owned())
+}
+
+fn read_srgb(path: &Path, colors: &ColorConfig) -> Result<Srgb, Error> {
+    let Stored {
+        width,
+        height,
+        channels,
+        mut pixels,
+    } = read_stored(path)?;
+    let gray = channels == 1;
+    let space = stored_space(path, |name| colors.has(name))?;
     if !space.eq_ignore_ascii_case("srgb") {
         // As OpenImageIO, convert colors that are not multiplied by their alpha.
-        let alpha: Option<Vec<f32>> = (chosen.len() == 4).then(|| {
+        let alpha: Option<Vec<f32>> = (channels == 4).then(|| {
             let divisor = |a: f32| if a >= f32::MIN_POSITIVE { a } else { 1.0 };
             pixels.iter().map(|p| divisor(p[3])).collect()
         });
@@ -88,7 +188,7 @@ pub(crate) fn read_gray(path: &Path, colors: &ColorConfig) -> Result<GrayImage, 
                 p[..3].iter_mut().for_each(|v| *v /= a);
             }
         }
-        colors.to_srgb(path, space, width, height, &mut pixels)?;
+        colors.to_srgb(path, &space, width, height, &mut pixels)?;
         if let Some(alpha) = &alpha {
             for (p, a) in pixels.iter_mut().zip(alpha) {
                 p[..3].iter_mut().for_each(|v| *v *= a);
@@ -96,13 +196,11 @@ pub(crate) fn read_gray(path: &Path, colors: &ColorConfig) -> Result<GrayImage, 
         }
     }
 
-    Ok(GrayImage {
+    Ok(Srgb {
         width,
         height,
-        pixels: pixels
-            .iter()
-            .map(|&[r, g, b, _]| if gray { r } else { weigh([r, g, b]) })
-            .collect(),
+        gray,
+        pixels,
     })
 }
 

@@ -6,7 +6,7 @@ mod regions;
 pub mod sift;
 pub mod vlfeat;
 
-pub use regions::{Descriptors, PointFeature, Regions, read_features};
+pub use regions::{Descriptors, PointFeature, Regions, read_descriptors, read_features};
 
 av_core::named_enum! {
     /// The algorithm that described a feature.
@@ -52,6 +52,14 @@ const CODES: &[(DescriberType, u8)] = {
 };
 
 impl DescriberType {
+    /// What one inlier of this type weighs when a model is asked for strong support.
+    pub fn support_weight(self) -> f32 {
+        match self {
+            Self::Cctag3 | Self::Cctag4 | Self::AprilTag16h5 | Self::Unknown => 1.0,
+            _ => 0.14,
+        }
+    }
+
     pub fn code(self) -> u8 {
         CODES
             .iter()

@@ -1,0 +1,36 @@
+diff --git a/src/aliceVision/depthMap_sycl/sycl/DeviceCache.hpp b/src/aliceVision/depthMap_sycl/sycl/DeviceCache.hpp
+index 1a5a3d3ec..6a3cd903f 100644
+--- a/src/aliceVision/depthMap_sycl/sycl/DeviceCache.hpp
++++ b/src/aliceVision/depthMap_sycl/sycl/DeviceCache.hpp
+@@ -9,6 +9,7 @@
+ #include <aliceVision/mvsUtils/MultiViewParams.hpp>
+ #include <aliceVision/mvsUtils/ImagesCache.hpp>
+ #include <aliceVision/depthMap_sycl/sycl/DeviceMipmapImage.hpp>
++#include <shared_mutex>
+ 
+ namespace aliceVision {
+ namespace depthMap_sycl {
+diff --git a/src/aliceVision/depthMap_sycl/sycl/matrix.hpp b/src/aliceVision/depthMap_sycl/sycl/matrix.hpp
+index e8c920844..cc86075dd 100644
+--- a/src/aliceVision/depthMap_sycl/sycl/matrix.hpp
++++ b/src/aliceVision/depthMap_sycl/sycl/matrix.hpp
+@@ -7,6 +7,7 @@
+ #pragma once
+ 
+ #include <aliceVision/depthMap_sycl/sycl/sycl.hpp>
++#include <numbers>
+ 
+ // mn MATRIX ADDRESSING: mxy = x*n+y (x-row,y-col), (m-number of rows, n-number of columns)
+ 
+diff --git a/src/aliceVision/depthMap_sycl/sycl/Patch.hpp b/src/aliceVision/depthMap_sycl/sycl/Patch.hpp
+index 8f97fe0e1..6281ad9b4 100644
+--- a/src/aliceVision/depthMap_sycl/sycl/Patch.hpp
++++ b/src/aliceVision/depthMap_sycl/sycl/Patch.hpp
+@@ -12,6 +12,7 @@
+ #include <aliceVision/depthMap_sycl/sycl/SimStat.hpp>
+ #include <aliceVision/depthMap_sycl/sycl/CameraParams.hpp>
+ #include <aliceVision/depthMap_sycl/sycl/PatchPattern.hpp>
++#include <numbers>
+ 
+ namespace aliceVision {
+ namespace depthMap_sycl {
