@@ -292,17 +292,78 @@ impl Project {
     ) -> Result<(), Error> {
         let desc = self.attribute_desc(registry, node, path)?;
         let value = complete(desc, Some(value))?;
+        let before = self.current(registry, node, path);
         *self.slot(node, &steps(path))? = value;
         self.held.remove(&(node.into(), path.into()));
-        Ok(())
+        self.changed(registry, node, path, before)
     }
 
     /// Sets an input back to its default, and unlinks it.
     pub fn reset(&mut self, registry: &Registry, node: &str, path: &str) -> Result<(), Error> {
         let desc = self.attribute_desc(registry, node, path)?;
+        let before = self.current(registry, node, path);
         *self.slot(node, &steps(path))? = default_value(desc);
         self.held.remove(&(node.into(), path.into()));
-        Ok(())
+        self.changed(registry, node, path, before)
+    }
+
+    /// The value of an input as it is set: stored, else its default.
+    fn current(&self, registry: &Registry, node: &str, path: &str) -> Option<Value> {
+        let desc = self.attribute_desc(registry, node, path).ok()?;
+        Some(value_or_default(desc, self.stored(node, path).cloned()))
+    }
+
+    /// What upstream's node types do when one of their values changes (their
+    /// `on<Attribute>Changed`), once it has: a value set to what it was
+    /// changes nothing.
+    fn changed(
+        &mut self,
+        registry: &Registry,
+        node: &str,
+        path: &str,
+        before: Option<Value>,
+    ) -> Result<(), Error> {
+        if before == self.current(registry, node, path) {
+            return Ok(());
+        }
+        let node_type = self.node_type(registry, node)?.name.clone();
+        let on = |project: &Project, name: &str| {
+            project
+                .current(registry, node, name)
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false)
+        };
+        match (node_type.as_str(), path) {
+            // Local bundle adjustment and temporal constraints exclude each other.
+            ("SfMExpanding", "useTemporalConstraint") if on(self, path) => {
+                self.set(registry, node, "useLocalBA", false.into())
+            }
+            ("SfMExpanding", "useLocalBA") if on(self, path) => {
+                self.set(registry, node, "useTemporalConstraint", false.into())
+            }
+            // A shot that is not cropped has the lens grid's sensor.
+            (
+                "InputCalibration",
+                "shotIsCropped"
+                | "lensGridSensorWidth"
+                | "lensGridSensorHeight"
+                | "shotSensorWidth"
+                | "shotSensorHeight",
+            ) if !on(self, "shotIsCropped") => {
+                for (shot, grid) in [
+                    ("shotSensorWidth", "lensGridSensorWidth"),
+                    ("shotSensorHeight", "lensGridSensorHeight"),
+                ] {
+                    // A link is followed by upstream; its value is not known here.
+                    if let Some(value) = self.current(registry, node, grid).filter(Value::is_number)
+                    {
+                        self.set(registry, node, shot, value)?;
+                    }
+                }
+                Ok(())
+            }
+            _ => Ok(()),
+        }
     }
 
     /// Adds an item at the end of a list, with what `value` gives of it.

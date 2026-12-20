@@ -110,3 +110,65 @@ fn saved_as_upstream_saves() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
     let _ = edit::RELEASE_VERSION;
 }
+
+/// What upstream's node types do when a value changes: the values upstream
+/// gives for the same steps.
+#[test]
+fn values_that_follow_others() {
+    let registry = builtin();
+    let mut project = Project::parse(r#"{"header": {}, "graph": {}}"#).unwrap();
+    let expanding = project.add_node(registry.get("SfMExpanding").unwrap(), [0, 0]);
+    let calibration = project.add_node(registry.get("InputCalibration").unwrap(), [0, 0]);
+    let value = |project: &Project, node: &str, path: &str| {
+        let desc = project.attribute_desc(registry, node, path).unwrap();
+        (project.stored(node, path).cloned())
+            .filter(|v| !v.is_null())
+            .unwrap_or_else(|| meshroom_core::edit::default_value(desc))
+    };
+    let set = |project: &mut Project, node: &str, path: &str, v: serde_json::Value| {
+        project.set(registry, node, path, v).unwrap();
+    };
+    let both = |project: &Project| {
+        (
+            value(project, &expanding, "useLocalBA"),
+            value(project, &expanding, "useTemporalConstraint"),
+        )
+    };
+    assert_eq!(both(&project), (true.into(), false.into()));
+    set(
+        &mut project,
+        &expanding,
+        "useTemporalConstraint",
+        true.into(),
+    );
+    assert_eq!(both(&project), (false.into(), true.into()));
+    set(&mut project, &expanding, "useLocalBA", true.into());
+    assert_eq!(both(&project), (true.into(), false.into()));
+
+    let shot = |project: &Project| {
+        (
+            value(project, &calibration, "shotSensorWidth"),
+            value(project, &calibration, "shotSensorHeight"),
+        )
+    };
+    set(
+        &mut project,
+        &calibration,
+        "lensGridSensorWidth",
+        36.0.into(),
+    );
+    assert_eq!(shot(&project), (36.0.into(), (-1.0).into()));
+    set(&mut project, &calibration, "shotSensorWidth", 20.0.into());
+    assert_eq!(shot(&project).0, 36.0);
+    set(&mut project, &calibration, "shotIsCropped", true.into());
+    set(&mut project, &calibration, "shotSensorWidth", 20.0.into());
+    set(
+        &mut project,
+        &calibration,
+        "lensGridSensorHeight",
+        24.0.into(),
+    );
+    assert_eq!(shot(&project), (20.0.into(), (-1.0).into()));
+    set(&mut project, &calibration, "shotIsCropped", false.into());
+    assert_eq!(shot(&project), (36.0.into(), 24.0.into()));
+}

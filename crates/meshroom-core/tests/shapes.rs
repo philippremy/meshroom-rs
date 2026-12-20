@@ -9,7 +9,7 @@ use meshroom_core::{Context, Project, builtin, evaluate, process};
 #[test]
 fn shapes_file_as_upstream() {
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/shapes");
-    let project = Project::load(&data.join("shapes.mg")).unwrap();
+    let project = Project::load(data.join("shapes.mg")).unwrap();
     let cache = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/test-shapes");
     let _ = std::fs::remove_dir_all(&cache);
     let context = Context {
