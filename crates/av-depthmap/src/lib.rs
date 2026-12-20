@@ -11,9 +11,11 @@ mod normal_map;
 mod optimize;
 mod pyramid;
 mod retrieve;
+mod sgm;
 mod similarity;
 
 pub use camera::Camera;
+pub use cubecl::prelude::Client;
 pub use depth_list::{DepthList, DepthListSettings, depth_list};
 pub use downscale::downscale;
 pub use math::Float3;
@@ -21,4 +23,5 @@ pub use normal_map::normal_map;
 pub use optimize::OptimizeSettings;
 pub use pyramid::Pyramid;
 pub use retrieve::{DepthMap, RetrieveSettings};
+pub use sgm::{Image, SgmSettings, client, image_pyramid, semi_global_matching};
 pub use similarity::{SimilaritySettings, SimilarityVolume, View};

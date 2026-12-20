@@ -94,7 +94,7 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 
 ### depthMapEstimation (SYCL)
 
-Not ported yet; found while building upstream's backend as the reference.
+Found while building upstream's backend as the reference and porting it.
 
 | What happens | Cause | Where |
 | --- | --- | --- |
@@ -105,6 +105,9 @@ Not ported yet; found while building upstream's backend as the reference.
 | Whether pixels on the margin get a similarity at all depends on rounding, and the optimisation spreads the difference: the CPU and Metal builds pick another best depth on 5 % of pixels. Kept | The patch's centre is projected back to the pixel it came from and then compared with the margin | `sycl_volumeComputeSimilarity` |
 | With the CPU and one GPU, the CPU may be chosen | The first of two devices is taken to be the accelerator. Patched in the baseline | `depthMap_sycl/computeOnMultiDevices.cpp` |
 | The angle between neighbouring points can be NaN, which counts as flat | Rounding puts the cosine outside [-1, 1] and the guard tests for infinity. Clamped in the baseline's `float` build | `depthMap_sycl/sycl/matrix.hpp` |
+| `--tileBufferWidth 0 --tileBufferHeight 0` still cuts a landscape image into tiles, and a buffer narrower than the image can count as one tile. The port compares width with width | The test for one tile compares the image's width with the buffer's height | `mvsUtils/TileParams.hpp`, `hasOnlyOneTile` |
+| `--refineEnabled false` still refines; it only leaves out the fusion | The option is bound to another setting than its name says | `main_depthMapEstimation.cpp` |
+| Depth maps carry the color space of the photo (`colorInteropID`: sRGB). Not copied | OpenImageIO derives it from the view's metadata | `mvsUtils/mapIO.cpp` |
 | `--exportIntermediateNormalMaps` aborts | An assertion in the copy of the SGM normal map | `depthMap_sycl/Sgm.cpp` |
 | Which of two views that score the same is taken depends on the C library. The port takes them in the order of their view ids | `qsort` with a comparison that never answers "equal" | `mvsUtils/MultiViewParams.cpp`, `findNearestCamsFromLandmarks` |
 | A view's weight in the choice per image drops to nothing below 2 degrees, not 1, and steps with whole degrees. Kept, so that the same views are chosen | The angle is passed as an `int` | `MultiViewParams::findTileNearestCams` |

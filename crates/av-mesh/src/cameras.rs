@@ -36,6 +36,8 @@ pub enum Error {
 pub struct Camera {
     pub view: IndexT,
     pub path: PathBuf,
+    /// How much smaller than the view's full image it is processed.
+    pub downscale: u32,
     /// The size of the image as it is processed.
     pub width: u32,
     pub height: u32,
@@ -54,6 +56,7 @@ impl Camera {
     fn new(
         view: IndexT,
         path: PathBuf,
+        downscale: u32,
         (width, height): (u32, u32),
         projection: Matrix3x4<f64>,
     ) -> Option<Self> {
@@ -63,6 +66,7 @@ impl Camera {
         Some(Self {
             view,
             path,
+            downscale,
             width,
             height,
             projection,
@@ -261,7 +265,9 @@ impl Cameras {
                     calibration * extrinsic
                 }
             };
-            cameras.push(Camera::new(id, path, size, projection).ok_or(Error::Projection(id))?);
+            let total = (scale * u64::from(downscale)) as u32;
+            cameras
+                .push(Camera::new(id, path, total, size, projection).ok_or(Error::Projection(id))?);
         }
         Ok(Self { cameras, downscale })
     }

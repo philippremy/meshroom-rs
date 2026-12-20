@@ -7,7 +7,9 @@
 
 mod cameras;
 pub mod geometry;
+mod maps;
 mod select;
 
 pub use cameras::{Camera, Cameras, Error};
+pub use maps::{DepthSimMaps, TileParams};
 pub use select::{ViewAngles, nearest_cameras, nearest_cameras_in_image};

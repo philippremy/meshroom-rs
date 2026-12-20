@@ -89,6 +89,7 @@ python3 -I baseline/compare_bootstrap.py       # sfmBootstrapping's choice of pa
 python3 -I baseline/compare_bundle_adjustment.py  # one bundle adjustment, iteration by iteration (see its head)
 python3 -I baseline/compare_expanding.py         # sfmExpanding over several seeds (--set full: 41 views, about 6 min)
 python3 -I baseline/compare_transform.py         # sfmTransform's methods and sfmColorizing's colors
+python3 -I baseline/compare_depth_maps.py        # depthMapEstimation against the SYCL build (needs build_sycl.sh omp)
 python3 -I baseline/compare_chain.py             # Meshroom's chain, upstream only and port only (--set mini6: 1 min)
 ```
 

@@ -118,9 +118,12 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only semi-global matching and the normal map are ported, and no program uses them: no thickness smoothing or refinement | A prototype of CubeCL | `av-depthmap` |
+| `depthMapEstimation` has no refinement: it writes semi-global matching's maps, at half the processed size by default, where upstream refines them to the full size. The `refine*` and `colorOptimization*` options do nothing | Not ported yet | `depth_map_estimation.rs` |
+| No `depthMapFiltering`. The normal map kernel has no program | Not ported yet | `av-depthmap` |
 | No custom patch patterns | Not on by default | `similarity.rs` |
-| No tiles: the depth list, the choice of views and the kernels work on the whole image. Upstream optimises smaller tiles inside buffers of the largest one's size, padded with no value | Nothing needs them yet; images larger than 1024 pixels will | `av-depthmap`, `av-mesh/src/select.rs` |
+| No tiles: images larger than the tile buffer (1024x1024) are refused, which includes 12 Mpx images at the default `--downscale 2`. A buffer of 0, or one as large as the image, computes it at once: 23 s and 5.3 GB for one 2016x1512 view | Not ported yet | `depth_map_estimation.rs`, `av-mesh/src/select.rs` |
+| Not ported: `--sgmDepthListPerTile`, custom patch patterns, a `--sgmScale` that is not a power of two, `--sgmScale` and `--refineScale` both above 1, the intermediate exports but SGM's depth and similarity maps, the tile pattern. One GPU only | Not on by default | `depth_map_estimation.rs` |
+| Depth map headers lack what OpenImageIO adds itself: a `capDate` of now for a view without `DateTime`, and `colorInteropID` | Nothing reads them | `av-image/src/write.rs` |
 | The pyramid's first level is not blurred and downscaled, as upstream does when the scales of semi-global matching and refinement are both above 1 | Not on by default | `pyramid.rs` |
 | Depth map images must be linear EXR, as `prepareDenseScene` writes them | No other format or color space is converted to linear | `av-image/src/linear.rs` |
 | Half-precision math is matched to upstream's CPU build for the pyramid; the similarity volume still differs in 2 % of values | Unexplained | `similarity.rs` |
@@ -130,7 +133,6 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Depth maps | CUDA only; upstream's macOS version has not landed | not started |
 | PopSift and other CUDA code | Optional in upstream | `av-features` |
 | GPU computing across platforms | To be discussed | not started |
 | C or C++ API | Executables first | not started |

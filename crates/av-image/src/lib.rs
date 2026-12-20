@@ -8,6 +8,7 @@ mod metadata;
 mod pixels;
 mod resize;
 mod sensor_db;
+mod write;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -20,6 +21,7 @@ pub use metadata::{
 pub use pixels::{GrayImage, Mask, RgbImage, read_gray, read_mask, read_rgb};
 pub use resize::{Taps, downscale};
 pub use sensor_db::{Sensor, SensorDatabase};
+pub use write::{Attribute, Storage, exr_attributes, write_exr_channel};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -32,6 +34,11 @@ pub enum Error {
     Io { path: PathBuf, source: io::Error },
     #[error("cannot read the image '{path}': {source}")]
     Exr {
+        path: PathBuf,
+        source: exr::error::Error,
+    },
+    #[error("cannot write the image '{path}': {source}")]
+    Write {
         path: PathBuf,
         source: exr::error::Error,
     },

@@ -35,6 +35,10 @@ const PROGRAMS: &[Program] = &[
         run: programs::image_matching::run,
     },
     Program {
+        name: "depthMapEstimation",
+        run: programs::depth_map_estimation::run,
+    },
+    Program {
         name: "convertSfMFormat",
         run: programs::convert_sfm_format::run,
     },

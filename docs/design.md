@@ -317,7 +317,7 @@ The port keeps the feature with the most matches. It leaves no view out, and lan
 
 ## DepthMap prototype
 
-`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds the normal map and all of semi-global matching, from a scene and its images to a depth map, as a test of the approach.
+`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds the normal map and all of semi-global matching, from a scene and its images to a depth map. `aliceVision_depthMapEstimation` runs the latter; its maps and their headers are upstream's (`av-mesh/src/maps.rs`), and upstream's `depthMapFiltering` and `meshing` read them.
 
 The normal map:
 
@@ -368,6 +368,12 @@ What comes before the volume, against the same run of upstream (`compare_sgm`):
 - All six image pyramids equal upstream's bit for bit, which also covers the port of OpenImageIO's Lanczos filter that shrinks the images. It runs on the GPU (`downscale.rs`), equal bit for bit to the CPU's `av_image::downscale`; `image`'s `imageops` was tried and left 6 % of the first level's values different (it clips to 0..1, cuts the filter at the borders and sums in two passes).
 - With the images read before, the whole of semi-global matching takes 0.95 s, of which 0.6 s is reading, shrinking and halving six images; reading them from the disk when they aren't cached takes about 8 s more. Peak memory is 0.76 GB. Shrinking the images on the CPU took 0.25 s longer and peaked at 0.6 GB. They go to the GPU 16 MB at a time: a whole 195 MB image at once peaked at 1.47 GB. Upstream's depth estimation of one view peaks at 0.6 to 0.7 GB with its Metal build and 1.4 GB on the CPU.
 
+The program, against upstream's `_sgm` maps (`compare_depth_maps.py`):
+
+- On Monstree's six views at `--downscale 8`, depths differ by more than 1 % on 2.0 to 4.3 % of pixels, against 3.9 % between upstream's CPU and Metal builds. Header values are upstream's; the `exr` crate adds `type` and `chunkCount`. Upstream's `depthMapFiltering` and `meshing` make 9962 vertices from our maps and 10098 from upstream's.
+- The six take 3 s with the images cached (0.9 GB at the peak).
+- One 2016x1512 view as one tile (801 depths) takes 22 s and 5.3 GB, nearly all of it in the similarity volume; upstream's Metal build takes 50 s and 4.7 GB on one tile. In its default four tiles it needs 19 s, refinement included, so tiles are worth porting for speed too.
+
 ### CubeCL on Metal
 
 Three things changed results without any error, and are worked around:
@@ -385,5 +391,6 @@ cargo run --release -p av-depthmap --example compare_normals -- <folder of upstr
 cargo run --release -p av-depthmap --example compare_volume -- <folder written with ALICEVISION_SGM_DUMP>
 cargo run --release -p av-depthmap --example compare_pyramid -- <dense image> <dumped .mipmap> <downscale>
 cargo run --release -p av-depthmap --example compare_sgm -- <scene> <images folder> <dump folder> <view id>
+python3 -I baseline/compare_depth_maps.py   # the program against upstream's, pixels and headers
 ```
 
