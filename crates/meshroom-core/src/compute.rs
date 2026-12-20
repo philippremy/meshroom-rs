@@ -602,6 +602,11 @@ impl Worker {
         };
         let _ = write_node_status(folder, name, node, None, Some(setup));
         self.changed();
+        // Upstream's `preprocess`, which `MeshResection` has.
+        if let Err(error) = process::preprocess(node) {
+            self.fail_node(name, node);
+            return ChunkEnd::Failed(error);
+        }
         for (index, chunk) in chunk_names(setup).iter().enumerate() {
             if self.stop.load(Ordering::Relaxed) {
                 return ChunkEnd::Stopped;

@@ -267,7 +267,7 @@ impl<'a, 'r> Graph<'a, 'r> {
                         .collect::<Result<_, _>>()?,
                 )
             }
-            Type::GroupAttribute => Data::Group(
+            kind if kind.is_group() => Data::Group(
                 desc.items
                     .iter()
                     .enumerate()
@@ -387,7 +387,7 @@ impl<'a, 'r> Graph<'a, 'r> {
                 };
                 attribute.enabled = expr::truthy(&condition.evaluate(scope)?);
             }
-            if dynamic && !matches!(output.kind, Type::ListAttribute | Type::GroupAttribute) {
+            if dynamic && !(output.kind == Type::ListAttribute || output.kind.is_group()) {
                 attribute.data = Data::Value(Value::Null);
             }
             if expression {
@@ -1025,7 +1025,7 @@ impl Attribute<'_> {
     /// computation writes, and for an input.
     pub fn serialized_output(&self) -> Option<&Value> {
         let output = self.output.as_ref()?;
-        let expandable = matches!(self.desc.kind, Type::ListAttribute | Type::GroupAttribute);
+        let expandable = self.desc.kind == Type::ListAttribute || self.desc.kind.is_group();
         (output.dynamic.is_none() || expandable).then_some(&output.serialized)
     }
 

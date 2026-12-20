@@ -109,6 +109,107 @@ pub fn viewpoints_file(node: &Node) -> Option<Value> {
     }))
 }
 
+/// What a node's Python `preprocess` does before its chunks: for
+/// `MeshResection`, its observations written as a shapes file.
+pub fn preprocess(node: &Node) -> Result<(), String> {
+    if node.desc.name != "MeshResection" {
+        return Ok(());
+    }
+    let shapes = find(&node.inputs, "observations")
+        .map(|list| shapes(list, "observations"))
+        .unwrap_or_default();
+    let file = path(node, "json")?;
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
+    }
+    std::fs::write(&file, python::json_line(&Value::Array(shapes)))
+        .map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// The shapes of a shape list as upstream's `getShapeAsDict` gives them.
+fn shapes(list: &Attribute, name: &str) -> Vec<Value> {
+    let Data::List(items) = &list.data else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (i, shape) in items.iter().enumerate() {
+        let Data::Group(parts) = &shape.data else {
+            continue;
+        };
+        let part = |name: &str| parts.iter().find(|p| p.name == name);
+        let text = |name: &str| part(name).and_then(|p| p.value().as_str().map(str::to_owned));
+        let user_name = text("userName").filter(|n| !n.is_empty());
+        let mut entry = Map::new();
+        entry.insert(
+            "name".into(),
+            user_name.unwrap_or_else(|| format!("{name}[{i}]")).into(),
+        );
+        entry.insert("type".into(), shape.desc.kind.name().into());
+        let mut properties = Map::new();
+        properties.insert("color".into(), text("userColor").unwrap_or_default().into());
+        let geometry = part("geometry");
+        match geometry {
+            Some(geometry) if keyable(geometry) => {
+                entry.insert("properties".into(), properties.into());
+                entry.insert("observations".into(), observations(geometry).into());
+            }
+            Some(geometry) => {
+                if let Value::Object(values) = geometry.value() {
+                    properties.extend(values);
+                }
+                entry.insert("properties".into(), properties.into());
+            }
+            None => {
+                entry.insert("properties".into(), properties.into());
+            }
+        }
+        out.push(Value::Object(entry));
+    }
+    out
+}
+
+/// Whether all parts of a geometry have a value per key (upstream's
+/// `observationKeyable`).
+fn keyable(geometry: &Attribute) -> bool {
+    let Data::Group(parts) = &geometry.data else {
+        return false;
+    };
+    parts.iter().all(|p| match p.data {
+        Data::Group(_) => keyable(p),
+        _ => p.desc.keyable,
+    })
+}
+
+/// A keyable geometry by key: each key with each part's value there, NaN as
+/// `"nan"` (upstream's `getValueAsDict`).
+fn observations(geometry: &Attribute) -> Map<String, Value> {
+    let mut out: Map<String, Value> = Map::new();
+    let Data::Group(parts) = &geometry.data else {
+        return out;
+    };
+    for part in parts {
+        let values: Map<String, Value> = match &part.data {
+            Data::Group(_) => observations(part),
+            _ => match part.value() {
+                Value::Object(pairs) => pairs,
+                _ => Map::new(),
+            },
+        };
+        for (key, value) in values {
+            let nan = value
+                .as_str()
+                .and_then(python::non_finite)
+                .is_some_and(|(token, _)| token == "NaN");
+            let value = if nan { "nan".into() } else { value };
+            let slot = out.entry(key).or_insert_with(|| Map::new().into());
+            if let Value::Object(slot) = slot {
+                slot.insert(part.name.clone(), value);
+            }
+        }
+    }
+    out
+}
+
 /// The node types that are Python code upstream and are computed here.
 const PORTED: [&str; 4] = [
     "SfMChecking",

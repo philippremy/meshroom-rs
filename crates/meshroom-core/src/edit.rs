@@ -110,7 +110,7 @@ pub fn default_value(desc: &desc::Attribute) -> Value {
     }
     match desc.kind {
         Type::ListAttribute => Value::Array(Vec::new()),
-        Type::GroupAttribute => Value::Object(
+        kind if kind.is_group() => Value::Object(
             desc.items
                 .iter()
                 .map(|item| (item.name.clone(), default_value(item)))
@@ -136,7 +136,7 @@ fn complete(desc: &desc::Attribute, value: Option<Value>) -> Result<Value, Error
     match (desc.kind, value) {
         (_, None) | (_, Some(Value::Null)) => Ok(default_value(desc)),
         _ if desc.keyable => Ok(value_or_default(desc, None)),
-        (Type::GroupAttribute, Some(Value::Object(mut given))) => desc
+        (kind, Some(Value::Object(mut given))) if kind.is_group() => desc
             .items
             .iter()
             .map(|item| Ok((item.name.clone(), complete(item, given.remove(&item.name))?)))

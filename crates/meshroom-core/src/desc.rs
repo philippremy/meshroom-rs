@@ -20,15 +20,29 @@ pub enum Type {
     /// Upstream's `ShapeList` is a list.
     #[serde(alias = "ShapeList")]
     ListAttribute,
-    /// The shapes of the 2D viewer are groups with a class of their own.
-    #[serde(
-        alias = "Geometry",
-        alias = "SurveyPoint",
-        alias = "Circle",
-        alias = "Vec2d"
-    )]
     GroupAttribute,
+    /// The shapes of the 2D viewer and their parts: groups with a class of
+    /// their own, which upstream writes in its shape files.
+    Geometry,
+    SurveyPoint,
+    Circle,
+    Vec2d,
     Flow,
+}
+
+impl Type {
+    /// Whether it holds named parts: a group, or a shape.
+    pub fn is_group(self) -> bool {
+        matches!(
+            self,
+            Type::GroupAttribute | Type::Geometry | Type::SurveyPoint | Type::Circle | Type::Vec2d
+        )
+    }
+
+    /// Upstream's name of the class.
+    pub fn name(self) -> String {
+        format!("{self:?}")
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]

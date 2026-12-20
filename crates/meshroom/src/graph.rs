@@ -139,7 +139,7 @@ fn base_type(desc: &meshroom_core::desc::Attribute) -> (Type, &meshroom_core::de
 fn flat_kinds(desc: &meshroom_core::desc::Attribute, out: &mut Vec<Type>) {
     for item in &desc.items {
         out.push(base_type(item).0);
-        if item.kind == Type::GroupAttribute {
+        if item.kind.is_group() {
             flat_kinds(item, out);
         }
     }
@@ -166,7 +166,7 @@ fn can_link(document: &Document, source: &str, node: usize, input: &str) -> bool
     let (from_type, from_base) = base_type(from);
     let (to_type, to_base) = base_type(to);
     let compatible = if from_type == to_type {
-        if from_type == Type::GroupAttribute {
+        if from_type.is_group() {
             let (mut a, mut b) = (Vec::new(), Vec::new());
             flat_kinds(from_base, &mut a);
             flat_kinds(to_base, &mut b);
