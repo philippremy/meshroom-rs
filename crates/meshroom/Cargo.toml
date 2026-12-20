@@ -13,10 +13,12 @@ av-core = { workspace = true }
 av-features = { workspace = true }
 av-image = { workspace = true }
 av-matching = { workspace = true }
+av-sfm = { workspace = true }
 av-sfmdata = { workspace = true }
 clap = { workspace = true }
 eframe = { workspace = true }
 egui_dock = { workspace = true }
+egui_plot = { workspace = true }
 exr = { workspace = true }
 image = { workspace = true }
 jiff = { workspace = true }

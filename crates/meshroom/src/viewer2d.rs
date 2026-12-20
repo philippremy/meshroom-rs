@@ -20,6 +20,7 @@ use crate::{
     images::{Entry, Images},
     model::Viewpoint,
     overlay::Placement,
+    sfm_stats::{Panel, SfmStats},
     shapes::{self, Shape},
     theme::{self, Tip},
 };
@@ -38,6 +39,7 @@ pub struct Viewer2d {
     /// Where the metadata's values start, as a part of its width.
     split: f32,
     pub features: Features,
+    pub stats: SfmStats,
     /// Where large overlays are drawn, when there is a GPU.
     canvas: Option<Canvas>,
 }
@@ -78,6 +80,7 @@ impl Default for Viewer2d {
             search: String::new(),
             split: 0.4,
             features: Features::default(),
+            stats: SfmStats::default(),
         }
     }
 }
@@ -142,6 +145,16 @@ impl Viewer2d {
         self.features
             .update(ui.ctx(), shown.overlays.request.clone());
         let area = self.image(ui, images, shown.file, shown.sources, &shown.overlays);
+        // Over the image, above the toolbar, as upstream's.
+        let above = Rect::from_min_max(area.min, pos2(area.right(), area.bottom() - 30.0));
+        let overlays = &shown.overlays;
+        self.stats.ui(
+            ui,
+            above,
+            overlays.request.sfm.as_ref(),
+            &overlays.request.tracks,
+            overlays.view,
+        );
         if self.features.on {
             // Upstream's information on the features, at the bottom left.
             egui::Area::new(egui::Id::unique("features info"))
@@ -263,7 +276,7 @@ impl Viewer2d {
             painter.rect_filled(back, 3.0, Color32::from_black_alpha(140));
             painter.galley(at, galley, light);
         }
-        self.toolbar(ui, area, sources, pixel, waiting);
+        self.toolbar(ui, area, sources, pixel, waiting, overlays);
         area
     }
 
@@ -299,6 +312,7 @@ impl Viewer2d {
         sources: Sources,
         pixel: Option<Vec2>,
         waiting: bool,
+        overlays: &Overlays,
     ) {
         theme::toolbar(ui, area, true, |ui| {
             ui.horizontal(|ui| {
@@ -329,7 +343,36 @@ impl Viewer2d {
                     );
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    theme::check(ui, &mut self.metadata, icons::INFO_OUTLINE).tip("Image Metadata");
+                    // Upstream shows one of these at a time.
+                    if theme::check(ui, &mut self.metadata, icons::INFO_OUTLINE)
+                        .tip("Image Metadata")
+                        .clicked()
+                        && self.metadata
+                    {
+                        self.stats.shown = None;
+                    }
+                    let sfm = overlays.request.sfm.is_some();
+                    let label = |what: &str| match &overlays.providers.sfm {
+                        Some(node) if sfm => format!("StructureFromMotion {what}: {node}"),
+                        _ => format!("StructureFromMotion {what}"),
+                    };
+                    for (panel, icon, what, enabled) in [
+                        (Panel::Global, icons::LANGUAGE, "Global Statistics", sfm),
+                        (Panel::View, icons::ASSESSMENT, "Statistics", sfm && overlays.view.is_some()),
+                    ] {
+                        let mut on = self.stats.shown == Some(panel);
+                        let clicked = ui
+                            .add_enabled_ui(enabled, |ui| theme::check(ui, &mut on, icon))
+                            .inner
+                            .tip(label(what))
+                            .clicked();
+                        if clicked {
+                            self.stats.shown = on.then_some(panel);
+                            if on {
+                                self.metadata = false;
+                            }
+                        }
+                    }
                     theme::check(ui, &mut self.features.on, icons::SCATTER_PLOT)
                         .tip("Display Features");
                     if sources.names.len() > 1 {

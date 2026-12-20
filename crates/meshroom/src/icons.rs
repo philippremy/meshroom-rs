@@ -8,6 +8,7 @@ use eframe::egui;
 
 pub const ACCOUNT_TREE: &str = "\u{e97a}";
 pub const ADD: &str = "\u{e145}";
+pub const ASSESSMENT: &str = "\u{e85c}";
 pub const BUILD: &str = "\u{e869}";
 pub const CAMERA: &str = "\u{e3af}";
 pub const CENTER_FOCUS_STRONG: &str = "\u{e3b4}";
@@ -33,6 +34,7 @@ pub const IMAGE: &str = "\u{e3f4}";
 pub const IMAGE_NOT_SUPPORTED: &str = "\u{f116}";
 pub const INFO_OUTLINE: &str = "\u{e88f}";
 pub const ISO: &str = "\u{e3f6}";
+pub const LANGUAGE: &str = "\u{e894}";
 pub const LINK: &str = "\u{e157}";
 pub const LINK_OFF: &str = "\u{e16f}";
 pub const LIST: &str = "\u{e896}";
@@ -254,6 +256,8 @@ mod tests {
             IMAGE_NOT_SUPPORTED,
             INFO_OUTLINE,
             ISO,
+            LANGUAGE,
+            ASSESSMENT,
             LINK,
             LINK_OFF,
             LIST,
@@ -294,6 +298,8 @@ mod tests {
         let names = read_names(FONT).unwrap();
         assert_eq!(names.len(), 2235);
         assert_eq!(named("home"), Some(HOME));
+        assert_eq!(named("assessment"), Some(ASSESSMENT));
+        assert_eq!(named("language"), Some(LANGUAGE));
         assert_eq!(named("view_in_ar"), Some("\u{e9fe}"));
         assert_eq!(named("_3d_rotation"), Some("\u{e84d}"));
         assert_eq!(named("delete_"), Some(DELETE));

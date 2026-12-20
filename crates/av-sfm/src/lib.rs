@@ -14,6 +14,7 @@ pub mod relative_pose;
 pub mod resection;
 mod score;
 pub mod similarity;
+pub mod statistics;
 pub mod triangulation;
 
 pub use area::hull_area;

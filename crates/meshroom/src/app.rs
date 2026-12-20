@@ -202,6 +202,11 @@ impl App {
     }
 
     #[cfg(feature = "screenshot")]
+    pub fn show_sfm_stats(&mut self, panel: crate::sfm_stats::Panel) {
+        self.panels.viewer2d.stats.shown = Some(panel);
+    }
+
+    #[cfg(feature = "screenshot")]
     pub fn show_features(&mut self, tracks: bool) {
         self.panels.viewer2d.features.on = true;
         if tracks {
@@ -353,6 +358,7 @@ impl Panels {
                 self.log.forget();
                 self.images.clear();
                 self.viewer2d.features.forget();
+                self.viewer2d.stats.forget();
                 self.shapes = None;
                 self.message = None;
                 self.views_changed();

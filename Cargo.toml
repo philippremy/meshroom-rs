@@ -29,9 +29,10 @@ meshroom-core = { path = "crates/meshroom-core" }
 
 anyhow = "1"
 clap = { version = "4", features = ["string"] }
-# Meshroom only. egui_dock has to be built for the same egui as eframe.
+# Meshroom only. egui_dock and egui_plot have to be built for the same egui as eframe.
 eframe = "=0.38.1"
 egui_dock = "=0.23.0"
+egui_plot = "=0.39.0"
 # Meshroom only: native file dialogs. No GTK on Linux: the XDG portal.
 rfd = "0.18"
 # GPU kernels written in Rust. Backends are chosen per platform by av-depthmap.

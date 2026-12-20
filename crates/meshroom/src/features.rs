@@ -261,6 +261,40 @@ pub struct Loaded {
     errors: Vec<String>,
 }
 
+/// The tracks of a source, each with its describer type and its features by
+/// view; `None` for no source.
+pub type Tracks = Vec<(DescriberType, Vec<(IndexT, u32)>)>;
+
+pub fn read_tracks(source: &TrackSource) -> Result<Option<Tracks>, String> {
+    match source {
+        TrackSource::None => Ok(None),
+        TrackSource::File(path) => {
+            let stored =
+                av_matching::tracks::load(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            Ok(Some(
+                stored
+                    .into_values()
+                    .map(|t| {
+                        let features = t.observations.iter().map(|(v, o)| (*v, o.feature)).collect();
+                        (t.describer, features)
+                    })
+                    .collect(),
+            ))
+        }
+        TrackSource::Matches(folders) => {
+            let folders: Vec<&Path> = folders.iter().map(PathBuf::as_path).collect();
+            let matches = av_matching::matches::load(&folders).map_err(|e| e.to_string())?;
+            Ok(Some(
+                av_matching::tracks::build(&matches, false, 2)
+                    .tracks
+                    .into_iter()
+                    .map(|t| (t.describer, t.features))
+                    .collect(),
+            ))
+        }
+    }
+}
+
 /// Reads what a request names.
 fn load(request: &Request) -> Loaded {
     let mut loaded = Loaded::default();
@@ -369,44 +403,10 @@ fn load(request: &Request) -> Loaded {
         }
     }
 
-    let tracks = match &request.tracks {
-        TrackSource::None => None,
-        TrackSource::File(path) => match av_matching::tracks::load(path) {
-            Ok(stored) => Some(
-                stored
-                    .into_values()
-                    .map(|t| {
-                        let features = t
-                            .observations
-                            .iter()
-                            .map(|(v, o)| (*v, o.feature))
-                            .collect();
-                        (t.describer, features)
-                    })
-                    .collect::<Vec<(DescriberType, Vec<(IndexT, u32)>)>>(),
-            ),
-            Err(error) => {
-                loaded.errors.push(format!("{}: {error}", path.display()));
-                None
-            }
-        },
-        TrackSource::Matches(folders) => {
-            let folders: Vec<&Path> = folders.iter().map(PathBuf::as_path).collect();
-            match av_matching::matches::load(&folders) {
-                Ok(matches) => Some(
-                    av_matching::tracks::build(&matches, false, 2)
-                        .tracks
-                        .into_iter()
-                        .map(|t| (t.describer, t.features))
-                        .collect(),
-                ),
-                Err(error) => {
-                    loaded.errors.push(error.to_string());
-                    None
-                }
-            }
-        }
-    };
+    let tracks = read_tracks(&request.tracks).unwrap_or_else(|error| {
+        loaded.errors.push(error);
+        None
+    });
     if let Some(tracks) = tracks {
         loaded.has_tracks = true;
         for (kind, features) in tracks {

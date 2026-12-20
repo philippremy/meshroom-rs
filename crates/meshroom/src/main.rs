@@ -21,6 +21,7 @@ mod model;
 mod overlay;
 mod recent;
 mod scene;
+mod sfm_stats;
 mod shapes;
 mod templates;
 mod theme;
@@ -84,6 +85,11 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
                 }
                 if flag("MESHROOM_METADATA") {
                     app.show_metadata();
+                }
+                match std::env::var("MESHROOM_SFM_STATS").as_deref() {
+                    Ok("view") => app.show_sfm_stats(sfm_stats::Panel::View),
+                    Ok("global") => app.show_sfm_stats(sfm_stats::Panel::Global),
+                    _ => {}
                 }
                 if flag("MESHROOM_DUPLICATE") {
                     app.duplicate();

@@ -2,7 +2,7 @@
 //! feature. With `MESHROOM_SCREENSHOT=file.png` set, saves a picture of the
 //! window, says how long the first one took and closes; `MESHROOM_SELECT=Node_1`
 //! selects a node first, `MESHROOM_LOG=1` brings the log forward,
-//! `MESHROOM_METADATA=1` opens the image's metadata, `MESHROOM_FEATURES=1`
+//! `MESHROOM_METADATA=1` opens the image's metadata, `MESHROOM_SFM_STATS=view` or `global` the SfM statistics, `MESHROOM_FEATURES=1`
 //! the features overlay (`MESHROOM_TRACKS=1` with its tracks), `MESHROOM_LIGHT=1` switches to the light palette,
 //! `MESHROOM_DUPLICATE=1` duplicates the node selected, `MESHROOM_COMPUTE=Node_1`
 //! computes a node, `MESHROOM_TASKS=1` brings the task manager forward, `MESHROOM_ADDING=1`
