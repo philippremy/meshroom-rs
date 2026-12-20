@@ -1,7 +1,8 @@
 //! `aliceVision_depthMapEstimation`: a depth map and a similarity map per view.
 //!
-//! So far the maps are those of semi-global matching: refinement is not ported. Images larger
-//! than the tile buffer are computed tile by tile and the tiles' maps blended.
+//! Semi-global matching finds a depth for every few pixels, refinement one for every pixel of the
+//! processed image. Images larger than the tile buffer are computed tile by tile and the tiles'
+//! maps blended.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -13,8 +14,9 @@ use std::time::Instant;
 
 use anyhow::{Context, bail, ensure};
 use av_depthmap::{
-    Client, DepthList, DepthListSettings, Image, OptimizeSettings, Pyramid, RetrieveSettings,
-    SgmSettings, SimilaritySettings, client, depth_list, image_pyramid, semi_global_matching,
+    Client, DepthList, DepthListSettings, Image, OptimizeSettings, Pyramid, RefineSettings,
+    RetrieveSettings, SgmSettings, SimilaritySettings, client, depth_list, image_pyramid, refine,
+    semi_global_matching,
 };
 use av_mesh::{
     Cameras, DepthSimMaps, Region, TileMerge, TileParams, ViewAngles, nearest_cameras,
@@ -140,33 +142,65 @@ fn command() -> Command {
             false,
             "SGM: not ported.",
         ))
-        .arg(int("refineScale", "1", "Refine: not ported."))
-        .arg(int("refineStepXY", "1", "Refine: not ported."))
-        .arg(int("refineMaxTCamsPerTile", "4", "Refine: not ported."))
-        .arg(int("refineHalfNbDepths", "15", "Refine: not ported."))
-        .arg(int("refineSubsampling", "10", "Refine: not ported."))
-        .arg(int("refineWSH", "3", "Refine: not ported."))
-        .arg(real("refineSigma", "15", "Refine: not ported."))
-        .arg(real("refineGammaC", "15.5", "Refine: not ported."))
-        .arg(real("refineGammaP", "8", "Refine: not ported."))
+        .arg(int(
+            "refineScale",
+            "1",
+            "Refine: downscale of the images, on top of --downscale.",
+        ))
+        .arg(int("refineStepXY", "1", "Refine: compute one pixel in N."))
+        .arg(int(
+            "refineMaxTCamsPerTile",
+            "4",
+            "Refine: neighbour views per tile.",
+        ))
+        .arg(int(
+            "refineHalfNbDepths",
+            "15",
+            "Refine: depths to compare on each side of the one of SGM.",
+        ))
+        .arg(int(
+            "refineSubsampling",
+            "10",
+            "Refine: depths tried between two compared ones.",
+        ))
+        .arg(int("refineWSH", "3", "Refine: half size of the patch."))
+        .arg(real(
+            "refineSigma",
+            "15",
+            "Refine: sigma of the Gaussian window that picks the depth.",
+        ))
+        .arg(real("refineGammaC", "15.5", "Refine: grouping by color."))
+        .arg(real("refineGammaP", "8", "Refine: grouping by proximity."))
         .arg(boolean(
             "refineInterpolateMiddleDepth",
             false,
-            "Refine: not ported.",
+            "Refine: interpolate the depths of SGM when upscaling them.",
         ))
         .arg(boolean(
             "refineUseConsistentScale",
             false,
-            "Refine: not ported.",
+            "Refine: compare patches at the same scale.",
         ))
         .arg(boolean(
             "refineUseCustomPatchPattern",
             false,
             "Refine: not ported.",
         ))
-        .arg(int("colorOptimizationNbIterations", "100", "Not ported."))
-        .arg(boolean("refineEnabled", true, "Not ported."))
-        .arg(boolean("colorOptimizationEnabled", true, "Not ported."))
+        .arg(int(
+            "colorOptimizationNbIterations",
+            "100",
+            "Iterations of the optimisation of the depths by the image's colors.",
+        ))
+        .arg(boolean(
+            "refineEnabled",
+            true,
+            "Compare with the neighbour views; without, the depths are those of SGM, upscaled.",
+        ))
+        .arg(boolean(
+            "colorOptimizationEnabled",
+            true,
+            "Optimise the depths by the image's colors.",
+        ))
         .arg(boolean(
             "autoAdjustSmallImage",
             true,
@@ -187,7 +221,7 @@ fn command() -> Command {
         .arg(boolean(
             "exportIntermediateDepthSimMaps",
             false,
-            "Also write SGM's maps as such, with the suffix _sgm.",
+            "Also write the maps of the steps: _sgm, _sgmUpscaled and _refinedFused.",
         ))
         .arg(boolean(
             "exportIntermediateNormalMaps",
@@ -261,9 +295,11 @@ struct Settings {
     depths_per_tile: bool,
     depths: DepthListSettings,
     sgm: SgmSettings,
+    refine: RefineSettings,
+    refine_views_per_tile: usize,
     /// Levels of the image pyramids.
     levels: u32,
-    export_sgm: bool,
+    export_intermediate: bool,
 }
 
 /// How many times smaller than the largest image `scale` times smaller must get to fit.
@@ -359,6 +395,13 @@ fn settings(arguments: &ArgMatches, cameras: &Cameras) -> anyhow::Result<Setting
             step = 1;
         }
     }
+    let mut refine_views_per_tile = positive(arguments, "refineMaxTCamsPerTile")? as usize;
+    if single && flag(arguments, "autoAdjustSmallImage") && refine_views_per_tile < max_views {
+        tracing::warn!(
+            "one tile: --refineMaxTCamsPerTile is {max_views}, not {refine_views_per_tile}"
+        );
+        refine_views_per_tile = max_views;
+    }
     let tile_grid = (scale * step).max(refine_apart);
     let padding = (padding as u32).next_multiple_of(tile_grid);
     ensure!(
@@ -369,6 +412,14 @@ fn settings(arguments: &ArgMatches, cameras: &Cameras) -> anyhow::Result<Setting
     ensure!(
         scale.is_power_of_two(),
         "an --sgmScale that is not a power of two is not ported"
+    );
+    ensure!(
+        refine_scale.is_power_of_two(),
+        "a --refineScale that is not a power of two is not ported"
+    );
+    ensure!(
+        !flag(arguments, "refineUseCustomPatchPattern"),
+        "custom patch patterns are not ported"
     );
     ensure!(
         scale.min(refine_scale) == 1,
@@ -410,6 +461,26 @@ fn settings(arguments: &ArgMatches, cameras: &Cameras) -> anyhow::Result<Setting
             thickness_inflate: real(arguments, "sgmDepthThicknessInflate") as f32,
         },
     };
+    let refine = RefineSettings {
+        scale: refine_scale,
+        step: refine_step,
+        half_window: int(arguments, "refineWSH").max(0) as u32,
+        half_depths: positive(arguments, "refineHalfNbDepths")?,
+        subsamples: positive(arguments, "refineSubsampling")?,
+        sigma: real(arguments, "refineSigma") as f32,
+        gamma_c: real(arguments, "refineGammaC") as f32,
+        gamma_p: real(arguments, "refineGammaP") as f32,
+        interpolate_middle_depth: flag(arguments, "refineInterpolateMiddleDepth"),
+        consistent_scale: flag(arguments, "refineUseConsistentScale"),
+        fuse: flag(arguments, "refineEnabled"),
+        iterations: if flag(arguments, "colorOptimizationEnabled") {
+            int(arguments, "colorOptimizationNbIterations").max(0) as u32
+        } else {
+            0
+        },
+        sgm_apart: scale * step,
+        keep_intermediate: flag(arguments, "exportIntermediateDepthSimMaps"),
+    };
     Ok(Settings {
         tiles: TileParams {
             width,
@@ -425,20 +496,32 @@ fn settings(arguments: &ArgMatches, cameras: &Cameras) -> anyhow::Result<Setting
         depths_per_tile: flag(arguments, "sgmDepthListPerTile"),
         depths,
         sgm,
+        refine,
+        refine_views_per_tile,
         // Down to 64 times the larger of the two scales, as upstream's mipmaps go.
         levels: scale.max(refine_scale).ilog2() + 7,
-        export_sgm: flag(arguments, "exportIntermediateDepthSimMaps"),
+        export_intermediate: flag(arguments, "exportIntermediateDepthSimMaps"),
     })
 }
 
-/// The tiles of one view and what each is matched against; `None` for one with nothing to
-/// compare it with or no depth to try.
-fn plan_view(
-    cameras: &Cameras,
-    sfm: &SfmData,
-    rc: usize,
-    settings: &Settings,
-) -> Vec<(Region, Option<DepthList>)> {
+/// A tile of one view and what it is matched against.
+struct Tile {
+    region: Region,
+    /// The depths to try and the views to compare with in semi-global matching; `None` for a tile
+    /// with nothing to compare it with or no depth to try.
+    depths: Option<DepthList>,
+    /// The views refinement compares with.
+    refine_views: Vec<usize>,
+}
+
+impl Tile {
+    fn computed(&self) -> bool {
+        self.depths.is_some() && !self.refine_views.is_empty()
+    }
+}
+
+/// The tiles of one view.
+fn plan_view(cameras: &Cameras, sfm: &SfmData, rc: usize, settings: &Settings) -> Vec<Tile> {
     let camera = &cameras.cameras[rc];
     let candidates = nearest_cameras(cameras, sfm, rc, settings.angles, settings.max_views);
     tile_regions(
@@ -449,32 +532,45 @@ fn plan_view(
     )
     .into_iter()
     .map(|region| {
-        let chosen = if settings.choose_per_tile {
-            let count = settings.max_views_per_tile;
-            nearest_cameras_in_image(cameras, sfm, rc, region, &candidates, count)
-        } else {
-            candidates.clone()
+        let choose = |count: usize| {
+            if settings.choose_per_tile {
+                nearest_cameras_in_image(cameras, sfm, rc, region, &candidates, count)
+            } else {
+                candidates.clone()
+            }
         };
-        if chosen.is_empty() {
-            return (region, None);
+        let chosen = choose(settings.max_views_per_tile);
+        let refine_views = choose(settings.refine_views_per_tile);
+        if chosen.is_empty() || refine_views.is_empty() {
+            return Tile {
+                region,
+                depths: None,
+                refine_views,
+            };
         }
         let depths = DepthListSettings {
             region: settings.depths_per_tile.then_some(region),
             ..settings.depths
         };
-        (region, depth_list(cameras, sfm, rc, &chosen, &depths))
+        Tile {
+            region,
+            depths: depth_list(cameras, sfm, rc, &chosen, &depths),
+            refine_views,
+        }
     })
     .collect()
 }
 
-fn report(planned: &[(Region, Option<DepthList>)]) {
+fn report(planned: &[Tile]) {
     let lists: Vec<&DepthList> = planned
         .iter()
-        .filter_map(|(_, list)| list.as_ref())
+        .filter(|tile| tile.computed())
+        .filter_map(|tile| tile.depths.as_ref())
         .collect();
     if lists.is_empty() {
         tracing::warn!("no view to compare with, or the scene's points do not tell where to look");
-    } else if let [(_, Some(list))] = planned {
+    } else if planned.len() == 1 {
+        let list = lists[0];
         tracing::info!(
             "{} depths from {} to {}, against {} views",
             list.depths.len(),
@@ -494,7 +590,49 @@ fn report(planned: &[(Region, Option<DepthList>)]) {
     }
 }
 
-/// Semi-global matching of one view: its depth and similarity maps.
+/// Depth and similarity (or another value) of each pixel of a view, row by row.
+type Map = (Vec<f32>, Vec<f32>);
+
+/// What a view's computation gives: the final maps, and those of the steps if asked for.
+struct ViewMaps {
+    /// At one value per pixel of refinement.
+    refined: Map,
+    /// Semi-global matching's, one per `sgm_apart` pixels.
+    sgm: Option<Map>,
+    /// Its upscaled depths and the size of their steps.
+    upscaled: Option<Map>,
+    fused: Option<Map>,
+}
+
+/// Blends the maps of the tiles of one view.
+struct Merged {
+    merge: TileMerge,
+    /// Pixels per value.
+    apart: u32,
+}
+
+impl Merged {
+    fn new(camera: &av_mesh::Camera, apart: u32, tiles: &TileParams) -> Self {
+        Self {
+            merge: TileMerge::new(camera.width, camera.height, apart, tiles),
+            apart,
+        }
+    }
+
+    fn add(&mut self, region: &Region, map: Option<(&[f32], &[f32])>) {
+        match map {
+            Some((depth, other)) => self.merge.add(region, depth, other),
+            None => {
+                let at = region.downscaled(self.apart);
+                let pixels = at.width() as usize * at.height() as usize;
+                self.merge
+                    .add(region, &vec![-1.0; pixels], &vec![1.0; pixels]);
+            }
+        }
+    }
+}
+
+/// Semi-global matching and refinement of one view.
 fn match_view(
     client: &Client,
     cameras: &Cameras,
@@ -502,15 +640,19 @@ fn match_view(
     rc: usize,
     settings: &Settings,
     pyramids: &mut BTreeMap<usize, Pyramid>,
-) -> anyhow::Result<(Vec<f32>, Vec<f32>)> {
+) -> anyhow::Result<ViewMaps> {
     let planned = plan_view(cameras, sfm, rc, settings);
     report(&planned);
 
     // Neighbouring views share most of their images.
     let needed: BTreeSet<usize> = planned
         .iter()
-        .filter_map(|(_, list)| list.as_ref())
-        .flat_map(|list| list.views.iter().map(|(tc, _)| *tc).chain([rc]))
+        .filter(|tile| tile.computed())
+        .flat_map(|tile| {
+            let list = tile.depths.as_ref().expect("computed");
+            let sgm = list.views.iter().map(|(tc, _)| *tc);
+            sgm.chain(tile.refine_views.iter().copied()).chain([rc])
+        })
         .collect();
     pyramids.retain(|index, _| needed.contains(index));
     for &index in &needed {
@@ -529,13 +671,19 @@ fn match_view(
 
     let camera = &cameras.cameras[rc];
     let similarity = &settings.sgm.similarity;
-    let apart = similarity.downscale * similarity.step;
-    let mut merge = TileMerge::new(camera.width, camera.height, apart, &settings.tiles);
-    for (region, list) in &planned {
-        let Some(list) = list else {
-            let at = region.downscaled(apart);
-            let pixels = at.width() as usize * at.height() as usize;
-            merge.add(region, &vec![-1.0; pixels], &vec![1.0; pixels]);
+    let sgm_apart = similarity.downscale * similarity.step;
+    let refine_apart = settings.refine.scale * settings.refine.step;
+    let steps = settings.export_intermediate;
+    let mut sgm = Merged::new(camera, sgm_apart, &settings.tiles);
+    let mut upscaled = Merged::new(camera, refine_apart, &settings.tiles);
+    let mut fused = Merged::new(camera, refine_apart, &settings.tiles);
+    let mut refined = Merged::new(camera, refine_apart, &settings.tiles);
+    for tile in &planned {
+        let region = &tile.region;
+        let Some(list) = tile.depths.as_ref().filter(|_| tile.computed()) else {
+            for merged in [&mut sgm, &mut upscaled, &mut fused, &mut refined] {
+                merged.add(region, None);
+            }
             continue;
         };
         let others: Vec<_> = list
@@ -543,12 +691,49 @@ fn match_view(
             .iter()
             .map(|(tc, range)| (image(*tc), range.clone()))
             .collect();
-        let (rc, depths, settings) = (image(rc), &list.depths, &settings.sgm);
-        let map = semi_global_matching(client, rc, &others, depths, *region, settings)
+        let map = semi_global_matching(
+            client,
+            image(rc),
+            &others,
+            &list.depths,
+            *region,
+            &settings.sgm,
+        )
+        .context("a camera's matrices cannot be inverted")?;
+        sgm.add(region, Some((&map.depth, &map.similarity)));
+
+        let views: Vec<_> = tile.refine_views.iter().map(|&tc| image(tc)).collect();
+        let maps = refine(client, image(rc), &views, &map, *region, &settings.refine)
             .context("a camera's matrices cannot be inverted")?;
-        merge.add(region, &map.depth, &map.similarity);
+        refined.add(region, Some((&maps.depth, &maps.similarity)));
+        if steps {
+            upscaled.add(region, Some((&maps.upscaled_depth, &maps.upscaled_step)));
+            fused.add(region, Some((&maps.fused_depth, &maps.fused_similarity)));
+        }
     }
-    Ok(merge.finish())
+    Ok(ViewMaps {
+        refined: refined.merge.finish(),
+        sgm: steps.then(|| sgm.merge.finish()),
+        upscaled: steps.then(|| upscaled.merge.finish()),
+        fused: steps.then(|| fused.merge.finish()),
+    })
+}
+
+fn maps_of<'a>(
+    camera: &'a av_mesh::Camera,
+    metadata: &'a BTreeMap<String, String>,
+    tiles: TileParams,
+    map: &'a Map,
+    step: u32,
+) -> DepthSimMaps<'a> {
+    DepthSimMaps {
+        camera,
+        metadata,
+        tiles,
+        step,
+        depth: &map.0,
+        similarity: &map.1,
+    }
 }
 
 fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
@@ -586,11 +771,8 @@ fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
     }
     let settings = settings(arguments, &cameras)?;
     let similarity = &settings.sgm.similarity;
-    let apart = similarity.downscale * similarity.step;
-    tracing::warn!(
-        "refinement is not ported: the depth maps are those of semi-global matching, one value \
-         per {apart} pixels of the processed images"
-    );
+    let sgm_apart = similarity.downscale * similarity.step;
+    let refine_apart = settings.refine.scale * settings.refine.step;
     for name in [
         "exportIntermediateNormalMaps",
         "exportIntermediateVolumes",
@@ -614,19 +796,23 @@ fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
         tracing::info!("depth map of view {view} ({} / {count})", rc + 1);
         let start = Instant::now();
         // A view that cannot be matched still gets its maps, without any depth.
-        let (depth, similarity) =
-            match_view(&client, &cameras, &sfm, rc, &settings, &mut pyramids)?;
-        let maps = DepthSimMaps {
-            camera,
-            metadata: &sfm.views[&view].image.metadata,
-            tiles: settings.tiles,
-            step: apart,
-            depth: &depth,
-            similarity: &similarity,
-        };
-        maps.write(output, "")?;
-        if settings.export_sgm {
-            maps.write(output, "_sgm")?;
+        let computed = match_view(&client, &cameras, &sfm, rc, &settings, &mut pyramids)?;
+        let metadata = &sfm.views[&view].image.metadata;
+        let maps = |map, step| maps_of(camera, metadata, settings.tiles, map, step);
+        maps(&computed.refined, refine_apart).write(output, "")?;
+        if let Some(map) = &computed.sgm {
+            maps(map, sgm_apart).write(output, "_sgm")?;
+        }
+        if let Some(map) = &computed.upscaled {
+            maps(map, refine_apart).write_second(
+                output,
+                "_sgmUpscaled",
+                "pixSizeMap",
+                av_image::Storage::Float,
+            )?;
+        }
+        if let Some(map) = &computed.fused {
+            maps(map, refine_apart).write(output, "_refinedFused")?;
         }
         tracing::info!("view {view} done in {:.2} s", start.elapsed().as_secs_f64());
     }

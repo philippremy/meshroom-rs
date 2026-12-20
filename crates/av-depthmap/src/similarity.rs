@@ -16,8 +16,8 @@ use crate::math::{Float3, add, cross, length, normalize, scale, sub};
 use crate::pyramid::{Color, Level, Pyramid, bilinear, level_info, next_level, trilinear};
 
 /// The smallest alpha, of 255, at a patch's centre: in the reference image and in the other.
-const RC_MIN_ALPHA: f32 = 255.0 * 0.9;
-const TC_MIN_ALPHA: f32 = 255.0 * 0.4;
+pub(crate) const RC_MIN_ALPHA: f32 = 255.0 * 0.9;
+pub(crate) const TC_MIN_ALPHA: f32 = 255.0 * 0.4;
 /// Depth planes per dispatch, so that none runs long enough for the system to stop it.
 const PLANES_PER_DISPATCH: usize = 16;
 
@@ -47,31 +47,31 @@ pub struct View<'a> {
 
 /// The settings as the kernel reads them.
 #[derive(CubeType, CubeLaunch, Clone, Copy)]
-struct Setup {
-    step: u32,
-    half_window: u32,
-    inverse_gamma_c: f32,
-    inverse_gamma_p: f32,
-    origin_x: u32,
-    origin_y: u32,
-    width: u32,
-    height: u32,
-    mipmap_level: f32,
+pub(crate) struct Setup {
+    pub(crate) step: u32,
+    pub(crate) half_window: u32,
+    pub(crate) inverse_gamma_c: f32,
+    pub(crate) inverse_gamma_p: f32,
+    pub(crate) origin_x: u32,
+    pub(crate) origin_y: u32,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) mipmap_level: f32,
 }
 
 #[derive(CubeType, CubeLaunch, Clone, Copy)]
-struct Image {
-    width: u32,
-    height: u32,
+pub(crate) struct Image {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
     /// The size of the level `Setup::mipmap_level` is.
-    level_width: u32,
-    level_height: u32,
+    pub(crate) level_width: u32,
+    pub(crate) level_height: u32,
 }
 
 #[derive(CubeType, Clone, Copy)]
-struct Pixel {
-    x: f32,
-    y: f32,
+pub(crate) struct Pixel {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
 }
 
 #[derive(CubeType, Clone, Copy)]
@@ -85,16 +85,16 @@ struct Patch {
 
 /// Where the sampling of one image happens: two levels and the weight between them.
 #[derive(CubeType, Clone, Copy)]
-struct Sampling {
-    fine: Level,
-    coarse: Level,
-    fraction: f32,
-    inverse_width: f32,
-    inverse_height: f32,
+pub(crate) struct Sampling {
+    pub(crate) fine: Level,
+    pub(crate) coarse: Level,
+    pub(crate) fraction: f32,
+    pub(crate) inverse_width: f32,
+    pub(crate) inverse_height: f32,
 }
 
 #[cube]
-fn project(camera: &Camera, p: &Float3) -> Pixel {
+pub(crate) fn project(camera: &Camera, p: &Float3) -> Pixel {
     let q = add(
         &add(
             &add(
@@ -134,7 +134,7 @@ fn patch_at(rc: &Camera, tc: &Camera, x: f32, y: f32, depth: f32) -> Patch {
 }
 
 #[cube]
-fn sampling(image: &Image, level: f32) -> Sampling {
+pub(crate) fn sampling(image: &Image, level: f32) -> Sampling {
     let fine = level.floor();
     let finer = level_info(image.width, image.height, fine as u32);
     let coarse = next_level(&finer);
@@ -148,7 +148,12 @@ fn sampling(image: &Image, level: f32) -> Sampling {
 }
 
 #[cube]
-fn sample(pixels: &[f16], at: &Sampling, pixel: &Pixel, #[comptime] one_level: bool) -> Color {
+pub(crate) fn sample(
+    pixels: &[f16],
+    at: &Sampling,
+    pixel: &Pixel,
+    #[comptime] one_level: bool,
+) -> Color {
     let u = pixel.x * at.inverse_width;
     let v = pixel.y * at.inverse_height;
     // A whole level needs no second one: interpolating towards it with no weight changes
@@ -163,7 +168,7 @@ fn sample(pixels: &[f16], at: &Sampling, pixel: &Pixel, #[comptime] one_level: b
 /// How much a pixel belongs to the surface of the patch's centre: the closer in colour and
 /// place, the more. After Yoon and Kweon.
 #[cube]
-fn support(centre: &Color, color: &Color, distance: f32, setup: &Setup) -> f32 {
+pub(crate) fn support(centre: &Color, color: &Color, distance: f32, setup: &Setup) -> f32 {
     let dl = f32::cast_from(centre.l) - f32::cast_from(color.l);
     let da = f32::cast_from(centre.a) - f32::cast_from(color.a);
     let db = f32::cast_from(centre.b) - f32::cast_from(color.b);
@@ -174,7 +179,7 @@ fn support(centre: &Color, color: &Color, distance: f32, setup: &Setup) -> f32 {
 /// The levels at which a pixel step covers the same distance on the surface in both images.
 /// Upstream's `computeRcTcMipmapLevels`; returns `(rc, tc)`.
 #[cube]
-fn consistent_levels(
+pub(crate) fn consistent_levels(
     rc: &Camera,
     tc: &Camera,
     rp: &Pixel,

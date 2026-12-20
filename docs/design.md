@@ -368,7 +368,7 @@ What comes before the volume, against the same run of upstream (`compare_sgm`):
 - All six image pyramids equal upstream's bit for bit, which also covers the port of OpenImageIO's Lanczos filter that shrinks the images. It runs on the GPU (`downscale.rs`), equal bit for bit to the CPU's `av_image::downscale`; `image`'s `imageops` was tried and left 6 % of the first level's values different (it clips to 0..1, cuts the filter at the borders and sums in two passes).
 - With the images read before, the whole of semi-global matching takes 0.95 s, of which 0.6 s is reading, shrinking and halving six images; reading them from the disk when they aren't cached takes about 8 s more. Peak memory is 0.76 GB. Shrinking the images on the CPU took 0.25 s longer and peaked at 0.6 GB. They go to the GPU 16 MB at a time: a whole 195 MB image at once peaked at 1.47 GB. Upstream's depth estimation of one view peaks at 0.6 to 0.7 GB with its Metal build and 1.4 GB on the CPU.
 
-The program, against upstream's `_sgm` maps (`compare_depth_maps.py`):
+Semi-global matching, against upstream's `_sgm` maps (`compare_depth_maps.py`):
 
 - On Monstree's six views at `--downscale 8`, depths differ by more than 1 % on 2.0 to 4.3 % of pixels, against 3.9 % between upstream's CPU and Metal builds. Header values are upstream's; the `exr` crate adds `type` and `chunkCount`. Upstream's `depthMapFiltering` and `meshing` make 9962 vertices from our maps and 10098 from upstream's.
 - The six take 3 s with the images cached (0.9 GB at the peak).
@@ -379,7 +379,20 @@ Images larger than the tile buffer are cut into overlapping tiles (`av-mesh/src/
 - On two views, all 24 tiles (with and without per-tile depth lists) get the views, depth counts and depth ranges that upstream logs.
 - Depths differ from upstream's by more than 1 % on 9.0 % and 6.7 % of pixels, against 7.1 % and 4.1 % for one tile with the same step and views. The difference between the two is the optimisation: upstream runs its paths over the whole 64x64 buffer, starts the backward ones at the first slice and swaps the tile's offsets. With all three imitated (a temporary experiment), the figures were 7.1 % and 4.3 %, the same as one tile's.
 - Neither way is measurably better: on all six views 78.86 % of the SfM points are within 1 % of their depth, against 78.92 % upstream, and 78.73 % against 78.67 % with per-tile depth lists.
-- At the default settings (`--downscale 2`, per-tile depth lists) one 2016x1512 view is six tiles of 165 to 894 depths: 6.4 s and 1.3 GB at the peak. 3.0 % of depths differ by more than 1 % from upstream's Metal build, which takes 14 s and 3.3 GB with refinement.
+- At the default settings (`--downscale 2`, per-tile depth lists) one 2016x1512 view is six tiles of 165 to 894 depths: semi-global matching alone takes 3.2 s with the images cached (6.4 s with a cold file cache) and 1.3 GB at the peak. 3.0 % of its depths differ by more than 1 % from upstream's Metal build's `_sgm` maps; see below for the whole run, refinement included.
+
+### Refinement
+
+`av-depthmap/src/refine.rs` ports upstream's `Refine`: SGM's depth and thickness map (the thickness smoothed on the CPU) is upscaled to one value per pixel of the refine scale; 31 depths a step apart around each are compared with up to four views into a volume of half-precision sums; a sliding Gaussian window over that, tried 10 times finer than the steps, picks the depth; and 100 iterations pull each depth between the fine depth, SGM's depth and its neighbours', depending on how bent the surface is and how much the image varies. Each iteration reads the last one's depths (upstream's SYCL port updates in place, see `upstream-quirks.md`). The window's weights are a table, as they depend only on the distance in samples; that gives the same values as computing them for every pixel and is 300 times fewer `exp`s. The volume is added to view by view in single precision and stored in half, as upstream does.
+
+Against upstream's CPU build on Monstree's six views at `--downscale 8` (`compare_depth_maps.py --upstream tmp/compare_depth/mini6/sgm_cpu`):
+
+- The upscaled depths and the sizes of the steps agree wherever SGM's depths do: on the first view, on no pixel where they are equal does a step differ by more than 1 %.
+- The refined and fused depths differ by more than 1 % on 1.3 to 3.8 % of pixels (SGM's: 2.0 to 4.3 %), and 17 to 43 % of them are the same to the last digit. On 158,860 of the first view's pixels both agree to 5 digits, which is where the optimisation was compared.
+- After one iteration the optimised depths are mostly those of upstream's, the same clamped step; the similarities are not, as the energies reach nearly 90 degrees and depend on whether the neighbours have moved. After 100 iterations 4.4 to 7.7 % of depths differ by more than 1 %.
+- Neither is measurably better against the SfM points: 87.76 % within 1 % for both, 73.6 % against 74.0 % within 0.3 % (final), 88.6 % and 75.9 % for both before the optimisation. With tiles of 256x256 and a padding of 32: 86.2 % against 86.4 %, 88.9 % against 88.6 %.
+- `--refineInterpolateMiddleDepth` was checked on the upscaled maps (without refining): depths differ by more than 1 % on 7.3 % of pixels, steps on 2.4 %.
+- The six views take 4.1 s with the images cached (0.78 GB resident at the peak); upstream's CPU build takes 82 to 133 s for one. At the default settings one 2016x1512 view takes 6.1 s, of which semi-global matching is 3.2 s, with a peak memory footprint of 1.34 GB; upstream's Metal build takes 13.9 s and 3.26 GB (1.09 GB against 1.19 GB resident).
 
 ### CubeCL on Metal
 

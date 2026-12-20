@@ -31,13 +31,25 @@ impl DepthSimMaps<'_> {
 
     /// Writes `<view>_depthMap<suffix>.exr` and `<view>_simMap<suffix>.exr` into `folder`.
     pub fn write(&self, folder: &Path, suffix: &str) -> Result<(), av_image::Error> {
+        self.write_second(folder, suffix, "simMap", Storage::Half)
+    }
+
+    /// Writes `<view>_depthMap<suffix>.exr` and, for the second map, which `similarity` holds,
+    /// `<view>_<second><suffix>.exr`.
+    pub fn write_second(
+        &self,
+        folder: &Path,
+        suffix: &str,
+        second: &str,
+        storage: Storage,
+    ) -> Result<(), av_image::Error> {
         let view = self.camera.view;
         let mut header = self.header();
         write_exr_channel(
-            &folder.join(format!("{view}_simMap{suffix}.exr")),
+            &folder.join(format!("{view}_{second}{suffix}.exr")),
             self.size(),
             self.similarity,
-            Storage::Half,
+            storage,
             &header,
         )?;
         let valid = self.depth.iter().filter(|&&d| d > 0.0).count();

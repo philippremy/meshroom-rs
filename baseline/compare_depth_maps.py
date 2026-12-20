@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Compares the port's depthMapEstimation with upstream's SYCL build on the CPU.
 
-The port has no refinement, so its maps are compared with those semi-global matching writes
-upstream (--exportIntermediateDepthSimMaps): pixel by pixel, and the headers attribute by
-attribute.
+Its maps are compared with upstream's: the final ones and those of the steps in between
+(--exportIntermediateDepthSimMaps: _sgm, _sgmUpscaled and _refinedFused), pixel by pixel, and the
+headers attribute by attribute.
 
 Usage: python3 -I baseline/compare_depth_maps.py [--upstream folder] [--downscale 8] [options]
 Other options go to both programs, e.g. --tileBufferWidth 256; give --upstream a folder of its
@@ -136,13 +136,15 @@ def main():
     run([PORT, "depthMapEstimation"], ours)
 
     headers = set()
-    for theirs in sorted(args.upstream.glob("*_sgm.exr")):
-        name = theirs.name.replace("_sgm", "")
-        view, kind = name.removesuffix(".exr").split("_")
-        our_header, our_values = read(ours / name)
+    for theirs in sorted(args.upstream.glob("*.exr")):
+        if not (ours / theirs.name).exists():
+            print(f"{theirs.name}: not written by the port")
+            continue
+        our_header, our_values = read(ours / theirs.name)
         their_header, their_values = read(theirs)
-        print(f"{view} {kind:8}: {compare_values(kind, our_values, their_values)}")
-        headers.update(f"{kind}: {line}" for line in compare_headers(our_header, their_header))
+        view, _, rest = theirs.name.removesuffix(".exr").partition("_")
+        print(f"{view} {rest:26}: {compare_values(rest, our_values, their_values)}")
+        headers.update(f"{rest}: {line}" for line in compare_headers(our_header, their_header))
     print("headers:", "the same" if not headers else "")
     for line in sorted(headers):
         print("  " + line)
