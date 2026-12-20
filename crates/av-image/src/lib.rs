@@ -6,14 +6,19 @@ mod color;
 mod linear;
 mod metadata;
 mod pixels;
+mod resize;
 mod sensor_db;
 
 use std::io;
 use std::path::{Path, PathBuf};
 
 pub use color::ColorConfig;
-pub use metadata::{ImageSpec, is_image, is_raw, is_unread_image, read as read_spec};
+pub use linear::{LinearImage, read_linear};
+pub use metadata::{
+    ImageSpec, is_image, is_raw, is_unread_image, read as read_spec, read_exr_doubles,
+};
 pub use pixels::{GrayImage, Mask, RgbImage, read_gray, read_mask, read_rgb};
+pub use resize::downscale;
 pub use sensor_db::{Sensor, SensorDatabase};
 
 #[derive(Debug, thiserror::Error)]
@@ -49,6 +54,8 @@ pub enum Error {
     Color { path: PathBuf, source: ocio::Error },
     #[error("cannot read the image '{0}': camera RAW files are not supported yet")]
     Raw(PathBuf),
+    #[error("cannot read the image '{path}': its colors are {space}, not linear")]
+    NotLinear { path: PathBuf, space: String },
     #[error("cannot read the image '{0}': its format is not supported")]
     Unsupported(PathBuf),
 }

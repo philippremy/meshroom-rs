@@ -14,6 +14,7 @@ av-features = { path = "crates/av-features" }
 av-image = { path = "crates/av-image" }
 av-ingest = { path = "crates/av-ingest" }
 av-matching = { path = "crates/av-matching" }
+av-mesh = { path = "crates/av-mesh" }
 av-multiview = { path = "crates/av-multiview" }
 av-robust = { path = "crates/av-robust" }
 av-sfm = { path = "crates/av-sfm" }

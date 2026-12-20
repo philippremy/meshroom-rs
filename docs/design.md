@@ -24,6 +24,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-sfmdata` | sfmData, sfmDataIO | core, image, camera, features |
 | `av-ingest` | cameraInit, dataio, featureEngine, imageProcessing, keyframe | sfmdata and below |
 | `av-mesh` | mesh, mvsData, mvsUtils, fuseCut, sfmMvsUtils | sfmdata and below |
+| `av-depthmap` | depthMap | mesh and below |
 | `av-hdr` | hdr | sfmdata and below |
 | `av-photometry` | photometricStereo, lightingEstimation, sphereDetection | sfmdata and below |
 | `av-matching` | matching, matchingImageCollection, imageMatching, voctree, track | ingest, multiview, solver and below |
@@ -316,7 +317,7 @@ The port keeps the feature with the most matches. It leaves no view out, and lan
 
 ## DepthMap prototype
 
-`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds four parts, as a test of the approach.
+`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds the normal map and all of semi-global matching, from a scene and its images to a depth map, as a test of the approach.
 
 The normal map:
 
@@ -332,8 +333,8 @@ The similarity volume of semi-global matching, where the time goes. One Monstree
 | Upstream's SYCL kernel on the GPU (AdaptiveCpp's Metal backend) | 0.11 s |
 | CubeCL on the GPU | 0.06 s |
 
-- 95 % of values equal upstream's CPU ones and 99.6 % are within one step of 254; of 8.3 million, 7 differ by more than 10, at most by 42. 98 % of pixels have their best depth on the same plane. With consistent scale turned on, checked against upstream's Metal volume, 93 % are equal and 99.5 % within one step.
-- Texels are stored and interpolated in half precision, as upstream does (the `half` crate is CubeCL's type for it). Doing it in `f32` left only 85 % equal and was slower, 0.08 s. The remaining differences are unexplained.
+- 98.1 % of values equal upstream's CPU ones and 99.6 % are within one step of 254; of 8.3 million, a handful differ by more than 10, at most by 31. With consistent scale turned on, checked against upstream's Metal volume, 97.6 % are equal.
+- Texels are stored and interpolated in half precision, as upstream does (the `half` crate is CubeCL's type for it). Doing it in `f32` left only 85 % equal and was slower, 0.08 s. Keeping the sampling's products from being fused (below) raised it from 95 % to 98 %. The remaining differences are unexplained.
 - 0.4 % are valid on one side only, all on reference pixels lying exactly on the margin to the image's edge.
 - The volume is 9.6 MB here; upstream allocates 393 MB for each of its two, sized for the largest tile and depth list.
 - Dispatches cover 16 depth planes each, to stay under the system's limit on a GPU command.
@@ -349,7 +350,7 @@ The optimisation of that volume, with the same `p1` and `p2` as upstream:
 | CubeCL on the GPU | 0.05 s |
 
 - From upstream's similarity volume, every value equals upstream's, on its CPU and its Metal volumes.
-- From ours, 58 % of values are equal and 94 % of pixels have their best depth on the same plane: the optimisation carries small differences along its paths. Upstream's CPU and Metal builds differ as much from each other (66 % and 95 %) although their similarity volumes are 98 % equal.
+- From ours, 65 % of values are equal and 94 % of pixels have their best depth on the same plane: the optimisation carries small differences along its paths. Upstream's CPU and Metal builds differ as much from each other (66 % and 95 %).
 - Most of it comes from the reference pixels on the margin, where rounding decides whether there is a value at all. With upstream's values on those alone (a temporary experiment), 98 % of pixels had the same best plane.
 - Upstream runs the paths over its 512x512 buffers, five times this volume. We run over the volume; the margin makes the results the same.
 - One dispatch per slice finds the cheapest of each column and the cost of a jump, another updates the slice.
@@ -357,13 +358,32 @@ The optimisation of that volume, with the same `p1` and `p2` as upstream:
 The depth map taken from the optimised volume:
 
 - From upstream's optimised volume, the same pixels get a depth, every depth is within 4e-7 of upstream's and every similarity equals it.
-- With all three steps ours, 92.2 % of the SfM points seen by the view are within 1 % of their depth, against 92.1 % for upstream's CPU and Metal builds. The maps differ by more than 1 % on 4.5 % of pixels; upstream's two builds do on 3.9 %.
-- The three steps take about 0.4 s here, after the kernels' first compilation; upstream's take about 1 s on the GPU and 80 s on the CPU. The image pyramid and the list of depths still come from upstream.
+- With all three steps ours, 92.2 % of the SfM points seen by the view are within 1 % of their depth, against 92.1 % for upstream's CPU and Metal builds. The maps differ by more than 1 % on 4.3 % of pixels; upstream's two builds do on 3.9 %.
+- The three steps take about 0.35 s here, with the kernels' compilation; upstream's take about 1 s on the GPU and 80 s on the CPU.
+
+What comes before the volume, against the same run of upstream (`compare_sgm`):
+
+- The cameras are equal bit for bit, but for three values of one of them, one unit in the last place apart. The same five views are chosen.
+- All 201 depths of the list equal upstream's, and so does the range each view is compared at.
+- All six image pyramids equal upstream's bit for bit, which also covers the port of OpenImageIO's Lanczos filter that shrinks the images (`av-image`).
+- With the images read before, the whole of semi-global matching takes 1.2 s, of which 0.8 s is reading, shrinking and halving six images; reading them from the disk the first time takes about 10 s more. Peak memory is 0.6 GB; upstream's depth estimation of one view peaks at 0.6 to 0.7 GB with its Metal build and 1.4 GB on the CPU.
+
+### CubeCL on Metal
+
+Three things changed results without any error, and are worked around:
+
+- CubeCL fuses every `a * b + c` into an `fma` in its own optimisation pass, whatever the math mode, and has no switch for it. Upstream's CPU build fuses single-precision math as its compiler sees fit, but rounds every half-precision operation. A product that must stay one is computed through `f32` casts (`product` in `pyramid.rs`), which rounds the same.
+- A half-precision division by a constant is not rounded correctly: one in six results was one step low. A divisor that comes in at runtime is exact, as are single-precision divisions.
+- Looking up two pyramid levels with two loops in one kernel gave the second a wrong offset, although the generated Metal reads correctly; presumably Apple's compiler. The second is now taken as one step from the first.
+
+`#[comptime]` fixes a value when the kernel is compiled. It pays where it lets the kernel skip work: sampling one level instead of two made the similarity volume a quarter faster (a runtime branch did as well). Unrolling its patch loops made it up to twice slower and its compilation take 9 s. For the pyramid's filter, comptime weights and unrolling made no measurable difference to a 4032x3024 image's 4 to 6 ms; the weights stay comptime so that they are the host's, bit for bit.
 
 The reference is upstream's SYCL backend on the CPU (`baseline/build_sycl.sh omp`). Its Metal build computed wrong depth maps until a misplaced parenthesis in upstream's path averaging was patched (`0007`).
 
 ```sh
 cargo run --release -p av-depthmap --example compare_normals -- <folder of upstream depth and normal maps>
 cargo run --release -p av-depthmap --example compare_volume -- <folder written with ALICEVISION_SGM_DUMP>
+cargo run --release -p av-depthmap --example compare_pyramid -- <dense image> <dumped .mipmap> <downscale>
+cargo run --release -p av-depthmap --example compare_sgm -- <scene> <images folder> <dump folder> <view id>
 ```
 

@@ -13,7 +13,7 @@ use half::f16;
 
 use crate::camera::{Camera, point, point_on_plane, ray};
 use crate::math::{Float3, add, cross, length, normalize, scale, sub};
-use crate::pyramid::{Color, Level, Pyramid, level_info, trilinear};
+use crate::pyramid::{Color, Level, Pyramid, bilinear, level_info, next_level, trilinear};
 
 /// The smallest alpha, of 255, at a patch's centre: in the reference image and in the other.
 const RC_MIN_ALPHA: f32 = 255.0 * 0.9;
@@ -52,7 +52,6 @@ struct Setup {
     half_window: u32,
     inverse_gamma_c: f32,
     inverse_gamma_p: f32,
-    consistent_scale: u32,
     origin_x: u32,
     origin_y: u32,
     width: u32,
@@ -137,9 +136,11 @@ fn patch_at(rc: &Camera, tc: &Camera, x: f32, y: f32, depth: f32) -> Patch {
 #[cube]
 fn sampling(image: &Image, level: f32) -> Sampling {
     let fine = level.floor();
+    let finer = level_info(image.width, image.height, fine as u32);
+    let coarse = next_level(&finer);
     Sampling {
-        fine: level_info(image.width, image.height, fine as u32),
-        coarse: level_info(image.width, image.height, fine as u32 + 1),
+        fine: finer,
+        coarse,
         fraction: level - fine,
         inverse_width: 1.0 / image.level_width as f32,
         inverse_height: 1.0 / image.level_height as f32,
@@ -147,15 +148,16 @@ fn sampling(image: &Image, level: f32) -> Sampling {
 }
 
 #[cube]
-fn sample(pixels: &[f16], at: &Sampling, pixel: &Pixel) -> Color {
-    trilinear(
-        pixels,
-        &at.fine,
-        &at.coarse,
-        at.fraction,
-        pixel.x * at.inverse_width,
-        pixel.y * at.inverse_height,
-    )
+fn sample(pixels: &[f16], at: &Sampling, pixel: &Pixel, #[comptime] one_level: bool) -> Color {
+    let u = pixel.x * at.inverse_width;
+    let v = pixel.y * at.inverse_height;
+    // A whole level needs no second one: interpolating towards it with no weight changes
+    // nothing, and reading it takes a quarter longer.
+    if comptime!(one_level) {
+        bilinear(pixels, &at.fine, u, v)
+    } else {
+        trilinear(pixels, &at.fine, &at.coarse, at.fraction, u, v)
+    }
 }
 
 /// How much a pixel belongs to the surface of the patch's centre: the closer in colour and
@@ -216,6 +218,8 @@ fn similarity_kernel(
     setup: Setup,
     first_plane: u32,
     end_plane: u32,
+    // Both images are sampled at the settings' level, which is a whole one.
+    #[comptime] one_level: bool,
 ) {
     let vx = ABSOLUTE_POS_X;
     let vy = ABSOLUTE_POS_Y;
@@ -244,15 +248,15 @@ fn similarity_kernel(
     if inside {
         let mut rc_level = setup.mipmap_level;
         let mut tc_level = setup.mipmap_level;
-        if setup.consistent_scale != 0 {
+        if comptime!(!one_level) {
             let levels = consistent_levels(&rc, &tc, &rp, &tp, &patch.centre, setup.mipmap_level);
             rc_level = levels.x;
             tc_level = levels.y;
         }
         let rc_at = sampling(&rc_image, rc_level);
         let tc_at = sampling(&tc_image, tc_level);
-        let rc_centre = sample(rc_pixels, &rc_at, &rp);
-        let tc_centre = sample(tc_pixels, &tc_at, &tp);
+        let rc_centre = sample(rc_pixels, &rc_at, &rp, one_level);
+        let tc_centre = sample(tc_pixels, &tc_at, &tp, one_level);
         if f32::cast_from(rc_centre.alpha) >= RC_MIN_ALPHA
             && f32::cast_from(tc_centre.alpha) >= TC_MIN_ALPHA
         {
@@ -275,8 +279,8 @@ fn similarity_kernel(
                         ),
                         &scale(&scale(&patch.y, patch.size), dy as f32),
                     );
-                    let rc_color = sample(rc_pixels, &rc_at, &project(&rc, &p));
-                    let tc_color = sample(tc_pixels, &tc_at, &project(&tc, &p));
+                    let rc_color = sample(rc_pixels, &rc_at, &project(&rc, &p), one_level);
+                    let tc_color = sample(tc_pixels, &tc_at, &project(&tc, &p), one_level);
                     let distance = ((dx * dx + dy * dy) as f32).sqrt();
                     let w = support(&rc_centre, &rc_color, distance, &setup)
                         * support(&tc_centre, &tc_color, distance, &setup);
@@ -402,7 +406,6 @@ impl SimilarityVolume {
                     settings.half_window,
                     1.0 / settings.gamma_c,
                     1.0 / settings.gamma_p,
-                    u32::from(settings.consistent_scale),
                     settings.origin.0,
                     settings.origin.1,
                     width,
@@ -411,6 +414,7 @@ impl SimilarityVolume {
                 ),
                 first as u32,
                 end as u32,
+                !settings.consistent_scale,
             );
             client.flush().expect("the device runs the kernel");
         }

@@ -106,6 +106,10 @@ Not ported yet; found while building upstream's backend as the reference.
 | With the CPU and one GPU, the CPU may be chosen | The first of two devices is taken to be the accelerator. Patched in the baseline | `depthMap_sycl/computeOnMultiDevices.cpp` |
 | The angle between neighbouring points can be NaN, which counts as flat | Rounding puts the cosine outside [-1, 1] and the guard tests for infinity. Clamped in the baseline's `float` build | `depthMap_sycl/sycl/matrix.hpp` |
 | `--exportIntermediateNormalMaps` aborts | An assertion in the copy of the SGM normal map | `depthMap_sycl/Sgm.cpp` |
+| Which of two views that score the same is taken depends on the C library. The port takes them in the order of their view ids | `qsort` with a comparison that never answers "equal" | `mvsUtils/MultiViewParams.cpp`, `findNearestCamsFromLandmarks` |
+| A view's weight in the choice per image drops to nothing below 2 degrees, not 1, and steps with whole degrees. Kept, so that the same views are chosen | The angle is passed as an `int` | `MultiViewParams::findTileNearestCams` |
+| A depth a view does not reach still takes that view's first step | The nearest depth of its list is looked up, also when all are farther. Kept | `depthMap_sycl/SgmDepthList.cpp`, `computeRcDepthList` |
+| With both scales above 1, the first level's blur reads outside the image at its top and left edges. Not ported yet | Negative coordinates converted to `uint` | `depthMap_sycl/sycl/deviceMipmapBuilder.hpp` |
 
 ## Fixed
 

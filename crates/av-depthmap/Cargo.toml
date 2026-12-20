@@ -7,8 +7,12 @@ license.workspace = true
 publish = false
 
 [dependencies]
+av-mesh.workspace = true
+av-sfmdata.workspace = true
 cubecl.workspace = true
+nalgebra.workspace = true
 half.workspace = true
+rayon.workspace = true
 
 # Prototype: only Apple's GPUs are wired up so far. CubeCL's `metal` feature goes through wgpu;
 # `metal-native` is its own backend, which turns fast math off.
@@ -17,4 +21,5 @@ cubecl = { workspace = true, features = ["metal-native"] }
 
 [dev-dependencies]
 anyhow.workspace = true
+av-image.workspace = true
 exr.workspace = true

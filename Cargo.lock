@@ -304,9 +304,14 @@ name = "av-depthmap"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "av-image",
+ "av-mesh",
+ "av-sfmdata",
  "cubecl",
  "exr",
  "half",
+ "nalgebra",
+ "rayon",
 ]
 
 [[package]]
@@ -330,6 +335,7 @@ dependencies = [
  "imagesize",
  "kamadak-exif",
  "ocio",
+ "rayon",
  "thiserror 2.0.21",
  "tracing",
 ]
@@ -370,6 +376,14 @@ dependencies = [
 [[package]]
 name = "av-mesh"
 version = "0.0.0"
+dependencies = [
+ "av-camera",
+ "av-core",
+ "av-image",
+ "av-sfmdata",
+ "nalgebra",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "av-multiview"

@@ -8,7 +8,7 @@ use cubecl::prelude::*;
 use cubecl::server::Handle;
 use half::f16;
 
-use crate::pyramid::{Pyramid, level_info, trilinear};
+use crate::pyramid::{Pyramid, bilinear, level_info};
 use crate::similarity::{SimilaritySettings, SimilarityVolume};
 
 /// Upstream's `SgmParams`, as far as the optimisation reads them.
@@ -45,7 +45,8 @@ struct Guide {
     height: u32,
     level_width: u32,
     level_height: u32,
-    mipmap_level: f32,
+    /// The pyramid's level: a whole one, as downscales are powers of two.
+    level: u32,
     origin_x: u32,
     origin_y: u32,
     step: u32,
@@ -125,24 +126,18 @@ fn column_kernel(
         } else {
             from_y = y - back;
         }
-        let fine = guide.mipmap_level.floor();
-        let finer = level_info(guide.width, guide.height, fine as u32);
-        let coarser = level_info(guide.width, guide.height, fine as u32 + 1);
+        let level = level_info(guide.width, guide.height, guide.level);
         let inverse_width = 1.0f32 / guide.level_width as f32;
         let inverse_height = 1.0f32 / guide.level_height as f32;
-        let here = trilinear(
+        let here = bilinear(
             pixels,
-            &finer,
-            &coarser,
-            guide.mipmap_level - fine,
+            &level,
             x as f32 * inverse_width,
             y as f32 * inverse_height,
         );
-        let there = trilinear(
+        let there = bilinear(
             pixels,
-            &finer,
-            &coarser,
-            guide.mipmap_level - fine,
+            &level,
             from_x as f32 * inverse_width,
             from_y as f32 * inverse_height,
         );
@@ -275,7 +270,7 @@ impl SimilarityVolume {
                         reference.height,
                         level_width,
                         level_height,
-                        settings.downscale.ilog2() as f32,
+                        settings.downscale.ilog2(),
                         settings.origin.0,
                         settings.origin.1,
                         settings.step,

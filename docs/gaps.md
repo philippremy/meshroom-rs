@@ -118,10 +118,12 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only semi-global matching (similarity volume, optimisation, best depth) and the normal map are ported, and no program uses them: no list of depths, choice of other views, thickness smoothing or refinement | A prototype of CubeCL | `av-depthmap` |
+| Only semi-global matching and the normal map are ported, and no program uses them: no thickness smoothing or refinement | A prototype of CubeCL | `av-depthmap` |
 | No custom patch patterns | Not on by default | `similarity.rs` |
-| No tiles. Upstream optimises smaller tiles inside buffers of the largest one's size, padded with no value | Nothing calls the kernels yet | `optimize.rs` |
-| The image pyramid isn't built; the comparison takes upstream's | Its kernel isn't ported | `pyramid.rs` |
+| No tiles: the depth list, the choice of views and the kernels work on the whole image. Upstream optimises smaller tiles inside buffers of the largest one's size, padded with no value | Nothing needs them yet; images larger than 1024 pixels will | `av-depthmap`, `av-mesh/src/select.rs` |
+| The pyramid's first level is not blurred and downscaled, as upstream does when the scales of semi-global matching and refinement are both above 1 | Not on by default | `pyramid.rs` |
+| Depth map images must be linear EXR, as `prepareDenseScene` writes them | No other format or color space is converted to linear | `av-image/src/linear.rs` |
+| Half-precision math is matched to upstream's CPU build for the pyramid; the similarity volume still differs in 2 % of values | Unexplained | `similarity.rs` |
 | GPU kernels run on macOS only | Other CubeCL backends aren't wired up or tested | `av-depthmap/Cargo.toml` |
 
 ## Deferred by decision
