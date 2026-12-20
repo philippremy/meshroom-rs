@@ -1,18 +1,20 @@
 //! An image and its downscaled copies, and how the kernels sample them.
 //!
 //! Upstream has no hardware textures in its SYCL backend either: its kernels interpolate
-//! themselves, as these do.
+//! themselves, as these do. Upstream holds texels in half precision and interpolates in it,
+//! so these do too: the results are then the same far more often.
 
 use cubecl::prelude::*;
 use cubecl::server::Handle;
+use half::f16;
 
 /// CIELAB and alpha, scaled to 0..255.
 #[derive(CubeType, Clone, Copy)]
 pub(crate) struct Color {
-    pub l: f32,
-    pub a: f32,
-    pub b: f32,
-    pub alpha: f32,
+    pub l: f16,
+    pub a: f16,
+    pub b: f16,
+    pub alpha: f16,
 }
 
 /// Where a level starts in the buffer, in pixels, and its size.
@@ -33,9 +35,9 @@ pub struct Pyramid {
 
 impl Pyramid {
     /// `pixels` holds four values per pixel, level by level, the first `width` by `height`.
-    pub fn new(client: &Client, pixels: &[f32], width: u32, height: u32) -> Self {
+    pub fn new(client: &Client, pixels: &[f16], width: u32, height: u32) -> Self {
         Self {
-            handle: client.create_from_slice(f32::as_bytes(pixels)),
+            handle: client.create_from_slice(f16::as_bytes(pixels)),
             len: pixels.len(),
             width,
             height,
@@ -69,7 +71,7 @@ pub(crate) fn level_info(width: u32, height: u32, level: u32) -> Level {
 }
 
 #[cube]
-fn texel(pixels: &[f32], at: u32) -> Color {
+fn texel(pixels: &[f16], at: u32) -> Color {
     let i = at as usize * 4;
     Color {
         l: pixels[i],
@@ -80,7 +82,7 @@ fn texel(pixels: &[f32], at: u32) -> Color {
 }
 
 #[cube]
-fn mix(x: &Color, y: &Color, weight: f32) -> Color {
+fn mix(x: &Color, y: &Color, weight: f16) -> Color {
     Color {
         l: x.l + (y.l - x.l) * weight,
         a: x.a + (y.a - x.a) * weight,
@@ -91,7 +93,7 @@ fn mix(x: &Color, y: &Color, weight: f32) -> Color {
 
 /// `(u, v)` in `0..1` of a level; `(0, 0)` is the first pixel's centre.
 #[cube]
-fn bilinear(pixels: &[f32], level: &Level, u: f32, v: f32) -> Color {
+fn bilinear(pixels: &[f16], level: &Level, u: f32, v: f32) -> Color {
     let x = clamp(
         u * level.width as f32,
         0.0f32,
@@ -107,16 +109,24 @@ fn bilinear(pixels: &[f32], level: &Level, u: f32, v: f32) -> Color {
     let below = level.offset + y0 as u32 * level.width + x0 as u32;
     let above = below + level.width;
     mix(
-        &mix(&texel(pixels, below), &texel(pixels, below + 1), x - x0),
-        &mix(&texel(pixels, above), &texel(pixels, above + 1), x - x0),
-        y - y0,
+        &mix(
+            &texel(pixels, below),
+            &texel(pixels, below + 1),
+            f16::cast_from(x - x0),
+        ),
+        &mix(
+            &texel(pixels, above),
+            &texel(pixels, above + 1),
+            f16::cast_from(x - x0),
+        ),
+        f16::cast_from(y - y0),
     )
 }
 
 /// Interpolates between two neighbouring levels, the finer one's `fine` and its `fraction`.
 #[cube]
 pub(crate) fn trilinear(
-    pixels: &[f32],
+    pixels: &[f16],
     fine: &Level,
     coarse: &Level,
     fraction: f32,
@@ -126,6 +136,6 @@ pub(crate) fn trilinear(
     mix(
         &bilinear(pixels, fine, u, v),
         &bilinear(pixels, coarse, u, v),
-        fraction,
+        f16::cast_from(fraction),
     )
 }

@@ -11,18 +11,7 @@ use anyhow::{Context, Result};
 use av_depthmap::{Camera, Float3, Pyramid, SimilaritySettings, SimilarityVolume, View};
 use cubecl::Device;
 use cubecl::metal::MetalDevice;
-
-/// A half float, as upstream's images hold them.
-fn half(bits: u16) -> f32 {
-    let sign = if bits & 0x8000 == 0 { 1.0 } else { -1.0 };
-    let exponent = i32::from(bits >> 10 & 31);
-    let mantissa = f32::from(bits & 1023);
-    sign * match exponent {
-        0 => mantissa * 2f32.powi(-24),
-        31 => f32::INFINITY,
-        _ => (1024.0 + mantissa) * 2f32.powi(exponent - 25),
-    }
-}
+use half::f16;
 
 fn floats(path: &Path) -> Result<Vec<f32>> {
     let bytes = std::fs::read(path).with_context(|| path.display().to_string())?;
@@ -73,11 +62,11 @@ fn main() -> Result<()> {
     let client = Device::metal(MetalDevice::default())?.client();
     let pyramid = |name: &str, width: usize, height: usize| -> Result<Pyramid> {
         let bytes = std::fs::read(folder.join(format!("{name}.mipmap")))?;
-        let pixels: Vec<f32> = bytes
+        let pixels: Vec<f16> = bytes
             .as_chunks::<2>()
             .0
             .iter()
-            .map(|b| half(u16::from_le_bytes(*b)))
+            .map(|b| f16::from_le_bytes(*b))
             .collect();
         Ok(Pyramid::new(&client, &pixels, width as u32, height as u32))
     };

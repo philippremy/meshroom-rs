@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 cubecl.workspace = true
+half.workspace = true
 
 # Prototype: only Apple's GPUs are wired up so far. CubeCL's `metal` feature goes through wgpu;
 # `metal-native` is its own backend, which turns fast math off.

@@ -9,6 +9,7 @@ use std::ops::Range;
 
 use cubecl::prelude::*;
 use cubecl::server::Handle;
+use half::f16;
 
 use crate::camera::{Camera, point, ray};
 use crate::math::{Float3, add, cross, dot, length, normalize, scale, sub};
@@ -150,7 +151,7 @@ fn sampling(image: &Image, level: f32) -> Sampling {
 }
 
 #[cube]
-fn sample(pixels: &[f32], at: &Sampling, pixel: &Pixel) -> Color {
+fn sample(pixels: &[f16], at: &Sampling, pixel: &Pixel) -> Color {
     trilinear(
         pixels,
         &at.fine,
@@ -165,9 +166,9 @@ fn sample(pixels: &[f32], at: &Sampling, pixel: &Pixel) -> Color {
 /// place, the more. After Yoon and Kweon.
 #[cube]
 fn support(centre: &Color, color: &Color, distance: f32, setup: &Setup) -> f32 {
-    let dl = centre.l - color.l;
-    let da = centre.a - color.a;
-    let db = centre.b - color.b;
+    let dl = f32::cast_from(centre.l) - f32::cast_from(color.l);
+    let da = f32::cast_from(centre.a) - f32::cast_from(color.a);
+    let db = f32::cast_from(centre.b) - f32::cast_from(color.b);
     let difference = (dl * dl + da * da + db * db).sqrt() * setup.inverse_gamma_c;
     (-(difference + distance * setup.inverse_gamma_p)).exp()
 }
@@ -207,8 +208,8 @@ fn consistent_levels(
 
 #[cube(launch)]
 fn similarity_kernel(
-    rc_pixels: &[f32],
-    tc_pixels: &[f32],
+    rc_pixels: &[f16],
+    tc_pixels: &[f16],
     depths: &[f32],
     best: &mut [u8],
     second: &mut [u8],
@@ -256,7 +257,9 @@ fn similarity_kernel(
         let tc_at = sampling(&tc_image, tc_level);
         let rc_centre = sample(rc_pixels, &rc_at, &rp);
         let tc_centre = sample(tc_pixels, &tc_at, &tp);
-        if rc_centre.alpha >= RC_MIN_ALPHA && tc_centre.alpha >= TC_MIN_ALPHA {
+        if f32::cast_from(rc_centre.alpha) >= RC_MIN_ALPHA
+            && f32::cast_from(tc_centre.alpha) >= TC_MIN_ALPHA
+        {
             let mut xsum = 0.0f32;
             let mut ysum = 0.0f32;
             let mut xxsum = 0.0f32;
@@ -281,12 +284,14 @@ fn similarity_kernel(
                     let distance = ((dx * dx + dy * dy) as f32).sqrt();
                     let w = support(&rc_centre, &rc_color, distance, &setup)
                         * support(&tc_centre, &tc_color, distance, &setup);
+                    let x = f32::cast_from(rc_color.l);
+                    let y = f32::cast_from(tc_color.l);
                     wsum += w;
-                    xsum = fma(w, rc_color.l, xsum);
-                    ysum = fma(w, tc_color.l, ysum);
-                    xxsum += w * rc_color.l * rc_color.l;
-                    yysum += w * tc_color.l * tc_color.l;
-                    xysum += w * rc_color.l * tc_color.l;
+                    xsum = fma(w, x, xsum);
+                    ysum = fma(w, y, ysum);
+                    xxsum += w * x * x;
+                    yysum += w * y * y;
+                    xysum += w * x * y;
                 }
             }
             let variance_x = (xxsum - xsum * xsum / wsum) / wsum;

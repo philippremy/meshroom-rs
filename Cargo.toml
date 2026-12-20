@@ -26,6 +26,8 @@ clap = { version = "4", features = ["string"] }
 cubecl = { version = "0.11.4", default-features = false, features = ["std", "stdlib"] }
 exr = "1.74"
 # Only the dense factorisations; our own loops do the threading.
+# Half floats, the CubeCL type: depth map images are stored and interpolated in them.
+half = "2.7"
 faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
 kamadak-exif = "0.6"
 nalgebra = "0.35"

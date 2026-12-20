@@ -330,10 +330,10 @@ The similarity volume of semi-global matching, where the time goes. One Monstree
 | --- | --- |
 | Upstream's SYCL kernel on the CPU (M4 Pro, 12 cores) | 14 s |
 | Upstream's SYCL kernel on the GPU (AdaptiveCpp's Metal backend) | 0.11 s |
-| CubeCL on the GPU | 0.08 s |
+| CubeCL on the GPU | 0.06 s |
 
-- 85 % of values equal upstream's CPU ones and 99.5 % are within one step of 254; of 8.3 million, 20 differ by more than 10, at most by 44. 97 % of pixels have their best depth on the same plane. With consistent scale turned on, checked against upstream's Metal volume, 84 % are equal and 99.4 % within one step.
-- The one-step differences come from upstream interpolating texels in half precision: rounding to it in our kernel (a temporary experiment) raised equal values to 98 %. It also nearly doubled the time, done by hand in `f32`.
+- 95 % of values equal upstream's CPU ones and 99.6 % are within one step of 254; of 8.3 million, 7 differ by more than 10, at most by 42. 98 % of pixels have their best depth on the same plane. With consistent scale turned on, checked against upstream's Metal volume, 93 % are equal and 99.5 % within one step.
+- Texels are stored and interpolated in half precision, as upstream does (the `half` crate is CubeCL's type for it). Doing it in `f32` left only 85 % equal and was slower, 0.08 s. The remaining differences are unexplained.
 - 0.4 % are valid on one side only, all on reference pixels lying exactly on the margin to the image's edge.
 - The volume is 9.6 MB here; upstream allocates 393 MB for each of its two, sized for the largest tile and depth list.
 - Dispatches cover 16 depth planes each, to stay under the system's limit on a GPU command.
