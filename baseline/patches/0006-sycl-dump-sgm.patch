@@ -1,5 +1,5 @@
 diff --git a/src/aliceVision/depthMap_sycl/Sgm.cpp b/src/aliceVision/depthMap_sycl/Sgm.cpp
-index 5b6fe3906..e67016d5a 100644
+index 5b6fe3906..0abedb1ba 100644
 --- a/src/aliceVision/depthMap_sycl/Sgm.cpp
 +++ b/src/aliceVision/depthMap_sycl/Sgm.cpp
 @@ -13,12 +13,57 @@
@@ -72,7 +72,7 @@ index 5b6fe3906..e67016d5a 100644
      // this is here for experimental purposes
      // to show how SGGC work on non optimized depthmaps
      // it must equals to true in normal case
-@@ -127,6 +177,17 @@ sycl::event Sgm::sgmRc(const Tile& tile, const SgmDepthList& tileDepthList, Devi
+@@ -127,12 +177,45 @@ sycl::event Sgm::sgmRc(const Tile& tile, const SgmDepthList& tileDepthList, Devi
          optimizeVolume = _volumeBestSim_dmp.copyFrom(_volumeSecBestSim_dmp, _queue, computeVolume);
      }
  
@@ -90,7 +90,35 @@ index 5b6fe3906..e67016d5a 100644
      // export intermediate volume information (if requested by user)
      exportVolumeInformation(tile, tileDepthList, _volumeBestSim_dmp, "afterFiltering", optimizeVolume);
  
-@@ -196,6 +257,26 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
+     // retrieve best depth
++    const auto retrieveStart = std::chrono::steady_clock::now();
+     sycl::event retrieveDepth = retrieveBestDepth(tile, tileDepthList, optimizeVolume);
+ 
++    if (dumpFolder)
++    {
++        retrieveDepth.wait();
++        const std::chrono::duration<double> seconds = std::chrono::steady_clock::now() - retrieveStart;
++        std::cerr << "best depth retrieval: " << seconds.count() << " s" << std::endl;
++        const std::string folder = dumpFolder;
++        std::ofstream text(folder + "/retrieve.txt");
++        text << "scale " << _sgmParams.scale << "\nmax_similarity " << _sgmParams.maxSimilarity << "\nthickness_inflate "
++             << _sgmParams.depthThicknessInflate << "\nmap_units " << _depthThicknessMap_dmp.getUnitsInDim(0) << " "
++             << _depthThicknessMap_dmp.getUnitsInDim(1) << "\n";
++        // The depths are found with the camera of the full-size image.
++        dumpCamera(folder, "rc1.camera", getCameraParameters(tile.rc, 1, _mp));
++        dumpDevice(folder,
++                   "depth_thickness.f32x2",
++                   _depthThicknessMap_dmp.getBuffer(),
++                   _depthThicknessMap_dmp.getUnitsTotal(),
++                   _queue);
++        if (_computeDepthSimMap)
++            dumpDevice(folder, "depth_sim.f32x2", _depthSimMap_dmp.getBuffer(), _depthSimMap_dmp.getUnitsTotal(), _queue);
++    }
++
+     // export intermediate depth/sim map (if requested by user)
+     if (_sgmParams.exportIntermediateDepthSimMaps)
+     {
+@@ -196,6 +279,26 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
      // construct R image params
      const CameraParams rcParams = getCameraParameters(tile.rc, _sgmParams.scale, _mp);
  
@@ -117,7 +145,7 @@ index 5b6fe3906..e67016d5a 100644
      // compute similarity volume per Rc Tc
      for (std::size_t tci = 0; tci < tile.sgmTCams.size(); ++tci)
      {
-@@ -220,6 +301,20 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
+@@ -220,6 +323,20 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
                                     << "\t- tile range x: [" << downscaledRoi.x.begin << " - " << downscaledRoi.x.end << "]" << std::endl
                                     << "\t- tile range y: [" << downscaledRoi.y.begin << " - " << downscaledRoi.y.end << "]" << std::endl);
  
@@ -138,7 +166,7 @@ index 5b6fe3906..e67016d5a 100644
          prerequisite = sycl_volumeComputeSimilarity(
                                       _volumeBestSim_dmp,
                                       _volumeSecBestSim_dmp,
-@@ -233,6 +328,23 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
+@@ -233,6 +350,23 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
                                       downscaledRoi,
                                       _queue,
                                       prerequisite);

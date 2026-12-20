@@ -9,7 +9,8 @@ use std::time::Instant;
 
 use anyhow::{Context, Result};
 use av_depthmap::{
-    Camera, Float3, OptimizeSettings, Pyramid, SimilaritySettings, SimilarityVolume, View,
+    Camera, DepthMap, Float3, OptimizeSettings, Pyramid, RetrieveSettings, SimilaritySettings,
+    SimilarityVolume, View,
 };
 use cubecl::Device;
 use cubecl::metal::MetalDevice;
@@ -163,7 +164,7 @@ fn main() -> Result<()> {
     let Ok(text) = std::fs::read_to_string(folder.join("optimize.txt")) else {
         return Ok(());
     };
-    let value = |key: &str| -> Result<f32> {
+    let value = |text: &str, key: &str| -> Result<f32> {
         let line = text
             .lines()
             .find_map(|line| line.strip_prefix(key))
@@ -171,10 +172,45 @@ fn main() -> Result<()> {
         Ok(line.trim().parse()?)
     };
     let optimize = OptimizeSettings {
-        p1: value("p1")?,
-        p2: value("p2")?,
+        p1: value(&text, "p1")?,
+        p2: value(&text, "p2")?,
     };
     let theirs = upstream("optimized")?;
+
+    // Upstream's depth maps, where its dump has them.
+    let retrieval = match std::fs::read_to_string(folder.join("retrieve.txt")) {
+        Ok(text) => {
+            let settings = RetrieveSettings {
+                max_similarity: value(&text, "max_similarity")?,
+                thickness_inflate: value(&text, "thickness_inflate")?,
+            };
+            let stride = text
+                .lines()
+                .find_map(|line| line.strip_prefix("map_units "))
+                .and_then(|units| units.split(' ').next())
+                .context("no map units")?
+                .parse::<usize>()?;
+            // Two values per pixel, in a buffer as large as the largest tile.
+            let map = |name: &str| -> Result<[Vec<f32>; 2]> {
+                let all = floats(&folder.join(name))?;
+                Ok([0, 1].map(|k| {
+                    (0..height)
+                        .flat_map(|y| (0..width).map(move |x| (y * stride + x) * 2 + k))
+                        .map(|at| all[at])
+                        .collect()
+                }))
+            };
+            let [depth, thickness] = map("depth_thickness.f32x2")?;
+            let [_, similarity] = map("depth_sim.f32x2")?;
+            let theirs = DepthMap {
+                depth,
+                thickness,
+                similarity,
+            };
+            Some((settings, camera(&folder.join("rc1.camera"))?, theirs))
+        }
+        Err(_) => None,
+    };
 
     let start = Instant::now();
     volume.optimize(&client, &settings, &optimize, &rc_pyramid);
@@ -182,6 +218,12 @@ fn main() -> Result<()> {
     println!("optimisation: {:.2} s", start.elapsed().as_secs_f64());
     compare("optimised, from our volume", &ours, &theirs);
     best_planes(&ours, &theirs, width * height);
+    if let Some((retrieve, camera, map)) = &retrieval {
+        let start = Instant::now();
+        let ours = volume.best_depths(&client, &settings, retrieve, camera);
+        println!("retrieval: {:.3} s", start.elapsed().as_secs_f64());
+        compare_maps("depth map, all ours", &ours, map);
+    }
 
     // The optimisation alone: from upstream's volume.
     volume.set(&client, &their_best, &their_second);
@@ -194,6 +236,13 @@ fn main() -> Result<()> {
     );
     compare("optimised, from upstream's volume", &alone, &theirs);
     best_planes(&alone, &theirs, width * height);
+
+    // The retrieval alone: from upstream's optimised volume.
+    if let Some((retrieve, camera, map)) = &retrieval {
+        volume.set(&client, &theirs, &their_second);
+        let ours = volume.best_depths(&client, &settings, retrieve, camera);
+        compare_maps("depth map, from upstream's optimised volume", &ours, map);
+    }
     Ok(())
 }
 
@@ -254,4 +303,47 @@ fn best_planes(ours: &[u8], theirs: &[u8], pixels: usize) {
         same as f64 / both as f64 * 100.0,
         near as f64 / both as f64 * 100.0
     );
+}
+
+/// How close two depth maps are, over the pixels either gives a depth.
+fn compare_maps(name: &str, ours: &DepthMap, theirs: &DepthMap) {
+    let channels = [
+        ("depth", &ours.depth, &theirs.depth),
+        ("thickness", &ours.thickness, &theirs.thickness),
+        ("similarity", &ours.similarity, &theirs.similarity),
+    ];
+    let only_one = ours
+        .depth
+        .iter()
+        .zip(&theirs.depth)
+        .filter(|&(&a, &b)| (a > 0.0) != (b > 0.0))
+        .count();
+    for (channel, a, b) in channels {
+        let pairs: Vec<(f32, f32)> = (0..a.len())
+            .filter(|&i| ours.depth[i] > 0.0 && theirs.depth[i] > 0.0)
+            .map(|i| (a[i], b[i]))
+            .collect();
+        // Similarities lie around zero, so their differences are not relative.
+        let apart = |&(a, b): &(f32, f32)| {
+            if channel == "similarity" {
+                (a - b).abs()
+            } else {
+                ((a - b) / b).abs()
+            }
+        };
+        let share = |limit: f32| {
+            pairs.iter().filter(|p| apart(p) > limit).count() as f64 / pairs.len() as f64 * 100.0
+        };
+        println!(
+            "{name}, {channel}: {} pixels; equal {:.2} %, over 1e-5 apart {:.3} %, over 0.1 % {:.3} %, over 1 % {:.3} % (at most {:.2e})",
+            pairs.len(),
+            100.0
+                - pairs.iter().filter(|(a, b)| a != b).count() as f64 / pairs.len() as f64 * 100.0,
+            share(1e-5),
+            share(1e-3),
+            share(1e-2),
+            pairs.iter().map(apart).fold(0.0f32, f32::max),
+        );
+    }
+    println!("{name}: a depth in only one of the two on {only_one} pixels");
 }

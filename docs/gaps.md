@@ -118,7 +118,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only the normal map, the similarity volume and its optimisation are ported, and no program uses them | A prototype of CubeCL | `av-depthmap` |
+| Only semi-global matching (similarity volume, optimisation, best depth) and the normal map are ported, and no program uses them: no list of depths, choice of other views, thickness smoothing or refinement | A prototype of CubeCL | `av-depthmap` |
 | No custom patch patterns | Not on by default | `similarity.rs` |
 | No tiles. Upstream optimises smaller tiles inside buffers of the largest one's size, padded with no value | Nothing calls the kernels yet | `optimize.rs` |
 | The image pyramid isn't built; the comparison takes upstream's | Its kernel isn't ported | `pyramid.rs` |

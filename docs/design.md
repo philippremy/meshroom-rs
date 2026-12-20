@@ -316,7 +316,7 @@ The port keeps the feature with the most matches. It leaves no view out, and lan
 
 ## DepthMap prototype
 
-`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds three parts, as a test of the approach.
+`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds four parts, as a test of the approach.
 
 The normal map:
 
@@ -345,7 +345,7 @@ The optimisation of that volume, with the same `p1` and `p2` as upstream:
 | | time |
 | --- | --- |
 | Upstream on the CPU | 8.0 s |
-| Upstream on the GPU | 0.51 s |
+| Upstream on the GPU | 0.26 to 0.51 s |
 | CubeCL on the GPU | 0.05 s |
 
 - From upstream's similarity volume, every value equals upstream's, on its CPU and its Metal volumes.
@@ -353,6 +353,12 @@ The optimisation of that volume, with the same `p1` and `p2` as upstream:
 - Most of it comes from the reference pixels on the margin, where rounding decides whether there is a value at all. With upstream's values on those alone (a temporary experiment), 98 % of pixels had the same best plane.
 - Upstream runs the paths over its 512x512 buffers, five times this volume. We run over the volume; the margin makes the results the same.
 - One dispatch per slice finds the cheapest of each column and the cost of a jump, another updates the slice.
+
+The depth map taken from the optimised volume:
+
+- From upstream's optimised volume, the same pixels get a depth, every depth is within 4e-7 of upstream's and every similarity equals it.
+- With all three steps ours, 92.2 % of the SfM points seen by the view are within 1 % of their depth, against 92.1 % for upstream's CPU and Metal builds. The maps differ by more than 1 % on 4.5 % of pixels; upstream's two builds do on 3.9 %.
+- The three steps take about 0.4 s here, after the kernels' first compilation; upstream's take about 1 s on the GPU and 80 s on the CPU. The image pyramid and the list of depths still come from upstream.
 
 The reference is upstream's SYCL backend on the CPU (`baseline/build_sycl.sh omp`). Its Metal build computed wrong depth maps until a misplaced parenthesis in upstream's path averaging was patched (`0007`).
 

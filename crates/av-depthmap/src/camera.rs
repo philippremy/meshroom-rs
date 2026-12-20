@@ -2,7 +2,7 @@
 
 use cubecl::prelude::*;
 
-use crate::math::{Float3, Float3Launch, add, normalize, scale};
+use crate::math::{Float3, Float3Launch, add, dot, normalize, scale};
 
 /// What the kernels need of a camera: upstream's `CameraParams`, matrices by columns.
 #[derive(CubeType, CubeLaunch, Clone, Copy, Debug, Default)]
@@ -51,4 +51,15 @@ pub(crate) fn ray(camera: &Camera, x: f32, y: f32) -> Float3 {
 #[cube]
 pub(crate) fn point(camera: &Camera, x: f32, y: f32, depth: f32) -> Float3 {
     add(&camera.centre, &scale(&ray(camera, x, y), depth))
+}
+
+/// Where the ray of pixel `(x, y)` meets the plane that lies `depth` along the camera's viewing
+/// direction, facing it.
+#[cube]
+pub(crate) fn point_on_plane(camera: &Camera, x: f32, y: f32, depth: f32) -> Float3 {
+    let on_plane = add(&camera.centre, &scale(&camera.forward, depth));
+    let direction = ray(camera, x, y);
+    let along = (dot(&on_plane, &camera.forward) - dot(&camera.forward, &camera.centre))
+        / dot(&camera.forward, &direction);
+    add(&camera.centre, &scale(&direction, along))
 }

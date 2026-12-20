@@ -11,8 +11,8 @@ use cubecl::prelude::*;
 use cubecl::server::Handle;
 use half::f16;
 
-use crate::camera::{Camera, point, ray};
-use crate::math::{Float3, add, cross, dot, length, normalize, scale, sub};
+use crate::camera::{Camera, point, point_on_plane, ray};
+use crate::math::{Float3, add, cross, length, normalize, scale, sub};
 use crate::pyramid::{Color, Level, Pyramid, level_info, trilinear};
 
 /// The smallest alpha, of 255, at a patch's centre: in the reference image and in the other.
@@ -116,11 +116,7 @@ fn project(camera: &Camera, p: &Float3) -> Pixel {
 /// halfway between the two cameras.
 #[cube]
 fn patch_at(rc: &Camera, tc: &Camera, x: f32, y: f32, depth: f32) -> Patch {
-    let on_plane = add(&rc.centre, &scale(&rc.forward, depth));
-    let direction = ray(rc, x, y);
-    let along =
-        (dot(&on_plane, &rc.forward) - dot(&rc.forward, &rc.centre)) / dot(&rc.forward, &direction);
-    let centre = add(&rc.centre, &scale(&direction, along));
+    let centre = point_on_plane(rc, x, y, depth);
 
     let projected = project(rc, &centre);
     let beside = ray(rc, projected.x + 1.0, projected.y);
@@ -321,7 +317,7 @@ fn similarity_kernel(
 pub struct SimilarityVolume {
     pub(crate) best: Handle,
     pub(crate) second: Handle,
-    depths: Handle,
+    pub(crate) depths: Handle,
     pub(crate) size: (u32, u32),
     pub(crate) planes: usize,
 }
