@@ -5,7 +5,9 @@
  "documentation": "Allows to extract keyframes from a video and insert metadata.\nIt can extract frames from a synchronized multi-cameras rig.\n\nYou can extract frames at regular interval by configuring only the min/maxFrameStep.",
  "kind": "aliceVision",
  "commandLine": "aliceVision_keyframeSelection {allParams}",
- "size": null,
+ "size": {
+  "keyframes": "inputPaths"
+ },
  "inputs": [
   {
    "type": "ListAttribute",
@@ -664,8 +666,5 @@
     "value": "{nodeCacheFolder}/frames.sfm"
    }
   }
- },
- "unsupported": [
-  "size: KeyframeSelectionNodeSize"
- ]
+ }
 }

@@ -6,7 +6,12 @@
  "kind": "aliceVision",
  "commandLine": "aliceVision_LdrToHdrMerge {allParams}",
  "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
- "size": null,
+ "size": {
+  "dividedViews": [
+   "input",
+   "nbBrackets"
+  ]
+ },
  "parallelization": {
   "blockSize": 2,
   "staticNbBlocks": 0
@@ -440,8 +445,5 @@
     "value": "{nodeCacheFolder}/sfmData.sfm"
    }
   }
- },
- "unsupported": [
-  "size: DynamicDividedViewsSize"
- ]
+ }
 }

@@ -186,6 +186,12 @@ impl<'a, 'r> Graph<'a, 'r> {
             let value = stored["internalInputs"].get(&attribute.name);
             internal.push(self.attribute(attribute, value)?);
         }
+        if HDR_NODES.contains(&desc.name.as_str()) {
+            let brackets = self.brackets(name, &inputs);
+            if let Some(attribute) = inputs.iter_mut().find(|a| a.name == "nbBrackets") {
+                attribute.data = Data::Value(brackets.into());
+            }
+        }
         enable(&mut inputs, &[])?;
 
         let uid = node_uid(desc, inputs.iter().chain(&internal))?;
@@ -540,6 +546,8 @@ impl<'a, 'r> Graph<'a, 'r> {
         })
     }
 
+    /// Upstream's node sizes: `desc/computation.py`, AliceVision's
+    /// `parallelization.py` and the sizes of single node types.
     fn size(&mut self, node: &Node<'r>) -> Result<usize, Error> {
         let unknown = |name: &str| Error::Value(format!("size of {name} is not known"));
         let size = node
@@ -550,41 +558,205 @@ impl<'a, 'r> Graph<'a, 'r> {
         let input = |name: &str| {
             find(node.inputs.iter(), name).ok_or_else(|| Error::Value(format!("no input {name}")))
         };
-        let part = |graph: &mut Self, name: &str| -> Result<usize, Error> {
-            let attribute = input(name)?;
-            if let Some(link) = &attribute.link {
-                let source = link.source.split_once('.').map_or("", |(node, _)| node);
-                return match graph.done.get(source) {
-                    Some(Some(Ok(node))) => node.size.ok_or_else(|| unknown(source)),
-                    _ => Err(unknown(source)),
-                };
-            }
-            Ok(match &attribute.data {
-                Data::List(items) => items.len(),
-                _ => 1,
-            })
+        let path = |name: &str| match &input(name)?.data {
+            Data::Value(Value::String(path)) => Ok(path.clone()),
+            _ => Err(unknown(name)),
         };
+        let int = |name: &str| input(name).map(|a| a.value().as_i64().unwrap_or(0));
         match size {
             Size::Static(size) => Ok(*size),
-            Size::Dynamic(name) => match input(name)? {
-                Attribute {
-                    link: None,
-                    data: Data::Value(value),
-                    desc,
-                    ..
-                } if desc.kind == Type::IntParam => Ok(value.as_u64().unwrap_or(0) as usize),
-                _ => part(self, name),
-            },
-            Size::MultiDynamic(names) => names.iter().map(|name| part(self, name)).sum(),
+            Size::Dynamic(name) => self.dynamic_size(input(name)?),
+            Size::MultiDynamic(names) => names
+                .iter()
+                .map(|name| self.dynamic_size(input(name)?))
+                .sum(),
             Size::Views(name) | Size::ReconstructedViews(name) => {
-                let path = match &input(name)?.data {
-                    Data::Value(Value::String(path)) => path.clone(),
-                    _ => return Err(unknown(name)),
-                };
+                let path = path(name)?;
                 let reconstructed = matches!(size, Size::ReconstructedViews(_));
                 count_views(&path, reconstructed).ok_or_else(|| unknown(&path))
             }
+            Size::DividedViews(name, divider) => {
+                let path = path(name)?;
+                let views = count_views(&path, false).ok_or_else(|| unknown(&path))?;
+                Ok(views.div_ceil(int(divider)?.max(1) as usize).max(1))
+            }
+            Size::JsonList(name) => {
+                let items = fs::read(path(name)?)
+                    .ok()
+                    .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+                    .and_then(|value| value.as_array().map(Vec::len));
+                Ok(items.unwrap_or(1).max(1))
+            }
+            Size::ImagesInFolder(name) => {
+                let path = path(name)?;
+                let images = av_ingest::views::list_images(std::path::Path::new(&path))
+                    .map_err(|_| unknown(&path))?;
+                Ok(images.len().max(1))
+            }
+            Size::Keyframes(name) => {
+                let paths = input(name)?;
+                let all = self.dynamic_size(paths)?;
+                let items = match &paths.data {
+                    Data::List(items) => items.as_slice(),
+                    _ => &[],
+                };
+                let frames = items
+                    .iter()
+                    .map(|item| self.dynamic_size(item))
+                    .sum::<Result<usize, Error>>()?;
+                let smart = int("selectionMethod.smartSelection.maxNbOutFrames")?.max(0) as usize;
+                let regular = int("selectionMethod.regularSelection.maxNbOutFrames")?;
+                let known = frames != all;
+                Ok(
+                    if input("selectionMethod.useSmartSelection")?.value() == true {
+                        if known { frames.min(smart) } else { smart }
+                    } else if regular > 0 {
+                        if known {
+                            frames.min(regular as usize)
+                        } else {
+                            regular as usize
+                        }
+                    } else if known {
+                        frames.min(smart)
+                    } else {
+                        smart
+                    },
+                )
+            }
+            Size::LargestLinked(name) | Size::SumOfLinked(name) => {
+                let items = match &input(name)?.data {
+                    Data::List(items) => items.clone(),
+                    _ => Vec::new(),
+                };
+                let mut sizes = Vec::new();
+                for item in &items {
+                    match &item.link {
+                        Some(link) => sizes.push(self.linked_size(link)?),
+                        // `MergeNodeSize` needs every item linked.
+                        None if matches!(size, Size::SumOfLinked(_)) => {
+                            return Err(Error::Value(format!("{name}: an item is not linked")));
+                        }
+                        None => {}
+                    }
+                }
+                Ok(match size {
+                    Size::LargestLinked(_) => sizes.into_iter().max().unwrap_or(0),
+                    _ => sizes.into_iter().sum(),
+                })
+            }
+            Size::Split360(name) => {
+                let views = self.dynamic_size(input(name)?)?;
+                let factor = match input("splitMode")?.value().as_str() {
+                    Some("equirectangular") => {
+                        int("equirectangularGroup.equirectangularNbSplits")?.max(0) as usize
+                    }
+                    Some("dualfisheye") => 2,
+                    _ => 0,
+                };
+                Ok(views * factor)
+            }
         }
+    }
+
+    /// Where a node's input takes its value from at the end of its links, as
+    /// `Node.attribute` (upstream's `inputRootLink`).
+    fn root_link(&self, node: &str, input: &str) -> Option<String> {
+        let mut source = link_path(self.project.nodes().get(node)?["inputs"][input].as_str()?)?;
+        loop {
+            let (node, attribute) = source.split_once('.')?;
+            let stored = &self.project.nodes().get(node)?["inputs"][attribute];
+            match stored.as_str().and_then(link_path) {
+                Some(next) => source = next,
+                None => return Some(source.to_owned()),
+            }
+        }
+    }
+
+    /// The number of brackets of an HDR node: the user's, or what the
+    /// exposures of the images of its `CameraInit` say (its `update`).
+    fn brackets(&mut self, name: &str, inputs: &[Attribute<'r>]) -> i64 {
+        let Some(mut root) = self.root_link(name, "input") else {
+            return 0;
+        };
+        let user = find(inputs, "userNbBrackets").map_or(0, |a| a.value().as_i64().unwrap_or(0));
+        // Upstream uses a number set by the user only when it is not valid,
+        // and detects it otherwise (docs/upstream-quirks.md).
+        if user != 0 {
+            return user;
+        }
+        let type_of = |graph: &Self, node: &str| {
+            let stored = &graph.project.nodes().get(node)?["nodeType"];
+            graph.registry.get(stored.as_str()?)
+        };
+        let has = |graph: &Self, node: &str, attribute: &str| {
+            type_of(graph, node).is_some_and(|t| t.inputs.iter().any(|a| a.name == attribute))
+        };
+        let node_of = |source: &str| source.split_once('.').map_or(source, |(n, _)| n).to_owned();
+        let mut node = node_of(&root);
+        if !has(self, &node, "viewpoints") && has(self, &node, "input") {
+            match self.root_link(&node, "input") {
+                Some(next) => root = next,
+                None => return 0,
+            }
+            node = node_of(&root);
+        }
+        if !has(self, &node, "viewpoints") {
+            return 0;
+        }
+        self.require(&node);
+        let Some(Some(Ok(camera_init))) = self.done.get(&node) else {
+            return 0;
+        };
+        let Some(Attribute {
+            data: Data::List(viewpoints),
+            ..
+        }) = find(camera_init.inputs.iter(), "viewpoints")
+        else {
+            return 0;
+        };
+        let mut infos = Vec::new();
+        for viewpoint in viewpoints {
+            let value = viewpoint.value();
+            let metadata: Map<String, Value> = match value["metadata"].as_str() {
+                Some(text) if !text.is_empty() => serde_json::from_str(text).unwrap_or_default(),
+                _ => return 0,
+            };
+            let Some(exposure) = hdr_exposure(&metadata) else {
+                return 1;
+            };
+            infos.push(av_hdr::brackets::LuminanceInfo {
+                view_id: value["viewId"].as_i64().unwrap_or(-1) as av_core::IndexT,
+                path: value["path"].as_str().unwrap_or_default().into(),
+                exposure: exposure as f32,
+            });
+        }
+        av_hdr::brackets::estimate_groups(&infos)
+            .first()
+            .map_or(0, |group| group.len() as i64)
+    }
+
+    /// Upstream's `DynamicNodeSize`: the size of the linked node, a list's
+    /// length, an integer's value, or 1.
+    fn dynamic_size(&self, attribute: &Attribute<'r>) -> Result<usize, Error> {
+        if let Some(link) = &attribute.link {
+            return self.linked_size(link);
+        }
+        Ok(match &attribute.data {
+            Data::List(items) => items.len(),
+            Data::Value(value) if attribute.desc.kind == Type::IntParam => {
+                value.as_u64().unwrap_or(0) as usize
+            }
+            _ => 1,
+        })
+    }
+
+    fn linked_size(&self, link: &Link) -> Result<usize, Error> {
+        let source = link.source.split_once('.').map_or("", |(node, _)| node);
+        match self.done.get(source) {
+            Some(Some(Ok(node))) => node.size,
+            _ => None,
+        }
+        .ok_or_else(|| Error::Value(format!("size of {source} is not known")))
     }
 
     fn command(
@@ -624,7 +796,20 @@ impl<'a, 'r> Graph<'a, 'r> {
             format(template, |name| variables.get(name).cloned())
                 .map_err(|error| Error::Value(format!("command line: {error}")))
         };
-        format_with(&desc.command_line, &variables)
+        let mut template = desc.command_line.clone();
+        if HDR_NODES.contains(&desc.name.as_str()) {
+            // The `processChunk` of upstream's HDR nodes: nothing to do with one
+            // bracket, except merging; `--nbBrackets` only when the user set it.
+            let int = |name: &str| find(node.inputs.iter(), name).map(|a| a.value());
+            let brackets = int("nbBrackets");
+            if brackets == Some(1.into()) && desc.name != "LdrToHdrMerge" {
+                return Ok(String::new());
+            }
+            if int("userNbBrackets") == brackets {
+                template += "{bracketsParams}";
+            }
+        }
+        format_with(&template, &variables)
     }
 
     /// The command of each chunk, with its range and limits.
@@ -647,6 +832,10 @@ impl<'a, 'r> Graph<'a, 'r> {
             limits += &format!(" --maxCores={}", self.context.max_cores);
         }
 
+        // Nothing to run: each chunk succeeds as it is.
+        if command.is_empty() {
+            return Ok(vec![String::new(); blocks]);
+        }
         (0..blocks)
             .map(|iteration| {
                 let mut line = command.clone();
@@ -1063,29 +1252,89 @@ fn normal_path(path: &str) -> String {
     }
 }
 
-/// The views of a JSON SfMData file; at least 1, like upstream's node sizes.
+/// The node types whose number of brackets is detected.
+const HDR_NODES: [&str; 3] = ["LdrToHdrCalibration", "LdrToHdrMerge", "LdrToHdrSampling"];
+
+/// Upstream's `findMetadata`: the first of `keys` in an image's metadata, its
+/// case and spaces aside, or after a `group:` or `group/` prefix.
+fn find_metadata<'a>(metadata: &'a Map<String, Value>, keys: &[&str]) -> Option<&'a Value> {
+    keys.iter().find_map(|key| {
+        let lower = key.to_lowercase();
+        metadata.get(*key).or_else(|| {
+            metadata.iter().find_map(|(name, value)| {
+                let name = name.to_lowercase().replace(' ', "");
+                let short = name.rsplit(':').next().unwrap_or_default();
+                let short = short.rsplit('/').next().unwrap_or_default();
+                (name == lower || short == lower).then_some(value)
+            })
+        })
+    })
+}
+
+/// The exposure of an image for the HDR nodes' bracket detection, from its
+/// metadata; none when it gives neither an f-number nor a shutter speed.
+fn hdr_exposure(metadata: &Map<String, Value>) -> Option<f64> {
+    let number = |value: &Value| match value {
+        Value::Number(n) => n.as_f64(),
+        Value::String(s) => s.trim().parse().ok(),
+        _ => None,
+    };
+    let find = |keys: &[&str]| find_metadata(metadata, keys).map(|v| number(v).unwrap_or(-1.0));
+    // Upstream fails on an aperture: it halves the text (docs/upstream-quirks.md).
+    let fnumber = find(&["FNumber"])
+        .or_else(|| {
+            find(&["Exif:ApertureValue", "ApertureValue", "Aperture"]).map(|a| 2f64.powf(a / 2.0))
+        })
+        .unwrap_or(-1.0);
+    let shutter = find(&[
+        "ExposureTime",
+        "Exif:ShutterSpeedValue",
+        "ShutterSpeedValue",
+        "ShutterSpeed",
+    ])
+    .unwrap_or(-1.0);
+    let iso = find(&[
+        "Exif:PhotographicSensitivity",
+        "PhotographicSensitivity",
+        "Photographic Sensitivity",
+        "ISO",
+    ])
+    .unwrap_or(-1.0);
+    if fnumber == 0.0 && shutter == 0.0 {
+        return None;
+    }
+    let setting = av_sfmdata::ExposureSetting {
+        shutter,
+        fnumber,
+        iso,
+    };
+    Some(setting.exposure(100.0, 1.0))
+}
+
+/// The views of an SfMData file, or those with a pose and an intrinsic (upstream's
+/// `isPoseAndIntrinsicDefined`); at least 1, like upstream's node sizes.
 fn count_views(path: &str, reconstructed: bool) -> Option<usize> {
-    let data: Value = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
-    let list = |name: &str| data.get(name).and_then(Value::as_array).map(Vec::as_slice);
-    let views = list("views").unwrap_or_default();
+    let data = av_sfmdata::load(std::path::Path::new(path)).ok()?;
     let count = if reconstructed {
-        let ids = |name: &str, key: &str| -> std::collections::HashSet<String> {
-            list(name)
-                .unwrap_or_default()
-                .iter()
-                .map(|v| v[key].to_string())
-                .collect()
-        };
-        let (poses, intrinsics) = (ids("poses", "poseId"), ids("intrinsics", "intrinsicId"));
-        views
-            .iter()
-            .filter(|v| {
-                poses.contains(&v["poseId"].to_string())
-                    && intrinsics.contains(&v["intrinsicId"].to_string())
+        data.views
+            .values()
+            .filter(|view| {
+                let (Some(pose), Some(intrinsic)) = (view.pose, view.intrinsic) else {
+                    return false;
+                };
+                let rig = match view.rig {
+                    Some(member) if !view.independent_pose => data
+                        .rigs
+                        .get(&member.rig)
+                        .and_then(|rig| rig.sub_poses.get(member.sub_pose as usize))
+                        .is_some_and(|sub| sub.status != av_sfmdata::SubPoseStatus::Uninitialized),
+                    _ => true,
+                };
+                data.intrinsics.contains_key(&intrinsic) && data.poses.contains_key(&pose) && rig
             })
             .count()
     } else {
-        views.len()
+        data.views.len()
     };
     Some(count.max(1))
 }

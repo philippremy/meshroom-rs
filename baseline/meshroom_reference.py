@@ -163,7 +163,7 @@ def main(directory):
     types = sorted(name for name, provider in pluginManager.getNodeDescProviders().items()
                    if "share/meshroom" in inspect.getfile(provider.nodeDescClass))
     # The LDR to HDR nodes' `update` hooks count the brackets with C++ bindings,
-    # which the baseline does not build and `meshroom-core` does not do either.
+    # which the baseline does not build; the tests leave these nodes out.
     for name in types:
         cls = pluginManager.getNodeDescProvider(name).nodeDescClass
         if "update" in vars(cls):

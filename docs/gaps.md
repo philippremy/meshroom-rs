@@ -122,9 +122,6 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | No dialog to open a file: give it on the command line, drop it on the window, or type its path in the home page's Open | A dialog crate is not decided | `meshroom` |
 | `--import`, `--importRecursive`, `--save`, `--new`, `--latest`, `--output`, `--submitLabel` and `--env-help` are refused | Not built yet | `meshroom/src/cli.rs` |
 | A node being computed by another program is not followed: press F5 | Not built yet | `meshroom` |
-| Number of chunks unknown, so no command lines, for `KeyframeSelection`, the `LdrToHdr` nodes, `LidarDecimating`, `LidarMeshing`, `MaskEroding`, `MaskProcessing`, `SfMMerge` and `Split360Images` | Their sizes are computed by Python code | `meshroom-core/nodes` (`unsupported`) |
-| Sizes by number of views are only read from JSON SfMData files | The others need `av-sfmdata` | `meshroom-core/src/evaluate.rs` (`count_views`) |
-| The `LdrToHdr` nodes' bracket count is not detected from the images | It is a Python `update` hook calling C++ | `meshroom-core` |
 | Nodes that are Python code upstream have an ID but cannot run; a new or imported image gets no intrinsics (`CameraInit` does that in Python) | Not ported | `meshroom-core` |
 | Nodes of another major version than here are reported, not opened | Upstream's compatibility mode is not ported | `meshroom-core/src/evaluate.rs` |
 | Dynamic outputs have no value | They are read from what a computation wrote | `meshroom-core` |

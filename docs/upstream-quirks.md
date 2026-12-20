@@ -187,6 +187,10 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 - **Two images with one number.** Upstream silently gives one view both. The port fails.
 - **Long numbers.** A view ID is the first number in the image's name. One that does not fit 32 bits is cut off upstream; the port fails.
 
+### HDR brackets
+
+- **A run of exposures at the end of a longer one is never found.** When grouping brackets, `extractIndex` looks for a group's exposures inside a longer run but stops one start short, so the last place is not tried and those images are dropped. The port tries every start.
+
 ### SfM JSON (`.sfm`)
 
 - **Uninitialised landmark type.** Upstream fails on such a landmark, which it can get from a `.ply` or `.usd` input, because it has no name for the type. The port writes `unknown`.
@@ -210,6 +214,8 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | With several describer types, the features overlay marks features as landmarks and joins them into tracks with the landmarks and tracks of every type: each type's feature numbers index the others' features | QtAliceVision's `FeaturesViewer::updateReconstruction` never compares the describer types | Fixed: each type's own |
 | A track through a view missing from the SfMData is placed after the last frame | Its frame is `UndefinedIndexT`, the largest index | Fixed: such views are left out of the track's path |
 | The help of `meshroom` says `PROJECT` can be a folder of images, and such a folder is refused | Only a file is accepted | Kept |
+| A number of brackets set by the user on an HDR node (`userNbBrackets`) is ignored when it is valid, and used only when it is not a multiple of the number of images | The `update` of the `LdrToHdr` nodes tests for error messages where it means their absence | Fixed: a number set by the user is used, so such nodes get another ID than upstream's |
+| Detecting the brackets of an HDR node fails on images whose metadata has an aperture but no f-number | `findMetadata` gives the text of the value, which is halved as a number | Fixed: the aperture is read as a number |
 | The home page can show a project's status from another cache folder than the one the project uses when opened, when its header names only one of `absoluteCacheDir` and `relativeCacheDir` | `projectInfo.cacheDirectory` takes either alone; `Graph._deserializeCacheDir` needs both | Fixed: the home page reads the folder that opening uses |
 
 ## Not ported yet

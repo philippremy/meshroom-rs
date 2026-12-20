@@ -6,7 +6,9 @@
  "kind": "aliceVision",
  "commandLine": "aliceVision_maskEroding {allParams}",
  "commandLineRange": "--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}",
- "size": null,
+ "size": {
+  "imagesInFolder": "input"
+ },
  "parallelization": {
   "blockSize": 50,
   "staticNbBlocks": 0
@@ -96,8 +98,5 @@
     "value": "{nodeCacheFolder}/*.exr"
    }
   }
- },
- "unsupported": [
-  "size: DynamicDirectorySize"
- ]
+ }
 }

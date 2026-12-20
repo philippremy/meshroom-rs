@@ -5,7 +5,9 @@
  "documentation": "Merge two or more SfMData files into a single unified SfMData scene.\n\nAll input SfMData files must have disjoint view and landmark identifiers (UIDs);\nthe node will fail if any UID is shared between inputs to prevent ambiguous merging.\nVarious merging strategies are available to control how overlapping intrinsics or\nposes are handled. This node is typically used to combine independently reconstructed\nsub-scenes before a joint bundle adjustment.",
  "kind": "aliceVision",
  "commandLine": "aliceVision_sfmMerge {allParams}",
- "size": null,
+ "size": {
+  "sumOfLinked": "inputs"
+ },
  "inputs": [
   {
    "type": "ListAttribute",
@@ -221,8 +223,5 @@
     "value": "{nodeCacheFolder}/sfmData.{fileExtValue}"
    }
   }
- },
- "unsupported": [
-  "size: MergeNodeSize"
- ]
+ }
 }

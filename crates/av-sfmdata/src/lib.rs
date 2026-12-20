@@ -3,6 +3,7 @@
 //! Ports the upstream modules: sfmData, sfmDataIO.
 
 mod baf;
+mod exposure;
 mod folders;
 mod gt;
 mod image_info;
@@ -19,6 +20,7 @@ use av_core::IndexT;
 use av_features::DescriberType;
 use nalgebra::{Matrix3, Vector2, Vector3};
 
+pub use exposure::ExposureSetting;
 pub use io::{Error, load, load_incomplete, save};
 
 /// A reconstruction: images, cameras and the points seen by them.

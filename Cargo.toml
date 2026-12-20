@@ -14,6 +14,7 @@ av-camera = { path = "crates/av-camera" }
 av-cli = { path = "crates/av-cli" }
 av-core = { path = "crates/av-core" }
 av-features = { path = "crates/av-features" }
+av-hdr = { path = "crates/av-hdr" }
 av-image = { path = "crates/av-image" }
 av-ingest = { path = "crates/av-ingest" }
 av-matching = { path = "crates/av-matching" }

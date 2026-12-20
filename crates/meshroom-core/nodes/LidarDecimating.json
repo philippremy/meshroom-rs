@@ -6,7 +6,9 @@
  "kind": "aliceVision",
  "commandLine": "aliceVision_lidarDecimating {allParams}",
  "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeFullSize}",
- "size": null,
+ "size": {
+  "jsonList": "input"
+ },
  "parallelization": {
   "blockSize": 1,
   "staticNbBlocks": 0
@@ -99,8 +101,5 @@
     "value": "{nodeCacheFolder}/scene.json"
    }
   }
- },
- "unsupported": [
-  "size: DynamicJsonListSize"
- ]
+ }
 }

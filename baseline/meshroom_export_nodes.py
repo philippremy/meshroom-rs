@@ -235,6 +235,15 @@ class Exporter:
             return {simple[kind]: size._param}
         if kind == "MultiDynamicNodeSize":
             return {"multiDynamic": list(size._params)}
+        # The sizes of `parallelization.py` and of single nodes, which
+        # `meshroom-core` computes as they do.
+        named = {"DynamicJsonListSize": "jsonList", "DynamicDirectorySize": "imagesInFolder",
+                 "KeyframeSelectionNodeSize": "keyframes", "MaskProcessingNodeSize": "largestLinked",
+                 "MergeNodeSize": "sumOfLinked", "Split360InputNodeSize": "split360"}
+        if kind in named:
+            return {named[kind]: size._params if hasattr(size, "_params") else size._param}
+        if kind == "DynamicDividedViewsSize":
+            return {"dividedViews": [size._param, size._divider]}
         self.unsupported.append(f"size: {kind}")
         return None
 

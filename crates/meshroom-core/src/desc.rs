@@ -117,6 +117,20 @@ pub enum Size {
     Views(String),
     /// The number of reconstructed views in an SfMData file.
     ReconstructedViews(String),
+    /// The views of an SfMData file over an integer input, rounded up.
+    DividedViews(String, String),
+    /// The items of a JSON file's array; 1 for any other file.
+    JsonList(String),
+    /// The images in a folder and those in it, or 1 for an image file.
+    ImagesInFolder(String),
+    /// `KeyframeSelection`'s: the frames to keep, of the input lists.
+    Keyframes(String),
+    /// The largest size of the nodes a list's items are linked to.
+    LargestLinked(String),
+    /// The sum of the sizes of the nodes a list's items are linked to.
+    SumOfLinked(String),
+    /// `Split360Images`': the views in, by the images each one is split into.
+    Split360(String),
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]

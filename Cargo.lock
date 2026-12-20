@@ -548,6 +548,10 @@ dependencies = [
 [[package]]
 name = "av-hdr"
 version = "0.0.0"
+dependencies = [
+ "av-core",
+ "tracing",
+]
 
 [[package]]
 name = "av-image"
@@ -2717,6 +2721,10 @@ dependencies = [
 name = "meshroom-core"
 version = "0.1.0"
 dependencies = [
+ "av-core",
+ "av-hdr",
+ "av-ingest",
+ "av-sfmdata",
  "serde",
  "serde_json",
  "sha1",

@@ -5,7 +5,9 @@
  "documentation": "Perform Boolean and morphological operations on sets of binary masks.\n\nGiven multiple directories of binary masks (where corresponding masks share the same filename),\nthis node can combine them using logical operations (AND, OR, XOR). This is useful for combining\nmasks produced by different segmentations.",
  "kind": "aliceVision",
  "commandLine": "aliceVision_maskProcessing {allParams}",
- "size": null,
+ "size": {
+  "largestLinked": "inputs"
+ },
  "inputs": [
   {
    "type": "ListAttribute",
@@ -111,8 +113,5 @@
     "value": "{nodeCacheFolder}/*.exr"
    }
   }
- },
- "unsupported": [
-  "size: MaskProcessingNodeSize"
- ]
+ }
 }
