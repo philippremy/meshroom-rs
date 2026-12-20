@@ -201,8 +201,15 @@ impl SfmData {
     /// pose with the view's place in the rig. `None` if the view has no complete camera.
     pub fn camera(&self, view: &View) -> Option<(&Intrinsic, Pose)> {
         let intrinsic = self.intrinsics.get(&view.intrinsic?)?;
-        let pose = &self.poses.get(&view.pose?)?.pose;
-        let pose = match view.rig {
+        Some((intrinsic, self.pose_of(view)?.pose))
+    }
+
+    /// Where a view's camera is, as upstream's `getPose`: for a rig view, the
+    /// rig's pose with the view's place in the rig, and the rig pose's flags.
+    /// `None` where upstream's `isPoseDefined` is false.
+    pub fn pose_of(&self, view: &View) -> Option<CameraPose> {
+        let pose = self.poses.get(&view.pose?)?;
+        match view.rig {
             Some(member) if !view.is_pose_independent() => {
                 let sub_pose = self
                     .rigs
@@ -212,14 +219,17 @@ impl SfmData {
                 if sub_pose.status == SubPoseStatus::Uninitialized {
                     return None;
                 }
-                Pose {
-                    rotation: sub_pose.pose.rotation * pose.rotation,
-                    center: pose.center + pose.rotation.transpose() * sub_pose.pose.center,
-                }
+                let rig = &pose.pose;
+                Some(CameraPose {
+                    pose: Pose {
+                        rotation: sub_pose.pose.rotation * rig.rotation,
+                        center: rig.center + rig.rotation.transpose() * sub_pose.pose.center,
+                    },
+                    ..pose.clone()
+                })
             }
-            _ => pose.clone(),
-        };
-        Some((intrinsic, pose))
+            _ => Some(pose.clone()),
+        }
     }
 }
 

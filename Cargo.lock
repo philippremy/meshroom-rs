@@ -2726,6 +2726,7 @@ dependencies = [
  "av-ingest",
  "av-sfmdata",
  "jiff",
+ "nalgebra",
  "serde",
  "serde_json",
  "sha1",
