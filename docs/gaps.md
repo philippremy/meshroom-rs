@@ -114,6 +114,13 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
 
+## depthMapEstimation, depthMapFiltering
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Only the normal map kernel is ported, and no program uses it | A prototype of CubeCL | `av-depthmap` |
+| GPU kernels run on macOS only | Other CubeCL backends aren't wired up or tested | `av-depthmap/Cargo.toml` |
+
 ## Deferred by decision
 
 | Gap | Why | Where |

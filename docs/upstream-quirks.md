@@ -92,6 +92,16 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | A scene written to `.ply` and read back is turned by half a turn about the x axis | Reading flips the sign of y and z, writing does not | `av-sfmdata` |
 | `.baf` loses distortion and cannot describe rigs | The layout names poses, not views, in observations, and the views of a rig share a pose ID | `av-sfmdata` |
 
+### depthMapEstimation (SYCL)
+
+Not ported yet; found while building upstream's backend as the reference.
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| With the CPU and one GPU, the CPU may be chosen | The first of two devices is taken to be the accelerator. Patched in the baseline | `depthMap_sycl/computeOnMultiDevices.cpp` |
+| The angle between neighbouring points can be NaN, which counts as flat | Rounding puts the cosine outside [-1, 1] and the guard tests for infinity. Clamped in the baseline's `float` build | `depthMap_sycl/sycl/matrix.hpp` |
+| `--exportIntermediateNormalMaps` aborts | An assertion in the copy of the SGM normal map | `depthMap_sycl/Sgm.cpp` |
+
 ## Fixed
 
 ### sfmExpanding

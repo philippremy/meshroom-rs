@@ -314,3 +314,18 @@ Ties in match count (a fifth of forks) are best broken by the lowest feature num
 
 The port keeps the feature with the most matches. It leaves no view out, and lands almost as close as features of tracks without forks. The cameras of all four lie within 0.011% of the scene's radius and 0.012° of those of the joined-last rule. The last column is a mean of three splits and noisy. The lower RMS of the last two rows comes partly from having fewer observations.
 
+## DepthMap prototype
+
+`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds one kernel, the normal map, as a test of the approach:
+
+- On Monstree's six views at an eighth of the resolution, it has normals on the same 515,854 pixels as upstream's CPU build, 99 % within 0.017 degrees. 99 are reversed, all of planes seen edge-on.
+- A 504x378 map takes about 2 ms after the kernel's first compilation (170 ms).
+- Metal has no `f64`, so the plane fit sums in `f32` around the centre point; upstream's `double` sums and the same change in `f32` agree on the CPU.
+- What CubeCL asks of a kernel: no `continue`; a struct can't be copied or assigned as a whole, only field by field; literals in mixed arithmetic need their type (`30.0f32`).
+
+The reference is upstream's SYCL backend on the CPU (`baseline/build_sycl.sh omp`). Its Metal build computes wrong depth maps, cause unknown.
+
+```sh
+cargo run --release -p av-depthmap --example compare_normals -- <folder of upstream depth and normal maps>
+```
+
