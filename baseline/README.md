@@ -21,6 +21,10 @@ baseline/reference_chain.sh          # then Meshroom's chain of programs, as far
 | Logs | `tmp/baseline/logs` |
 | Reference outputs | `tmp/baseline/reference/<set>` |
 
+`baseline/build_sycl.sh metal|omp|omp-float` also builds `depthMapEstimation` and `depthMapFiltering` with the SYCL backend: on the GPU, on the CPU as upstream wrote it, or on the CPU with the kernels in `float`. The CPU builds need `brew install adaptivecpp` and are slow: one Monstree view at the default settings had not finished after 12 minutes, but `--downscale 8 --maxTCams 1` takes under half a minute. **Metal's depth maps are wrong** so far; compare against the CPU build.
+
+`baseline/setup_acpp_metal.sh` builds AdaptiveCpp's experimental Metal backend into `tmp/metal/acpp` (needs `brew install llvm@22 lld@22`). A kernel that uses `double` fails to compile when it is first run; the program prints an error, carries on and exits 0, so check its log.
+
 ## Needed on the machine
 
 Xcode, CMake 3.30 or later but below 4.0, `uv` and network access. Homebrew is not needed: `setup.sh` puts Python 3.12 and `pkg-config` into `tmp/tools`. The other tools in upstream's list (autotools, gettext, Bison, NASM) are only needed by parts this configuration doesn't build.
@@ -35,13 +39,18 @@ Differences from upstream's defaults (see `build.sh`):
 
 - Off: SWIG and its Python bindings (only Meshroom needs them), CUDA.
 - On: ONNX Runtime, photometric stereo, tests, sensor database, vocabulary tree.
-- Not built on macOS: DepthMap and its programs, PopSift.
+- Not built on macOS by `build.sh`: DepthMap and its programs (see `build_sycl.sh`), PopSift.
 
 The deployment target is this machine's macOS version. Without it, Embree 4.4.1 compiles for macOS 10.7 (hard-coded in its `clang.cmake`) and fails against current TBB headers.
 
 ## Patches
 
 - `0001-superbuild-embree-bundle-target.patch`: configuring fails in superbuild mode, because the `bundle` target asks for the file of `embree`, which there is the `ExternalProject` target. Affects packaging only, not the programs.
+- `0002-sycl-allow-other-acpp-targets.patch`: upstream always sets `ACPP_TARGETS` to `generic`, which an AdaptiveCpp without its compiler plugin (Homebrew's) can't build.
+- `0003-sycl-missing-includes.patch`: `<shared_mutex>` and `<numbers>` are missing from `depthMap_sycl`; Apple's libc++ doesn't pull them in.
+- `0004-sycl-no-fp64.patch`: with `ALICEVISION_SYCL_NO_FP64`, the two kernels that use `double` use `float` (Metal has no `double`). The angle's input is clamped, and the plane fit sums around the centre point.
+- `0005-sycl-prefer-gpu.patch`: with a CPU and one GPU, upstream takes whichever comes first, which was the CPU.
+- `acpp/0001-metal-safe-math.patch`: applied to AdaptiveCpp by `setup_acpp_metal.sh`; Metal's default fast math is turned off.
 
 ## Known upstream issues on macOS
 
