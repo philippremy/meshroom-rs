@@ -7,8 +7,8 @@
 use std::ops::Range;
 
 use av_mesh::geometry::{angle_between, line_in_image};
-use av_mesh::{Camera, Cameras, ViewAngles};
-use av_sfmdata::SfmData;
+use av_mesh::{Camera, Cameras, Region, ViewAngles};
+use av_sfmdata::{Observation, SfmData};
 use nalgebra::{Vector2, Vector3};
 
 #[derive(Debug, Clone, Copy)]
@@ -21,6 +21,9 @@ pub struct DepthListSettings {
     /// Keep to the range of the scene's points, widened by this part of it on either side.
     pub sfm_range_margin: Option<f64>,
     pub angles: ViewAngles,
+    /// Take only the points seen in this part of the reference image, and look along the ray
+    /// through its middle. `None` takes all, and the principal ray.
+    pub region: Option<Region>,
 }
 
 impl Default for DepthListSettings {
@@ -31,6 +34,7 @@ impl Default for DepthListSettings {
             max_depths: 1500,
             sfm_range_margin: Some(0.2),
             angles: ViewAngles::default(),
+            region: None,
         }
     }
 }
@@ -71,6 +75,12 @@ impl ViewPlane {
     }
 }
 
+/// Whether the point that a camera saw at `observation` counts: those outside the region, if
+/// one is given, do not.
+fn counts(observation: &Observation, region: Option<Region>, downscale: u32) -> bool {
+    region.is_none_or(|r| r.contains(observation.position.x, observation.position.y, downscale))
+}
+
 /// What the scene's points say about the depths of one view.
 struct Observed {
     count: usize,
@@ -79,12 +89,13 @@ struct Observed {
     middle: f32,
 }
 
-fn observed(sfm: &SfmData, camera: &Camera) -> Observed {
+fn observed(sfm: &SfmData, camera: &Camera, region: Option<Region>, downscale: u32) -> Observed {
     let plane = ViewPlane::of(camera);
     let mut distances = Vec::new();
     let mut sum = Vector3::zeros();
     for landmark in sfm.landmarks.values() {
-        if landmark.observations.contains_key(&camera.view) {
+        let own = landmark.observations.get(&camera.view);
+        if own.is_some_and(|o| counts(o, region, downscale)) {
             distances.push(plane.distance(landmark.position).abs() as f32);
             sum += landmark.position;
         }
@@ -112,11 +123,22 @@ fn observed(sfm: &SfmData, camera: &Camera) -> Observed {
 }
 
 /// The nearest and farthest of the points that two views share.
-fn shared_range(sfm: &SfmData, rc: &Camera, tc: &Camera) -> Option<(f64, f64)> {
+fn shared_range(
+    sfm: &SfmData,
+    rc: &Camera,
+    tc: &Camera,
+    region: Option<Region>,
+    downscale: u32,
+) -> Option<(f64, f64)> {
     let plane = ViewPlane::of(rc);
     sfm.landmarks
         .values()
-        .filter(|l| l.observations.contains_key(&rc.view) && l.observations.contains_key(&tc.view))
+        .filter(|l| {
+            l.observations.contains_key(&tc.view)
+                && l.observations
+                    .get(&rc.view)
+                    .is_some_and(|o| counts(o, region, downscale))
+        })
         .map(|l| plane.distance(l.position).abs())
         .fold(None, |range, d| {
             let (near, far) = range.unwrap_or((d, d));
@@ -124,7 +146,7 @@ fn shared_range(sfm: &SfmData, rc: &Camera, tc: &Camera) -> Option<(f64, f64)> {
         })
 }
 
-/// The depths at which the reference camera's principal ray passes from one pixel of the other
+/// The depths at which a ray of the reference camera passes from one pixel of the other
 /// view to the next. `None` if the two views share no points.
 fn epipolar_depths(
     sfm: &SfmData,
@@ -132,12 +154,20 @@ fn epipolar_depths(
     tc: &Camera,
     middle: Option<f32>,
     settings: &DepthListSettings,
+    downscale: u32,
 ) -> Option<Vec<f32>> {
     let plane = ViewPlane::of(rc);
-    let principal = Vector2::new(f64::from(rc.width) * 0.5, f64::from(rc.height) * 0.5);
+    // The principal ray, or that through the middle of the region.
+    let principal = match settings.region {
+        Some(r) => Vector2::new(
+            f64::from(r.left) + f64::from(r.width()) * 0.5,
+            f64::from(r.top) + f64::from(r.height()) * 0.5,
+        ),
+        None => Vector2::new(f64::from(rc.width) * 0.5, f64::from(rc.height) * 0.5),
+    };
     let at_depth = |depth: f64| tc.project(rc.ray(principal) * depth + rc.center);
     let middle_pixel = at_depth(f64::from(middle.unwrap_or(-1.0)));
-    let (near, far) = shared_range(sfm, rc, tc)?;
+    let (near, far) = shared_range(sfm, rc, tc, settings.region, downscale)?;
     let (from, to) = line_in_image(
         at_depth(near),
         at_depth(far),
@@ -271,7 +301,7 @@ pub fn depth_list(
     settings: &DepthListSettings,
 ) -> Option<DepthList> {
     let camera = &cameras.cameras[rc];
-    let observed = observed(sfm, camera);
+    let observed = observed(sfm, camera, settings.region, cameras.downscale);
     if observed.count < 2 {
         return None;
     }
@@ -281,8 +311,15 @@ pub fn depth_list(
     let per_view: Vec<Vec<f32>> = tcs
         .iter()
         .map(|&tc| {
-            let depths = epipolar_depths(sfm, camera, &cameras.cameras[tc], middle, settings)
-                .unwrap_or_default();
+            let depths = epipolar_depths(
+                sfm,
+                camera,
+                &cameras.cameras[tc],
+                middle,
+                settings,
+                cameras.downscale,
+            )
+            .unwrap_or_default();
             if depths.len() < 10 {
                 pixel_size_depths(
                     camera,

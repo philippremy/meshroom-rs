@@ -17,7 +17,7 @@ use av_depthmap::{
     Camera, DepthListSettings, DepthMap, Float3, OptimizeSettings, Pyramid, RetrieveSettings,
     SimilaritySettings, SimilarityVolume, View, depth_list,
 };
-use av_mesh::{Cameras, ViewAngles, nearest_cameras, nearest_cameras_in_image};
+use av_mesh::{Cameras, Region, ViewAngles, nearest_cameras, nearest_cameras_in_image};
 use cubecl::Device;
 use cubecl::metal::MetalDevice;
 use half::f16;
@@ -73,7 +73,14 @@ fn main() -> Result<()> {
     let start = Instant::now();
     let angles = ViewAngles::default();
     let candidates = nearest_cameras(&cameras, &sfm, rc, angles, MAX_VIEWS);
-    let tcs = nearest_cameras_in_image(&cameras, &sfm, rc, &candidates, MAX_VIEWS);
+    let tcs = nearest_cameras_in_image(
+        &cameras,
+        &sfm,
+        rc,
+        Region::whole(cameras.cameras[rc].width, cameras.cameras[rc].height),
+        &candidates,
+        MAX_VIEWS,
+    );
     let selected = start.elapsed();
     let start = Instant::now();
     let settings = DepthListSettings::default();

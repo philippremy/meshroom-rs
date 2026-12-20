@@ -3,6 +3,7 @@
 use std::ops::Range;
 
 use av_image::LinearImage;
+use av_mesh::Region;
 use cubecl::prelude::*;
 
 use crate::{
@@ -52,22 +53,25 @@ pub struct Image<'a> {
     pub pyramid: &'a Pyramid,
 }
 
-/// The depth, thickness and similarity of every pixel of the reference view, `scale * step`
-/// pixels apart, from `depths` and the views to compare with, each over its range of them.
-/// `None` if a camera's matrices cannot be inverted.
+/// The depth, thickness and similarity of every pixel of a region of the reference view,
+/// `scale * step` pixels apart, from `depths` and the views to compare with, each over its
+/// range of them. The region must start at a multiple of that. `None` if a camera's matrices
+/// cannot be inverted.
 pub fn semi_global_matching(
     client: &Client,
     reference: Image,
     others: &[(Image, Range<u32>)],
     depths: &[f32],
+    region: Region,
     settings: &SgmSettings,
 ) -> Option<DepthMap> {
-    let similarity = &settings.similarity;
-    let apart = similarity.downscale * similarity.step;
-    let size = (
-        reference.camera.width.div_ceil(apart),
-        reference.camera.height.div_ceil(apart),
-    );
+    let apart = settings.similarity.downscale * settings.similarity.step;
+    let at = region.downscaled(apart);
+    let size = (at.width(), at.height());
+    let similarity = &SimilaritySettings {
+        origin: (at.left, at.top),
+        ..settings.similarity
+    };
     let view = |image: &Image| Camera::at_downscale(image.camera, similarity.downscale);
     let rc = View {
         camera: view(&reference)?,

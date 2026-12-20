@@ -1,8 +1,9 @@
 //! `aliceVision_depthMapEstimation`: a depth map and a similarity map per view.
 //!
-//! So far the maps are those of semi-global matching: refinement is not ported, nor are tiles.
+//! So far the maps are those of semi-global matching: refinement is not ported. Images larger
+//! than the tile buffer are computed tile by tile and the tiles' maps blended.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
@@ -12,11 +13,12 @@ use std::time::Instant;
 
 use anyhow::{Context, bail, ensure};
 use av_depthmap::{
-    Client, DepthListSettings, DepthMap, Image, OptimizeSettings, Pyramid, RetrieveSettings,
+    Client, DepthList, DepthListSettings, Image, OptimizeSettings, Pyramid, RetrieveSettings,
     SgmSettings, SimilaritySettings, client, depth_list, image_pyramid, semi_global_matching,
 };
 use av_mesh::{
-    Cameras, DepthSimMaps, TileParams, ViewAngles, nearest_cameras, nearest_cameras_in_image,
+    Cameras, DepthSimMaps, Region, TileMerge, TileParams, ViewAngles, nearest_cameras,
+    nearest_cameras_in_image, one_tile, tile_regions,
 };
 use av_sfmdata::SfmData;
 use clap::{Arg, ArgAction, ArgMatches, Command};
@@ -126,7 +128,7 @@ fn command() -> Command {
         .arg(boolean(
             "sgmDepthListPerTile",
             false,
-            "SGM: choose the depths per tile. Not ported.",
+            "SGM: choose the depths per tile.",
         ))
         .arg(boolean(
             "sgmUseConsistentScale",
@@ -248,10 +250,15 @@ fn positive(arguments: &ArgMatches, name: &str) -> anyhow::Result<u32> {
 /// What is the same for every view.
 struct Settings {
     tiles: TileParams,
+    /// The size of the largest image, which the tiles are laid out for.
+    largest: (u32, u32),
+    /// Tiles start at multiples of this.
+    tile_grid: u32,
     angles: ViewAngles,
     max_views: usize,
     max_views_per_tile: usize,
     choose_per_tile: bool,
+    depths_per_tile: bool,
     depths: DepthListSettings,
     sgm: SgmSettings,
     /// Levels of the image pyramids.
@@ -329,17 +336,15 @@ fn settings(arguments: &ArgMatches, cameras: &Cameras) -> anyhow::Result<Setting
          downscale ({refine_apart})"
     );
 
-    ensure!(
-        size.0 <= width && size.1 <= height,
-        "images of {}x{} pixels need several tiles of {width}x{height}, which is not ported: \
-         use a larger --downscale, or --tileBufferWidth 0 --tileBufferHeight 0 to compute \
-         each image at once",
-        size.0,
-        size.1
-    );
+    let buffer = TileParams {
+        width,
+        height,
+        padding: 0,
+    };
+    let single = one_tile(&buffer, size.0, size.1);
     let max_views = positive(arguments, "maxTCams")? as usize;
     let mut max_views_per_tile = positive(arguments, "sgmMaxTCamsPerTile")? as usize;
-    if flag(arguments, "autoAdjustSmallImage") {
+    if single && flag(arguments, "autoAdjustSmallImage") {
         if max_views_per_tile < max_views {
             tracing::warn!(
                 "one tile: --sgmMaxTCamsPerTile is {max_views}, not {max_views_per_tile}"
@@ -354,7 +359,12 @@ fn settings(arguments: &ArgMatches, cameras: &Cameras) -> anyhow::Result<Setting
             step = 1;
         }
     }
-    let padding = (padding as u32).next_multiple_of((scale * step).max(refine_apart));
+    let tile_grid = (scale * step).max(refine_apart);
+    let padding = (padding as u32).next_multiple_of(tile_grid);
+    ensure!(
+        single || u64::from(padding) * 2 < u64::from(width.min(height)),
+        "--tilePadding ({padding} pixels) must be less than half of the tile buffer"
+    );
 
     ensure!(
         scale.is_power_of_two(),
@@ -368,11 +378,6 @@ fn settings(arguments: &ArgMatches, cameras: &Cameras) -> anyhow::Result<Setting
         !flag(arguments, "sgmUseCustomPatchPattern"),
         "custom patch patterns are not ported"
     );
-    ensure!(
-        !flag(arguments, "sgmDepthListPerTile"),
-        "--sgmDepthListPerTile is not ported"
-    );
-
     let step_z = match int(arguments, "sgmStepZ") {
         step @ 1.. => Some(step as u32),
         _ => None,
@@ -384,6 +389,7 @@ fn settings(arguments: &ArgMatches, cameras: &Cameras) -> anyhow::Result<Setting
         sfm_range_margin: flag(arguments, "sgmUseSfmSeeds")
             .then(|| real(arguments, "sgmSeedsRangeInflate")),
         angles,
+        region: None,
     };
     let sgm = SgmSettings {
         similarity: SimilaritySettings {
@@ -410,10 +416,13 @@ fn settings(arguments: &ArgMatches, cameras: &Cameras) -> anyhow::Result<Setting
             height,
             padding,
         },
+        largest: size,
+        tile_grid,
         angles,
         max_views,
         max_views_per_tile,
         choose_per_tile: flag(arguments, "chooseTCamsPerTile"),
+        depths_per_tile: flag(arguments, "sgmDepthListPerTile"),
         depths,
         sgm,
         // Down to 64 times the larger of the two scales, as upstream's mipmaps go.
@@ -422,8 +431,70 @@ fn settings(arguments: &ArgMatches, cameras: &Cameras) -> anyhow::Result<Setting
     })
 }
 
-/// Semi-global matching of one view. `None` if there is nothing to compare it with or no depth
-/// to try.
+/// The tiles of one view and what each is matched against; `None` for one with nothing to
+/// compare it with or no depth to try.
+fn plan_view(
+    cameras: &Cameras,
+    sfm: &SfmData,
+    rc: usize,
+    settings: &Settings,
+) -> Vec<(Region, Option<DepthList>)> {
+    let camera = &cameras.cameras[rc];
+    let candidates = nearest_cameras(cameras, sfm, rc, settings.angles, settings.max_views);
+    tile_regions(
+        &settings.tiles,
+        settings.largest,
+        (camera.width, camera.height),
+        settings.tile_grid,
+    )
+    .into_iter()
+    .map(|region| {
+        let chosen = if settings.choose_per_tile {
+            let count = settings.max_views_per_tile;
+            nearest_cameras_in_image(cameras, sfm, rc, region, &candidates, count)
+        } else {
+            candidates.clone()
+        };
+        if chosen.is_empty() {
+            return (region, None);
+        }
+        let depths = DepthListSettings {
+            region: settings.depths_per_tile.then_some(region),
+            ..settings.depths
+        };
+        (region, depth_list(cameras, sfm, rc, &chosen, &depths))
+    })
+    .collect()
+}
+
+fn report(planned: &[(Region, Option<DepthList>)]) {
+    let lists: Vec<&DepthList> = planned
+        .iter()
+        .filter_map(|(_, list)| list.as_ref())
+        .collect();
+    if lists.is_empty() {
+        tracing::warn!("no view to compare with, or the scene's points do not tell where to look");
+    } else if let [(_, Some(list))] = planned {
+        tracing::info!(
+            "{} depths from {} to {}, against {} views",
+            list.depths.len(),
+            list.depths.first().unwrap_or(&0.0),
+            list.depths.last().unwrap_or(&0.0),
+            list.views.len()
+        );
+    } else {
+        let depths = lists.iter().map(|list| list.depths.len());
+        tracing::info!(
+            "{} of {} tiles to compute, with {} to {} depths",
+            lists.len(),
+            planned.len(),
+            depths.clone().min().unwrap_or(0),
+            depths.max().unwrap_or(0)
+        );
+    }
+}
+
+/// Semi-global matching of one view: its depth and similarity maps.
 fn match_view(
     client: &Client,
     cameras: &Cameras,
@@ -431,32 +502,15 @@ fn match_view(
     rc: usize,
     settings: &Settings,
     pyramids: &mut BTreeMap<usize, Pyramid>,
-) -> anyhow::Result<Option<DepthMap>> {
-    let candidates = nearest_cameras(cameras, sfm, rc, settings.angles, settings.max_views);
-    let chosen = if settings.choose_per_tile {
-        nearest_cameras_in_image(cameras, sfm, rc, &candidates, settings.max_views_per_tile)
-    } else {
-        candidates
-    };
-    if chosen.is_empty() {
-        tracing::warn!("no view to compare with");
-        return Ok(None);
-    }
-    let Some(list) = depth_list(cameras, sfm, rc, &chosen, &settings.depths) else {
-        tracing::warn!("the scene's points do not tell which depths to try");
-        return Ok(None);
-    };
-    tracing::info!(
-        "{} depths from {} to {}, against {} views",
-        list.depths.len(),
-        list.depths.first().unwrap_or(&0.0),
-        list.depths.last().unwrap_or(&0.0),
-        list.views.len()
-    );
+) -> anyhow::Result<(Vec<f32>, Vec<f32>)> {
+    let planned = plan_view(cameras, sfm, rc, settings);
+    report(&planned);
 
     // Neighbouring views share most of their images.
-    let needed: Vec<usize> = std::iter::once(rc)
-        .chain(list.views.iter().map(|(tc, _)| *tc))
+    let needed: BTreeSet<usize> = planned
+        .iter()
+        .filter_map(|(_, list)| list.as_ref())
+        .flat_map(|list| list.views.iter().map(|(tc, _)| *tc).chain([rc]))
         .collect();
     pyramids.retain(|index, _| needed.contains(index));
     for &index in &needed {
@@ -472,14 +526,29 @@ fn match_view(
         camera: &cameras.cameras[index],
         pyramid: &pyramids[&index],
     };
-    let others: Vec<_> = list
-        .views
-        .iter()
-        .map(|(tc, range)| (image(*tc), range.clone()))
-        .collect();
-    let map = semi_global_matching(client, image(rc), &others, &list.depths, &settings.sgm)
-        .context("a camera's matrices cannot be inverted")?;
-    Ok(Some(map))
+
+    let camera = &cameras.cameras[rc];
+    let similarity = &settings.sgm.similarity;
+    let apart = similarity.downscale * similarity.step;
+    let mut merge = TileMerge::new(camera.width, camera.height, apart, &settings.tiles);
+    for (region, list) in &planned {
+        let Some(list) = list else {
+            let at = region.downscaled(apart);
+            let pixels = at.width() as usize * at.height() as usize;
+            merge.add(region, &vec![-1.0; pixels], &vec![1.0; pixels]);
+            continue;
+        };
+        let others: Vec<_> = list
+            .views
+            .iter()
+            .map(|(tc, range)| (image(*tc), range.clone()))
+            .collect();
+        let (rc, depths, settings) = (image(rc), &list.depths, &settings.sgm);
+        let map = semi_global_matching(client, rc, &others, depths, *region, settings)
+            .context("a camera's matrices cannot be inverted")?;
+        merge.add(region, &map.depth, &map.similarity);
+    }
+    Ok(merge.finish())
 }
 
 fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
@@ -544,13 +613,9 @@ fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
         let view = camera.view;
         tracing::info!("depth map of view {view} ({} / {count})", rc + 1);
         let start = Instant::now();
-        let map = match_view(&client, &cameras, &sfm, rc, &settings, &mut pyramids)?;
-        let pixels = camera.width.div_ceil(apart) * camera.height.div_ceil(apart);
         // A view that cannot be matched still gets its maps, without any depth.
-        let (depth, similarity) = match map {
-            Some(map) => (map.depth, map.similarity),
-            None => (vec![-1.0; pixels as usize], vec![1.0; pixels as usize]),
-        };
+        let (depth, similarity) =
+            match_view(&client, &cameras, &sfm, rc, &settings, &mut pyramids)?;
         let maps = DepthSimMaps {
             camera,
             metadata: &sfm.views[&view].image.metadata,

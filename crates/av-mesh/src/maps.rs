@@ -6,27 +6,8 @@ use std::path::Path;
 use av_image::{Attribute, Storage, exr_attributes, write_exr_channel};
 use nalgebra::Matrix3;
 
-use crate::Camera;
 use crate::geometry::inverse;
-
-/// The buffer that upstream computes a tile in, and how far tiles overlap, in pixels of the
-/// processed image. Map headers carry it.
-#[derive(Debug, Clone, Copy)]
-pub struct TileParams {
-    pub width: u32,
-    pub height: u32,
-    pub padding: u32,
-}
-
-impl Default for TileParams {
-    fn default() -> Self {
-        Self {
-            width: 1024,
-            height: 1024,
-            padding: 64,
-        }
-    }
-}
+use crate::{Camera, TileParams};
 
 /// The maps of one view, one value per `step` pixels of the processed image each way.
 pub struct DepthSimMaps<'a> {

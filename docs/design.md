@@ -372,7 +372,14 @@ The program, against upstream's `_sgm` maps (`compare_depth_maps.py`):
 
 - On Monstree's six views at `--downscale 8`, depths differ by more than 1 % on 2.0 to 4.3 % of pixels, against 3.9 % between upstream's CPU and Metal builds. Header values are upstream's; the `exr` crate adds `type` and `chunkCount`. Upstream's `depthMapFiltering` and `meshing` make 9962 vertices from our maps and 10098 from upstream's.
 - The six take 3 s with the images cached (0.9 GB at the peak).
-- One 2016x1512 view as one tile (801 depths) takes 22 s and 5.3 GB, nearly all of it in the similarity volume; upstream's Metal build takes 50 s and 4.7 GB on one tile. In its default four tiles it needs 19 s, refinement included, so tiles are worth porting for speed too.
+- One 2016x1512 view as one tile (801 depths) takes 22 s and 5.3 GB, nearly all of it in the similarity volume; upstream's Metal build takes 50 s and 4.7 GB on one tile. In its default four tiles it needs 19 s, refinement included.
+
+Images larger than the tile buffer are cut into overlapping tiles (`av-mesh/src/tiles.rs`), each with its own views and, with `--sgmDepthListPerTile`, its own depths, and the tiles' maps are blended across the overlaps. Checked at `--downscale 8` with a 256x256 buffer and a padding of 32, six tiles per view:
+
+- On two views, all 24 tiles (with and without per-tile depth lists) get the views, depth counts and depth ranges that upstream logs.
+- Depths differ from upstream's by more than 1 % on 9.0 % and 6.7 % of pixels, against 7.1 % and 4.1 % for one tile with the same step and views. The difference between the two is the optimisation: upstream runs its paths over the whole 64x64 buffer, starts the backward ones at the first slice and swaps the tile's offsets. With all three imitated (a temporary experiment), the figures were 7.1 % and 4.3 %, the same as one tile's.
+- Neither way is measurably better: on all six views 78.86 % of the SfM points are within 1 % of their depth, against 78.92 % upstream, and 78.73 % against 78.67 % with per-tile depth lists.
+- At the default settings (`--downscale 2`, per-tile depth lists) one 2016x1512 view is six tiles of 165 to 894 depths: 6.4 s and 1.3 GB at the peak. 3.0 % of depths differ by more than 1 % from upstream's Metal build, which takes 14 s and 3.3 GB with refinement.
 
 ### CubeCL on Metal
 

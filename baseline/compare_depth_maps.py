@@ -5,7 +5,9 @@ The port has no refinement, so its maps are compared with those semi-global matc
 upstream (--exportIntermediateDepthSimMaps): pixel by pixel, and the headers attribute by
 attribute.
 
-Usage: python3 -I baseline/compare_depth_maps.py [--upstream folder] [--downscale 8]
+Usage: python3 -I baseline/compare_depth_maps.py [--upstream folder] [--downscale 8] [options]
+Other options go to both programs, e.g. --tileBufferWidth 256; give --upstream a folder of its
+own for them.
 (by default the six views of baseline/reference_chain.sh, and `cargo build --release`; needs
 baseline/build_sycl.sh omp). Upstream takes minutes: a folder that already holds its maps is
 not computed again.
@@ -115,10 +117,10 @@ def main():
     parser.add_argument("--upstream", default=WORK / "maps/upstream", type=Path)
     parser.add_argument("--downscale", default="8")
     parser.add_argument("--max-views", default="5")
-    args = parser.parse_args()
+    args, options = parser.parse_known_args()
     arguments = ["--input", args.scene, "--imagesFolder", args.images, "--downscale",
                  args.downscale, "--maxTCams", args.max_views,
-                 "--exportIntermediateDepthSimMaps", "true"]
+                 "--exportIntermediateDepthSimMaps", "true", *options]
 
     def run(command, out, env=None):
         out.mkdir(parents=True, exist_ok=True)

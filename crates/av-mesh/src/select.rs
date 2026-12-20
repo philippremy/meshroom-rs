@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use av_sfmdata::{Observation, SfmData, View};
 use nalgebra::Vector3;
 
-use crate::Cameras;
+use crate::{Cameras, Region};
 
 /// The angles in degrees between the rays of two views to a shared point for the two to count
 /// as a pair.
@@ -111,28 +111,23 @@ pub fn nearest_cameras(
 }
 
 /// Up to `count` of the `candidates`, ordered by the points they share with camera `of` inside
-/// its image, each weighted by its angle: most between 10 and 50 degrees, none below 1 or above
+/// a region of its image, each weighted by its angle: most between 10 and 50 degrees, none below 1 or above
 /// 150.
 pub fn nearest_cameras_in_image(
     cameras: &Cameras,
     sfm: &SfmData,
     of: usize,
+    region: Region,
     candidates: &[usize],
     count: usize,
 ) -> Vec<usize> {
-    let camera = &cameras.cameras[of];
-    // Observations are in pixels of the full image.
-    let width = f64::from(camera.width * cameras.downscale);
-    let height = f64::from(camera.height * cameras.downscale);
     let mut scores: BTreeMap<usize, f32> = candidates.iter().map(|&c| (c, 0.0)).collect();
     shared_points(
         cameras,
         sfm,
         of,
-        |own| {
-            let p = own.position;
-            p.x >= 0.0 && p.x < width && p.y >= 0.0 && p.y < height
-        },
+        // Observations are in pixels of the full image.
+        |own| region.contains(own.position.x, own.position.y, cameras.downscale),
         |other, angle| {
             if let Some(score) = scores.get_mut(&other) {
                 *score += weight(angle);
