@@ -8,7 +8,9 @@ use std::path::Path;
 use std::time::Instant;
 
 use anyhow::{Context, Result};
-use av_depthmap::{Camera, Float3, Pyramid, SimilaritySettings, SimilarityVolume, View};
+use av_depthmap::{
+    Camera, Float3, OptimizeSettings, Pyramid, SimilaritySettings, SimilarityVolume, View,
+};
 use cubecl::Device;
 use cubecl::metal::MetalDevice;
 use half::f16;
@@ -100,7 +102,8 @@ fn main() -> Result<()> {
         pyramid: &rc_pyramid,
     };
     let start = Instant::now();
-    let mut warm = SimilarityVolume::new(&client, (width as u32, height as u32), &depths[..1]);
+    let size = (width as u32, height as u32);
+    let mut warm = SimilarityVolume::new(&client, size, &depths[..1]);
     warm.add(
         &client,
         &settings,
@@ -118,7 +121,7 @@ fn main() -> Result<()> {
     );
 
     let start = Instant::now();
-    let mut volume = SimilarityVolume::new(&client, (width as u32, height as u32), &depths);
+    let mut volume = SimilarityVolume::new(&client, size, &depths);
     for (camera, pyramid, range) in &others {
         volume.add(
             &client,
@@ -140,42 +143,115 @@ fn main() -> Result<()> {
 
     // Upstream's buffers are larger than the volume, and depth varies fastest in them.
     let (units_y, units_z) = (whole("volume_units", 1)?, whole("volume_units", 2)?);
-    for (name, ours) in [("best", &best), ("second", &second)] {
-        let theirs = std::fs::read(folder.join(format!("{name}.u8")))?;
-        let mut counts = [0usize; 5]; // equal, 1, 2..10, more, invalid in only one
-        let mut valid = 0usize;
+    let upstream = |name: &str| -> Result<Vec<u8>> {
+        let all = std::fs::read(folder.join(format!("{name}.u8")))?;
+        let mut values = vec![0; width * height * planes];
         for z in 0..planes {
             for y in 0..height {
                 for x in 0..width {
-                    let a = ours[(z * height + y) * width + x];
-                    let b = theirs[(x * units_y + y) * units_z + z];
-                    if a == 255 && b == 255 {
-                        continue;
-                    }
-                    valid += 1;
-                    let bin = if a == 255 || b == 255 {
-                        4
-                    } else {
-                        match a.abs_diff(b) {
-                            0 => 0,
-                            1 => 1,
-                            2..=10 => 2,
-                            _ => 3,
-                        }
-                    };
-                    counts[bin] += 1;
+                    values[(z * height + y) * width + x] = all[(x * units_y + y) * units_z + z];
                 }
             }
         }
-        let share = |i: usize| counts[i] as f64 / valid as f64 * 100.0;
-        println!(
-            "{name}: {valid} values; equal {:.3} %, off by 1 {:.3} %, by 2..10 {:.3} %, by more {:.3} %, in only one {:.4} %",
-            share(0),
-            share(1),
-            share(2),
-            share(3),
-            share(4)
-        );
-    }
+        Ok(values)
+    };
+    let their_best = upstream("best")?;
+    let their_second = upstream("second")?;
+    compare("best", &best, &their_best);
+    compare("second", &second, &their_second);
+
+    let Ok(text) = std::fs::read_to_string(folder.join("optimize.txt")) else {
+        return Ok(());
+    };
+    let value = |key: &str| -> Result<f32> {
+        let line = text
+            .lines()
+            .find_map(|line| line.strip_prefix(key))
+            .context("no key")?;
+        Ok(line.trim().parse()?)
+    };
+    let optimize = OptimizeSettings {
+        p1: value("p1")?,
+        p2: value("p2")?,
+    };
+    let theirs = upstream("optimized")?;
+
+    let start = Instant::now();
+    volume.optimize(&client, &settings, &optimize, &rc_pyramid);
+    let (ours, _) = volume.read(&client);
+    println!("optimisation: {:.2} s", start.elapsed().as_secs_f64());
+    compare("optimised, from our volume", &ours, &theirs);
+    best_planes(&ours, &theirs, width * height);
+
+    // The optimisation alone: from upstream's volume.
+    volume.set(&client, &their_best, &their_second);
+    let start = Instant::now();
+    volume.optimize(&client, &settings, &optimize, &rc_pyramid);
+    let (alone, _) = volume.read(&client);
+    println!(
+        "optimisation again, compiled: {:.2} s",
+        start.elapsed().as_secs_f64()
+    );
+    compare("optimised, from upstream's volume", &alone, &theirs);
+    best_planes(&alone, &theirs, width * height);
     Ok(())
+}
+
+/// How many values agree, among those either side has.
+fn compare(name: &str, ours: &[u8], theirs: &[u8]) {
+    let mut counts = [0usize; 5]; // equal, 1, 2..10, more, invalid in only one
+    let mut largest = 0;
+    let mut valid = 0usize;
+    for (&a, &b) in ours.iter().zip(theirs) {
+        if a == 255 && b == 255 {
+            continue;
+        }
+        valid += 1;
+        let bin = if a == 255 || b == 255 {
+            4
+        } else {
+            largest = largest.max(a.abs_diff(b));
+            match a.abs_diff(b) {
+                0 => 0,
+                1 => 1,
+                2..=10 => 2,
+                _ => 3,
+            }
+        };
+        counts[bin] += 1;
+    }
+    let share = |i: usize| counts[i] as f64 / valid as f64 * 100.0;
+    println!(
+        "{name}: {valid} values; equal {:.3} %, off by 1 {:.3} %, by 2..10 {:.3} %, by more {:.4} % (at most {largest}), in only one {:.4} %",
+        share(0),
+        share(1),
+        share(2),
+        share(3),
+        share(4)
+    );
+}
+
+/// The plane with the lowest value at each pixel, which is what the depth comes from.
+fn best_planes(ours: &[u8], theirs: &[u8], pixels: usize) {
+    let lowest = |volume: &[u8], at: usize| {
+        (0..volume.len() / pixels)
+            .map(|z| (volume[z * pixels + at], z))
+            .min()
+            .unwrap_or((255, 0))
+    };
+    let (mut both, mut same, mut near) = (0usize, 0usize, 0usize);
+    for at in 0..pixels {
+        let (a, b) = (lowest(ours, at), lowest(theirs, at));
+        if a.0 == 255 || b.0 == 255 {
+            continue;
+        }
+        both += 1;
+        same += usize::from(a.1 == b.1);
+        near += usize::from(a.1.abs_diff(b.1) <= 1);
+    }
+    println!(
+        "  best plane of {both} pixels: same {:.2} %, within one {:.2} %",
+        same as f64 / both as f64 * 100.0,
+        near as f64 / both as f64 * 100.0
+    );
 }

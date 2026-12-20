@@ -1,8 +1,8 @@
 diff --git a/src/aliceVision/depthMap_sycl/Sgm.cpp b/src/aliceVision/depthMap_sycl/Sgm.cpp
-index 5b6fe3906..03524dd8a 100644
+index 5b6fe3906..e67016d5a 100644
 --- a/src/aliceVision/depthMap_sycl/Sgm.cpp
 +++ b/src/aliceVision/depthMap_sycl/Sgm.cpp
-@@ -13,6 +13,9 @@
+@@ -13,12 +13,57 @@
  #include <aliceVision/depthMap_sycl/sycl/planeSweeping/deviceDepthSimilarityMap.hpp>
  #include <aliceVision/depthMap_sycl/sycl/planeSweeping/deviceSimilarityVolume.hpp>
  
@@ -12,9 +12,8 @@ index 5b6fe3906..03524dd8a 100644
  #include <iostream>
  #include <sstream>
  
-@@ -179,6 +182,48 @@ sycl::event Sgm::smoothThicknessMap(const Tile& tile, const depthMapCommon::Refi
-     return compute;
- }
+ namespace aliceVision {
+ namespace depthMap_sycl {
  
 +namespace {
 +
@@ -58,10 +57,40 @@ index 5b6fe3906..03524dd8a 100644
 +
 +}  // namespace
 +
- sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList& tileDepthList, DeviceCache& deviceCache, sycl::event prerequisite)
- {
-     ALICEVISION_LOG_INFO(tile << "SGM Compute similarity volume.");
-@@ -196,6 +241,26 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
+ Sgm::Sgm(const mvsUtils::MultiViewParams& mp,
+          const mvsUtils::TileParams& tileParams,
+          const depthMapCommon::SgmParams& sgmParams,
+@@ -113,6 +158,11 @@ sycl::event Sgm::sgmRc(const Tile& tile, const SgmDepthList& tileDepthList, Devi
+     // export intermediate volume information (if requested by user)
+     exportVolumeInformation(tile, tileDepthList, _volumeSecBestSim_dmp, "beforeFiltering", computeVolume);
+ 
++    const char* dumpFolder = std::getenv("ALICEVISION_SGM_DUMP");
++    if (dumpFolder)
++        computeVolume.wait();
++    const auto optimizeStart = std::chrono::steady_clock::now();
++
+     // this is here for experimental purposes
+     // to show how SGGC work on non optimized depthmaps
+     // it must equals to true in normal case
+@@ -127,6 +177,17 @@ sycl::event Sgm::sgmRc(const Tile& tile, const SgmDepthList& tileDepthList, Devi
+         optimizeVolume = _volumeBestSim_dmp.copyFrom(_volumeSecBestSim_dmp, _queue, computeVolume);
+     }
+ 
++    if (dumpFolder)
++    {
++        optimizeVolume.wait();
++        const std::chrono::duration<double> seconds = std::chrono::steady_clock::now() - optimizeStart;
++        std::cerr << "volume optimisation: " << seconds.count() << " s" << std::endl;
++        const std::string folder = dumpFolder;
++        std::ofstream text(folder + "/optimize.txt");
++        text << "p1 " << _sgmParams.p1 << "\np2 " << _sgmParams.p2Weighting << "\n";
++        dumpDevice(folder, "optimized.u8", _volumeBestSim_dmp.getBuffer(), _volumeBestSim_dmp.getUnitsTotal(), _queue);
++    }
++
+     // export intermediate volume information (if requested by user)
+     exportVolumeInformation(tile, tileDepthList, _volumeBestSim_dmp, "afterFiltering", optimizeVolume);
+ 
+@@ -196,6 +257,26 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
      // construct R image params
      const CameraParams rcParams = getCameraParameters(tile.rc, _sgmParams.scale, _mp);
  
@@ -88,7 +117,7 @@ index 5b6fe3906..03524dd8a 100644
      // compute similarity volume per Rc Tc
      for (std::size_t tci = 0; tci < tile.sgmTCams.size(); ++tci)
      {
-@@ -220,6 +285,20 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
+@@ -220,6 +301,20 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
                                     << "\t- tile range x: [" << downscaledRoi.x.begin << " - " << downscaledRoi.x.end << "]" << std::endl
                                     << "\t- tile range y: [" << downscaledRoi.y.begin << " - " << downscaledRoi.y.end << "]" << std::endl);
  
@@ -109,7 +138,7 @@ index 5b6fe3906..03524dd8a 100644
          prerequisite = sycl_volumeComputeSimilarity(
                                       _volumeBestSim_dmp,
                                       _volumeSecBestSim_dmp,
-@@ -233,6 +312,23 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
+@@ -233,6 +328,23 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
                                       downscaledRoi,
                                       _queue,
                                       prerequisite);

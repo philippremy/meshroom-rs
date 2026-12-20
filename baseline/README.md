@@ -21,9 +21,9 @@ baseline/reference_chain.sh          # then Meshroom's chain of programs, as far
 | Logs | `tmp/baseline/logs` |
 | Reference outputs | `tmp/baseline/reference/<set>` |
 
-`baseline/build_sycl.sh metal|omp|omp-float` also builds `depthMapEstimation` and `depthMapFiltering` with the SYCL backend: on the GPU, on the CPU as upstream wrote it, or on the CPU with the kernels in `float`. The CPU builds need `brew install adaptivecpp` and are slow: one Monstree view at the default settings had not finished after 12 minutes, but `--downscale 8 --maxTCams 1` takes under half a minute. **Metal's depth maps are wrong** so far; compare against the CPU build. Its similarity volume is right, within one step of the CPU's, so the fault is in a later stage.
+`baseline/build_sycl.sh metal|omp|omp-float` also builds `depthMapEstimation` and `depthMapFiltering` with the SYCL backend: on the GPU, on the CPU as upstream wrote it, or on the CPU with the kernels in `float`. The CPU builds need `brew install adaptivecpp` and are slow: one Monstree view at the default settings had not finished after 12 minutes, but `--downscale 8 --maxTCams 1` takes under half a minute. Compare against the CPU build. Metal's depth maps were wrong until patch `0007`; with it, they are as good as the CPU's against the SfM points, though not identical to them.
 
-With `ALICEVISION_SGM_DUMP=<folder>`, `depthMapEstimation` writes the similarity volume's inputs and results there, for `av-depthmap`'s `compare_volume` example, and prints each T camera's time.
+With `ALICEVISION_SGM_DUMP=<folder>`, `depthMapEstimation` writes the inputs and results of the similarity volume and its optimisation there, for `av-depthmap`'s `compare_volume` example, and prints their times.
 
 `baseline/setup_acpp_metal.sh` builds AdaptiveCpp's experimental Metal backend into `tmp/metal/acpp` (needs `brew install llvm@22 lld@22`). A kernel that uses `double` fails to compile when it is first run; the program prints an error, carries on and exits 0, so check its log.
 
@@ -52,7 +52,8 @@ The deployment target is this machine's macOS version. Without it, Embree 4.4.1 
 - `0003-sycl-missing-includes.patch`: `<shared_mutex>` and `<numbers>` are missing from `depthMap_sycl`; Apple's libc++ doesn't pull them in.
 - `0004-sycl-no-fp64.patch`: with `ALICEVISION_SYCL_NO_FP64`, the two kernels that use `double` use `float` (Metal has no `double`). The angle's input is clamped, and the plane fit sums around the centre point.
 - `0005-sycl-prefer-gpu.patch`: with a CPU and one GPU, upstream takes whichever comes first, which was the CPU.
-- `0006-sycl-dump-sgm.patch`: writes the similarity volume's inputs and results when `ALICEVISION_SGM_DUMP` is set.
+- `0006-sycl-dump-sgm.patch`: writes the inputs and results of the similarity volume and its optimisation when `ALICEVISION_SGM_DUMP` is set.
+- `0007-sycl-path-average.patch`: the running average over the optimisation paths cast the sum to 8 bits before dividing, unlike CUDA. It made Metal's depth maps wrong.
 - `acpp/0001-metal-safe-math.patch`: applied to AdaptiveCpp by `setup_acpp_metal.sh`; Metal's default fast math is turned off.
 
 ## Known upstream issues on macOS

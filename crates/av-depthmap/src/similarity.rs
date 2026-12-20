@@ -317,13 +317,13 @@ fn similarity_kernel(
     }
 }
 
-/// A volume in device memory, `width * height` values per depth plane.
+/// A volume in device memory, plane by plane, row by row.
 pub struct SimilarityVolume {
-    best: Handle,
-    second: Handle,
+    pub(crate) best: Handle,
+    pub(crate) second: Handle,
     depths: Handle,
-    size: (u32, u32),
-    planes: usize,
+    pub(crate) size: (u32, u32),
+    pub(crate) planes: usize,
 }
 
 impl SimilarityVolume {
@@ -341,6 +341,18 @@ impl SimilarityVolume {
         }
     }
 
+    /// Replaces the volume's best and second best values, as if `add` had computed them.
+    pub fn set(&mut self, client: &Client, best: &[u8], second: &[u8]) {
+        assert_eq!(best.len(), self.units());
+        assert_eq!(second.len(), self.units());
+        self.best = client.create_from_slice(best);
+        self.second = client.create_from_slice(second);
+    }
+
+    pub(crate) fn units(&self) -> usize {
+        self.size.0 as usize * self.size.1 as usize * self.planes
+    }
+
     /// Compares the reference view with another over `planes`, keeping the two best values.
     pub fn add(
         &mut self,
@@ -353,7 +365,7 @@ impl SimilarityVolume {
         assert!(settings.downscale.is_power_of_two());
         assert!(planes.end <= self.planes);
         let (width, height) = self.size;
-        let values = width as usize * height as usize * self.planes;
+        let values = self.units();
         let image = |view: &View| {
             let (level_width, level_height) = view.pyramid.level_size(settings.downscale);
             ImageLaunch::new(
@@ -408,7 +420,8 @@ impl SimilarityVolume {
         }
     }
 
-    /// The best and the second best values, plane by plane, row by row.
+    /// The best values and the second best. After `optimize`, the first are the optimised
+    /// volume.
     pub fn read(&self, client: &Client) -> (Vec<u8>, Vec<u8>) {
         (
             client.read_one_unchecked(self.best.clone()).to_vec(),

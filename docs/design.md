@@ -316,7 +316,7 @@ The port keeps the feature with the most matches. It leaves no view out, and lan
 
 ## DepthMap prototype
 
-`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds two kernels, as a test of the approach.
+`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds three parts, as a test of the approach.
 
 The normal map:
 
@@ -340,7 +340,21 @@ The similarity volume of semi-global matching, where the time goes. One Monstree
 
 What CubeCL asks of a kernel: no `continue` or `return`; a struct can't be copied or assigned as a whole, only field by field; literals in mixed arithmetic need their type (`30.0f32`); there is no `log2`.
 
-The reference is upstream's SYCL backend on the CPU (`baseline/build_sycl.sh omp`). Its Metal build computes wrong depth maps; its similarity volume is right, so the fault is later.
+The optimisation of that volume, with the same `p1` and `p2` as upstream:
+
+| | time |
+| --- | --- |
+| Upstream on the CPU | 8.0 s |
+| Upstream on the GPU | 0.51 s |
+| CubeCL on the GPU | 0.05 s |
+
+- From upstream's similarity volume, every value equals upstream's, on its CPU and its Metal volumes.
+- From ours, 58 % of values are equal and 94 % of pixels have their best depth on the same plane: the optimisation carries small differences along its paths. Upstream's CPU and Metal builds differ as much from each other (66 % and 95 %) although their similarity volumes are 98 % equal.
+- Most of it comes from the reference pixels on the margin, where rounding decides whether there is a value at all. With upstream's values on those alone (a temporary experiment), 98 % of pixels had the same best plane.
+- Upstream runs the paths over its 512x512 buffers, five times this volume. We run over the volume; the margin makes the results the same.
+- One dispatch per slice finds the cheapest of each column and the cost of a jump, another updates the slice.
+
+The reference is upstream's SYCL backend on the CPU (`baseline/build_sycl.sh omp`). Its Metal build computed wrong depth maps until a misplaced parenthesis in upstream's path averaging was patched (`0007`).
 
 ```sh
 cargo run --release -p av-depthmap --example compare_normals -- <folder of upstream depth and normal maps>

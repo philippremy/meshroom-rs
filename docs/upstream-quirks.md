@@ -98,6 +98,11 @@ Not ported yet; found while building upstream's backend as the reference.
 
 | What happens | Cause | Where |
 | --- | --- | --- |
+| SGM's optimised volume is wrong where costs add up past 255; on Metal the depth maps are bad (31 % of SfM points within 1 %, 83 % once fixed) | The SYCL port writes `TSim(a * i + cost) / (i + 1)` where CUDA has `TSim((a * i + cost) / (i + 1))`. Fixed in the port and patched in the baseline | `depthMap_sycl/sycl/planeSweeping/deviceSimilarityVolume.cpp` |
+| SGM's backward paths start from the first slice, the far end, not the last. No effect on a whole image, whose margin is empty at both ends; it would have one on tiles. Fixed in the port | The same slice is copied for both directions, in CUDA too | `deviceSimilarityVolume.cpp`, `sycl_volumeAggregatePath` |
+| On a tile away from the image's corner, the paths along rows would compare the wrong pixels' colours. Fixed in the port | The tile's x and y offsets are swapped, in CUDA too | The same |
+| Each path resets the first slice of the optimised volume to "no value", over what the earlier paths put there. Kept | | The same |
+| Whether pixels on the margin get a similarity at all depends on rounding, and the optimisation spreads the difference: the CPU and Metal builds pick another best depth on 5 % of pixels. Kept | The patch's centre is projected back to the pixel it came from and then compared with the margin | `sycl_volumeComputeSimilarity` |
 | With the CPU and one GPU, the CPU may be chosen | The first of two devices is taken to be the accelerator. Patched in the baseline | `depthMap_sycl/computeOnMultiDevices.cpp` |
 | The angle between neighbouring points can be NaN, which counts as flat | Rounding puts the cosine outside [-1, 1] and the guard tests for infinity. Clamped in the baseline's `float` build | `depthMap_sycl/sycl/matrix.hpp` |
 | `--exportIntermediateNormalMaps` aborts | An assertion in the copy of the SGM normal map | `depthMap_sycl/Sgm.cpp` |
