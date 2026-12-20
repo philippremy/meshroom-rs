@@ -2,7 +2,7 @@
 //! write before their program runs, and the nodes that are Python code.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io::Write,
     path::{Path, PathBuf},
 };
@@ -13,6 +13,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     evaluate::{Attribute, Data, Node, find},
+    filter::{self, Filter},
     python,
 };
 
@@ -107,7 +108,12 @@ pub fn viewpoints_file(node: &Node) -> Option<Value> {
 }
 
 /// The node types that are Python code upstream and are computed here.
-const PORTED: [&str; 3] = ["SfMChecking", "SfMPoseFlattening", "SfMRigApplying"];
+const PORTED: [&str; 4] = [
+    "SfMChecking",
+    "SfMFilter",
+    "SfMPoseFlattening",
+    "SfMRigApplying",
+];
 
 /// Whether a node that is Python code upstream can be computed here.
 pub fn ported(node: &Node) -> bool {
@@ -119,6 +125,7 @@ pub fn run(node: &Node, _chunk: usize, log: &mut dyn Write) -> Result<(), String
     let mut log = Log(log);
     let result = match node.desc.name.as_str() {
         "SfMChecking" => sfm_checking(node, &mut log),
+        "SfMFilter" => sfm_filter(node, &mut log),
         "SfMPoseFlattening" => sfm_pose_flattening(node, &mut log),
         "SfMRigApplying" => sfm_rig_applying(node, &mut log),
         other => Err(format!("{other} is not ported yet")),
@@ -202,6 +209,68 @@ fn sfm_checking(node: &Node, log: &mut Log) -> Result<(), String> {
         ));
     }
     save(&data, &path(node, "output")?)
+}
+
+/// Splits the views by an expression over each: those it selects, and the
+/// others, each in a scene of its own without what they do not use.
+fn sfm_filter(node: &Node, log: &mut Log) -> Result<(), String> {
+    let input = path(node, "inputFile")?;
+    log.info(&format!("Open input file {}", input.display()));
+    let text = find(&node.inputs, "expression")
+        .and_then(|a| a.value().as_str().map(str::to_owned))
+        .filter(|t| !t.is_empty())
+        .unwrap_or_else(|| "True".into());
+    let data = av_sfmdata::load(&input).map_err(|e| format!("Cannot open input: {e}"))?;
+    let filter = Filter::parse(&text).map_err(|e| format!("Invalid expression: {e}"))?;
+    let variables = filter.variables();
+    log.info("Variables used :");
+    for variable in &variables {
+        log.info(&format!("- {variable}"));
+    }
+    let mut observed: BTreeMap<IndexT, i64> = BTreeMap::new();
+    if variables.contains("observedLandmarks") {
+        log.info("observedLandmarks have to be precomputed.");
+        for landmark in data.landmarks.values() {
+            for view in landmark.observations.keys() {
+                *observed.entry(*view).or_default() += 1;
+            }
+        }
+    }
+    let mut selected = BTreeSet::new();
+    for (&id, view) in &data.views {
+        let info = filter::View {
+            id: i64::from(id),
+            frame_id: i64::from(view.frame.unwrap_or(av_core::UNDEFINED_INDEX)),
+            path: &view.image.path,
+            observed_landmarks: observed.get(&id).copied().unwrap_or(0),
+        };
+        if filter
+            .selects(&info)
+            .map_err(|e| format!("Expression: {e}"))?
+        {
+            selected.insert(id);
+        }
+    }
+    log.info(&format!(
+        "{}/{} views selected.",
+        selected.len(),
+        data.views.len()
+    ));
+    for (output, chosen) in [
+        ("outputSfMData_selected", true),
+        ("outputSfMData_unselected", false),
+    ] {
+        let Ok(file) = path(node, output) else {
+            continue;
+        };
+        let mut part = data.clone();
+        part.views.retain(|id, _| selected.contains(id) == chosen);
+        part.repair();
+        let which = if chosen { "selected" } else { "unselected" };
+        log.info(&format!("Saving {which} sfmData to {}.", file.display()));
+        save(&part, &file)?;
+    }
+    Ok(())
 }
 
 /// Each view's camera becomes a pose of its own; the rigs are gone.
@@ -315,9 +384,24 @@ mod tests {
         } else {
             "[]".into()
         };
+        // Seen by a view with a camera and one without; by the latter alone.
+        let observation = |view: u32| {
+            format!(
+                r#"{{"observationId": "{view}", "featureId": "0", "x": ["1", "2"], "scale": "1"}}"#
+            )
+        };
+        let landmark = |id: u32, views: &[u32]| {
+            let observations: Vec<String> = views.iter().map(|&v| observation(v)).collect();
+            format!(
+                r#"{{"landmarkId": "{id}", "descType": "sift", "color": ["1", "2", "3"],
+                    "X": ["0", "0", "1"], "observations": [{}]}}"#,
+                observations.join(",")
+            )
+        };
+        let structure = format!("[{}, {}]", landmark(1, &[1, 4]), landmark(2, &[4]));
         let text = format!(
             r#"{{"version": ["1", "2", "14"], "views": [{}], "intrinsics": [{INTRINSIC}],
-                "poses": {poses}, "rigs": [{{"rigId": "0", "subPoses": [
+                "structure": {structure}, "poses": {poses}, "rigs": [{{"rigId": "0", "subPoses": [
                     {{"status": "{status}", "pose": {}}},
                     {{"status": "{status}", "pose": {}}}]}}]}}"#,
             views.join(","),
@@ -435,5 +519,47 @@ mod tests {
         assert_eq!(result, Err("Expected 80.0, got 75.0.".into()));
         assert!(log.contains("[error] Percentage of reconstructed views is insufficient."));
         assert!(!output.exists());
+    }
+
+    /// Through the node: the views split, each part without what it does
+    /// not use.
+    #[test]
+    fn sfm_filtered() {
+        let dir = folder("filter");
+        let input = scene(&dir, "in.sfm", true, "estimated");
+        let project = crate::Project::parse(&format!(
+            r#"{{"header": {{}}, "graph": {{"SfMFilter_1": {{"nodeType": "SfMFilter",
+                "inputs": {{"inputFile": {:?}, "expression": "id <= 2 or contains(path, '/4.')"}}}}}}}}"#,
+            input.to_str().unwrap()
+        ))
+        .unwrap();
+        let context = crate::Context {
+            cache_dir: dir.join("cache").to_str().unwrap().into(),
+            ..crate::Context::default()
+        };
+        let (_, node) = crate::evaluate(&project, crate::builtin(), &context).remove(0);
+        let node = node.unwrap();
+        let mut log = Vec::new();
+        let result = run(&node, 0, &mut log);
+        let log = String::from_utf8(log).unwrap();
+        assert_eq!(result, Ok(()), "{log}");
+        assert!(log.contains("[info] 3/4 views selected."), "{log}");
+        assert!(log.contains("[info] - contains\n"), "{log}");
+        let part = |name: &str| av_sfmdata::load(&path(&node, name).unwrap()).unwrap();
+        let selected = part("outputSfMData_selected");
+        assert_eq!(Vec::from_iter(selected.views.keys().copied()), [1, 2, 4]);
+        assert_eq!(Vec::from_iter(selected.poses.keys().copied()), [10]);
+        assert_eq!(selected.rigs.len(), 1);
+        // Observations by views without a camera go, and landmarks left without any.
+        assert_eq!(Vec::from_iter(selected.landmarks.keys().copied()), [1]);
+        assert_eq!(
+            Vec::from_iter(selected.landmarks[&1].observations.keys().copied()),
+            [1]
+        );
+        let unselected = part("outputSfMData_unselected");
+        assert_eq!(Vec::from_iter(unselected.views.keys().copied()), [3]);
+        assert_eq!(Vec::from_iter(unselected.poses.keys().copied()), [20]);
+        assert_eq!(unselected.intrinsics.len(), 1);
+        assert!(unselected.landmarks.is_empty());
     }
 }

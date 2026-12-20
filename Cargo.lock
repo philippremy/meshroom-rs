@@ -2727,6 +2727,7 @@ dependencies = [
  "av-sfmdata",
  "jiff",
  "nalgebra",
+ "regex",
  "serde",
  "serde_json",
  "sha1",

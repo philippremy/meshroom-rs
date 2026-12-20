@@ -12,7 +12,7 @@ mod json;
 mod ply;
 mod usd;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use av_camera::Intrinsic;
@@ -202,6 +202,29 @@ impl SfmData {
     pub fn camera(&self, view: &View) -> Option<(&Intrinsic, Pose)> {
         let intrinsic = self.intrinsics.get(&view.intrinsic?)?;
         Some((intrinsic, self.pose_of(view)?.pose))
+    }
+
+    /// Removes what no view uses any more and observations by views without a
+    /// camera, as upstream's `repair`: intrinsics, poses, landmarks without
+    /// observations, image groups and survey points.
+    pub fn repair(&mut self) {
+        let views = &self.views;
+        let intrinsics: BTreeSet<IndexT> = views.values().filter_map(|v| v.intrinsic).collect();
+        self.intrinsics.retain(|id, _| intrinsics.contains(id));
+        let poses: BTreeSet<IndexT> = views.values().filter_map(|v| v.pose).collect();
+        self.poses.retain(|id, _| poses.contains(id));
+        let valid: BTreeSet<IndexT> = (views.iter())
+            .filter(|(_, v)| self.camera(v).is_some())
+            .map(|(&id, _)| id)
+            .collect();
+        for landmark in self.landmarks.values_mut() {
+            landmark.observations.retain(|view, _| valid.contains(view));
+        }
+        self.landmarks.retain(|_, l| !l.observations.is_empty());
+        let groups: BTreeSet<IndexT> = views.values().filter_map(|v| v.image_group).collect();
+        self.image_groups.retain(|id, _| groups.contains(id));
+        self.survey_points
+            .retain(|view, _| views.contains_key(view));
     }
 
     /// Where a view's camera is, as upstream's `getPose`: for a rig view, the
