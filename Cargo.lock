@@ -384,6 +384,7 @@ dependencies = [
  "av-image",
  "av-sfmdata",
  "nalgebra",
+ "rayon",
  "thiserror 2.0.21",
 ]
 

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use av_image::{Attribute, Storage, exr_attributes, write_exr_channel};
+use av_image::{Attribute, Storage, exr_attributes, write_exr_channel, write_exr_rgb};
 use nalgebra::Matrix3;
 
 use crate::geometry::inverse;
@@ -73,6 +73,17 @@ impl DepthSimMaps<'_> {
             self.depth,
             Storage::Float,
             &header,
+        )
+    }
+
+    /// Writes `<view>_normalMap.exr`: three values per pixel of the map, in half precision.
+    pub fn write_normals(&self, folder: &Path, normals: &[f32]) -> Result<(), av_image::Error> {
+        write_exr_rgb(
+            &folder.join(format!("{}_normalMap.exr", self.camera.view)),
+            self.size(),
+            normals,
+            Storage::Half,
+            &self.header(),
         )
     }
 

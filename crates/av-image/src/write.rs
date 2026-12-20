@@ -101,10 +101,45 @@ pub fn write_exr_channel(
     attributes: &BTreeMap<String, Attribute>,
 ) -> Result<(), Error> {
     assert_eq!(values.len(), width * height);
-    let samples = match storage {
-        Storage::Float => FlatSamples::F32(values.to_vec()),
-        Storage::Half => FlatSamples::F16(values.iter().map(|&v| f16::from_f32(v)).collect()),
-    };
+    write_exr_channels(
+        path,
+        (width, height),
+        vec![("Y", samples(values.iter().copied(), storage))],
+        attributes,
+    )
+}
+
+/// Writes an image of three channels, `R`, `G` and `B`, from values row by row, three per pixel.
+pub fn write_exr_rgb(
+    path: &Path,
+    (width, height): (usize, usize),
+    values: &[f32],
+    storage: Storage,
+    attributes: &BTreeMap<String, Attribute>,
+) -> Result<(), Error> {
+    assert_eq!(values.len(), width * height * 3);
+    let channel = |k: usize| samples(values.iter().skip(k).step_by(3).copied(), storage);
+    write_exr_channels(
+        path,
+        (width, height),
+        vec![("R", channel(0)), ("G", channel(1)), ("B", channel(2))],
+        attributes,
+    )
+}
+
+fn samples(values: impl Iterator<Item = f32>, storage: Storage) -> FlatSamples {
+    match storage {
+        Storage::Float => FlatSamples::F32(values.collect()),
+        Storage::Half => FlatSamples::F16(values.map(f16::from_f32).collect()),
+    }
+}
+
+fn write_exr_channels(
+    path: &Path,
+    (width, height): (usize, usize),
+    channels: Vec<(&str, FlatSamples)>,
+    attributes: &BTreeMap<String, Attribute>,
+) -> Result<(), Error> {
     // EXR's texts are bytes; OpenImageIO puts UTF-8 there.
     let text = |s: &str| Text::from_slice_unchecked(s.as_bytes());
     let mut header = LayerAttributes::default();
@@ -143,7 +178,12 @@ pub fn write_exr_channel(
             blocks: Blocks::ScanLines,
             line_order: LineOrder::Increasing,
         },
-        AnyChannels::sort([AnyChannel::new("Y", samples)].into_iter().collect()),
+        AnyChannels::sort(
+            channels
+                .into_iter()
+                .map(|(name, samples)| AnyChannel::new(name, samples))
+                .collect(),
+        ),
     );
 
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();

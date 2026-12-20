@@ -118,7 +118,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| No `depthMapFiltering`. The normal map kernel has no program | Not ported yet | `av-depthmap` |
+| `depthMapFiltering` ignores `--backend` and has one CPU path; its normal maps use the GPU kernel | There is one backend | `depth_map_filtering.rs` |
 | No custom patch patterns | Not on by default | `similarity.rs` |
 | Not ported: custom patch patterns (`--sgmUseCustomPatchPattern`, `--refineUseCustomPatchPattern`), a scale that is not a power of two, `--sgmScale` and `--refineScale` both above 1, the intermediate exports but the depth, similarity and pixel size maps of the steps (`_sgm`, `_sgmUpscaled`, `_refinedFused`), the tile pattern. One GPU only | Not on by default | `depth_map_estimation.rs` |
 | Depth map headers lack what OpenImageIO adds itself: a `capDate` of now for a view without `DateTime`, and `colorInteropID` | Nothing reads them | `av-image/src/write.rs` |

@@ -148,6 +148,12 @@ Found while building upstream's backend as the reference and porting it.
 - **A locked focal ratio other than 1** has its derivatives the wrong way round: `fx` follows the step by the ratio and `fy` by 1, upstream says the opposite.
 - **Results change with the number of threads.** The port's do not.
 
+### depthMapFiltering
+
+- **The counts of agreeing views are never cleared between two views** (`Fuser::filterGroupsRC` fills a map with `resize_with(n, 0)`, which does not reset a vector of that size). A pixel one view agreed with counts as agreed with by every view after it, so the filter keeps far more than it says. Fixed: each view counts for itself. On Monstree's six views at the defaults, 391 155 of 1 143 072 depths stay, against upstream's 559 542 (6 views, `--nNearestCams 10` takes the five others); the share of the SfM points that keep a depth drops from 84 % to 66 %. With the bug put back, the port's maps equal upstream's on every pixel but 0.5 % of one view's counts (a different order of views that score alike).
+- **A view whose `_nmodMap.png` is there is skipped** and its filtered maps are not written, so a second run with other settings does nothing. The port always recomputes.
+- **A map is taken to have the size of the view divided by the scale as integers**, so a depth map from a size that does not divide fails the size check. The port uses the size of the file.
+
 ### featureExtraction
 
 - **Keypoints on the last row** of their octave have no descriptor in VLFeat. Upstream writes them with another feature's. The port drops them.

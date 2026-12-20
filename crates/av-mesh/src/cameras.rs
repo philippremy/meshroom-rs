@@ -53,7 +53,7 @@ pub struct Camera {
 }
 
 impl Camera {
-    fn new(
+    pub(crate) fn new(
         view: IndexT,
         path: PathBuf,
         downscale: u32,
@@ -181,31 +181,55 @@ impl Cameras {
             Some(folder) => Some(image_files(folder)?),
             None => None,
         };
+        Self::load_with(sfm, downscale, |id, view| match (&files, images) {
+            (Some(files), Some(folder)) => {
+                let name = id.to_string();
+                let mut found = files
+                    .iter()
+                    .filter(|path| path.file_stem().is_some_and(|stem| stem == name.as_str()));
+                let first = found.next().ok_or_else(|| Error::NoImage {
+                    view: id,
+                    folder: folder.to_owned(),
+                })?;
+                if found.next().is_some() {
+                    return Err(Error::SeveralImages {
+                        view: id,
+                        folder: folder.to_owned(),
+                    });
+                }
+                Ok(first.clone())
+            }
+            _ => Ok(PathBuf::from(&view.image.path)),
+        })
+    }
+
+    /// The cameras as the depth maps in `folder` have them: files named `<view id>_depthMap.exr`,
+    /// whose headers say how much smaller than the views' images they are.
+    pub fn load_depth_maps(sfm: &SfmData, folder: &Path, downscale: u32) -> Result<Self, Error> {
+        Self::load_with(sfm, downscale, |id, _| {
+            let path = folder.join(format!("{id}_depthMap.exr"));
+            if path.exists() {
+                Ok(path)
+            } else {
+                Err(Error::NoImage {
+                    view: id,
+                    folder: folder.to_owned(),
+                })
+            }
+        })
+    }
+
+    fn load_with(
+        sfm: &SfmData,
+        downscale: u32,
+        mut locate: impl FnMut(IndexT, &av_sfmdata::View) -> Result<PathBuf, Error>,
+    ) -> Result<Self, Error> {
         let mut cameras = Vec::new();
         for (&id, view) in &sfm.views {
             let Some((intrinsic, pose)) = sfm.camera(view) else {
                 continue;
             };
-            let path = match (&files, images) {
-                (Some(files), Some(folder)) => {
-                    let name = id.to_string();
-                    let mut found = files
-                        .iter()
-                        .filter(|path| path.file_stem().is_some_and(|stem| stem == name.as_str()));
-                    let first = found.next().ok_or_else(|| Error::NoImage {
-                        view: id,
-                        folder: folder.to_owned(),
-                    })?;
-                    if found.next().is_some() {
-                        return Err(Error::SeveralImages {
-                            view: id,
-                            folder: folder.to_owned(),
-                        });
-                    }
-                    first.clone()
-                }
-                _ => PathBuf::from(&view.image.path),
-            };
+            let path = locate(id, view)?;
             let spec = av_image::read_spec(&path)?;
             // How much the file is smaller than the view's image already.
             let scale = match spec
