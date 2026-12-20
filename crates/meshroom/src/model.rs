@@ -597,12 +597,15 @@ fn order(count: usize, edges: &[Edge]) -> Vec<usize> {
     order
 }
 
-/// The file an image output has for one view: `<VIEW_ID>` and `<FILESTEM>`
-/// filled in, and a `*` matched against the files there.
+/// The file an output has for one view: `<VIEW_ID>`, `<INTRINSIC_ID>`,
+/// `<POSE_ID>` and `<FILESTEM>` filled in, and a `*` matched against the files
+/// there.
 pub fn image_file(template: &str, view: &Viewpoint) -> Option<PathBuf> {
     let stem = view.path.file_stem()?.to_string_lossy();
     let path = template
         .replace("<VIEW_ID>", &view.view_id.to_string())
+        .replace("<INTRINSIC_ID>", &view.intrinsic_id.to_string())
+        .replace("<POSE_ID>", &view.pose_id.to_string())
         .replace("<FILESTEM>", &stem);
     let path = PathBuf::from(path);
     let name = path.file_name()?.to_str()?;

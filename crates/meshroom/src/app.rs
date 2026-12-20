@@ -29,6 +29,7 @@ use crate::{
     model::{self, Document, Viewpoint},
     recent::Recent,
     shapes,
+    statistics::Statistics,
     theme::{self, Tip},
     view3d::View3d,
     viewer2d::{self, Viewer2d},
@@ -42,6 +43,7 @@ enum Tab {
     Graph,
     Node,
     Log,
+    Statistics,
     Tasks,
 }
 
@@ -52,6 +54,7 @@ struct Panels {
     canvas: Canvas,
     inspector: Inspector,
     log: Log,
+    statistics: Statistics,
     images: Images,
     gallery: Gallery,
     viewer2d: Viewer2d,
@@ -144,13 +147,18 @@ impl App {
         let [top, bottom] = surface.split_below(NodeIndex::root(), 0.55, vec![Tab::Graph]);
         let [_, image] = surface.split_right(top, 0.27, vec![Tab::Image]);
         surface.split_right(image, 0.42, vec![Tab::Viewer3d]);
-        surface.split_right(bottom, 0.6, vec![Tab::Node, Tab::Log, Tab::Tasks]);
+        surface.split_right(
+            bottom,
+            0.6,
+            vec![Tab::Node, Tab::Log, Tab::Statistics, Tab::Tasks],
+        );
         let mut panels = Panels {
             document: None,
             selected: None,
             canvas: Canvas::default(),
             inspector: Inspector::default(),
             log: Log::default(),
+            statistics: Statistics::default(),
             images: Images::new(ctx),
             gallery: Gallery::default(),
             viewer2d: Viewer2d::new(render.clone()),
@@ -267,6 +275,13 @@ impl App {
             let _ = self.dock.set_active_tab(path);
         }
     }
+
+    #[cfg(feature = "screenshot")]
+    pub fn show_statistics(&mut self) {
+        if let Some(path) = self.dock.find_tab(&Tab::Statistics) {
+            let _ = self.dock.set_active_tab(path);
+        }
+    }
 }
 
 impl Panels {
@@ -296,6 +311,7 @@ impl Panels {
         self.canvas = Canvas::default();
         self.inspector = Inspector::default();
         self.log = Log::default();
+        self.statistics = Statistics::default();
         self.camera_init = None;
         self.shapes = None;
         self.displayed = None;
@@ -1095,6 +1111,7 @@ impl TabViewer for Panels {
             Tab::Graph => (icons::ACCOUNT_TREE, "Graph Editor"),
             Tab::Node => (icons::TUNE, "Node Editor"),
             Tab::Log => (icons::BUILD, "Log"),
+            Tab::Statistics => (icons::ASSESSMENT, "Statistics"),
             Tab::Tasks => (icons::LIST, "Task Manager"),
         };
         icons::with(icon, name).into()
@@ -1166,12 +1183,19 @@ impl TabViewer for Panels {
                         .unwrap_or(1),
                     _ => 1,
                 };
+                let calibration = self.active.calibration(document).map(|(label, template)| {
+                    let file = template
+                        .zip(view)
+                        .and_then(|(t, v)| model::image_file(&t, v));
+                    (label, file)
+                });
                 let overlays = viewer2d::Overlays {
                     request,
                     providers,
                     shapes,
                     orientation,
                     view: self.picked.map(|v| v as u32),
+                    calibration,
                 };
                 let shown = viewer2d::Shown {
                     overlays,
@@ -1233,6 +1257,10 @@ impl TabViewer for Panels {
             Tab::Log => {
                 let document = self.document.as_ref().expect("a project");
                 self.log.ui(ui, document, self.selected);
+            }
+            Tab::Statistics => {
+                let document = self.document.as_ref().expect("a project");
+                self.statistics.ui(ui, document, self.selected);
             }
             Tab::Tasks => {
                 if let Some(node) = self.task_manager(ui) {

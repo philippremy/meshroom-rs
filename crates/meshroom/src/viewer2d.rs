@@ -20,6 +20,7 @@ use crate::{
     images::{Entry, Images},
     model::Viewpoint,
     overlay::Placement,
+    response::Response,
     sfm_stats::{Panel, SfmStats},
     shapes::{self, Shape},
     theme::{self, Tip},
@@ -40,6 +41,7 @@ pub struct Viewer2d {
     split: f32,
     pub features: Features,
     pub stats: SfmStats,
+    response: Response,
     /// Where large overlays are drawn, when there is a GPU.
     canvas: Option<Canvas>,
 }
@@ -81,6 +83,7 @@ impl Default for Viewer2d {
             split: 0.4,
             features: Features::default(),
             stats: SfmStats::default(),
+            response: Response::default(),
         }
     }
 }
@@ -101,6 +104,9 @@ pub struct Overlays {
     /// The Exif orientation the image is shown turned by.
     pub orientation: u8,
     pub view: Option<u32>,
+    /// The active `LdrToHdrCalibration`'s label, and its response file for the
+    /// view once it is computed.
+    pub calibration: Option<(String, Option<PathBuf>)>,
 }
 
 /// What the viewer shows and changes.
@@ -155,6 +161,11 @@ impl Viewer2d {
             &overlays.request.tracks,
             overlays.view,
         );
+        let response = overlays
+            .calibration
+            .as_ref()
+            .and_then(|(_, f)| f.as_deref());
+        self.response.ui(ui, above, response);
         if self.features.on {
             // Upstream's information on the features, at the bottom left.
             egui::Area::new(egui::Id::unique("features info"))
@@ -351,6 +362,15 @@ impl Viewer2d {
                     {
                         self.stats.shown = None;
                     }
+                    let calibration = overlays.calibration.as_ref().map(|(label, _)| label);
+                    ui.add_enabled_ui(calibration.is_some(), |ui| {
+                        theme::check(ui, &mut self.response.on, icons::TIMELINE)
+                    })
+                    .inner
+                    .tip(format!(
+                        "Display Camera Response Function: {}",
+                        calibration.map_or("No Node", String::as_str)
+                    ));
                     let sfm = overlays.request.sfm.is_some();
                     let label = |what: &str| match &overlays.providers.sfm {
                         Some(node) if sfm => format!("StructureFromMotion {what}: {node}"),
@@ -358,7 +378,12 @@ impl Viewer2d {
                     };
                     for (panel, icon, what, enabled) in [
                         (Panel::Global, icons::LANGUAGE, "Global Statistics", sfm),
-                        (Panel::View, icons::ASSESSMENT, "Statistics", sfm && overlays.view.is_some()),
+                        (
+                            Panel::View,
+                            icons::ASSESSMENT,
+                            "Statistics",
+                            sfm && overlays.view.is_some(),
+                        ),
                     ] {
                         let mut on = self.stats.shown == Some(panel);
                         let clicked = ui

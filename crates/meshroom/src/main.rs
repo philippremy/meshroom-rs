@@ -20,9 +20,11 @@ mod log;
 mod model;
 mod overlay;
 mod recent;
+mod response;
 mod scene;
 mod sfm_stats;
 mod shapes;
+mod statistics;
 mod templates;
 mod theme;
 mod view3d;
@@ -105,6 +107,9 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
                 }
                 if flag("MESHROOM_LOG") {
                     app.show_log();
+                }
+                if flag("MESHROOM_STATISTICS") {
+                    app.show_statistics();
                 }
                 if flag("MESHROOM_TASKS") {
                     app.show_tasks();

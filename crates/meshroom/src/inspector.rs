@@ -239,7 +239,8 @@ impl Inspector {
         };
         if let Some(file) = chosen {
             let value = Value::from(dialogs::value_of(&file));
-            self.changes.push((Change::Set { node, path, value }, false));
+            self.changes
+                .push((Change::Set { node, path, value }, false));
         }
     }
 

@@ -34,6 +34,7 @@ const FEATURE_PROVIDERS: &[&str] = &[
 ];
 const MATCH_PROVIDERS: &[&str] = &["FeatureMatching", "StructureFromMotion", "RomaReducer"];
 const TRACK_PROVIDERS: &[&str] = &["TracksBuilding", "SfMBootStrapping", "SfMExpanding"];
+const CALIBRATIONS: &[&str] = &["LdrToHdrCalibration"];
 
 /// Upstream's colours: one per describer type, then matches and landmarks.
 const DESCRIBER_COLORS: [Color32; 6] = [
@@ -60,6 +61,9 @@ pub struct Active {
     matches: Option<String>,
     tracks: Option<String>,
     sfm: Option<String>,
+    /// Not for the overlay: upstream's `LdrToHdrCalibration` category, whose
+    /// camera response the 2D viewer draws.
+    calibration: Option<String>,
 }
 
 impl Active {
@@ -74,6 +78,7 @@ impl Active {
         self.matches = last(MATCH_PROVIDERS);
         self.tracks = last(TRACK_PROVIDERS);
         self.sfm = last(&model::SFM_NODES);
+        self.calibration = last(CALIBRATIONS);
     }
 
     /// Upstream's `setActiveNode`: a node opened provides what it can.
@@ -85,11 +90,25 @@ impl Active {
             (MATCH_PROVIDERS, &mut self.matches),
             (TRACK_PROVIDERS, &mut self.tracks),
             (&model::SFM_NODES[..], &mut self.sfm),
+            (CALIBRATIONS, &mut self.calibration),
         ] {
             if types.contains(&kind) {
                 *slot = Some(node.name.clone());
             }
         }
+    }
+
+    /// The active `LdrToHdrCalibration`: its label, and its `response`
+    /// template once it is computed.
+    pub fn calibration(&self, document: &Document) -> Option<(String, Option<String>)> {
+        let index = document.find(self.calibration.as_deref()?)?;
+        let node = &document.nodes[index];
+        let computed = node.status.status == meshroom_core::Status::Success;
+        let response = computed
+            .then(|| document.value(index, "response"))
+            .flatten()
+            .and_then(|v| v.as_str().map(str::to_owned));
+        Some((node.label.clone(), response))
     }
 
     /// What to read for the images of the gallery, and the nodes it comes from.
@@ -275,7 +294,11 @@ pub fn read_tracks(source: &TrackSource) -> Result<Option<Tracks>, String> {
                 stored
                     .into_values()
                     .map(|t| {
-                        let features = t.observations.iter().map(|(v, o)| (*v, o.feature)).collect();
+                        let features = t
+                            .observations
+                            .iter()
+                            .map(|(v, o)| (*v, o.feature))
+                            .collect();
                         (t.describer, features)
                     })
                     .collect(),

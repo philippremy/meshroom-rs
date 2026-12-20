@@ -223,7 +223,11 @@ pub fn residuals_per_view(sfm: &SfmData) -> Vec<BoxStats> {
     let residuals = residuals(sfm, &BTreeSet::new());
     sfm.views
         .keys()
-        .map(|v| residuals.get(v).map_or_else(BoxStats::default, |r| BoxStats::of(r.iter().copied())))
+        .map(|v| {
+            residuals
+                .get(v)
+                .map_or_else(BoxStats::default, |r| BoxStats::of(r.iter().copied()))
+        })
         .collect()
 }
 
@@ -243,7 +247,11 @@ pub fn observation_lengths_per_view(sfm: &SfmData) -> Vec<BoxStats> {
     }
     sfm.views
         .keys()
-        .map(|v| lengths.get(v).map_or_else(BoxStats::default, |l| BoxStats::of(l.iter().copied())))
+        .map(|v| {
+            lengths
+                .get(v)
+                .map_or_else(BoxStats::default, |l| BoxStats::of(l.iter().copied()))
+        })
         .collect()
 }
 
@@ -404,6 +412,9 @@ mod tests {
         sfm.landmarks.clear();
         assert!(landmarks_per_view(&sfm).is_empty());
         assert!(residuals_per_view(&sfm).is_empty());
-        assert_eq!(residuals_histogram(&sfm, &BTreeSet::new()).1, Histogram::default());
+        assert_eq!(
+            residuals_histogram(&sfm, &BTreeSet::new()).1,
+            Histogram::default()
+        );
     }
 }

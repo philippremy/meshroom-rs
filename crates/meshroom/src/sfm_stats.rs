@@ -107,7 +107,10 @@ impl SfmStats {
         }
         self.current = Some((wanted.clone(), None));
         let sfm = self.sfm.clone().filter(|(path, _)| *path == wanted.sfm);
-        let tracks = self.tracks.clone().filter(|(source, _)| *source == wanted.tracks);
+        let tracks = self
+            .tracks
+            .clone()
+            .filter(|(source, _)| *source == wanted.tracks);
         let (sender, receiver) = mpsc::channel();
         self.pending = Some(receiver);
         let ctx = ctx.clone();
@@ -153,9 +156,16 @@ impl SfmStats {
         // Opaque: the charts are hard to read over the image.
         ui.painter().rect_filled(area, 0.0, theme::window());
         // As upstream's mouse area: nothing reaches the image under it.
-        ui.interact(area, egui::Id::unique("sfm stats backing"), Sense::click_and_drag());
+        ui.interact(
+            area,
+            egui::Id::unique("sfm stats backing"),
+            Sense::click_and_drag(),
+        );
         let note = |ui: &mut egui::Ui, text: &str| {
-            ui.put(area, egui::Label::new(RichText::new(text).color(theme::weak())));
+            ui.put(
+                area,
+                egui::Label::new(RichText::new(text).color(theme::weak())),
+            );
         };
         let Some(wanted) = wanted else {
             note(ui, "No computed StructureFromMotion");
@@ -286,6 +296,7 @@ fn chart(
     child.label(RichText::new(title).strong());
     let legend = Legend::default()
         .text_style(egui::TextStyle::Small)
+        .follow_insertion_order(true)
         .background_alpha(0.6);
     plot.legend(legend)
         .include_x(0.0)
