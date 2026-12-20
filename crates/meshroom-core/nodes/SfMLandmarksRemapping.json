@@ -4,6 +4,7 @@
  "category": "SfMData/Inspect & Fix",
  "documentation": "Synchronize landmark identifiers in an SfMData scene with their corresponding track identifiers.\n\nIn AliceVision, each 3D landmark is created from a feature track and should share the same\nidentifier as that track. However, after certain operations on the tracks (e.g., merging or\nfiltering), the track IDs may have changed while the landmark IDs in the SfMData remain\noutdated. This node updates each landmark's ID to match its associated track ID, restoring\nthe expected correspondence that many downstream nodes rely on.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_sfmLandmarksRemapping {allParams}",
  "size": {
   "dynamic": "input"

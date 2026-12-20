@@ -4,6 +4,7 @@
  "category": "Input",
  "documentation": "Allows to extract keyframes from a video and insert metadata.\nIt can extract frames from a synchronized multi-cameras rig.\n\nYou can extract frames at regular interval by configuring only the min/maxFrameStep.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_keyframeSelection {allParams}",
  "size": {
   "keyframes": "inputPaths"

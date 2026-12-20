@@ -3,6 +3,7 @@
  "version": "1.0",
  "category": "Sparse Reconstruction/Structure from Motion",
  "kind": "commandLine",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_meshResection {allParams}",
  "size": {
   "dynamic": "input"

@@ -258,6 +258,8 @@ class Exporter:
             out["kind"] = "commandLine"
         else:
             out["kind"] = "python"
+        # What the status files say of the node, and whether it is computed.
+        out["mrNodeType"] = cls._mrNodeType.name
         color = getattr(cls, "color", "")
         if color:
             out["color"] = color

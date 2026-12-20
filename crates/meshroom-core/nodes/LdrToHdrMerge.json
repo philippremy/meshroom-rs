@@ -4,6 +4,7 @@
  "category": "HDR",
  "documentation": "Merge a bracketed set of LDR (Low Dynamic Range) images into a single HDR (High Dynamic Range) image.\n\nUsing the camera response function calibrated by LdrToHdrCalibration, this node combines\nmultiple exposures of the same scene into a single 32-bit floating-point EXR image with\nan extended luminance range. The merge process applies a weighting function to each exposure\nto favour well-exposed pixels, and ghost artefacts caused by moving subjects can be suppressed.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_LdrToHdrMerge {allParams}",
  "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
  "size": {

@@ -4,6 +4,7 @@
  "category": "Calibration/Lens",
  "documentation": "Convert all camera intrinsic models in an SfMData scene to a different camera type.\n\nDifferent pipeline stages may require or produce cameras with specific lens models\n(e.g., pinhole, radial distortion, fisheye). This node re-fits all intrinsics in\nthe input SfMData to the chosen camera type, using the track observations to optimize\nthe new model parameters. The output SfMData contains cameras of the target type\nwhile preserving the reconstructed poses and 3D structure.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_intrinsicsTransforming {allParams}",
  "size": {
   "dynamic": "input"

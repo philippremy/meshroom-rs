@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Structure from Motion",
  "documentation": "This node takes the result of SfM and fine-tune the camera poses so that the camera path is temporally smooth.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_sfmTempFiltering {allParams}",
  "size": {
   "dynamic": "input"

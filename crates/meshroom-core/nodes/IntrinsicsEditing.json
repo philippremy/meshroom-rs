@@ -4,6 +4,7 @@
  "category": "Calibration/Lens",
  "documentation": "Edit the intrinsic of an SfMData by hand.\n\nThe input SfMData must contain exactly one intrinsic, whose camera type must match the selected camera type.\nOnly the fields of the selected camera type are shown. A field set to 'Keep' keeps the value of the input\nintrinsic. Distortion and undistortion are not modified.",
  "kind": "python",
+ "mrNodeType": "NODE",
  "size": {
   "dynamic": "input"
  },

@@ -4,6 +4,7 @@
  "category": "Panorama",
  "documentation": "Once the images have been transformed geometrically (in PanoramaWarping),\nthey have to be fused together in a single panorama image which looks like a single photography.\nThe Multi-band Blending method provides the best quality. It averages the pixel values using multiple bands in the frequency domain.\nMultiple cameras are contributing to the low frequencies and only the best one contributes to the high frequencies.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_panoramaCompositing {allParams}",
  "commandLineRange": "--rangeIteration {rangeIteration} --rangeSize {rangeBlockSize}",
  "size": {

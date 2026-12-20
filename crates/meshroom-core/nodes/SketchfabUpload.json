@@ -4,6 +4,7 @@
  "category": "Import & Export/Geometry",
  "documentation": "Upload a textured 3D model to the Sketchfab online platform.\n\nThis node packages the input mesh and associated texture files into a ZIP archive and\nuploads them to Sketchfab using the Sketchfab API. An API token (available from your\nSketchfab account settings) is required for authentication. The model can be given a\ntitle, description, and tags, and its visibility (public or private) can be configured.\nA progress indicator is shown during the upload.",
  "kind": "python",
+ "mrNodeType": "NODE",
  "size": {
   "dynamic": "inputFiles"
  },

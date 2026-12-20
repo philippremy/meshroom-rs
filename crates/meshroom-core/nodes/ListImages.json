@@ -4,6 +4,7 @@
  "category": "Input",
  "documentation": "Create an SfMData scene from a set of image files or folders.\n\nThis node scans the provided image files and directories, reads available metadata\n(e.g., EXIF focal length, sensor dimensions, serial number), and produces a minimal\nSfMData file listing all discovered views with their associated intrinsic parameters.\nThe resulting SfMData is suitable as an input for the CameraInit node or other nodes\nthat accept an SfMData file without requiring reconstructed poses.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_listImages {allParams}",
  "size": {
   "static": 1

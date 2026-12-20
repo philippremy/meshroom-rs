@@ -4,6 +4,7 @@
  "category": "Import & Export/Cameras",
  "documentation": "Convert cameras from an SfM scene into an animated camera in USD format.\nBased on the input image filenames, this node detects video sequences and creates the corresponding animated camera.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_exportUSD {allParams}",
  "size": {
   "dynamic": "input"

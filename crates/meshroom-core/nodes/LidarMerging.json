@@ -4,6 +4,7 @@
  "category": "Mesh/LiDAR",
  "documentation": "Merge multiple meshes reconstructed from LiDAR data into a single unified mesh.\n\nAfter individual LiDAR point cloud patches have been independently meshed (by LidarMeshing)\nand optionally decimated (by LidarDecimating), this node combines all the partial meshes\ninto one continuous mesh. Overlapping regions between adjacent patches are handled to\nproduce a seamless result.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_lidarMerging {allParams}",
  "size": {
   "static": 1

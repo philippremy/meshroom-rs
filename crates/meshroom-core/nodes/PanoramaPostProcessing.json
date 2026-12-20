@@ -4,6 +4,7 @@
  "category": "Panorama",
  "documentation": "Apply post-processing operations to a completed panoramic image.\n\nAfter the panorama has been assembled and merged, this node performs final finishing\nsteps such as tone mapping, exposure correction, and conversion to standard output\nformats (e.g., JPEG, PNG, or LDR EXR). It can also apply an output color space\ntransform to match the target display or delivery specification.",
  "kind": "commandLine",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_panoramaPostProcessing {allParams}",
  "size": {
   "static": 1

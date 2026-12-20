@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Structure from Motion",
  "documentation": "Performs the Structure-From-Motion with a global approach.\nIt is known to be faster but less robust to challenging datasets than the Incremental approach.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_globalSfM {allParams}",
  "size": {
   "dynamic": "input"

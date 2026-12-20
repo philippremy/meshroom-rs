@@ -4,6 +4,7 @@
  "category": "Rendering",
  "documentation": "Render synthetic depth maps for each calibrated camera using a reference 3D mesh.\n\nGiven an SfMData file with known camera poses and intrinsics, and a 3D mesh, this node\nrasterizes the mesh from each camera viewpoint to produce per-view depth maps. These\nrendered depth maps can be used as ground-truth references for evaluating depth estimation\nquality, or as initialization for depth map fusion.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_depthMapRendering {allParams}",
  "size": {
   "static": 1

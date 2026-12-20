@@ -4,6 +4,7 @@
  "category": "Mesh/LiDAR",
  "documentation": "Decimate and simplify meshes reconstructed from LiDAR point cloud data.\n\nLiDAR-based reconstruction can produce extremely dense meshes with far more triangles\nthan are needed for downstream use. This node applies a decimation algorithm to reduce\nthe number of faces while preserving the overall shape and important geometric features.\nIt processes multiple input meshes in parallel using a range-based parallelization scheme.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_lidarDecimating {allParams}",
  "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeFullSize}",
  "size": {

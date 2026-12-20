@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Structure from Motion",
  "documentation": "Expand an incremental Structure-from-Motion reconstruction by localizing additional cameras.\n\nStarting from an initialized SfMData (produced by SfmBootstrapping), this node iteratively\nadds new views to the reconstruction. For each candidate view, it localizes the camera by\nfinding 2D-3D correspondences between tracked features and existing 3D landmarks (resectioning),\nthen triangulates new landmarks that become visible from the newly added cameras.\n\nThe process continues until all views have been processed or no further views can be added.\nBundle adjustment is performed periodically to refine all camera poses and 3D point positions.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_sfmExpanding {allParams}",
  "size": {
   "dynamic": "input"

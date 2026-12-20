@@ -4,6 +4,7 @@
  "category": "Calibration/Color",
  "documentation": "(BETA) \\\nPerforms Macbeth color checker chart detection.\n\nOutputs:\n- the detected color charts position and colors\n- the associated transform matrix from \"theoretical\" to \"measured\" \nassuming that the \"theoretical\" Macbeth chart corners coordinates are: \n(0, 0), (1675, 0), (1675, 1125), (0, 1125)\n\nDev notes:\n- Fisheye/pinhole is not handled\n- ColorCheckerViewer is unstable with multiple color chart within a same image",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_colorCheckerDetection {allParams}",
  "size": {
   "dynamic": "input"

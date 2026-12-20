@@ -150,6 +150,28 @@ pub enum Kind {
     Python,
 }
 
+/// Upstream's `MrNodeType`, which status files name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum MrNodeType {
+    /// Runs a program.
+    Commandline,
+    /// Python code upstream, run in a process of its own.
+    Node,
+    /// Not computed.
+    Init,
+}
+
+impl MrNodeType {
+    pub fn name(self) -> &'static str {
+        match self {
+            MrNodeType::Commandline => "COMMANDLINE",
+            MrNodeType::Node => "NODE",
+            MrNodeType::Init => "INIT",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NodeType {
@@ -160,6 +182,7 @@ pub struct NodeType {
     #[serde(default)]
     pub documentation: String,
     pub kind: Kind,
+    pub mr_node_type: MrNodeType,
     #[serde(default)]
     pub color: String,
     #[serde(default)]

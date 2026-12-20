@@ -4,6 +4,7 @@
  "category": "Photometric Stereo",
  "documentation": "Evaluate the lighting in a scene using spheres placed in the scene.\nCan also be used to calibrate a lighting dome (RTI type).",
  "kind": "commandLine",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_lightingCalibration {allParams}",
  "size": {
   "static": 1

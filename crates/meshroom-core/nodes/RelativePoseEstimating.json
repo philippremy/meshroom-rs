@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Geometric Filtering",
  "documentation": "Estimate the relative pose between each pair of views that share feature track observations.\n\nFor every image pair with sufficient matching features, this node estimates the relative\nrotation and translation using robust geometric methods (e.g., RANSAC with the essential\nor fundamental matrix). The resulting relative poses are used by subsequent global or\nincremental SfM nodes to recover the absolute camera positions and orientations.\nPure rotation pairs (with no translation baseline) can be explicitly handled as well.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_relativePoseEstimating {allParams}",
  "commandLineRange": "--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}",
  "size": {

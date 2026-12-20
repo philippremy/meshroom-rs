@@ -4,6 +4,7 @@
  "category": "Mesh/Meshing",
  "documentation": "This node applies a Laplacian filtering to remove local defects from the raw Meshing cut.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_meshFiltering {allParams}",
  "size": {
   "static": 1

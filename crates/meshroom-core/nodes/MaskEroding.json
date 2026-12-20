@@ -4,6 +4,7 @@
  "category": "Masks/Operations",
  "documentation": "Erode binary masks by a configurable radius.\n\nAssumes the inputs are binary masks where non-zero pixels represent the foreground (valid) region.\nA pixel in the output mask is set to valid only if all pixels within the specified radius\nin the input mask are also valid. This operation shrinks the foreground region, which is useful\nfor removing thin foreground border artefacts or ensuring that subsequent processing only\noperates on well-supported interior regions.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_maskEroding {allParams}",
  "commandLineRange": "--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}",
  "size": {

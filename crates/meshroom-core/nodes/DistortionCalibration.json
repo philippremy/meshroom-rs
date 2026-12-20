@@ -4,6 +4,7 @@
  "category": "Calibration/Lens",
  "documentation": "Calibration of a camera/lens couple distortion using a full screen checkerboard.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_distortionCalibration {allParams}",
  "size": {
   "dynamic": "input"

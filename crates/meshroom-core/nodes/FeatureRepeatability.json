@@ -4,6 +4,7 @@
  "category": "Evaluation",
  "documentation": "Compare feature/descriptor matching repeatability on some dataset with known homography motions.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_samples_repeatabilityDataset {allParams}",
  "size": {
   "dynamic": "input"

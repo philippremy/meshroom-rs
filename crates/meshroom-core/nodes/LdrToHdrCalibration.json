@@ -4,6 +4,7 @@
  "category": "HDR",
  "documentation": "Calibrate the camera response function (CRF) needed to merge LDR bracketed exposures into HDR images.\n\nThe camera response function describes the non-linear relationship between the scene\nradiance and the pixel values recorded by the sensor. This node estimates the CRF from\npixel samples collected across the bracketed exposure sequence (produced by LdrToHdrSampling).\nThe calibrated response curve is required by the LdrToHdrMerge node to correctly recover\nthe true radiance values from the multiple exposures.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_LdrToHdrCalibration {allParams}",
  "size": {
   "dynamic": "input"

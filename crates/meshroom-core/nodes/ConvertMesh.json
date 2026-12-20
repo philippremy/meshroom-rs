@@ -4,6 +4,7 @@
  "category": "Import & Export/Geometry",
  "documentation": "Convert a 3D mesh from one file format to another.\n\nSupported formats include OBJ, FBX, glTF, GLB, STL and PLY. The node can optionally flip\nface normals (which may be required depending on the winding-order convention used by the\ntarget application) and copy associated texture image files to the output folder.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_convertMesh {allParams}",
  "size": {
   "static": 1

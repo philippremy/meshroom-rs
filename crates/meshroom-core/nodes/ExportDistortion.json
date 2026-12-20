@@ -4,6 +4,7 @@
  "category": "Import & Export/Cameras",
  "documentation": "Export the lens distortion model as Nuke node and STMaps.\nIt also allows to export an undistorted image of the lens grids for validation.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_exportDistortion {allParams}",
  "size": {
   "static": 1

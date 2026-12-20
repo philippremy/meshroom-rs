@@ -4,6 +4,7 @@
  "category": "SfMData/Inspect & Fix",
  "documentation": "Validate an SfM scene against configurable quality constraints.\n\nThis node inspects the input SfMData and verifies that it meets minimum quality\nrequirements, such as a minimum percentage of reconstructed views. If the scene\ndoes not satisfy the specified constraints, the node raises an error, which causes\nthe pipeline to stop. This is useful as a quality gate to prevent poor reconstructions\nfrom propagating into computationally expensive downstream steps.",
  "kind": "python",
+ "mrNodeType": "NODE",
  "size": {
   "dynamic": "input"
  },

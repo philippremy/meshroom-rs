@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Structure from Motion",
  "documentation": "Perform Structure-from-Motion for scenes captured with a camera undergoing pure rotation.\n\nUnlike standard SfM pipelines that require translation between views to triangulate 3D\npoints, this node is designed for panoramic capture setups where the camera rotates around\na single nodal point (no parallax). It estimates the relative rotation between each pair\nof images and recovers the global camera orientations. The output is an SfMData with\ncalibrated rotations but no translational component, suitable for panorama stitching.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_nodalSfM {allParams}",
  "size": {
   "dynamic": "input"

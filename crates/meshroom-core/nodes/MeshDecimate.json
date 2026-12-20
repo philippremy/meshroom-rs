@@ -4,6 +4,7 @@
  "category": "Mesh/Post-Processing",
  "documentation": "Reduce the polygon count of a 3D mesh while preserving its overall shape.\n\nHigh-resolution meshes produced by multi-view reconstruction can contain millions of\ntriangles, which may be prohibitively large for real-time rendering or downstream\nprocessing. This node applies a simplification algorithm to reduce the number of faces\nby a configurable factor, or to a target face count, while minimising the geometric\nerror introduced by the simplification.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_meshDecimate {allParams}",
  "size": {
   "static": 1

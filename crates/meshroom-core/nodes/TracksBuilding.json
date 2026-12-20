@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Tracks",
  "documentation": "This node fuses all feature matches between image pairs into tracks.\nEach track represents a candidate point in space, visible from multiple cameras.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_tracksBuilding {allParams}",
  "size": {
   "dynamic": "input"

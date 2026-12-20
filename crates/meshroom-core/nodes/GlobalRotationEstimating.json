@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Structure from Motion",
  "documentation": "Estimate global camera rotations from relative rotation measurements between image pairs.\n\nAs the first step of the Global SfM pipeline, this node aggregates all pairwise relative\nrotations (estimated during feature matching and geometric filtering) into a consistent\nset of absolute orientations for all cameras. It uses a robust rotation averaging method\nto handle outlier relative rotations and recover the global rotation of every view.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_globalRotationEstimating {allParams}",
  "size": {
   "dynamic": "input"

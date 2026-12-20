@@ -4,6 +4,7 @@
  "category": "SfMData/Select & Merge",
  "documentation": "Split an SfMData scene into two separate files based on reconstruction status.\n\nThis node separates the views in the input SfMData into two groups:\n - **Reconstructed**: Views for which a camera pose has been successfully estimated.\n - **Non-reconstructed**: Views that could not be localized during SfM.\n\nThe two resulting SfMData files can then be processed independently, for example to\nfocus further processing on only the reconstructed cameras or to attempt localizing\nthe remaining views using a different strategy.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_sfmSplitReconstructed {allParams}",
  "size": {
   "dynamic": "input"

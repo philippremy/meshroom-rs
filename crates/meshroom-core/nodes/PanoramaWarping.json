@@ -4,6 +4,7 @@
  "category": "Panorama",
  "documentation": "Compute the image warping for each input image in the panorama coordinate system.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_panoramaWarping {allParams}",
  "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
  "size": {

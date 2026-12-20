@@ -4,6 +4,7 @@
  "category": "Photometric Stereo",
  "documentation": "Estimate the lighting conditions of a scene using depth maps and input images.\n\nFor each view, the lighting is modeled as a low-frequency spherical harmonic environment map.\nEstimation can be performed globally (a single lighting model shared across all images)\nor per-image (an individual model for each view). The surface albedo can be estimated with\ndifferent methods (constant, picture-based, or filtered). The resulting lighting vectors\nare used by the PhotometricStereo pipeline.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_lightingEstimation {allParams}",
  "size": {
   "static": 1

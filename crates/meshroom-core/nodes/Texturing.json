@@ -4,6 +4,7 @@
  "category": "Mesh/Texturing",
  "documentation": "This node computes the texturing on the mesh.\n\nIf the mesh has no associated UV, it automatically computes UV maps.\n\nFor each triangle, it uses the visibility information associated to each vertex to retrieve the texture candidates.\nIt select the best cameras based on the resolution covering the triangle. Finally it averages the pixel values using multiple bands in the frequency domain.\nMany cameras are contributing to the low frequencies and only the best ones contributes to the high frequencies.\n\n## Online\n[https://alicevision.org/#photogrammetry/texturing](https://alicevision.org/#photogrammetry/texturing)",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_texturing {allParams}",
  "size": {
   "static": 1

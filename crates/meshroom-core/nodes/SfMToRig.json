@@ -4,6 +4,7 @@
  "category": "Calibration/Rig",
  "documentation": "Convert a set of independently posed cameras in an SfMData into a multi-camera rig.\n\nThis node assumes that the input SfMData contains multiple cameras that all observed the\nsame scene at the same moment in time (e.g., a synchronized multi-camera array). It\ngroups the cameras into a single rig structure, where each camera is expressed as a\nsub-pose relative to the rig's reference frame. The resulting SfMData can then be used\nin downstream nodes that explicitly support or require a rig representation.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_sfmToRig {allParams}",
  "size": {
   "dynamic": "input"

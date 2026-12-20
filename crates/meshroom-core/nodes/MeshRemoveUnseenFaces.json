@@ -4,6 +4,7 @@
  "category": "Mesh/Post-Processing",
  "documentation": "Remove triangles from the mesh that are not visible from any camera.\n\nAfter dense meshing, some triangles may correspond to surfaces that are never directly\nobserved in any input image (e.g., the underside of an object or geometry in occluded\nregions). This node removes such triangles by checking the visibility of each vertex or\nface against the known camera frusta and the reconstructed depth information, producing\na cleaner mesh that contains only observable geometry.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_meshRemoveUnseenFaces {allParams}",
  "size": {
   "static": 1

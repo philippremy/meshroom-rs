@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Structure from Motion",
  "documentation": "Initialize the incremental Structure-from-Motion reconstruction by selecting the best initial image pair.\n\nThis node identifies the optimal pair of images from which to begin the reconstruction.\nA good initial pair has sufficient visual overlap, a wide baseline, and enough matched features\nto compute a reliable fundamental or homography matrix. Several bootstrapping methods are available:\n\n - **classic**: Uses epipolar geometry to select the best initial pair based on feature matches.\n - **mesh**: Constrains the initial pair selection using a reference 3D mesh.\n - **mesh_single**: Like mesh, but does not require visual parallax between the two views.\n - **depth**: Uses depth map information to initialize the reconstruction.\n\nThe output is a partially initialized SfMData with the first two cameras localized.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_sfmBootstrapping {allParams}",
  "size": {
   "dynamic": "input"

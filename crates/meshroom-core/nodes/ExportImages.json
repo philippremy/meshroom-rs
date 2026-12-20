@@ -4,6 +4,7 @@
  "category": "Import & Export/SfMData",
  "documentation": "Export images referenced in the input sfmData by transforming them to adapt to the required target intrinsics.\nFor example, the target intrinsics may be the same without the distortion.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_exportImages {allParams}",
  "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
  "size": {

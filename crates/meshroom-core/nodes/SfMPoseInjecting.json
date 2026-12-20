@@ -4,6 +4,7 @@
  "category": "SfMData/Edit",
  "documentation": "Inject external camera pose data from a JSON or Alembic file into an SfMData scene.\n\nThis node reads pre-computed camera poses (position and orientation) from an external\nfile and assigns them to the corresponding views in the SfMData, matching views by frame\nnumber with an optional offset. The injected poses can be locked to prevent them from\nbeing modified by subsequent bundle adjustment steps. This is useful when poses have\nbeen obtained from an IMU, GPS, or another tracking system and should be used as\nconstraints or initial values for the reconstruction.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_sfmPoseInjecting {allParams}",
  "size": {
   "dynamic": "input"

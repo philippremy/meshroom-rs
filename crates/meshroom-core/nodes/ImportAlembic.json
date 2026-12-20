@@ -4,6 +4,7 @@
  "category": "Import & Export/Cameras",
  "documentation": "Import an external Alembic file that does not follow the SfMData convention, and populates a valid SfMData with its camera poses.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_importAlembic {allParams}",
  "size": {
   "static": 1

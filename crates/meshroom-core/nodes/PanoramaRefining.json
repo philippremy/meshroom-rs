@@ -4,6 +4,7 @@
  "category": "Panorama",
  "documentation": "Refine panorama camera rotations using bundle adjustment.\n\nThis node performs a joint optimisation (bundle adjustment) over all camera rotations and the\nshared focal length to minimise reprojection errors across all feature matches. The\nrefined rotations produce a more accurate panorama with fewer stitching artefacts,\nespecially in scenes with strong parallax or lens distortion.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_panoramaRefining {allParams}",
  "size": {
   "dynamic": "input"

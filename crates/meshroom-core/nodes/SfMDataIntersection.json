@@ -3,6 +3,7 @@
  "version": "1.0",
  "category": "SfMData/Select & Merge",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_sfmDataIntersection {allParams}",
  "size": {
   "dynamic": "input"

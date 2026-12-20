@@ -4,6 +4,7 @@
  "category": "Calibration/Rig",
  "documentation": "Convert a rig-based SfMData into a flat set of independent camera poses.\n\nIf the input SfMData describes a multi-camera rig (where multiple views share a single\nrig pose), this node transforms the representation so that each view has its own\nindependent absolute pose. The world-space position and orientation of each camera\nare preserved numerically; only the rig hierarchy is removed. This is useful for\npassing rig reconstructions to nodes that do not support rig structures.",
  "kind": "python",
+ "mrNodeType": "NODE",
  "size": {
   "dynamic": "input"
  },

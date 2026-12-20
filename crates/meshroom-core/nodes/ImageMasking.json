@@ -4,6 +4,7 @@
  "category": "Masks/Image Segmentation",
  "documentation": "Generate a binary mask for each image in an SfMData scene.\n\nPixels are classified as foreground or background using one of several algorithms:\n - **HSV**: Select pixels within a configurable range of hue, saturation and value.\n   Useful for removing a monochromatic background such as a green screen.\n - **AutoGrayscaleThreshold**: Automatically determine a grayscale threshold to separate\n   foreground from background.\n\nThe resulting masks can be used by downstream nodes (e.g., DepthMap, Texturing) to\nrestrict processing to the foreground region, improving quality and reducing computation time.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_imageMasking {allParams}",
  "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
  "size": {

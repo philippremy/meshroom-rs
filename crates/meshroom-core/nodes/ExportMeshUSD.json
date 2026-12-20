@@ -3,6 +3,7 @@
  "version": "1.0",
  "category": "Import & Export/Geometry",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_exportMeshUSD {allParams}",
  "size": {
   "dynamic": "input"

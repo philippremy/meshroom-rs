@@ -4,6 +4,7 @@
  "category": "Import & Export/SfMData",
  "documentation": "Export feature matches between image pairs from an SfMData scene.\n\nThis node writes the computed feature matches to disk in a format suitable for\ninspection and debugging. Matches can be filtered by describer type and by image\npair using filename filters. The output folder contains the match files alongside\nthe corresponding feature files.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_exportMatches {allParams}",
  "size": {
   "dynamic": "input"

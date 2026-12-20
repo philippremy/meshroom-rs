@@ -4,6 +4,7 @@
  "category": "Panorama",
  "documentation": "This node allows to setup the Panorama:\n\n1/ Enables the initialization the cameras from known position in an XML file (provided by\n[\"Roundshot VR Drive\"](https://www.roundshot.com/xml_1/internet/fr/application/d394/d395/f396.cfm) ).\n\n2/ Enables to setup Full Fisheye Optics (to use an Equirectangular camera model).\n\n3/ To automatically detects the Fisheye Circle (radius + center) in input images or manually adjust it.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_panoramaInit {allParams}",
  "size": {
   "dynamic": "input"

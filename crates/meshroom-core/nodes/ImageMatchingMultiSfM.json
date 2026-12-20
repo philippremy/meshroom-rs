@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Image Pairing",
  "documentation": "The goal of this node is to select the image pairs to match in the context of an SfM augmentation.\nThe ambition is to find the images that are looking to the same areas of the scene.\nThanks to this node, the FeatureMatching node will only compute the matches between the selected image pairs.\n\n## Online\n[https://alicevision.org/#photogrammetry/image_matching](https://alicevision.org/#photogrammetry/image_matching)",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_imageMatching {allParams}",
  "size": {
   "multiDynamic": [

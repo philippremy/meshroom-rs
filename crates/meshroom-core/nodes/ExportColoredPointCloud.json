@@ -4,6 +4,7 @@
  "category": "Import & Export/Geometry",
  "documentation": "Export the 3D point cloud from an SfMData scene as a colored point cloud.\n\nEach 3D point (landmark) in the scene is assigned a color sampled from the images\nin which it is visible. The output is an SfMData file containing the colored point cloud,\nwhich can be further converted to other formats (e.g., PLY) for visualization.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_exportColoredPointCloud {allParams}",
  "size": {
   "static": 1

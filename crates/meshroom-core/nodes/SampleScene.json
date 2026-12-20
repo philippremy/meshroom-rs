@@ -4,6 +4,7 @@
  "category": "Evaluation",
  "documentation": "Generate a synthetic SfMData scene for testing and development purposes.\n\nThis node creates a simple artificial scene (a cube or a sphere) populated with\nvirtual cameras placed around the object and 3D landmarks sampled from the surface.\nThe resulting SfMData file contains ground-truth camera poses and 3D point positions\nand can be used to validate SfM algorithms or to generate synthetic feature tracks\nwith TracksSimulating.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_generateSampleScene {allParams}",
  "size": {
   "static": 1

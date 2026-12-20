@@ -3,6 +3,7 @@
  "version": "1.1",
  "category": "Sparse Reconstruction/Structure from Motion",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_sfmTriangulating {allParams}",
  "size": {
   "dynamic": "input"

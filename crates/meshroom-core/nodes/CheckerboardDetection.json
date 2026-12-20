@@ -4,6 +4,7 @@
  "category": "Calibration/Lens",
  "documentation": "Detect checkerboard structures in a set of images.\nThe detection method also supports nested calibration grids.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_checkerboardDetection {allParams}",
  "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
  "size": {

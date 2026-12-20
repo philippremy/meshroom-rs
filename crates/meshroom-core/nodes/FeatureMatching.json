@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Features",
  "documentation": "This node performs the matching of all features between the candidate image pairs.\n\nIt is performed in 2 steps:\n\n 1/ **Photometric Matches**\n\nIt performs the photometric matches between the set of features descriptors from the 2 input images.\nFor each feature descriptor on the first image, it looks for the 2 closest descriptors in the second image and uses a relative threshold between them.\nThis assumption kill features on repetitive structure but has proved to be a robust criterion.\n\n 2/ **Geometric Filtering**\n\nIt performs a geometric filtering of the photometric match candidates.\nIt uses the features positions in the images to make a geometric filtering by using epipolar geometry in an outlier detection framework\ncalled RANSAC (RANdom SAmple Consensus). It randomly selects a small set of feature correspondences and compute the fundamental (or essential) matrix,\nthen it checks the number of features that validates this model and iterate through the RANSAC framework.\n\n## Online\n[https://alicevision.org/#photogrammetry/feature_matching](https://alicevision.org/#photogrammetry/feature_matching)",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_featureMatching {allParams}",
  "commandLineRange": "--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}",
  "size": {

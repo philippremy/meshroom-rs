@@ -4,6 +4,7 @@
  "category": "Input",
  "documentation": "Using exifTool, this node extracts the metadata of all images referenced in a SfMData and store them in appropriate files.",
  "kind": "python",
+ "mrNodeType": "NODE",
  "size": {
   "dynamic": "input"
  },

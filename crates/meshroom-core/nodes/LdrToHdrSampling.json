@@ -4,6 +4,7 @@
  "category": "HDR",
  "documentation": "Sample representative pixels from a bracketed LDR exposure sequence for HDR calibration.\n\nThis node analyses the input images and selects a set of pixel samples distributed\nacross the image, covering a range of intensity values. These samples are later used\nby LdrToHdrCalibration to estimate the camera response function. Consistent sampling\nacross the bracketed frames is essential for an accurate CRF estimation.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_LdrToHdrSampling {allParams}",
  "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
  "size": {

@@ -4,6 +4,7 @@
  "category": "Depth & Normals/Multi-View Stereo",
  "documentation": "This node export undistorted images so the depth map and texturing can be computed on Pinhole images without distortion.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_prepareDenseScene {allParams}",
  "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
  "size": {

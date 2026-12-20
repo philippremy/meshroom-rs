@@ -4,6 +4,7 @@
  "category": "Photometric Stereo",
  "documentation": "Reconstruction using Photometric Stereo.\nA normal map is evaluated from several photographs taken from the same point of view, but under different lighting conditions.\nThe lighting conditions are assumed to be known.",
  "kind": "commandLine",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_photometricStereo {allParams}",
  "size": {
   "dynamic": "inputPath"

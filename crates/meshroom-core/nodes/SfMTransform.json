@@ -4,6 +4,7 @@
  "category": "SfMData/Edit",
  "documentation": "This node allows to change the coordinate system of one SfM scene.\n\nThe transformation can be based on:\n * transformation: Apply a given transformation\n * auto_from_cameras: Fit all cameras into a box [-1,1]\n * auto_from_landmarks: Fit all landmarks into a box [-1,1]\n * from_single_camera: Use a specific camera as the origin of the coordinate system\n * from_markers: Align specific markers to custom coordinates\n * from_gps: Align with the gps positions from the image metadata\n * align_ground: Detect ground level and align to it\n * from_lineup: Align using a camera pose (json line up file), tracks and a mesh\n * from_depthmaps: Rescale scene to match metric depth in tracks",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_sfmTransform {allParams}",
  "size": {
   "dynamic": "input"

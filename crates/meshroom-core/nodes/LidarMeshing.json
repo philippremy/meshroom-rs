@@ -4,6 +4,7 @@
  "category": "Mesh/LiDAR",
  "documentation": "This node creates a dense geometric surface representation of the Lidar measurements.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_lidarMeshing {allParams}",
  "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeFullSize}",
  "size": {

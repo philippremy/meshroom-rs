@@ -4,6 +4,7 @@
  "category": "Photometric Stereo",
  "documentation": "Reconstruct a depth map by integrating a surface normal map.\n\nGiven a per-pixel normal map (as produced by the PhotometricStereo pipeline), this node\nintegrates the normals to recover the underlying surface depth. Normal integration solves\na Poisson-like equation to find the depth field whose gradients best match the input normals.\nThe result is a depth map that can be used for high-frequency surface detail recovery.\n\nNote: This node is currently under active development and may produce incomplete results.",
  "kind": "commandLine",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_normalIntegration {allParams}",
  "size": {
   "static": 1

@@ -3,6 +3,7 @@
  "version": "1.0",
  "category": "Import & Export/Other Software",
  "kind": "commandLine",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_exportColmap {allParams}",
  "size": {
   "static": 1

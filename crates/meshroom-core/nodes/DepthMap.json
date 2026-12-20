@@ -4,6 +4,7 @@
  "category": "Depth & Normals/Multi-View Stereo",
  "documentation": "Estimate a depth map for each calibrated camera using Plane Sweeping, a multi-view stereo algorithm notable for its\nefficiency on modern graphics hardware (GPU).\n\nAdjust the downscale factor to compute depth maps at a higher/lower resolution.\nUse a downscale factor of one (full-resolution) only if the quality of the input images is really high\n(camera on a tripod with high-quality optics).\n\n## Online\n[https://alicevision.org/#photogrammetry/depth_maps_estimation](https://alicevision.org/#photogrammetry/depth_maps_estimation)",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_depthMapEstimation {allParams}",
  "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
  "size": {

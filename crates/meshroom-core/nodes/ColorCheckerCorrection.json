@@ -4,6 +4,7 @@
  "category": "Calibration/Color",
  "documentation": "(BETA) \\\nPerforms color calibration from Macbeth color checker chart.\n\nThe node assumes all the images to process are sharing the same colorimetric properties.\nAll the input images will get the same correction.\n\nIf multiple color charts are submitted, only the first one will be taken in account.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_colorCheckerCorrection {allParams}",
  "size": {
   "dynamic": "input"

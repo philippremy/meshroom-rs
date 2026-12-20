@@ -4,6 +4,7 @@
  "category": "Evaluation",
  "documentation": "Add synthetic noise to the camera poses in an SfMData scene.\n\nThis node perturbs each camera's position and orientation by a configurable amount of\nGaussian noise. It is primarily intended for testing and benchmarking purposes, allowing\nusers to evaluate the robustness of downstream algorithms (e.g., bundle adjustment, depth\nmap estimation) when the input poses are not perfect.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_addPoseNoise {allParams}",
  "size": {
   "dynamic": "input"

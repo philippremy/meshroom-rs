@@ -4,6 +4,7 @@
  "category": "SfMData/Select & Merge",
  "documentation": "Filtering views from an input SfMData given a validation expression.\nFor each view, the expression is evaluated, and the view is selected if the expression returns True.\nTwo SfMData are generated, one for the selected views, one for the non selected views.\nThe result SfMData are kept clean (e.g. observations from a removed view are removed).\n\nAllowed binary operators are (>,<,<=,>=,==,!=).\nAllowed boolean operators are (and, or).\n\nAllowed functions are :\n    - lower(str) : return the lowercase version of the string\n    - contains(str, substr) : return true if str contains substr\n    - match(str, regex) : return true if the regex pattern is found in str\n\nAllowed variables per view are:\n    - path : the view image path\n    - id : the view id\n    - frameId : the view's frame id\n    - observedLandmarks : the count of observed landmarks",
  "kind": "python",
+ "mrNodeType": "NODE",
  "size": {
   "dynamic": "inputFile"
  },

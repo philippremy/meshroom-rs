@@ -4,6 +4,7 @@
  "category": "Import & Export/SfMData",
  "documentation": "Convert an SfM scene from one file format to another.\n\nSupported output formats include Alembic (ABC), SfMData (SFM/JSON), and others.\nThe node can also be used to remove specific parts of the scene, such as filtering out\nall 3D landmarks or removing 2D feature observations, which is useful for reducing file size\nor preparing data for tools that only need camera poses and intrinsics.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_convertSfMFormat {allParams}",
  "size": {
   "dynamic": "input"

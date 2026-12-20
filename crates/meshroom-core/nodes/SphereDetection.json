@@ -4,6 +4,7 @@
  "category": "Photometric Stereo",
  "documentation": "Detect spheres in pictures. These spheres will be used for lighting calibration.\nSpheres can be automatically detected or manually defined in the interface.",
  "kind": "commandLine",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_sphereDetection {allParams}",
  "size": {
   "static": 1

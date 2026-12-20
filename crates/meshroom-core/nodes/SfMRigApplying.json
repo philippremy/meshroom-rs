@@ -4,6 +4,7 @@
  "category": "Calibration/Rig",
  "documentation": "Apply a calibrated rig configuration to an uncalibrated multi-camera SfMData.\n\nThis node takes a source SfMData that contains a rig with a single shared pose for all\nsub-cameras, and a calibration SfMData that provides the relative transformations between\nthe rig sub-poses (from a prior rig calibration). It copies the sub-pose offsets from\nthe calibration file into the source file, converting each shared rig pose into individual\ncalibrated sub-poses. The intrinsic IDs must match between the two files.",
  "kind": "python",
+ "mrNodeType": "NODE",
  "size": {
   "dynamic": "input"
  },

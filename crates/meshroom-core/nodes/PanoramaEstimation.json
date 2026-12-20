@@ -4,6 +4,7 @@
  "category": "Panorama",
  "documentation": "Estimate relative camera rotations between all image pairs for panorama stitching.\n\nThis node analyses feature matches across image pairs and estimates the rotation\nbetween each pair of cameras. It assumes that all cameras rotate around a common\nnodal point (no translation), which is the typical capture model for panoramic photography.\nThe result is an SfMData containing the estimated rotation for each view.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_panoramaEstimation {allParams}",
  "size": {
   "dynamic": "input"

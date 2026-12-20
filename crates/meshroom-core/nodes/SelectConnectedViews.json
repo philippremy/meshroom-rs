@@ -4,6 +4,7 @@
  "category": "Depth & Normals/Multi-View Stereo",
  "documentation": "Select the set of neighbouring cameras for each view based on SfM landmark visibility.\n\nFor each input view, this node identifies the best neighbouring cameras to use for\nmulti-view stereo depth map estimation. Neighbours are selected based on the number of\nshared landmarks, the viewing angle between cameras, and a configurable maximum count.\nThe output is a text file listing the selected neighbouring view indices, which is used\nby the DepthMap node to determine which images to process together.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_selectConnectedViews {allParams}",
  "size": {
   "static": 1

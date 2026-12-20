@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Geometric Filtering",
  "documentation": "Apply precomputed geometric transforms to filter feature matches between image pairs.\n\nThis node is the second step of a two-stage geometric filtering process. The first stage\n(GeometricFilterEstimating) estimates a geometric model (homography, fundamental matrix,\nor essential matrix) for each image pair. This node uses those precomputed transforms to\ndiscard matches that do not conform to the estimated model, retaining only geometrically\nconsistent inlier matches.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_geometricFilterApplying {allParams}",
  "commandLineRange": "--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}",
  "size": {

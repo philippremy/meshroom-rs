@@ -4,6 +4,7 @@
  "category": "Input",
  "documentation": "Extract multiple perspective images from a single equirectangular or dual-fisheye image.\n\n360-degree images captured as equirectangular projections or dual-fisheye pairs cannot\nbe directly used by standard SfM pipelines. This node decomposes each input image into\na configurable number of overlapping perspective crops, creating a larger set of\nconventional perspective views that can be processed by the regular reconstruction pipeline.\n\nTwo split modes are supported:\n - **equirectangular**: Splits an equirectangular panoramic image into multiple\n   perspective crops distributed around the sphere.\n - **dualfisheye**: Converts a dual-fisheye image into two separate fisheye views.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_split360Images {allParams}",
  "size": {
   "split360": "input"

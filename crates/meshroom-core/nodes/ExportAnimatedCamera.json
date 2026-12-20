@@ -4,6 +4,7 @@
  "category": "Import & Export/Cameras",
  "documentation": "Convert cameras from an SfM scene into an animated cameras in Alembic file format.\nBased on the input image filenames, it will recognize the input video sequence to create an animated camera.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_exportAnimatedCamera {allParams}",
  "size": {
   "dynamic": "input"

@@ -4,6 +4,7 @@
  "category": "Mesh/Post-Processing",
  "documentation": "This experimental node allows to reduce noise from a Mesh.\nfor now, the parameters are difficult to control and vary a lot from one dataset to another.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_meshDenoising {allParams}",
  "size": {
   "static": 1

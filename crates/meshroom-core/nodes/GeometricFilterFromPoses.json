@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Geometric Filtering",
  "documentation": "Build geometric filters from known camera poses.\n\nFor each pair of views with a known pose and intrinsic, a fundamental matrix is computed from the cameras.\nThe generated filters can be used by GeometricFilterApplying to discard matches whose epipolar distance\nis above the user defined threshold.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_geometricFilterFromPoses {allParams}",
  "size": {
   "dynamic": "input"

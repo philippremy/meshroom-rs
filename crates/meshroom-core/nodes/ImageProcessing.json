@@ -4,6 +4,7 @@
  "category": "Image/Processing",
  "documentation": "Convert and apply image processing operations to all images referenced in an SfMData scene.\n\nThis versatile node can perform a wide variety of per-image transformations, including:\ncolor space conversion, tone mapping, sharpening, noise reduction, downscaling, and\nformat conversion. It can also apply lens correction (undistortion) to produce pinhole\nimages. The processed images are saved to the output folder and the SfMData is updated\nto reference them. This node is commonly used to prepare images for downstream processing\nor to export final deliverables.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_imageProcessing {allParams}",
  "commandLineRange": "--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}",
  "size": {

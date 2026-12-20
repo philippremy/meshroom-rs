@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Tracks",
  "documentation": "Merge multiple feature track files into a single unified track file.\n\nWhen feature tracks have been computed independently for different subsets of images\n(e.g., for parallel processing or multi-pass matching), this node combines all the\nindividual track files into one. Tracks that span the same feature across different\nfiles are reconciled to maintain consistency. The merged track file is required as\ninput by several SfM nodes.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_tracksMerging {allParams}",
  "size": {
   "static": 1

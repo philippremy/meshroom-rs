@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Geometric Filtering",
  "documentation": "It performs a geometric filtering of the photometric match candidates.\nIt uses the features positions in the images to make a geometric filtering by using epipolar geometry in an outlier detection framework\ncalled RANSAC (RANdom SAmple Consensus). It randomly selects a small set of feature correspondences and compute the fundamental (or essential) matrix,\nthen it checks the number of features that validates this model and iterate through the RANSAC framework.\n\n## Online\n[https://alicevision.org/#photogrammetry/feature_matching](https://alicevision.org/#photogrammetry/feature_matching)",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_geometricFilterEstimating {allParams}",
  "commandLineRange": "--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}",
  "size": {

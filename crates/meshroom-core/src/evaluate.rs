@@ -963,6 +963,49 @@ pub fn find<'a, 'r: 'a>(
     }
 }
 
+/// How a node's work is split: upstream's `NodeChunkSetup`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChunkSetup {
+    pub block_size: usize,
+    pub full_size: usize,
+    pub blocks: usize,
+}
+
+impl Node<'_> {
+    /// Whether the work is split, so that its chunks are only known once the
+    /// files the size depends on exist (upstream's `isParallelized`).
+    pub fn parallelized(&self) -> bool {
+        self.desc.parallelization.is_some()
+    }
+
+    /// Whether the chunks are known before computing: a node that is not split
+    /// has one, a static size gives them.
+    pub fn chunks_known_before(&self) -> bool {
+        !self.parallelized() || matches!(self.desc.size, Some(Size::Static(_)))
+    }
+
+    /// The chunks, when the size is known (upstream's `Parallelization.getSizes`);
+    /// all zero for a node that is not split, which has one chunk.
+    pub fn chunk_setup(&self) -> Option<ChunkSetup> {
+        let setup = |block_size, full_size, blocks| ChunkSetup {
+            block_size,
+            full_size,
+            blocks,
+        };
+        match self.desc.parallelization {
+            None => Some(setup(0, 0, 0)),
+            Some(p) if p.block_size > 0 => {
+                let size = self.size?;
+                Some(setup(p.block_size, size, size.div_ceil(p.block_size)))
+            }
+            Some(p) if p.static_nb_blocks > 0 => {
+                Some(setup(1, p.static_nb_blocks, p.static_nb_blocks))
+            }
+            Some(_) => None,
+        }
+    }
+}
+
 impl Attribute<'_> {
     /// The value, a list's or group's gathered from its parts.
     pub fn value(&self) -> Value {

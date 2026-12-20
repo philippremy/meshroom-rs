@@ -4,6 +4,7 @@
  "category": "SfMData/Inspect & Fix",
  "documentation": "Assign RGB colors to the 3D point cloud in an SfMData scene.\n\nEach 3D landmark in the scene is colored by sampling the pixel values from the\ninput images in which it is visible. When a landmark is seen by multiple cameras,\nthe colors are averaged to produce a robust estimate. The colored point cloud\ncan be exported or visualized to assess the quality of the reconstruction.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_sfmColorizing {allParams}",
  "size": {
   "dynamic": "input"

@@ -4,6 +4,7 @@
  "category": "SfMData/Inspect & Fix",
  "documentation": "Compute and display pairwise distances between elements in an SfM scene.\n\nGiven two sets of element identifiers (A and B), this node calculates the Euclidean\ndistances between every combination of elements in the two sets, and prints the results.\nElements can be either 3D landmarks (filtered by describer type) or camera positions.\nIf a set is left empty, all elements of that type in the scene are included.\n\nThis is primarily a diagnostic and quality-assessment tool, useful for verifying\nknown distances in the scene, such as measurements between calibration targets.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_sfmDistances {allParams}",
  "size": {
   "dynamic": "input"

@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Tracks",
  "documentation": "Inject depth information from depth maps into feature tracks.\n\nFor each feature track, the corresponding depth value from the associated depth map is\nlooked up and stored alongside the 2D observation. This enriched track information can\nimprove the accuracy of downstream triangulation and bundle adjustment steps, as the\ndepth constraint provides an additional per-observation measurement.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_depthmapTracksInjecting {allParams}",
  "size": {
   "static": 1

@@ -4,6 +4,7 @@
  "category": "Sparse Reconstruction/Structure from Motion",
  "documentation": "Estimate global camera translations and recover 3D structure from feature tracks.\n\nAs part of the Global SfM pipeline, once global rotations have been estimated, this node\nsolves for the global camera translations and the 3D positions of all scene landmarks.\nIt formulates the problem as a linear system using the relative translation directions\nbetween image pairs and resolves scale ambiguities using the track observations.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_globalPositionEstimating {allParams}",
  "size": {
   "dynamic": "input"

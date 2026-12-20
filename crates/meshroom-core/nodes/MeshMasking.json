@@ -4,6 +4,7 @@
  "category": "Mesh/Post-Processing",
  "documentation": "Remove mesh triangles that project onto masked (background) regions in the input images.\n\nUsing the image masks and the known camera poses, this node identifies triangles in\nthe mesh whose projections overlap with background pixels (i.e., pixels marked as\ninvalid by the mask). Such triangles are removed from the mesh, focusing the geometry\non the foreground object of interest. This is particularly effective for cleaning up\nreconstruction artefacts on surfaces that were only partially visible or that correspond\nto unwanted background geometry.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_meshMasking {allParams}",
  "size": {
   "static": 1

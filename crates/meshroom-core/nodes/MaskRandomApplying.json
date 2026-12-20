@@ -4,6 +4,7 @@
  "category": "Masks/Operations",
  "documentation": "Replace masked-out pixels in images with random noise.\n\nFor each image, pixels whose corresponding mask value is zero (i.e., the background) are\noverwritten with random values. This can be used as a data augmentation technique or to\nprevent deep learning models from learning spurious correlations from background content,\nensuring that only the foreground object influences the network predictions.",
  "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
  "commandLine": "aliceVision_maskRandomApplying {allParams}",
  "size": {
   "dynamic": "input"
