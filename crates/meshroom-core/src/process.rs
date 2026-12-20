@@ -126,6 +126,7 @@ pub fn ported(node: &Node) -> bool {
 pub fn run(node: &Node, _chunk: usize, log: &mut dyn Write) -> Result<(), String> {
     let mut log = Log(log);
     let result = match node.desc.name.as_str() {
+        "ExtractMetadata" => extract_metadata(node, &mut log, "exiftool"),
         "IntrinsicsEditing" => intrinsics_editing(node, &mut log),
         "SfMChecking" => sfm_checking(node, &mut log),
         "SfMFilter" => sfm_filter(node, &mut log),
@@ -273,6 +274,110 @@ fn sfm_filter(node: &Node, log: &mut Log) -> Result<(), String> {
         log.info(&format!("Saving {which} sfmData to {}.", file.display()));
         save(&part, &file)?;
     }
+    Ok(())
+}
+
+/// Runs ExifTool on each image of a scene: its metadata in a file per view,
+/// and with `insertInSfm` in the views of a copy of the scene.
+fn extract_metadata(node: &Node, log: &mut Log, exiftool: &str) -> Result<(), String> {
+    let text = |name: &str| {
+        find(&node.inputs, name)
+            .map(|a| match a.value() {
+                Value::String(s) => s,
+                other => other.to_string(),
+            })
+            .unwrap_or_default()
+    };
+    let input = text("input");
+    if !input.to_lowercase().ends_with(".sfm") {
+        return Err("This node need to have a sfmData connected as input.".into());
+    }
+    let output = path(node, "output")?;
+    std::fs::create_dir_all(&output).map_err(|e| format!("{}: {e}", output.display()))?;
+    let extension = text("extension");
+    let keep_name = text("keepFilename") == "true";
+    let insert = text("insertInSfm") == "true";
+    // Upstream gives them to a shell; here they are split as one would.
+    let arguments = crate::compute::split_command(text("arguments").trim())
+        .map_err(|e| format!("arguments: {e}"))?;
+    let mut data = av_sfmdata::load(Path::new(&input)).map_err(|e| format!("{input}: {e}"))?;
+    let run = |args: Vec<&std::ffi::OsStr>| {
+        std::process::Command::new(exiftool)
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .map_err(|e| format!("{exiftool}: {e}"))
+    };
+    for (&id, view) in &mut data.views {
+        let image = view.image.path.clone();
+        log.info(&format!("Processing {image}"));
+        let stem = match keep_name {
+            true => Path::new(&image)
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned(),
+            false => id.to_string(),
+        };
+        let file = output.join(format!("{stem}.{extension}"));
+        let image_arg = std::ffi::OsStr::new(&image);
+        let extra = arguments.iter().map(std::ffi::OsStr::new);
+        let result = match extension.as_str() {
+            "xmp" => {
+                let mut args = vec![std::ffi::OsStr::new("-tagsfromfile"), image_arg];
+                args.extend(extra);
+                args.push(file.as_os_str());
+                run(args)?
+            }
+            _ => {
+                let mut args: Vec<&std::ffi::OsStr> = Vec::new();
+                if extension == "xml" {
+                    args.push(std::ffi::OsStr::new("-X"));
+                }
+                args.extend(extra);
+                args.push(image_arg);
+                let result = run(args)?;
+                std::fs::write(&file, &result.stdout)
+                    .map_err(|e| format!("{}: {e}", file.display()))?;
+                result
+            }
+        };
+        let error = String::from_utf8_lossy(&result.stderr);
+        if !error.is_empty() {
+            return Err(error.trim_end().to_owned());
+        }
+        if !file.exists() {
+            log.info(&format!("No metadata extracted for file {image}"));
+        } else if insert {
+            let mut args: Vec<&std::ffi::OsStr> =
+                arguments.iter().map(std::ffi::OsStr::new).collect();
+            args.push(image_arg);
+            let listed = run(args)?;
+            for line in String::from_utf8_lossy(&listed.stdout).lines() {
+                // ExifTool's version is not the image's: upstream skips the
+                // first line for it, whichever it is.
+                let Some((key, value)) = line.split_once(':') else {
+                    continue;
+                };
+                let key = key.trim();
+                if key == "ExifTool Version Number" {
+                    continue;
+                }
+                view.image
+                    .metadata
+                    .insert(format!("ExifTool:{key}"), value.trim().to_owned());
+            }
+        }
+    }
+    if insert {
+        let stem = Path::new(&input)
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        save(&data, &output.join(format!("{stem}.sfm")))?;
+    }
+    log.info("Metadata extraction end");
     Ok(())
 }
 
@@ -846,5 +951,50 @@ mod tests {
             result,
             Err("The input intrinsic 0 is of type 'pinhole', but the selected camera type is 'equidistant'.".into())
         );
+    }
+
+    /// With a stand-in for ExifTool that lists what it is given.
+    #[cfg(unix)]
+    #[test]
+    fn metadata_extracted() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = folder("metadata");
+        let input = scene(&dir, "in.sfm", true, "estimated");
+        let exiftool = dir.join("exiftool");
+        std::fs::write(
+            &exiftool,
+            "#!/bin/sh\nprintf 'ExifTool Version Number : 13.0\\nMake : Ap:ple\\nArgs : %s\\n' \"$*\"\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&exiftool, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let project = crate::Project::parse(&format!(
+            r#"{{"header": {{}}, "graph": {{"ExtractMetadata_1": {{"nodeType": "ExtractMetadata",
+                "inputs": {{"input": {:?}, "insertInSfm": true, "keepFilename": true,
+                            "arguments": "-a 'two words'"}}}}}}}}"#,
+            input.to_str().unwrap()
+        ))
+        .unwrap();
+        let context = crate::Context {
+            cache_dir: dir.join("cache").to_str().unwrap().into(),
+            ..crate::Context::default()
+        };
+        let (_, node) = crate::evaluate(&project, crate::builtin(), &context).remove(0);
+        let node = node.unwrap();
+        let mut log = Vec::new();
+        let result = extract_metadata(&node, &mut Log(&mut log), exiftool.to_str().unwrap());
+        let log = String::from_utf8(log).unwrap();
+        assert_eq!(result, Ok(()), "{log}");
+        let output = path(&node, "output").unwrap();
+        let listed = std::fs::read_to_string(output.join("3.txt")).unwrap();
+        assert_eq!(
+            listed,
+            "ExifTool Version Number : 13.0\nMake : Ap:ple\nArgs : -a two words /i/3.jpg\n"
+        );
+        let data = av_sfmdata::load(&output.join("in.sfm")).unwrap();
+        let metadata = &data.views[&3].image.metadata;
+        assert_eq!(metadata["ExifTool:Make"], "Ap:ple");
+        assert_eq!(metadata["ExifTool:Args"], "-a two words /i/3.jpg");
+        assert!(!metadata.contains_key("ExifTool:ExifTool Version Number"));
+        assert!(log.contains("[info] Metadata extraction end"));
     }
 }
