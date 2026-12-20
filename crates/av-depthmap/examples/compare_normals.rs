@@ -104,6 +104,7 @@ fn main() -> Result<()> {
                 y: centre[1] as f32,
                 z: centre[2] as f32,
             },
+            ..Camera::default()
         };
 
         let start = Instant::now();

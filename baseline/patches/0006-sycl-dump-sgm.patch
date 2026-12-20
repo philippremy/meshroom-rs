@@ -1,0 +1,135 @@
+diff --git a/src/aliceVision/depthMap_sycl/Sgm.cpp b/src/aliceVision/depthMap_sycl/Sgm.cpp
+index 5b6fe3906..03524dd8a 100644
+--- a/src/aliceVision/depthMap_sycl/Sgm.cpp
++++ b/src/aliceVision/depthMap_sycl/Sgm.cpp
+@@ -13,6 +13,9 @@
+ #include <aliceVision/depthMap_sycl/sycl/planeSweeping/deviceDepthSimilarityMap.hpp>
+ #include <aliceVision/depthMap_sycl/sycl/planeSweeping/deviceSimilarityVolume.hpp>
+ 
++#include <chrono>
++#include <cstdlib>
++#include <fstream>
+ #include <iostream>
+ #include <sstream>
+ 
+@@ -179,6 +182,48 @@ sycl::event Sgm::smoothThicknessMap(const Tile& tile, const depthMapCommon::Refi
+     return compute;
+ }
+ 
++namespace {
++
++// With ALICEVISION_SGM_DUMP set to a folder, the similarity volume's inputs and outputs are written
++// there as raw values, to compare a port with.
++template<class T>
++void dumpValues(const std::string& folder, const std::string& name, const T* values, std::size_t count)
++{
++    std::ofstream file(folder + "/" + name, std::ios::binary);
++    file.write(reinterpret_cast<const char*>(values), count * sizeof(T));
++}
++
++template<class T>
++void dumpDevice(const std::string& folder, const std::string& name, const T* values, std::size_t count, sycl::queue& queue)
++{
++    std::vector<T> host(count);
++    queue.memcpy(host.data(), values, count * sizeof(T)).wait();
++    dumpValues(folder, name, host.data(), count);
++}
++
++// P, iP, C and ZVect: what the similarity kernel reads.
++void dumpCamera(const std::string& folder, const std::string& name, const CameraParams& camera)
++{
++    std::vector<float> values;
++    for (int i = 0; i < 12; ++i)
++        values.push_back(camera.P[i]);
++    for (int i = 0; i < 9; ++i)
++        values.push_back(camera.iP[i]);
++    for (int i = 0; i < 3; ++i)
++        values.push_back(camera.C[i]);
++    for (int i = 0; i < 3; ++i)
++        values.push_back(camera.ZVect[i]);
++    dumpValues(folder, name, values.data(), values.size());
++}
++
++void dumpMipmap(const std::string& folder, const std::string& name, const DeviceMipmapImage& image, sycl::queue& queue)
++{
++    const auto& data = image.getImage();
++    dumpDevice(folder, name, data.getBuffer(), data.getUnitsTotal(), queue);
++}
++
++}  // namespace
++
+ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList& tileDepthList, DeviceCache& deviceCache, sycl::event prerequisite)
+ {
+     ALICEVISION_LOG_INFO(tile << "SGM Compute similarity volume.");
+@@ -196,6 +241,26 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
+     // construct R image params
+     const CameraParams rcParams = getCameraParameters(tile.rc, _sgmParams.scale, _mp);
+ 
++    const char* dumpFolder = std::getenv("ALICEVISION_SGM_DUMP");
++    std::ofstream dumpText;
++    if (dumpFolder)
++    {
++        prerequisite.wait();
++        const std::string folder = dumpFolder;
++        dumpText.open(folder + "/volume.txt");
++        const auto levelDim = rcDeviceMipmapImage.getDimensions(_sgmParams.scale);
++        const auto baseDim = rcDeviceMipmapImage.getDimensions(rcDeviceMipmapImage.getMinDownscale());
++        dumpText << "width " << downscaledRoi.width() << "\nheight " << downscaledRoi.height() << "\nroi_x " << downscaledRoi.x.begin
++                 << "\nroi_y " << downscaledRoi.y.begin << "\ndepths " << tileDepthList.getDepths().size() << "\nstep "
++                 << _sgmParams.stepXY << "\nwsh " << _sgmParams.wsh << "\ngamma_c " << _sgmParams.gammaC << "\ngamma_p "
++                 << _sgmParams.gammaP << "\nconsistent_scale " << _sgmParams.useConsistentScale << "\nmipmap_level "
++                 << rcDeviceMipmapImage.getLevel(_sgmParams.scale) << "\nrc_level " << levelDim[0] << " " << levelDim[1]
++                 << "\nrc_base " << baseDim[0] << " " << baseDim[1] << "\n";
++        dumpCamera(folder, "rc.camera", rcParams);
++        dumpMipmap(folder, "rc.mipmap", rcDeviceMipmapImage, _queue);
++        dumpValues(folder, "depths.f32", tileDepthList.getDepths().data(), tileDepthList.getDepths().size());
++    }
++
+     // compute similarity volume per Rc Tc
+     for (std::size_t tci = 0; tci < tile.sgmTCams.size(); ++tci)
+     {
+@@ -220,6 +285,20 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
+                                    << "\t- tile range x: [" << downscaledRoi.x.begin << " - " << downscaledRoi.x.end << "]" << std::endl
+                                    << "\t- tile range y: [" << downscaledRoi.y.begin << " - " << downscaledRoi.y.end << "]" << std::endl);
+ 
++        if (dumpFolder)
++        {
++            prerequisite.wait();
++            const std::string folder = dumpFolder;
++            const std::string name = "tc" + std::to_string(tci);
++            const auto levelDim = tcDeviceMipmapImage.getDimensions(_sgmParams.scale);
++            const auto baseDim = tcDeviceMipmapImage.getDimensions(tcDeviceMipmapImage.getMinDownscale());
++            dumpText << name << " " << firstDepth << " " << lastDepth << " " << levelDim[0] << " " << levelDim[1] << " "
++                     << baseDim[0] << " " << baseDim[1] << "\n";
++            dumpCamera(folder, name + ".camera", tcParams);
++            dumpMipmap(folder, name + ".mipmap", tcDeviceMipmapImage, _queue);
++        }
++        const auto start = std::chrono::steady_clock::now();
++
+         prerequisite = sycl_volumeComputeSimilarity(
+                                      _volumeBestSim_dmp,
+                                      _volumeSecBestSim_dmp,
+@@ -233,6 +312,23 @@ sycl::event Sgm::computeSimilarityVolumes(const Tile& tile, const SgmDepthList&
+                                      downscaledRoi,
+                                      _queue,
+                                      prerequisite);
++
++        if (dumpFolder)
++        {
++            prerequisite.wait();
++            const std::chrono::duration<double> seconds = std::chrono::steady_clock::now() - start;
++            std::cerr << "similarity volume of T camera " << tci << ": " << seconds.count() << " s" << std::endl;
++        }
++    }
++
++    if (dumpFolder)
++    {
++        prerequisite.wait();
++        const std::string folder = dumpFolder;
++        dumpDevice(folder, "best.u8", _volumeBestSim_dmp.getBuffer(), _volumeBestSim_dmp.getUnitsTotal(), _queue);
++        dumpDevice(folder, "second.u8", _volumeSecBestSim_dmp.getBuffer(), _volumeSecBestSim_dmp.getUnitsTotal(), _queue);
++        dumpText << "volume_units " << _volumeBestSim_dmp.getUnitsInDim(0) << " " << _volumeBestSim_dmp.getUnitsInDim(1) << " "
++                 << _volumeBestSim_dmp.getUnitsInDim(2) << "\n";
+     }
+ 
+     // update second best uninitialized similarity volume values with first best similarity volume values

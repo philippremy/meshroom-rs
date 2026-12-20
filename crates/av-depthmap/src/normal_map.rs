@@ -3,32 +3,12 @@
 
 use cubecl::prelude::*;
 
+use crate::camera::{Camera, point};
 use crate::eigen::decompose;
-use crate::math::{
-    Float3, Float3Launch, accumulate, add, dot, float3, length, normalize, scale, sub,
-};
+use crate::math::{accumulate, add, dot, float3, length, normalize, sub};
 
 /// Half the side of the window the plane is fitted to.
 const RADIUS: i32 = 3;
-
-/// What a kernel needs of a camera: the inverse of `K * R` by columns, and the centre.
-#[derive(CubeType, CubeLaunch, Clone, Copy, Debug)]
-pub struct Camera {
-    pub inverse_x: Float3,
-    pub inverse_y: Float3,
-    pub inverse_z: Float3,
-    pub centre: Float3,
-}
-
-/// The 3D point at `depth` along the ray of pixel `(x, y)`.
-#[cube]
-fn point(camera: &Camera, x: f32, y: f32, depth: f32) -> Float3 {
-    let ray = normalize(&add(
-        &add(&scale(&camera.inverse_x, x), &scale(&camera.inverse_y, y)),
-        &camera.inverse_z,
-    ));
-    add(&camera.centre, &scale(&ray, depth))
-}
 
 #[cube(launch)]
 fn normals_kernel(depth: &[f32], normals: &mut [f32], camera: Camera, width: u32, height: u32) {
@@ -100,10 +80,6 @@ fn normals_kernel(depth: &[f32], normals: &mut [f32], camera: Camera, width: u32
     normals[at * 3 + 2] = normal.z;
 }
 
-fn launch(v: Float3) -> Float3Launch {
-    Float3Launch::new(v.x, v.y, v.z)
-}
-
 /// The normals of a depth map stored row by row, three values per pixel. A pixel without a depth
 /// or with too few neighbours gets `(-1, -1, -1)`, as upstream's maps have it.
 pub fn normal_map(
@@ -129,12 +105,7 @@ pub fn normal_map(
         CubeDim::new_2d(8, 8),
         input,
         output_argument,
-        CameraLaunch::new(
-            launch(camera.inverse_x),
-            launch(camera.inverse_y),
-            launch(camera.inverse_z),
-            launch(camera.centre),
-        ),
+        camera.launch(),
         width,
         height,
     );

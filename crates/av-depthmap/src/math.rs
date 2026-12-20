@@ -36,6 +36,15 @@ pub(crate) fn dot(a: &Float3, b: &Float3) -> f32 {
 }
 
 #[cube]
+pub(crate) fn cross(a: &Float3, b: &Float3) -> Float3 {
+    float3(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x,
+    )
+}
+
+#[cube]
 pub(crate) fn length(a: &Float3) -> f32 {
     dot(a, a).sqrt()
 }

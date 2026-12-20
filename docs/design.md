@@ -316,16 +316,34 @@ The port keeps the feature with the most matches. It leaves no view out, and lan
 
 ## DepthMap prototype
 
-`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds one kernel, the normal map, as a test of the approach:
+`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds two kernels, as a test of the approach.
+
+The normal map:
 
 - On Monstree's six views at an eighth of the resolution, it has normals on the same 515,854 pixels as upstream's CPU build, 99 % within 0.017 degrees. 99 are reversed, all of planes seen edge-on.
 - A 504x378 map takes about 2 ms after the kernel's first compilation (170 ms).
 - Metal has no `f64`, so the plane fit sums in `f32` around the centre point; upstream's `double` sums and the same change in `f32` agree on the CPU.
-- What CubeCL asks of a kernel: no `continue`; a struct can't be copied or assigned as a whole, only field by field; literals in mixed arithmetic need their type (`30.0f32`).
 
-The reference is upstream's SYCL backend on the CPU (`baseline/build_sycl.sh omp`). Its Metal build computes wrong depth maps, cause unknown.
+The similarity volume of semi-global matching, where the time goes. One Monstree view against five others, 252x189 pixels by 201 depths:
+
+| | per other view |
+| --- | --- |
+| Upstream's SYCL kernel on the CPU (M4 Pro, 12 cores) | 14 s |
+| Upstream's SYCL kernel on the GPU (AdaptiveCpp's Metal backend) | 0.11 s |
+| CubeCL on the GPU | 0.08 s |
+
+- 85 % of values equal upstream's CPU ones and 99.5 % are within one step of 254; of 8.3 million, 20 differ by more than 10, at most by 44. 97 % of pixels have their best depth on the same plane. With consistent scale turned on, checked against upstream's Metal volume, 84 % are equal and 99.4 % within one step.
+- The one-step differences come from upstream interpolating texels in half precision: rounding to it in our kernel (a temporary experiment) raised equal values to 98 %. It also nearly doubled the time, done by hand in `f32`.
+- 0.4 % are valid on one side only, all on reference pixels lying exactly on the margin to the image's edge.
+- The volume is 9.6 MB here; upstream allocates 393 MB for each of its two, sized for the largest tile and depth list.
+- Dispatches cover 16 depth planes each, to stay under the system's limit on a GPU command.
+
+What CubeCL asks of a kernel: no `continue` or `return`; a struct can't be copied or assigned as a whole, only field by field; literals in mixed arithmetic need their type (`30.0f32`); there is no `log2`.
+
+The reference is upstream's SYCL backend on the CPU (`baseline/build_sycl.sh omp`). Its Metal build computes wrong depth maps; its similarity volume is right, so the fault is later.
 
 ```sh
 cargo run --release -p av-depthmap --example compare_normals -- <folder of upstream depth and normal maps>
+cargo run --release -p av-depthmap --example compare_volume -- <folder written with ALICEVISION_SGM_DUMP>
 ```
 
