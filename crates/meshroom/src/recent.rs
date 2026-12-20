@@ -154,6 +154,13 @@ impl Recent {
         self.set(paths, Some(vec![path]));
     }
 
+    /// The folder of the most recent project, where upstream's file dialogs
+    /// start when there is no project or it has no file.
+    pub fn folder(&self) -> Option<PathBuf> {
+        let first = Path::new(&self.entries.first()?.path);
+        first.parent().filter(|f| f.is_dir()).map(Path::to_owned)
+    }
+
     pub fn remove(&mut self, path: &str) {
         if !self.entries.iter().any(|e| e.path == path) {
             return;

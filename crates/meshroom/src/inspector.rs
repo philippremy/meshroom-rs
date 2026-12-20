@@ -2,7 +2,7 @@
 //! linked to another node's, an output, and a node of a type not known here
 //! are only shown.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, path::PathBuf};
 
 use eframe::egui::{self, Id, RichText};
 use meshroom_core::{
@@ -14,6 +14,7 @@ use meshroom_core::{
 use serde_json::Value;
 
 use crate::{
+    dialogs::{self, Dialog},
     history::Change,
     icons,
     model::{Document, GraphNode},
@@ -43,6 +44,8 @@ pub struct Inspector {
     follow: Option<String>,
     /// The text being typed into a field, which is set when the field is left.
     editing: Option<(Id, String)>,
+    /// The file or folder being chosen for a value: its node and path.
+    choosing: Option<(String, String, Dialog<PathBuf>)>,
     changes: Vec<(Change, bool)>,
 }
 
@@ -62,6 +65,7 @@ impl Inspector {
         document: &Document,
         selected: Option<usize>,
     ) -> Response {
+        self.chosen();
         let Some(index) = selected.filter(|&i| i < document.nodes.len()) else {
             ui.centered_and_justified(|ui| {
                 ui.label(RichText::new("Select a node to see its details").color(theme::weak()));
@@ -223,6 +227,20 @@ impl Inspector {
             .show(ui, |ui| {
                 ui.add(egui::Label::new(evaluated.desc.documentation.trim()).wrap());
             });
+    }
+
+    /// Sets the value a file or folder was chosen for, once it is.
+    fn chosen(&mut self) {
+        let Some(chosen) = self.choosing.as_ref().and_then(|(.., d)| d.poll()) else {
+            return;
+        };
+        let Some((node, path, _)) = self.choosing.take() else {
+            return;
+        };
+        if let Some(file) = chosen {
+            let value = Value::from(dialogs::value_of(&file));
+            self.changes.push((Change::Set { node, path, value }, false));
+        }
     }
 
     fn set(&mut self, place: &Place, value: Value, joins: bool) {
@@ -504,11 +522,41 @@ impl Inspector {
                     other => other.to_string(),
                 };
                 let multiline = desc.semantic == "multiline" || place.path == "comment";
-                if let Some(text) = self.text(ui, id, &current, multiline) {
+                if desc.kind == Type::File && !multiline {
+                    // Not upstream's: a file or a folder chosen in a dialog.
+                    let layout = egui::Layout::right_to_left(egui::Align::Center);
+                    ui.with_layout(layout, |ui| {
+                        self.choose_button(ui, &current, place);
+                        if let Some(text) = self.text(ui, id, &current, false) {
+                            self.set(place, Value::from(text), false);
+                        }
+                    });
+                } else if let Some(text) = self.text(ui, id, &current, multiline) {
                     self.set(place, Value::from(text), false);
                 }
             }
         });
+    }
+
+    /// A menu to choose a file or a folder for a path in a dialog.
+    fn choose_button(&mut self, ui: &mut egui::Ui, current: &str, place: &Place) {
+        let mut folder = None;
+        ui.add_enabled_ui(self.choosing.is_none(), |ui| {
+            ui.menu_button(icons::FOLDER_OPEN, |ui| {
+                if ui.button("Choose File…").clicked() {
+                    folder = Some(false);
+                }
+                if ui.button("Choose Folder…").clicked() {
+                    folder = Some(true);
+                }
+            })
+            .response
+            .tip("Choose a file or a folder");
+        });
+        if let Some(folder) = folder {
+            let dialog = dialogs::choose_path(ui.ctx(), current, folder);
+            self.choosing = Some((place.node.into(), place.path.clone(), dialog));
+        }
     }
 
     fn number(&mut self, ui: &mut egui::Ui, attribute: &Attribute, value: &Value, place: &Place) {

@@ -16,6 +16,7 @@ use meshroom_core::{
 };
 
 use crate::{
+    dialogs::{self, Dialog},
     features,
     gallery::{self, Gallery},
     graph::{Action, Canvas},
@@ -73,8 +74,10 @@ struct Panels {
     message: Option<String>,
     /// The changes made, to undo and redo.
     history: History,
-    /// The file name being typed to save to.
-    save_as: Option<String>,
+    /// The file to save to, asked for.
+    save_as: Option<SaveAs>,
+    /// The project to open, being chosen.
+    opening: Option<Dialog<PathBuf>>,
     /// What waits for an answer about unsaved changes.
     pending: Option<Pending>,
     /// What changes made with the current gesture, such as a drag, share.
@@ -100,6 +103,12 @@ struct Computing {
     events: mpsc::Receiver<Event>,
     changed: bool,
     refreshed: Instant,
+}
+
+/// Save As, from being asked for to the file chosen.
+enum SaveAs {
+    Wanted,
+    Choosing(Dialog<PathBuf>),
 }
 
 /// What discards the changes made, once they are saved or let go.
@@ -157,6 +166,7 @@ impl App {
             message: None,
             history: History::default(),
             save_as: None,
+            opening: None,
             pending: None,
             gesture: None,
             gestures: 0,
@@ -453,7 +463,7 @@ impl Panels {
                 self.write(&path)
             }
             model::Source::Pipeline { .. } | model::Source::Empty => {
-                self.save_as = Some(String::new());
+                self.save_as = Some(SaveAs::Wanted);
                 false
             }
         }
@@ -500,7 +510,7 @@ impl Panels {
         }
     }
 
-    /// Upstream's Undo, Redo, Save and Save As, as buttons.
+    /// Upstream's Undo, Redo, Open, Save and Save As, as buttons.
     fn edit_buttons(&mut self, ui: &mut egui::Ui) {
         theme::flat(ui);
         let undo = self.history.undo_label().map(|l| format!("Undo \"{l}\""));
@@ -517,6 +527,13 @@ impl Panels {
         if response.clicked() {
             self.redo();
         }
+        if ui
+            .button(icons::FOLDER_OPEN)
+            .tip("Open... (Ctrl+O)")
+            .clicked()
+        {
+            self.ask_open(ui.ctx());
+        }
         let new = matches!(
             self.document.as_ref().map(|d| &d.source),
             Some(model::Source::Pipeline { .. } | model::Source::Empty)
@@ -526,7 +543,7 @@ impl Panels {
                 new || self.history.modified(),
                 egui::Button::new(icons::SAVE),
             )
-            .tip("Save (Ctrl+S)");
+            .tip("Save (Ctrl+S); Save New Version: Ctrl+Alt+S");
         if response.clicked() {
             self.save();
         }
@@ -535,7 +552,7 @@ impl Panels {
             .tip("Save As... (Ctrl+Shift+S)")
             .clicked()
         {
-            self.save_as = Some(String::new());
+            self.save_as = Some(SaveAs::Wanted);
         }
     }
 
@@ -600,64 +617,57 @@ impl Panels {
                 None => {}
             }
         }
-        let Some(name) = &mut self.save_as else {
-            return;
-        };
-        let folder = match self.document.as_ref().map(|d| &d.source) {
-            Some(model::Source::File(path)) => path.parent().map(Path::to_owned),
-            _ => std::env::current_dir().ok(),
-        };
-        let mut answer = None;
-        egui::Modal::new(Id::unique("save as")).show(ctx, |ui| {
-            ui.set_width(460.0);
-            ui.heading("Save As");
-            ui.add_space(4.0);
-            ui.label("The project file, with its folder; .mg is added if left out.");
-            let field = ui.add(
-                egui::TextEdit::singleline(name)
-                    .hint_text(
-                        folder
-                            .as_ref()
-                            .map(|f| f.join("project.mg").display().to_string())
-                            .unwrap_or_default(),
-                    )
-                    .desired_width(f32::INFINITY),
-            );
-            field.request_focus();
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                let typed = !name.trim().is_empty();
-                if ui.add_enabled(typed, egui::Button::new("Save")).clicked()
-                    || (typed && ui.input(|i| i.key_pressed(Key::Enter)))
-                {
-                    answer = Some(true);
-                }
-                if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
-                    answer = Some(false);
-                }
-            });
-        });
-        match answer {
-            Some(true) => {
-                let mut path = PathBuf::from(name.trim());
-                if path.is_relative()
-                    && let Some(folder) = &folder
-                {
-                    path = folder.join(path);
-                }
-                if path.extension().is_none_or(|e| e != "mg") {
-                    path.as_mut_os_string().push(".mg");
-                }
-                self.save_as = None;
-                if self.write(&path) {
-                    self.proceed(ctx);
-                }
-            }
-            Some(false) => {
-                self.save_as = None;
-                self.pending = None;
-            }
+        match &self.save_as {
             None => {}
+            Some(SaveAs::Wanted) => {
+                let dialog = dialogs::save_project(ctx, self.dialog_folder());
+                self.save_as = Some(SaveAs::Choosing(dialog));
+            }
+            Some(SaveAs::Choosing(dialog)) => match dialog.poll() {
+                None => {}
+                Some(Some(path)) => {
+                    self.save_as = None;
+                    if self.write(&path) {
+                        self.proceed(ctx);
+                    }
+                }
+                Some(None) => {
+                    self.save_as = None;
+                    self.pending = None;
+                }
+            },
+        }
+        if let Some(chosen) = self.opening.as_ref().and_then(Dialog::poll) {
+            self.opening = None;
+            if let Some(path) = chosen {
+                self.request_open(&path, ctx);
+            }
+        }
+    }
+
+    /// Where upstream's dialogs start: in the project's folder, else in the
+    /// most recent project's.
+    fn dialog_folder(&self) -> Option<PathBuf> {
+        match self.document.as_ref().map(|d| &d.source) {
+            Some(model::Source::File(path)) => path.parent().map(Path::to_owned),
+            _ => self.recent.folder(),
+        }
+    }
+
+    /// Upstream's Open: a project chosen in a dialog. Unlike upstream, the
+    /// question about unsaved changes comes after, and not if none is chosen.
+    fn ask_open(&mut self, ctx: &egui::Context) {
+        if self.opening.is_none() && !self.busy() {
+            self.opening = Some(dialogs::open_project(ctx, self.dialog_folder()));
+        }
+    }
+
+    /// Upstream's Save New Version: the next free name with a number at its
+    /// end, which the project is then the project of.
+    fn save_new_version(&mut self) {
+        if let Some(model::Source::File(path)) = self.document.as_ref().map(|d| &d.source) {
+            let path = next_version(path);
+            self.write(&path);
         }
     }
 
@@ -803,7 +813,7 @@ impl Panels {
             }
             model::Source::Pipeline { .. } | model::Source::Empty => {
                 self.pending = Some(Pending::Compute(targets));
-                self.save_as = Some(String::new());
+                self.save_as = Some(SaveAs::Wanted);
             }
         }
     }
@@ -1245,6 +1255,7 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        dialogs::waiting(&ctx);
         #[cfg(feature = "screenshot")]
         if let Some(capture) = &mut self.capture {
             capture.frame(&ctx);
@@ -1258,6 +1269,7 @@ impl eframe::App for App {
             self.panels.recent.refresh();
         }
         let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
+        let dropped = dropped.filter(|_| !dialogs::any_open());
         if self.panels.document.is_none() {
             if self.title != window_title(None, false) {
                 self.title = window_title(None, false);
@@ -1315,8 +1327,8 @@ impl eframe::App for App {
         self.panels.poll(&ctx);
         self.panels.dialogs(&ctx);
         self.panels.computing_dialogs(&ctx);
-        // Keys typed into a field are not commands.
-        if ctx.memory(|m| m.focused().is_none()) {
+        // Keys typed into a field, or while a file dialog is open, are not commands.
+        if ctx.memory(|m| m.focused().is_none()) && !dialogs::any_open() {
             // Upstream's shortcut for its light and dark palettes.
             if ctx.input_mut(|i| {
                 i.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, Key::P)
@@ -1335,14 +1347,18 @@ impl eframe::App for App {
             if ctx.input(|i| i.key_pressed(Key::ArrowRight)) {
                 self.panels.step(1);
             }
-            let (undo, redo, save, save_as) = ctx.input_mut(|i| {
+            // The most modifiers first: egui takes Ctrl+S for Ctrl+Shift+S too.
+            let (redo, undo, save_as, new_version, save, open) = ctx.input_mut(|i| {
                 let command = egui::Modifiers::COMMAND;
                 let shifted = command | egui::Modifiers::SHIFT;
+                let alt = command | egui::Modifiers::ALT;
                 (
-                    i.consume_key(command, Key::Z),
                     i.consume_key(shifted, Key::Z) || i.consume_key(command, Key::Y),
-                    i.consume_key(command, Key::S),
+                    i.consume_key(command, Key::Z),
                     i.consume_key(shifted, Key::S),
+                    i.consume_key(alt, Key::S),
+                    i.consume_key(command, Key::S),
+                    i.consume_key(command, Key::O),
                 )
             });
             if undo {
@@ -1355,7 +1371,13 @@ impl eframe::App for App {
                 self.panels.save();
             }
             if save_as && self.panels.document.is_some() {
-                self.panels.save_as = Some(String::new());
+                self.panels.save_as = Some(SaveAs::Wanted);
+            }
+            if new_version {
+                self.panels.save_new_version();
+            }
+            if open {
+                self.panels.ask_open(&ctx);
             }
         }
         // A drag or an edit of a value is one change.
@@ -1464,6 +1486,35 @@ fn bar_frame() -> egui::Frame {
         .inner_margin(egui::Margin::symmetric(8, 2))
 }
 
+/// Upstream's name for a new version of a project: the number at the end of
+/// its name plus one, as wide as it was, or 1; the next free one.
+fn next_version(path: &Path) -> PathBuf {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let extension = path
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
+    // Python's `^(.+?)(\d+)$`: the digits at the end, but not the first character.
+    let digits = stem.chars().rev().take_while(char::is_ascii_digit).count();
+    let digits = digits.min(stem.chars().count().saturating_sub(1));
+    let (base, mut version, width) = if digits > 0 {
+        let split = stem.len() - digits;
+        let number = &stem[split..];
+        // Too many digits for a number: Python has no limit, so count on.
+        let version = number.parse::<u128>().unwrap_or(u128::MAX - 1) + 1;
+        (&stem[..split], version, digits)
+    } else {
+        (&stem[..], 1, 1)
+    };
+    loop {
+        let candidate = path.with_file_name(format!("{base}{version:0width$}{extension}"));
+        if !candidate.exists() {
+            return candidate;
+        }
+        version += 1;
+    }
+}
+
 /// The file a view shows: its own image, or a node's output for it.
 fn file_of(template: Option<&str>, view: &Viewpoint) -> Option<PathBuf> {
     match template {
@@ -1496,5 +1547,35 @@ fn progress(ui: &mut egui::Ui, document: &Document) {
             vec2((width - 2.0).max(1.0), area.height()),
         );
         ui.painter().rect_filled(part, 0.0, color);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_versions_are_named_as_upstream() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/meshroom-test/versions");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let next = |name: &str| {
+            next_version(&dir.join(name))
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        };
+        assert_eq!(next("scene.mg"), "scene1.mg");
+        assert_eq!(next("scene1.mg"), "scene2.mg");
+        assert_eq!(next("scene_001.mg"), "scene_002.mg");
+        assert_eq!(next("scene_099.mg"), "scene_100.mg");
+        assert_eq!(next("v9.mg"), "v10.mg");
+        // The first character is never the number.
+        assert_eq!(next("7.mg"), "71.mg");
+        assert_eq!(next("123.mg"), "124.mg");
+        std::fs::write(dir.join("scene2.mg"), "").unwrap();
+        std::fs::write(dir.join("scene3.mg"), "").unwrap();
+        assert_eq!(next("scene1.mg"), "scene4.mg");
     }
 }

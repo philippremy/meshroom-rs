@@ -6,11 +6,12 @@
 use std::{path::PathBuf, sync::Arc};
 
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, CursorIcon, FontId, Galley, Id, Key, Margin, Pos2, Rect,
+    self, Align2, Color32, CornerRadius, CursorIcon, FontId, Galley, Id, Margin, Pos2, Rect,
     RichText, Sense, Stroke, StrokeKind, TextWrapMode, Ui, UiBuilder, pos2, vec2,
 };
 
 use crate::{
+    dialogs::{self, Dialog},
     icons,
     images::{Entry as Image, Images},
     recent::{self, Recent},
@@ -118,8 +119,8 @@ pub struct Home {
     /// The category shown alone with all its templates, if one is.
     expanded: Vec<String>,
     loading: Option<(Loading, bool)>,
-    /// The file being typed to open.
-    typing: Option<String>,
+    /// The project to open, being chosen.
+    opening: Option<Dialog<PathBuf>>,
     /// Why the last project was not opened.
     pub message: Option<String>,
 }
@@ -132,7 +133,7 @@ impl Home {
             pipelines_expanded: true,
             expanded: Vec::new(),
             loading: None,
-            typing: None,
+            opening: None,
             message: None,
         }
     }
@@ -185,7 +186,7 @@ impl Home {
                             });
                     });
             });
-        self.open_dialog(ui.ctx());
+        self.open_dialog();
         if let Some((_, drawn)) = &mut self.loading {
             *drawn = true;
             ui.ctx().request_repaint();
@@ -501,10 +502,11 @@ impl Home {
                     }
                 });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let response = home_button(ui, icons::FOLDER_OPEN, "Open…", loading.is_none())
-                    .tip("Open a .mg project");
+                let free = loading.is_none() && self.opening.is_none();
+                let response =
+                    home_button(ui, icons::FOLDER_OPEN, "Open…", free).tip("Open a .mg project");
                 if response.clicked() {
-                    self.typing = Some(String::new());
+                    self.opening = Some(dialogs::open_project(ui.ctx(), recent.folder()));
                 }
             });
         });
@@ -593,40 +595,14 @@ impl Home {
         }
     }
 
-    /// The project file to open, typed: there is no file dialog yet.
-    fn open_dialog(&mut self, ctx: &egui::Context) {
-        let Some(path) = &mut self.typing else {
-            return;
-        };
-        let mut answer = None;
-        egui::Modal::new(Id::unique("home open")).show(ctx, |ui| {
-            ui.set_width(460.0);
-            ui.heading("Open");
-            ui.add_space(4.0);
-            ui.label("The Meshroom project (.mg) to open, with its folder.");
-            let field = ui.add(egui::TextEdit::singleline(path).desired_width(f32::INFINITY));
-            field.request_focus();
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                let typed = !path.trim().is_empty();
-                if ui.add_enabled(typed, egui::Button::new("Open")).clicked()
-                    || (typed && ui.input(|i| i.key_pressed(Key::Enter)))
-                {
-                    answer = Some(true);
-                }
-                if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
-                    answer = Some(false);
-                }
-            });
-        });
-        match answer {
-            Some(true) => {
-                let path = path.trim().to_owned();
-                self.typing = None;
+    /// The project chosen in the Open dialog, once it is closed.
+    fn open_dialog(&mut self) {
+        if let Some(chosen) = self.opening.as_ref().and_then(Dialog::poll) {
+            self.opening = None;
+            if let Some(path) = chosen {
+                let path = path.display().to_string();
                 self.loading = Some((Loading::Project(path), false));
             }
-            Some(false) => self.typing = None,
-            None => {}
         }
     }
 }

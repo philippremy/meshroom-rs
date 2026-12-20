@@ -6,6 +6,7 @@ mod canvas;
 #[cfg(feature = "screenshot")]
 mod capture;
 mod cli;
+mod dialogs;
 mod features;
 mod fonts;
 mod gallery;

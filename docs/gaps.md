@@ -124,8 +124,8 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Computing writes no `<chunk>.statistics` (CPU, memory and GPU use over time) | Not built yet | `meshroom-core/src/compute.rs` |
 | `--maxMemory` and `--maxCores` are not given to programs from a Linux cgroup's limits | Upstream reads cgroup files; not ported | `meshroom-core/src/evaluate.rs` |
 | The graph editor has no cut, copy and paste, alignment, colour menu, backdrops, auto-layout, search, Alt-click to select the following nodes, Ctrl+Alt line to cut edges, or Delete Data; groups and list items are not expanded as pins | Not built yet | `meshroom/src/graph.rs` |
-| Save As takes a typed path, and there is no Save New Version or Save As Template | A dialog crate is not decided; not built yet | `meshroom/src/app.rs` |
-| Keyable (animated) values and shapes are not edited in the node editor; it has no file browser for paths | Not built yet | `meshroom/src/inspector.rs` |
+| No Save As Template, Open Template, Import Project or Import Images | Saving a template, its information dialog and importing are not built yet | `meshroom/src/app.rs` |
+| Keyable (animated) values and shapes are not edited in the node editor | Not built yet | `meshroom/src/inspector.rs` |
 | No statistics, status or files tabs | Not built yet | `meshroom` |
 | The home page has no plugin manager, no news of a newer release, no sponsors' logos and no recent templates; its logo is drawn still, not animated | Plugins are out of scope; the release check needs network access, not yet discussed; the logos are upstream's to show; the animation is a GIF, which needs another decoder | `meshroom/src/home.rs` |
 | On Windows the recent projects are not shared with upstream: they are kept in `%APPDATA%\AliceVision\Meshroom.ini`, in Qt's INI format | Upstream's `QSettings` uses the registry there: not read | `meshroom/src/recent.rs` |
@@ -139,7 +139,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Thumbnails are made from the whole decoded image and kept in memory only; upstream keeps them on disk | Decoding JPEG at a reduced size needs another decoder | `meshroom/src/images.rs` |
 | Images whose files change are only read again on F5 | Files are not watched | `meshroom` |
 | System fonts were only seen on macOS; the Windows code was type-checked, the Linux one not built | No Windows or Linux machine here | `meshroom/src/fonts.rs` |
-| No dialog to open a file: give it on the command line, drop it on the window, or type its path in the home page's Open | A dialog crate is not decided | `meshroom` |
+| File dialogs are not children of the window: an overlay keeps the window from being used meanwhile. On Linux they need an XDG desktop portal; without one, none opens | `rfd` runs on a thread of its own, which cannot hold the window's handle; GTK is left out | `meshroom/src/dialogs.rs` |
 | `--import`, `--importRecursive`, `--save`, `--new`, `--latest`, `--output`, `--submitLabel` and `--env-help` are refused | Not built yet | `meshroom/src/cli.rs` |
 | A node being computed by another program is not followed: press F5 | Not built yet | `meshroom` |
 | `SketchfabUpload`, which is Python code upstream, cannot run: a computation that needs it is refused. A new or imported image gets no intrinsics (`CameraInit`'s Python runs its program on the new images for them) | Uploading needs network access, not yet discussed; images cannot be added in the gallery yet | `meshroom-core/src/process.rs` |
