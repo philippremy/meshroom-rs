@@ -204,29 +204,6 @@ impl Inspector {
                     self.attribute(ui, attribute, label, id.with(name), false, place);
                 }
             });
-        egui::CollapsingHeader::new("Command line")
-            .id_salt(id.with("command"))
-            .show(ui, |ui| match &evaluated.command_lines {
-                Ok(lines) => {
-                    for line in lines.iter().take(ITEMS) {
-                        ui.add(
-                            egui::Label::new(RichText::new(clipped(line, 20_000)).monospace())
-                                .wrap(),
-                        );
-                    }
-                    if lines.len() > ITEMS {
-                        ui.label(format!("and {} more chunks", lines.len() - ITEMS));
-                    }
-                }
-                Err(error) => {
-                    ui.label(error.to_string());
-                }
-            });
-        egui::CollapsingHeader::new("Documentation")
-            .id_salt(id.with("documentation"))
-            .show(ui, |ui| {
-                ui.add(egui::Label::new(evaluated.desc.documentation.trim()).wrap());
-            });
     }
 
     /// Sets the value a file or folder was chosen for, once it is.

@@ -23,6 +23,11 @@ pub struct Log {
 }
 
 impl Log {
+    /// Shows a chunk's log; the Task Manager picks one too.
+    pub fn select_chunk(&mut self, chunk: usize) {
+        self.chunk = chunk;
+    }
+
     /// Reads the log again when next shown.
     pub fn forget(&mut self) {
         self.read = None;

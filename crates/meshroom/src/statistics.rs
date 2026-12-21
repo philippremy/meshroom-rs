@@ -174,6 +174,11 @@ pub struct Statistics {
 }
 
 impl Statistics {
+    /// Shows a chunk's statistics; the Task Manager picks one too.
+    pub fn select_chunk(&mut self, chunk: usize) {
+        self.chunk = chunk;
+    }
+
     /// Shows the statistics of the selected node's chunk, and the sampling interval;
     /// says whether that changed.
     pub fn ui(

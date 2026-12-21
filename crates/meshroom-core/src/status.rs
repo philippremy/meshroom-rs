@@ -43,6 +43,9 @@ pub struct NodeStatus {
     pub status: Status,
     /// Empty when the chunks are not known yet.
     pub chunks: Vec<Status>,
+    /// Where it was computed, as upstream's `jobName`: `LOCAL`, a render farm's job, or
+    /// `NONE`.
+    pub job: String,
 }
 
 /// The status of the node whose cache folder this is.
@@ -63,7 +66,16 @@ pub fn node_status(folder: &Path) -> NodeStatus {
     } else {
         whole(&chunks)
     };
-    NodeStatus { status, chunks }
+    let job = match node["execMode"].as_str() {
+        Some("LOCAL") => "LOCAL".to_owned(),
+        Some("EXTERN") => node["jobName"].as_str().unwrap_or_default().to_owned(),
+        _ => "NONE".to_owned(),
+    };
+    NodeStatus {
+        status,
+        chunks,
+        job,
+    }
 }
 
 /// A chunk's `status` or `log` file, if there is one. Older caches name the file
@@ -117,6 +129,7 @@ mod tests {
         assert_eq!(whole(&[Submitted, Running]), Running);
         assert_eq!(whole(&[Killed]), Killed);
         let missing = node_status(Path::new("/nowhere/at/all"));
-        assert_eq!(missing, NodeStatus::default());
+        assert_eq!((missing.status, missing.chunks.len()), (None, 0));
+        assert_eq!(missing.job, "NONE");
     }
 }

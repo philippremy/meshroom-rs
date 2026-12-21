@@ -18,6 +18,7 @@ av-sfmdata = { workspace = true }
 av-telemetry = { workspace = true }
 clap = { workspace = true }
 eframe = { workspace = true }
+egui_commonmark = { workspace = true }
 egui_dock = { workspace = true }
 egui_plot = { workspace = true }
 exr = { workspace = true }

@@ -19,11 +19,13 @@ use meshroom_core::{
 use serde_json::Value;
 
 use crate::{
+    command::CommandLine,
     dialogs::{self, Dialog},
+    docs::Docs,
     downloading::{self, Downloads},
     features,
     gallery::{self, Gallery},
-    graph::{Action, Canvas},
+    graph::{self, Action, Canvas},
     history::{Change, History},
     home::{self, Home},
     icons,
@@ -35,13 +37,14 @@ use crate::{
     recent::Recent,
     shapes,
     statistics::Statistics,
+    tasks,
     theme::{self, Tip},
     view3d::View3d,
     viewer2d::{self, Viewer2d},
 };
 
 #[derive(Clone, Copy, PartialEq, Debug, Hash)]
-enum Tab {
+pub enum Tab {
     Gallery,
     Image,
     Viewer3d,
@@ -49,6 +52,8 @@ enum Tab {
     Node,
     Log,
     Statistics,
+    Command,
+    Docs,
     Tasks,
 }
 
@@ -60,6 +65,10 @@ struct Panels {
     inspector: Inspector,
     log: Log,
     statistics: Statistics,
+    command_line: CommandLine,
+    docs: Docs,
+    /// The chunk picked in the Task Manager, of the selected node.
+    chunk: Option<usize>,
     images: Images,
     gallery: Gallery,
     viewer2d: Viewer2d,
@@ -158,16 +167,24 @@ impl App {
         render: Option<RenderState>,
         document: Option<Document>,
     ) -> Self {
-        // Upstream's arrangement: images above, graph below.
+        // Upstream's arrangement (`ui/dockLayout.py`): images above; below, the graph
+        // editor with the task manager next to it, and the node's tabs.
         let mut dock = DockState::new(vec![Tab::Gallery]);
         let surface = dock.main_surface_mut();
-        let [top, bottom] = surface.split_below(NodeIndex::root(), 0.55, vec![Tab::Graph]);
+        let [top, bottom] =
+            surface.split_below(NodeIndex::root(), 0.55, vec![Tab::Graph, Tab::Tasks]);
         let [_, image] = surface.split_right(top, 0.27, vec![Tab::Image]);
         surface.split_right(image, 0.42, vec![Tab::Viewer3d]);
         surface.split_right(
             bottom,
             0.6,
-            vec![Tab::Node, Tab::Log, Tab::Statistics, Tab::Tasks],
+            vec![
+                Tab::Node,
+                Tab::Log,
+                Tab::Statistics,
+                Tab::Command,
+                Tab::Docs,
+            ],
         );
         let mut panels = Panels {
             document: None,
@@ -176,6 +193,9 @@ impl App {
             inspector: Inspector::default(),
             log: Log::default(),
             statistics: Statistics::default(),
+            command_line: CommandLine::default(),
+            docs: Docs::default(),
+            chunk: None,
             images: Images::new(ctx),
             gallery: Gallery::default(),
             viewer2d: Viewer2d::new(render.clone()),
@@ -286,6 +306,12 @@ impl App {
 
     #[cfg(feature = "screenshot")]
     pub fn show_tasks(&mut self) {
+        // With nothing computed yet, every node, to see the table filled.
+        if self.panels.tasks.is_empty()
+            && let Some(document) = &self.panels.document
+        {
+            self.panels.tasks = document.nodes.iter().map(|n| n.name.clone()).collect();
+        }
         if let Some(path) = self.dock.find_tab(&Tab::Tasks) {
             let _ = self.dock.set_active_tab(path);
         }
@@ -313,6 +339,13 @@ impl App {
     #[cfg(feature = "screenshot")]
     pub fn show_statistics(&mut self) {
         if let Some(path) = self.dock.find_tab(&Tab::Statistics) {
+            let _ = self.dock.set_active_tab(path);
+        }
+    }
+
+    #[cfg(feature = "screenshot")]
+    pub fn show_tab(&mut self, tab: Tab) {
+        if let Some(path) = self.dock.find_tab(&tab) {
             let _ = self.dock.set_active_tab(path);
         }
     }
@@ -950,6 +983,9 @@ impl Panels {
     }
 
     fn select(&mut self, node: Option<usize>) {
+        if node != self.selected {
+            self.chunk = None;
+        }
         self.selected = node;
         let Some(document) = &self.document else {
             return;
@@ -1341,50 +1377,12 @@ fn reported(telemetry: &Telemetry, node: &str, chunks: &[Status]) -> Option<Stri
 }
 
 impl Panels {
-    /// The nodes of the last computation, in order, with their status;
-    /// the one clicked, to select.
-    fn task_manager(&mut self, ui: &mut egui::Ui) -> Option<usize> {
-        let document = self.document.as_ref()?;
-        if self.tasks.is_empty() {
-            ui.centered_and_justified(|ui| {
-                ui.label(RichText::new("Nothing computed yet").color(theme::weak()));
-            });
-            return None;
-        }
-        let mut clicked = None;
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                egui::Grid::new("tasks")
-                    .striped(true)
-                    .num_columns(4)
-                    .spacing(vec2(16.0, 4.0))
-                    .show(ui, |ui| {
-                        for header in ["#", "Node", "Status", "Chunks"] {
-                            ui.label(RichText::new(header).strong());
-                        }
-                        ui.end_row();
-                        for (n, name) in self.tasks.iter().enumerate() {
-                            let Some(i) = document.find(name) else {
-                                continue;
-                            };
-                            let node = &document.nodes[i];
-                            ui.label((n + 1).to_string());
-                            let selected = self.selected == Some(i);
-                            if ui.selectable_label(selected, &node.label).clicked() {
-                                clicked = Some(i);
-                            }
-                            let status = node.status.status;
-                            let color = theme::status_color(status).unwrap_or(theme::weak());
-                            ui.label(RichText::new(theme::status_name(status)).color(color));
-                            let chunks = &node.status.chunks;
-                            let done = chunks.iter().filter(|&&c| c == Status::Success).count();
-                            ui.label(format!("{done}/{}", chunks.len().max(1)));
-                            ui.end_row();
-                        }
-                    });
-            });
-        clicked
+    /// Shows a chunk of the selected node in the tabs that show one.
+    fn select_chunk(&mut self, chunk: usize) {
+        self.chunk = Some(chunk);
+        self.log.select_chunk(chunk);
+        self.statistics.select_chunk(chunk);
+        self.command_line.select_chunk(chunk);
     }
 }
 
@@ -1404,6 +1402,8 @@ impl TabViewer for Panels {
             Tab::Node => (icons::TUNE, "Node Editor"),
             Tab::Log => (icons::BUILD, "Log"),
             Tab::Statistics => (icons::ASSESSMENT, "Statistics"),
+            Tab::Command => (icons::CODE, "Command Line"),
+            Tab::Docs => (icons::DESCRIPTION, "Documentation"),
             Tab::Tasks => (icons::LIST, "Task Manager"),
         };
         icons::with(icon, name).into()
@@ -1561,9 +1561,37 @@ impl TabViewer for Panels {
                     computing.computation.set_interval(self.sampling);
                 }
             }
+            Tab::Command => {
+                let document = self.document.as_ref().expect("a project");
+                self.command_line.ui(ui, document, self.selected);
+            }
+            Tab::Docs => {
+                let document = self.document.as_ref().expect("a project");
+                self.docs.ui(ui, document, self.selected);
+            }
             Tab::Tasks => {
-                if let Some(node) = self.task_manager(ui) {
-                    self.select(Some(node));
+                let document = self.document.as_ref().expect("a project");
+                let table = tasks::Table {
+                    document,
+                    tasks: &self.tasks,
+                    selected: self.selected,
+                    chunk: self.chunk,
+                    computing: self.computing.is_some(),
+                };
+                match table.ui(ui) {
+                    Some(tasks::Action::Select(node)) => self.select(Some(node)),
+                    Some(tasks::Action::SelectChunk(node, chunk)) => {
+                        self.select(Some(node));
+                        self.select_chunk(chunk);
+                    }
+                    Some(tasks::Action::OpenFolder(node)) => {
+                        let document = self.document.as_ref().expect("a project");
+                        if let Some(folder) = &document.nodes[node].folder {
+                            graph::reveal(folder);
+                        }
+                    }
+                    Some(tasks::Action::Stop) => self.stop(),
+                    None => {}
                 }
             }
         }

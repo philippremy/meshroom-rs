@@ -11,7 +11,9 @@ mod canvas;
 #[cfg(feature = "screenshot")]
 mod capture;
 mod cli;
+mod command;
 mod dialogs;
+mod docs;
 mod downloading;
 mod features;
 mod fonts;
@@ -32,6 +34,7 @@ mod scene;
 mod sfm_stats;
 mod shapes;
 mod statistics;
+mod tasks;
 mod templates;
 mod theme;
 mod view3d;
@@ -146,6 +149,12 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
                 }
                 if flag("MESHROOM_STATISTICS") {
                     app.show_statistics();
+                }
+                if flag("MESHROOM_COMMAND") {
+                    app.show_tab(app::Tab::Command);
+                }
+                if flag("MESHROOM_DOCS") {
+                    app.show_tab(app::Tab::Docs);
                 }
                 if flag("MESHROOM_SHOW_DOWNLOADS") {
                     app.show_downloads();

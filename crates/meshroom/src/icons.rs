@@ -16,6 +16,7 @@ pub const CENTER_FOCUS_STRONG: &str = "\u{e3b4}";
 pub const CHECK_CIRCLE_OUTLINE: &str = "\u{e92d}";
 pub const CHEVRON_RIGHT: &str = "\u{e5cc}";
 pub const CLEAR: &str = "\u{e14c}";
+pub const CODE: &str = "\u{e86f}";
 pub const CONTENT_COPY: &str = "\u{e14d}";
 pub const DELETE: &str = "\u{e872}";
 pub const DELETE_SWEEP: &str = "\u{e16c}";
@@ -241,6 +242,7 @@ mod tests {
             CHECK_CIRCLE_OUTLINE,
             CHEVRON_RIGHT,
             CLEAR,
+            CODE,
             CONTENT_COPY,
             DELETE,
             DELETE_SWEEP,

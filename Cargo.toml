@@ -36,6 +36,7 @@ axiolid-tetrahedralize = "0.1.2"
 clap = { version = "4", features = ["string"] }
 # Meshroom only. egui_dock and egui_plot have to be built for the same egui as eframe.
 eframe = "=0.38.1"
+egui_commonmark = { version = "0.27", default-features = false, features = ["pulldown_cmark"] }
 egui_dock = "=0.23.0"
 egui_plot = "=0.39.0"
 # Meshroom only: native file dialogs. No GTK on Linux: the XDG portal.
