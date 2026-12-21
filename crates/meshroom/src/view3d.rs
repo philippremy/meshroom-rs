@@ -448,6 +448,8 @@ impl View3d {
         }
         self.rs.queue.submit([encoder.finish()]);
         self.dirty = false;
+        #[cfg(feature = "screenshot")]
+        crate::capture::SCENES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// The view of the camera nearest to a point of the screen, if one is near.

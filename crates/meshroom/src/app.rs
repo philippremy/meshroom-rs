@@ -136,6 +136,8 @@ enum Pending {
 pub struct App {
     dock: DockState<Tab>,
     panels: Panels,
+    /// When the last frame started, to space frames out.
+    frame_started: Option<Instant>,
     /// Shown while there is no project.
     home: Home,
     /// The window's title, as last set.
@@ -205,6 +207,7 @@ impl App {
             home: Home::new(),
             title: window_title(panels.document.as_ref(), false),
             panels,
+            frame_started: None,
             #[cfg(feature = "screenshot")]
             capture: None,
         }
@@ -1503,6 +1506,7 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.pace();
         dialogs::waiting(&ctx);
         #[cfg(feature = "screenshot")]
         if let Some(capture) = &mut self.capture {
@@ -1731,7 +1735,31 @@ impl eframe::App for App {
     }
 }
 
+/// The most frames a second: egui draws the whole window for each mouse move,
+/// and the screen asks for up to 120. The GPU's load follows the rate, and
+/// AliceVision's programs need the GPU, so fewer while computing.
+const FRAMES_PER_SECOND: f64 = 60.0;
+const FRAMES_PER_SECOND_COMPUTING: f64 = 30.0;
+
 impl App {
+    /// Waits for the time a frame has left, so that moving the pointer draws
+    /// no more frames than the rate allows; what came meanwhile goes into the
+    /// next frame.
+    fn pace(&mut self) {
+        let rate = if self.panels.computing.is_some() {
+            FRAMES_PER_SECOND_COMPUTING
+        } else {
+            FRAMES_PER_SECOND
+        };
+        let frame = Duration::from_secs_f64(1.0 / rate);
+        if let Some(started) = self.frame_started
+            && let Some(left) = frame.checked_sub(started.elapsed())
+        {
+            std::thread::sleep(left);
+        }
+        self.frame_started = Some(Instant::now());
+    }
+
     /// Opens what the home page asks for; it says why if that fails.
     fn open_from_home(&mut self, request: home::Request, ctx: &egui::Context) {
         let opened = match &request {

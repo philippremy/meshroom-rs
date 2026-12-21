@@ -10,9 +10,19 @@
 //! (`MESHROOM_IMPORT_GRAPH=1` on the graph editor), `MESHROOM_HOVER=x,y` puts
 //! the pointer there (in points), for a tooltip, `MESHROOM_WAIT=2` waits that many seconds, for images to be read,
 //! `MESHROOM_SCENE=file.usda` shows a file in the 3D viewer (`MESHROOM_POINT_SIZE=3` its points that large),
+//! `MESHROOM_PROFILE=1` prints how many frames were drawn and how often the 3D scene and the overlays were,
 //! and `MESHROOM_SETTINGS=file.ini` keeps the recent projects there instead of in the user's settings.
 
-use std::{path::PathBuf, time::Instant};
+use std::{
+    path::PathBuf,
+    sync::atomic::{AtomicUsize, Ordering},
+    time::Instant,
+};
+
+/// Drawings into textures, counted for `MESHROOM_PROFILE`: the 3D scene, the
+/// large 2D overlays.
+pub static SCENES: AtomicUsize = AtomicUsize::new(0);
+pub static OVERLAYS: AtomicUsize = AtomicUsize::new(0);
 
 use eframe::egui::{self, ScreenshotCallback, ViewportCommand};
 
@@ -65,6 +75,10 @@ impl Capture {
         }
         if self.frames >= SETTLE && self.started.elapsed() >= self.wait && !self.taken {
             self.taken = true;
+            if std::env::var_os("MESHROOM_PROFILE").is_some() {
+                let seconds = self.started.elapsed().as_secs_f32();
+                println!("{} frames in {seconds:.1} s", self.frames);
+            }
             let (file, ctx) = (self.file.clone(), ctx.clone());
             ctx.clone()
                 .send_viewport_cmd(ViewportCommand::Screenshot(ScreenshotCallback::new(
@@ -76,6 +90,13 @@ impl Capture {
                         match image::save_buffer(&file, &pixels, w as u32, h as u32, color) {
                             Ok(()) => println!("saved {}", file.display()),
                             Err(error) => eprintln!("{}: {error}", file.display()),
+                        }
+                        if std::env::var_os("MESHROOM_PROFILE").is_some() {
+                            println!(
+                                "scenes drawn {}, overlays drawn {}",
+                                SCENES.load(Ordering::Relaxed),
+                                OVERLAYS.load(Ordering::Relaxed)
+                            );
                         }
                         ctx.send_viewport_cmd(ViewportCommand::Close);
                         ctx.request_repaint();

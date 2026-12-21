@@ -185,6 +185,8 @@ impl Canvas {
             }
         }
         self.rs.queue.submit([encoder.finish()]);
+        #[cfg(feature = "screenshot")]
+        crate::capture::OVERLAYS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         target.id
     }
 
