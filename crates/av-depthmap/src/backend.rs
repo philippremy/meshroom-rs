@@ -99,33 +99,6 @@ pub fn client(backend: Backend) -> Result<Client, String> {
     resolve(backend).map(|(_, device)| device.client())
 }
 
-/// One client per device of the runtime `backend` means, at most `count` of them (`0` is all).
-/// With `count` of 1 it is the one [`client`] gives.
-///
-/// CUDA and ROCm count every GPU they report. Metal counts what Metal lists. Vulkan counts the
-/// discrete GPUs if there are any, so that a laptop's integrated one does not take work from the
-/// fast one; else the first of the others.
-pub fn clients(backend: Backend, count: usize) -> Result<Vec<Client>, String> {
-    let (chosen, first) = resolve(backend)?;
-    // One device is the one `client` gives. With more, the runtime's own list replaces it: the
-    // default Vulkan device is one of that list, under another name.
-    let mut devices = Vec::new();
-    if count != 1 {
-        let listed = chosen.listed();
-        devices = (0..listed.len())
-            .filter(|&index| chosen.preferred(&listed, index))
-            .map(|index| listed[index].clone())
-            .collect();
-    }
-    if devices.is_empty() {
-        devices.push(first);
-    }
-    if count > 0 {
-        devices.truncate(count);
-    }
-    Ok(devices.iter().map(Device::client).collect())
-}
-
 /// The runtime `backend` means on this machine, and its first device.
 fn resolve(backend: Backend) -> Result<(Backend, Device), String> {
     let one = [backend];
@@ -166,14 +139,6 @@ mod tests {
         assert_eq!(Backend::parse("0"), Ok(Backend::Cuda));
         assert_eq!(Backend::parse("1"), Ok(Backend::Auto));
         assert!(Backend::parse("opencl").unwrap_err().contains("vulkan"));
-    }
-
-    #[test]
-    fn a_count_limits_the_devices_and_zero_takes_them_all() {
-        let all = clients(Backend::Auto, 0).expect("these tests need a GPU");
-        assert!(!all.is_empty());
-        assert_eq!(clients(Backend::Auto, 1).expect("one").len(), 1);
-        assert_eq!(clients(Backend::Auto, 1000).expect("many").len(), all.len());
     }
 
     #[test]

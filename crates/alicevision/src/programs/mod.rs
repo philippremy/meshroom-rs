@@ -33,20 +33,22 @@ fn part(count: usize, iteration: i64, blocks: i64) -> std::ops::Range<usize> {
     start.min(count)..start.saturating_add(length).min(count)
 }
 
-/// `--backend`: which GPU runtime to compute on. Upstream takes 0 for CUDA and 1 for SYCL.
+/// `--backend`: which GPU runtimes and devices to compute on. Upstream takes 0 for CUDA and 1 for
+/// SYCL, one value; here there can be several, each a runtime and optionally its devices.
 fn backend_argument() -> clap::Arg {
     clap::Arg::new("backend")
         .long("backend")
         .value_name("backend")
+        .num_args(1..)
+        .action(clap::ArgAction::Append)
         .default_value("auto")
-        .value_parser(|text: &str| av_depthmap::Backend::parse(text))
+        .value_parser(|text: &str| av_depthmap::Request::parse(text))
         .help(
-            "GPU runtime to compute on: auto (the first of cuda, rocm, metal and vulkan that \
-             has a device), cuda, rocm, vulkan or metal. 0 is cuda, 1 is auto.",
+            "GPUs to compute on: auto (every runtime with a device, the vendors' own first, each              card once), or runtimes (cuda, rocm, metal, vulkan), each alone for all its devices              or as runtime:device,device for some: a PCI address (0000:03:00.0), the index it is              listed at, or part of its name. Several may be given: --backend rocm vulkan:Arc.              0 is cuda, 1 is auto.",
         )
 }
 
-/// `--nbGPUs`: how many of the runtime's devices to use. Upstream's `0` is all of them.
+/// `--nbGPUs`: how many of the devices to use. Upstream's `0` is all of them.
 fn gpu_count_argument() -> clap::Arg {
     clap::Arg::new("nbGPUs")
         .long("nbGPUs")
@@ -58,22 +60,24 @@ fn gpu_count_argument() -> clap::Arg {
 
 /// The GPUs to compute on, as `--backend` and `--nbGPUs` ask: one client for each.
 fn gpus(arguments: &clap::ArgMatches) -> anyhow::Result<Vec<av_depthmap::Client>> {
-    let backend = *arguments
-        .get_one::<av_depthmap::Backend>("backend")
-        .expect("has a default");
+    let requests: Vec<av_depthmap::Request> = arguments
+        .get_many::<av_depthmap::Request>("backend")
+        .expect("has a default")
+        .cloned()
+        .collect();
     let wanted = arguments.get_one::<usize>("nbGPUs").copied().unwrap_or(0);
-    let clients = av_depthmap::clients(backend, wanted).map_err(anyhow::Error::msg)?;
-    for (index, client) in clients.iter().enumerate() {
-        tracing::info!(
-            "GPU {index} (of {}): {} (--backend {backend}).",
-            clients.len(),
-            client.name()
-        );
+    let selection = av_depthmap::gpus(&requests, wanted).map_err(anyhow::Error::msg)?;
+    let count = selection.gpus.len();
+    for (index, gpu) in selection.gpus.iter().enumerate() {
+        tracing::info!("GPU {index} (of {count}): {}.", gpu.describe());
     }
-    if wanted > clients.len() {
-        tracing::warn!("--nbGPUs is {wanted}, this machine has {}", clients.len());
+    for skipped in &selection.skipped {
+        tracing::info!("Used once: {skipped}.");
     }
-    Ok(clients)
+    if wanted > count {
+        tracing::warn!("--nbGPUs is {wanted}, this machine has {count}");
+    }
+    Ok(selection.gpus.into_iter().map(|gpu| gpu.client).collect())
 }
 
 /// Runs `work` for each of `items` on the GPUs, one thread for each, as upstream does with its
