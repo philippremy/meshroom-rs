@@ -16,81 +16,8 @@ struct Program {
     run: fn(Vec<OsString>) -> ExitCode,
 }
 
-/// The ported programs.
-const PROGRAMS: &[Program] = &[
-    Program {
-        name: "cameraInit",
-        run: programs::camera_init::run,
-    },
-    Program {
-        name: "featureExtraction",
-        run: programs::feature_extraction::run,
-    },
-    Program {
-        name: "featureMatching",
-        run: programs::feature_matching::run,
-    },
-    Program {
-        name: "imageMatching",
-        run: programs::image_matching::run,
-    },
-    Program {
-        name: "depthMapEstimation",
-        run: programs::depth_map_estimation::run,
-    },
-    Program {
-        name: "depthMapFiltering",
-        run: programs::depth_map_filtering::run,
-    },
-    Program {
-        name: "meshing",
-        run: programs::meshing::run,
-    },
-    Program {
-        name: "convertSfMFormat",
-        run: programs::convert_sfm_format::run,
-    },
-    Program {
-        name: "tracksBuilding",
-        run: programs::tracks_building::run,
-    },
-    Program {
-        name: "sfmBootstrapping",
-        run: programs::sfm_bootstrapping::run,
-    },
-    Program {
-        name: "sfmExpanding",
-        run: programs::sfm_expanding::run,
-    },
-    Program {
-        name: "sfmColorizing",
-        run: programs::sfm_colorizing::run,
-    },
-    Program {
-        name: "exportImages",
-        run: programs::export_images::run,
-    },
-    Program {
-        name: "texturing",
-        run: programs::texturing::run,
-    },
-    Program {
-        name: "meshFiltering",
-        run: programs::mesh_filtering::run,
-    },
-    Program {
-        name: "intrinsicsTransforming",
-        run: programs::intrinsics_transforming::run,
-    },
-    Program {
-        name: "sfmTransform",
-        run: programs::sfm_transform::run,
-    },
-    Program {
-        name: "relativePoseEstimating",
-        run: programs::relative_pose_estimating::run,
-    },
-];
+// `PROGRAMS`, made by build.rs from programs.list.
+include!(concat!(env!("OUT_DIR"), "/programs.rs"));
 
 /// Splits a command line into the requested program and that program's arguments.
 fn split_invocation(mut args: Vec<OsString>) -> Option<(String, Vec<OsString>)> {
@@ -114,6 +41,8 @@ fn split_invocation(mut args: Vec<OsString>) -> Option<(String, Vec<OsString>)> 
 fn main() -> ExitCode {
     let Some((name, args)) = split_invocation(env::args_os().collect()) else {
         eprintln!("usage: alicevision <program> [arguments...]");
+        let names: Vec<_> = PROGRAMS.iter().map(|program| program.name).collect();
+        eprintln!("programs: {}", names.join(", "));
         return ExitCode::FAILURE;
     };
     match PROGRAMS.iter().find(|program| program.name == name) {
@@ -164,6 +93,14 @@ mod tests {
             split(&["alicevision", "meshing", "--help"]),
             expected("meshing", &["--help"])
         );
+    }
+
+    #[test]
+    fn every_program_is_listed_once() {
+        let mut names: Vec<_> = PROGRAMS.iter().map(|program| program.name).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), PROGRAMS.len());
     }
 
     #[test]

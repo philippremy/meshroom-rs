@@ -36,7 +36,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 
 ## Programs
 
-Upstream installs each program as `aliceVision_<name>` with a version suffix. The port is one binary, `alicevision`, which runs the program named by the link it was started through.
+Upstream installs each program as `aliceVision_<name>` with a version suffix. The port is one binary, `alicevision`, which runs the program named by the link it was started through. `crates/alicevision/programs.list` is the list of ported programs: `build.rs` makes the program table from it and a link `aliceVision_<name>` next to the executable (`tmp/target/<profile>/`, on every `cargo build`, `check` or `run`; links of programs removed from the list are deleted). To port a program, add a line there and the module to `src/programs/mod.rs`. Only unix makes links so far; `cargo install` installs the executable only.
 
 ## Dependencies
 
