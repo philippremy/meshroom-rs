@@ -144,6 +144,15 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | `--type equidistant` fails, as upstream's | Upstream has no conversion to it | `programs/intrinsics_transforming.rs` |
 | A camera that is not a pinhole, with `--type pinhole`, is only tested against unit tests | The test scene has pinhole cameras only | `programs/intrinsics_transforming.rs` |
 
+## exportImages
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Only `--outputFileType exr` is written (jpg, png, tif fail with "not ported yet") | Meshroom's graph uses EXR | `programs/export_images.rs` |
+| RAW photos and the image orientation or colour profile are not applied, as upstream | No RAW decoder yet (see decoding) | `av-image/src/rgba.rs` |
+| `colorInteropID` is not in the written files | See the quirk: it is wrong for linear data | `av-image/src/write.rs` |
+| The options other than the defaults, the scale target, `--exportFullROD` and `--evCorrection` are untested against upstream: masks, naming modes other than `viewid`, range chunks, `--storageDataType` float and auto | Time | `programs/export_images.rs` |
+
 ## Deferred by decision
 
 | Gap | Why | Where |

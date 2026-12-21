@@ -46,6 +46,12 @@ impl ColorConfig {
         })
     }
 
+    /// A configuration that has no color spaces, so only what needs none can be converted.
+    #[cfg(test)]
+    pub(crate) fn empty() -> Self {
+        Self { config: None }
+    }
+
     /// Whether `name` is a color space of the configuration.
     pub(crate) fn has(&self, name: &str) -> bool {
         self.config
@@ -62,21 +68,50 @@ impl ColorConfig {
         height: usize,
         pixels: &mut [[f32; 4]],
     ) -> Result<(), Error> {
+        self.convert(path, source, "sRGB", width, height, pixels)
+    }
+
+    /// Converts the RGBA pixels of the image at `path` from the color space `source` to the
+    /// configuration's linear one.
+    pub(crate) fn to_linear(
+        &self,
+        path: &Path,
+        source: &str,
+        width: usize,
+        height: usize,
+        pixels: &mut [[f32; 4]],
+    ) -> Result<(), Error> {
+        self.convert(path, source, "linear", width, height, pixels)
+    }
+
+    fn convert(
+        &self,
+        path: &Path,
+        source: &str,
+        target: &str,
+        width: usize,
+        height: usize,
+        pixels: &mut [[f32; 4]],
+    ) -> Result<(), Error> {
         let config = self
             .config
             .as_ref()
             .ok_or_else(|| Error::NoColorConfig(path.to_owned()))?;
         // OpenImageIO's name for the linear color space of the configuration.
-        let source = if source.eq_ignore_ascii_case("linear") {
-            "scene_linear"
-        } else {
-            source
-        };
+        fn name(name: &str) -> &str {
+            if name.eq_ignore_ascii_case("linear") {
+                "scene_linear"
+            } else {
+                name
+            }
+        }
         let failed = |source| Error::Color {
             path: path.to_owned(),
             source,
         };
-        let processor = config.get_processor(source, "sRGB").map_err(failed)?;
+        let processor = config
+            .get_processor(name(source), name(target))
+            .map_err(failed)?;
         let data = ocio::ImageData::F32(pixels.as_flattened_mut());
         let mut image = ocio::PackedImageDesc::new(data, width, height, 4).map_err(failed)?;
         processor.default_cpu_processor().apply(&mut image);

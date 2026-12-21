@@ -2,6 +2,7 @@ pub mod camera_init;
 pub mod convert_sfm_format;
 pub mod depth_map_estimation;
 pub mod depth_map_filtering;
+pub mod export_images;
 pub mod feature_extraction;
 pub mod feature_matching;
 pub mod image_matching;

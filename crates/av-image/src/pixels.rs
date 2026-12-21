@@ -25,7 +25,7 @@ pub struct GrayImage {
 
 /// How upstream multiplies the colors of a file by its alpha.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Alpha {
+pub(crate) enum Alpha {
     /// The colors are already multiplied.
     Associated,
     /// PNG and WebP: in the stored integers, rounding.
@@ -167,7 +167,7 @@ pub fn read_mask(path: &Path, colors: &ColorConfig) -> Result<Mask, Error> {
 }
 
 /// The inverse of the sRGB transfer function.
-fn to_linear(v: f32) -> f32 {
+pub(crate) fn to_linear(v: f32) -> f32 {
     if v <= 0.040_45 {
         v / 12.92
     } else {
@@ -175,7 +175,7 @@ fn to_linear(v: f32) -> f32 {
     }
 }
 
-fn is_exr(path: &Path) -> Result<bool, Error> {
+pub(crate) fn is_exr(path: &Path) -> Result<bool, Error> {
     let reader = ImageReader::open(path)
         .and_then(ImageReader::with_guessed_format)
         .map_err(|source| Error::io(path, source))?;
@@ -183,7 +183,7 @@ fn is_exr(path: &Path) -> Result<bool, Error> {
 }
 
 /// Decodes any format but EXR, and says how its colors relate to its alpha.
-fn decode(path: &Path) -> Result<(DynamicImage, Alpha), Error> {
+pub(crate) fn decode(path: &Path) -> Result<(DynamicImage, Alpha), Error> {
     let mut reader = ImageReader::open(path)
         .and_then(ImageReader::with_guessed_format)
         .map_err(|source| Error::io(path, source))?;

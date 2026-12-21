@@ -82,14 +82,14 @@ pub fn read_linear(path: &Path) -> Result<LinearImage, Error> {
 }
 
 /// The channels of an EXR file as red, green, blue and alpha, as stored.
-struct Stored {
-    width: usize,
-    height: usize,
-    channels: usize,
-    pixels: Vec<[f32; 4]>,
+pub(crate) struct Stored {
+    pub width: usize,
+    pub height: usize,
+    pub channels: usize,
+    pub pixels: Vec<[f32; 4]>,
 }
 
-fn read_stored(path: &Path) -> Result<Stored, Error> {
+pub(crate) fn read_stored(path: &Path) -> Result<Stored, Error> {
     let image = read()
         .no_deep_data()
         .largest_resolution_level()
@@ -151,7 +151,7 @@ fn read_stored(path: &Path) -> Result<Stored, Error> {
 }
 
 /// The name of the color space the file says, or implies, its values are in.
-fn stored_space(path: &Path, has: impl Fn(&str) -> bool) -> Result<String, Error> {
+pub(crate) fn stored_space(path: &Path, has: impl Fn(&str) -> bool) -> Result<String, Error> {
     let attributes = metadata::read(path)?.metadata;
     let named = |key: &str| {
         attributes

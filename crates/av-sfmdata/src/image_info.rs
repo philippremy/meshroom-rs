@@ -57,6 +57,81 @@ fn real_number(text: &str) -> f64 {
     }
 }
 
+/// The shooting parameters that decide how much light an image received.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ExposureSetting {
+    /// Seconds; not positive if unknown.
+    pub shutter: f64,
+    pub f_number: f64,
+    pub iso: f64,
+}
+
+impl Default for ExposureSetting {
+    fn default() -> Self {
+        Self {
+            shutter: -1.0,
+            f_number: -1.0,
+            iso: -1.0,
+        }
+    }
+}
+
+fn usable(value: f64) -> bool {
+    value > 0.0 && value.is_normal()
+}
+
+impl ExposureSetting {
+    pub fn has_shutter(&self) -> bool {
+        usable(self.shutter)
+    }
+
+    pub fn has_f_number(&self) -> bool {
+        usable(self.f_number)
+    }
+
+    pub fn is_partially_defined(&self) -> bool {
+        self.has_shutter() || self.has_f_number()
+    }
+
+    /// The shutter time that a camera at `reference_iso` and `reference_f_number` would need
+    /// for the same exposure; -1 if the shutter time and the f-number are both unknown.
+    pub fn exposure(&self, reference_iso: f64, reference_f_number: f64) -> f64 {
+        if !self.has_shutter() && !self.has_f_number() {
+            return -1.0;
+        }
+        let valid_reference = usable(reference_f_number);
+        let shutter = if self.has_shutter() {
+            self.shutter
+        } else {
+            1.0 / 200.0
+        };
+        // A lens that is not connected gives no f-number: the exposure then rests on the shutter.
+        let f_number = match (self.has_f_number(), valid_reference) {
+            (true, _) => self.f_number,
+            (false, true) => reference_f_number,
+            (false, false) => 2.0,
+        };
+        let reference = if valid_reference {
+            reference_f_number
+        } else {
+            f_number
+        };
+        // Twice the ISO is the aperture's area halved.
+        let by_iso = if self.iso > 1e-6 && reference_iso > 1e-6 {
+            (self.iso / reference_iso).sqrt()
+        } else {
+            1.0
+        };
+        let relative = reference / (f_number * by_iso);
+        shutter * (relative * relative)
+    }
+
+    /// The exposure at ISO 100 and f/1, upstream's default.
+    pub fn standard_exposure(&self) -> f64 {
+        self.exposure(100.0, 1.0)
+    }
+}
+
 /// A GPS tag that cannot be understood.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("unexpected value in the GPS metadata: '{0}'")]
@@ -100,6 +175,39 @@ impl ImageInfo {
 
     fn integer(&self, names: &[&str]) -> Option<i32> {
         leading_integer(self.text(names))
+    }
+
+    /// Whether the first of these names that is a number is a positive one.
+    fn has_positive_number(&self, names: &[&str]) -> bool {
+        names
+            .iter()
+            .filter_map(|name| self.find(name).filter(|value| !value.is_empty()))
+            .find_map(leading_number)
+            .is_some_and(|value| value > 0.0)
+    }
+
+    /// How the camera was set when the image was taken.
+    pub fn exposure_setting(&self) -> ExposureSetting {
+        let shutter = self.real(&["ExposureTime", "Shutter Speed Value"]);
+        let f_number = if self.has_positive_number(&["FNumber"]) {
+            self.real(&["FNumber"])
+        } else if self.has_positive_number(&["ApertureValue", "Aperture Value"]) {
+            // The f-number is 2 to the power of half the aperture value.
+            2f64.powf(self.real(&["ApertureValue", "Aperture Value"]) / 2.0)
+        } else {
+            -1.0
+        };
+        let iso = self.real(&[
+            "Exif:PhotographicSensitivity",
+            "PhotographicSensitivity",
+            "Photographic Sensitivity",
+            "ISO",
+        ]);
+        ExposureSetting {
+            shutter,
+            f_number,
+            iso,
+        }
     }
 
     /// The EXIF orientation, from 1 to 8.

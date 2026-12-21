@@ -146,6 +146,16 @@ Found while building upstream's backend as the reference and porting it.
 - **`--type equidistant`** is accepted by the option and the Meshroom node, and then fails with "Invalid camera model". Kept.
 - `--inputTracks` and `--outputTracks` are required upstream, although the template leaves the first empty. Optional in the port.
 
+### exportImages
+
+- **A failing image does not fail the program**: `processImage`'s result is ignored. Fixed: the port counts the failures and exits non-zero.
+- **`--output` and `--outputSfMData` share the short flag `-o`.** Kept off the second in the port; `--outputSfMData` has the long name only.
+- **A mask of another size than the image is ignored** without a message above debug level. Kept.
+- **The frame ID is padded as a signed integer**: a view without a frame is named `-000000001`. Kept, since the names are what Meshroom's graph expects.
+- **The written files say `colorInteropID` is `srgb_rec709_scene`** although the data are linear. Not reproduced.
+- **The scene is saved only by the chunk that starts at 0**, so a chunked run of the node leaves the other chunks without one. Kept.
+- Speed: the photos are exported through full resampling even where the target camera equals the source's, as upstream. On the six Monstree views, with the output on an internal drive, the port takes 1.35 s and 1.5 GB against upstream's 3.7 s and 1.1 GB; on the external drive both wait for the disk (11–12 s).
+
 ## Fixed
 
 ### sfmExpanding

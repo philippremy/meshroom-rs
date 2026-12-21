@@ -67,6 +67,10 @@ const PROGRAMS: &[Program] = &[
         run: programs::sfm_colorizing::run,
     },
     Program {
+        name: "exportImages",
+        run: programs::export_images::run,
+    },
+    Program {
         name: "intrinsicsTransforming",
         run: programs::intrinsics_transforming::run,
     },

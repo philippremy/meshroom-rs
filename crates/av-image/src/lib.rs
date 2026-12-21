@@ -7,7 +7,9 @@ mod linear;
 mod map;
 mod metadata;
 mod pixels;
+mod remap;
 mod resize;
+mod rgba;
 mod sensor_db;
 mod write;
 
@@ -21,9 +23,13 @@ pub use metadata::{
     ImageSpec, is_image, is_raw, is_unread_image, read as read_spec, read_exr_doubles,
 };
 pub use pixels::{GrayImage, Mask, RgbImage, read_gray, read_mask, read_rgb};
+pub use remap::{contains, remap, remap_by, sample_linear};
 pub use resize::{Taps, downscale};
+pub use rgba::{RgbaImage, read_linear_rgba};
 pub use sensor_db::{Sensor, SensorDatabase};
-pub use write::{Attribute, Storage, exr_attributes, write_exr_channel, write_exr_rgb};
+pub use write::{
+    Attribute, Storage, Windows, exr_attributes, write_exr_channel, write_exr_rgb, write_exr_rgba,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

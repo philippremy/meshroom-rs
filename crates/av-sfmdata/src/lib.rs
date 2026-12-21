@@ -19,7 +19,7 @@ use av_core::IndexT;
 use av_features::DescriberType;
 use nalgebra::{Matrix3, Vector2, Vector3};
 
-pub use image_info::BadGps;
+pub use image_info::{BadGps, ExposureSetting};
 pub use io::{Error, load, load_incomplete, save};
 
 /// A reconstruction: images, cameras and the points seen by them.
@@ -183,6 +183,27 @@ pub struct SurveyPoint {
 }
 
 impl SfmData {
+    /// The median of the views' exposure settings that differ, as upstream takes it: the
+    /// middle one of those with a known shutter time or f-number, in order of exposure. All
+    /// unknown if no view has any.
+    pub fn median_exposure_setting(&self) -> ExposureSetting {
+        let mut settings: Vec<(f64, ExposureSetting)> = Vec::new();
+        for view in self.views.values() {
+            let setting = view.image.exposure_setting();
+            if !setting.is_partially_defined() {
+                continue;
+            }
+            let exposure = setting.standard_exposure();
+            if !settings.iter().any(|&(known, _)| known == exposure) {
+                settings.push((exposure, setting));
+            }
+        }
+        settings.sort_by(|a, b| a.0.total_cmp(&b.0));
+        settings
+            .get(settings.len() / 2)
+            .map_or_else(ExposureSetting::default, |&(_, setting)| setting)
+    }
+
     /// The first view named by `name`: its id, its image's path or the path's file name.
     pub fn find_view(&self, name: &str) -> Option<IndexT> {
         self.views
