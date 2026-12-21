@@ -304,7 +304,7 @@ fn halve_kernel(
     out[at + 3] = alpha / total;
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -341,8 +341,7 @@ mod tests {
 
     #[test]
     fn levels_match_the_same_filter_on_the_cpu() {
-        let device = cubecl::metal::MetalDevice::default();
-        let client = cubecl::Device::metal(device).unwrap().client();
+        let client = crate::backend::test_client();
         let (mut width, mut height) = (37usize, 22usize);
         // Values that differ from pixel to pixel, so that rounding has something to do.
         let linear: Vec<f32> = (0..width * height * 4)

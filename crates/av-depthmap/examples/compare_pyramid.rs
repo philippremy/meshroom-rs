@@ -20,8 +20,7 @@ fn main() -> Result<()> {
     let start = Instant::now();
     let linear = av_image::read_linear(Path::new(&image))?;
     let read = start.elapsed();
-    let client = cubecl::metal::MetalDevice::default();
-    let client = cubecl::Device::metal(client)?.client();
+    let client = av_depthmap::client(av_depthmap::Backend::Auto).map_err(anyhow::Error::msg)?;
     let start = Instant::now();
     let (pixels, width, height) =
         av_depthmap::downscale(&client, &linear.pixels, linear.width, linear.height, factor);

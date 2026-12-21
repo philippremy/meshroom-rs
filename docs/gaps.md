@@ -118,14 +118,16 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| `depthMapFiltering` ignores `--backend` and has one CPU path; its normal maps use the GPU kernel | There is one backend | `depth_map_filtering.rs` |
+| `depthMapFiltering` has one CPU path; its normal maps use the GPU kernel (and `--backend`) | Not worth a GPU path | `depth_map_filtering.rs` |
 | No custom patch patterns | Not on by default | `similarity.rs` |
 | Not ported: custom patch patterns (`--sgmUseCustomPatchPattern`, `--refineUseCustomPatchPattern`), a scale that is not a power of two, `--sgmScale` and `--refineScale` both above 1, the intermediate exports but the depth, similarity and pixel size maps of the steps (`_sgm`, `_sgmUpscaled`, `_refinedFused`), the tile pattern. One GPU only | Not on by default | `depth_map_estimation.rs` |
 | Depth map headers lack what OpenImageIO adds itself: a `capDate` of now for a view without `DateTime`, and `colorInteropID` | Nothing reads them | `av-image/src/write.rs` |
 | The pyramid's first level is not blurred and downscaled, as upstream does when the scales of semi-global matching and refinement are both above 1 | Not on by default | `pyramid.rs` |
 | Depth map images must be linear EXR, as `prepareDenseScene` writes them | No other format or color space is converted to linear | `av-image/src/linear.rs` |
 | Half-precision math is matched to upstream's CPU build for the pyramid; the similarity volume still differs in 2 % of values | Unexplained | `similarity.rs` |
-| GPU kernels run on macOS only | Other CubeCL backends aren't wired up or tested | `av-depthmap/Cargo.toml` |
+| The CUDA, ROCm and Vulkan backends (Linux, Windows) compile but have never run: no results are compared, and f16 sampling, workgroup sizes and fast math are untested there | No such hardware here | `av-depthmap/src/backend.rs` |
+| CUDA and ROCm (`--features cuda,rocm`) cannot be cross-compiled, so the default build has Vulkan only on Linux and Windows (`cargo check` passes for x86_64 and aarch64 Linux and for Windows). A build with them has not been tried either | CubeCL's CUDA and HIP runtimes link an LLVM that its build script downloads for the machine doing the building | `av-depthmap/Cargo.toml`, `av-gpu` |
+| `--backend` takes names (auto, cuda, rocm, vulkan, metal) and upstream's 0 (cuda) and 1 (auto); no `--nbGPUs`, always the first device | One GPU is used | `av-depthmap/src/backend.rs` |
 
 ## meshing
 

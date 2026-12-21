@@ -1,0 +1,18 @@
+[package]
+name = "av-gpu"
+description = "Which GPU runtimes a build links, chosen by feature"
+version = "0.0.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# Nothing to call: the features turn runtimes of CubeCL on. They live in a crate of their own
+# because Cargo cannot make a feature of one crate depend on the target, but it can make a
+# dependency (here of av-depthmap) depend on it. See av-depthmap's manifest.
+[features]
+cuda = ["cubecl/cuda"]
+rocm = ["cubecl/hip"]
+vulkan = ["cubecl/vulkan"]
+
+[dependencies]
+cubecl.workspace = true

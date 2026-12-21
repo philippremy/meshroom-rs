@@ -6,6 +6,14 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+# The GPU runtimes of the depth map programs, see av-depthmap. Vulkan is the default and
+# cross-compiles; `--features cuda,rocm` adds the vendors' own, on a machine of the target's kind.
+[features]
+default = ["vulkan"]
+cuda = ["av-depthmap/cuda"]
+rocm = ["av-depthmap/rocm"]
+vulkan = ["av-depthmap/vulkan"]
+
 [dependencies]
 anyhow.workspace = true
 av-camera.workspace = true

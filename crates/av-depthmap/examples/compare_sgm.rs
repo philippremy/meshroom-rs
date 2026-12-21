@@ -18,8 +18,6 @@ use av_depthmap::{
     SimilaritySettings, SimilarityVolume, View, depth_list,
 };
 use av_mesh::{Cameras, Region, ViewAngles, nearest_cameras, nearest_cameras_in_image};
-use cubecl::Device;
-use cubecl::metal::MetalDevice;
 use half::f16;
 
 mod common;
@@ -153,7 +151,7 @@ fn main() -> Result<()> {
         their_depths.len()
     );
 
-    let client = Device::metal(MetalDevice::default())?.client();
+    let client = av_depthmap::client(av_depthmap::Backend::Auto).map_err(anyhow::Error::msg)?;
     let start = Instant::now();
     let pyramid = |index: usize| -> Result<Pyramid> {
         let linear = av_image::read_linear(&cameras.cameras[index].path)?;

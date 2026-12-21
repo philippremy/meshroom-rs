@@ -404,6 +404,10 @@ Against upstream's CPU build on Monstree's six views at `--downscale 8` (`compar
 `python3 -I baseline/compare_depth_filtering.py <port folder> <upstream folder>` compares the two folders' depth, similarity and count maps and headers.
 
 
+### GPU backends
+
+`av_depthmap::client(Backend)` picks the runtime: `Auto` takes the first of CUDA, ROCm, Metal and Vulkan that has a device (CubeCL's `Device::cuda(0)` and so on say "not linked" or "no such device" without a driver, which is how a machine with another vendor's GPU falls through to Vulkan). `--backend` of `depthMapEstimation` and `depthMapFiltering` sets it, by name or as upstream's 0 (CUDA) and 1 (here: auto). The runtimes are Cargo features of `av-depthmap` and `alicevision`, effective on Linux and Windows only (`av-gpu` carries them, since a feature cannot depend on the target); macOS always links `metal-native`. Vulkan is the default. CUDA and ROCm are opt-in (`--features cuda,rocm`): they bring a bundled LLVM that CubeCL's build script downloads for the building machine, so they do not cross-compile, and Vulkan is expected to be close in speed for these kernels (no tensor cores involved; unmeasured).
+
 ### CubeCL on Metal
 
 Three things changed results without any error, and are worked around:
