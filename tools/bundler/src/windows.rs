@@ -24,6 +24,9 @@ pub fn bundle(context: &Context, target: &str) -> Result<()> {
     context.stage_resources(&resources)?;
 
     let mut nsis = serde_json::json!({
+        // For every user, in Program Files by default: the installer asks for
+        // administrator rights, without which it cannot write there.
+        "installMode": "perMachine",
         "preinstallSection": programs_section(&bin.join("alicevision.exe"), &context.programs()?),
     });
     let icon = context
