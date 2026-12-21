@@ -172,3 +172,52 @@ fn values_that_follow_others() {
     set(&mut project, &calibration, "shotIsCropped", false.into());
     assert_eq!(shot(&project), (36.0.into(), 24.0.into()));
 }
+
+#[test]
+fn extra_arguments_end_each_command() {
+    let registry = builtin();
+    let context = Context::default();
+    let mut project = Project::parse(r#"{"header": {}, "graph": {}}"#).unwrap();
+    let node = project.add_node(registry.get("ConvertSfMFormat").unwrap(), [0, 0]);
+    let evaluated = |project: &Project| {
+        meshroom_core::evaluate::evaluate(project, registry, &context)
+            .into_iter()
+            .find(|(name, _)| *name == node)
+            .unwrap()
+            .1
+            .unwrap()
+    };
+    let before = evaluated(&project);
+    let lines = before.command_lines.clone().unwrap();
+
+    // Without any, the node is upstream's: same uid, nothing saved.
+    project.set_extra_arguments(&node, "  ").unwrap();
+    assert_eq!(evaluated(&project).uid, before.uid);
+    assert!(
+        !project
+            .saved_text(registry, &context)
+            .contains(edit::EXTRA_ARGUMENTS)
+    );
+
+    project
+        .set_extra_arguments(&node, r#"--verboseLevel debug --note "a b""#)
+        .unwrap();
+    let after = evaluated(&project);
+    assert_ne!(after.uid, before.uid);
+    let new_lines = after.command_lines.unwrap();
+    assert_eq!(new_lines.len(), lines.len());
+    assert!(new_lines[0].ends_with(r#" --verboseLevel debug --note "a b""#));
+    let saved = project.saved_text(registry, &context);
+    let reread = Project::parse(&saved).unwrap();
+    assert_eq!(
+        reread.extra_arguments(&node),
+        r#"--verboseLevel debug --note "a b""#
+    );
+    assert_eq!(evaluated(&reread).uid, after.uid);
+
+    // Quotes left open cannot be run.
+    project
+        .set_extra_arguments(&node, r#"--note "open"#)
+        .unwrap();
+    assert!(evaluated(&project).command_lines.is_err());
+}

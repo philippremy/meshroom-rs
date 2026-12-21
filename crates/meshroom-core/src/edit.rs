@@ -24,6 +24,10 @@ pub const RELEASE_VERSION: &str = "2026.1.0+develop";
 pub const FILE_VERSION: &str = "2.2";
 
 /// Upstream's layout of new and duplicated nodes, in points.
+/// The key of a node's extra arguments in a project file: a port addition, beside the
+/// node's sections, where upstream reads past it and drops it when it saves.
+pub const EXTRA_ARGUMENTS: &str = "extraArguments";
+
 const NODE_HEIGHT: i64 = 120;
 const GRID_SPACING: i64 = 40;
 
@@ -544,6 +548,28 @@ impl Project {
         Ok(())
     }
 
+    /// The words added to the end of a node's command lines, as typed.
+    pub fn extra_arguments(&self, name: &str) -> &str {
+        self.nodes()
+            .get(name)
+            .and_then(|n| n[EXTRA_ARGUMENTS].as_str())
+            .unwrap_or_default()
+    }
+
+    /// Sets them; empty takes them away.
+    pub fn set_extra_arguments(&mut self, name: &str, text: &str) -> Result<(), Error> {
+        let stored = self
+            .graph_mut()
+            .get_mut(name)
+            .and_then(Value::as_object_mut)
+            .ok_or_else(|| Error::NoNode(name.into()))?;
+        match text.trim() {
+            "" => stored.remove(EXTRA_ARGUMENTS),
+            text => stored.insert(EXTRA_ARGUMENTS.into(), text.into()),
+        };
+        Ok(())
+    }
+
     pub fn position(&self, name: &str) -> [i64; 2] {
         let stored = &self.nodes()[name]["position"];
         let axis = |i: usize| {
@@ -703,7 +729,7 @@ impl Project {
             None => json!({"blockSize": 0, "size": 0, "split": 1}),
         };
         let position = stored.get("position").cloned().unwrap_or(json!([0, 0]));
-        json!({
+        let mut dict = json!({
             "nodeType": desc.name,
             "version": desc.version,
             "position": position,
@@ -712,7 +738,11 @@ impl Project {
             "inputs": inputs,
             "internalInputs": internal,
             "outputs": outputs,
-        })
+        });
+        if !node.extra_arguments.is_empty() {
+            dict[EXTRA_ARGUMENTS] = node.extra_arguments.clone().into();
+        }
+        dict
     }
 
     /// The file upstream writes for the project, as `Graph.save` does.

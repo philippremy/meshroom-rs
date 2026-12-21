@@ -242,7 +242,17 @@ impl CommandLine {
                     );
                 } else {
                     let changing = per_chunk(evaluated.desc);
-                    options(ui, &parsed, evaluated.desc, &changing, lines.len() > 1);
+                    // They end the line: as many options as they make.
+                    let extra = parse(&format!("extra {}", evaluated.extra_arguments))
+                        .map_or(0, |p| {
+                            p.arguments.iter().filter(|a| !a.name.is_empty()).count()
+                        });
+                    let marks = Marks {
+                        changing: &changing,
+                        chunked: lines.len() > 1,
+                        extra,
+                    };
+                    options(ui, &parsed, evaluated.desc, &marks);
                 }
             });
     }
@@ -250,13 +260,16 @@ impl CommandLine {
 
 /// The program, then a row for each option: its name, its values and the attribute it
 /// comes from.
-fn options(
-    ui: &mut egui::Ui,
-    parsed: &Parsed,
-    desc: &NodeType,
-    changing: &[String],
+/// Which options are set apart.
+struct Marks<'a> {
+    /// Those of the node type's range, when there are chunks.
+    changing: &'a [String],
     chunked: bool,
-) {
+    /// How many of the last options are the node's extra arguments.
+    extra: usize,
+}
+
+fn options(ui: &mut egui::Ui, parsed: &Parsed, desc: &NodeType, marks: &Marks) {
     ui.label(
         RichText::new(&parsed.program)
             .monospace()
@@ -285,7 +298,8 @@ fn options(
             .iter()
             .chain(&desc.outputs)
             .find(|a| a.name == argument.name);
-        let per_chunk = chunked && changing.contains(&argument.name);
+        let per_chunk = marks.chunked && marks.changing.contains(&argument.name);
+        let extra = n + marks.extra >= parsed.arguments.len();
         let fill = if n % 2 == 0 {
             ui.visuals().faint_bg_color
         } else {
@@ -302,7 +316,7 @@ fn options(
                         egui::Layout::top_down(egui::Align::Min),
                         |ui| {
                             ui.set_width(column);
-                            name_cell(ui, argument, attribute, per_chunk);
+                            name_cell(ui, argument, attribute, per_chunk, extra);
                         },
                     );
                     ui.vertical(|ui| {
@@ -325,9 +339,12 @@ fn name_cell(
     argument: &Argument,
     attribute: Option<&meshroom_core::desc::Attribute>,
     per_chunk: bool,
+    extra: bool,
 ) {
     if !argument.name.is_empty() {
-        let color = if per_chunk {
+        let color = if extra {
+            theme::SUCCESS
+        } else if per_chunk {
             theme::WARNING
         } else {
             theme::SELECTED
@@ -342,6 +359,7 @@ fn name_cell(
         );
     }
     let note = match (attribute, argument.name.as_str()) {
+        _ if extra => Some("extra argument".to_owned()),
         (Some(attribute), _) => Some(attribute.label.clone()),
         (None, "maxMemory" | "maxCores") => Some("limit of the machine".to_owned()),
         _ => None,

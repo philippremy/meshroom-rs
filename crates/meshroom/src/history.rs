@@ -53,6 +53,11 @@ pub enum Change {
         values: Vec<(String, Value)>,
         label: String,
     },
+    /// The words added to a node's command lines.
+    ExtraArguments {
+        node: String,
+        text: String,
+    },
     /// Inputs set together, as one change: (node, input, value).
     SetAll {
         values: Vec<(String, String, Value)>,
@@ -80,6 +85,7 @@ impl Change {
             Change::DuplicateFrom(_) => "Duplicate Nodes From Selected Nodes".into(),
             Change::Move(nodes) if nodes.len() == 1 => format!("Move {}", nodes[0].0),
             Change::Move(_) => "Move Selected Nodes".into(),
+            Change::ExtraArguments { node, .. } => format!("Set Extra Arguments of '{node}'"),
             Change::AddWith { label, .. } | Change::SetAll { label, .. } => label.clone(),
         }
     }
@@ -137,6 +143,9 @@ impl Change {
                 for (node, position) in nodes {
                     project.move_node(node, *position)?;
                 }
+            }
+            Change::ExtraArguments { node, text } => {
+                project.set_extra_arguments(node, text)?;
             }
             Change::AddWith {
                 node_type,

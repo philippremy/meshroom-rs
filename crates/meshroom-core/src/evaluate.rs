@@ -115,6 +115,9 @@ pub struct Node<'r> {
     pub command: Result<String, Error>,
     /// One for each chunk.
     pub command_lines: Result<Vec<String>, Error>,
+    /// Words the user added to the end of each command line, a port addition: part of
+    /// the uid when there are any.
+    pub extra_arguments: String,
 }
 
 /// The result for every node of a project, in its order.
@@ -194,7 +197,20 @@ impl<'a, 'r> Graph<'a, 'r> {
         }
         enable(&mut inputs, &[])?;
 
-        let uid = node_uid(desc, inputs.iter().chain(&internal))?;
+        let extra_arguments = stored[crate::edit::EXTRA_ARGUMENTS]
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
+        let mut uid = node_uid(desc, inputs.iter().chain(&internal))?;
+        // Other arguments, other results: elsewhere than upstream's folder, which
+        // stays that of the node without them.
+        if !extra_arguments.is_empty() {
+            uid = python::hash(&python::list([
+                python::repr_str(&uid),
+                python::repr_str(&extra_arguments),
+            ]));
+        }
         let internal_folder = format!("{}/{}/{uid}", self.context.cache_dir, desc.name);
         let mut node = Node {
             desc,
@@ -206,6 +222,7 @@ impl<'a, 'r> Graph<'a, 'r> {
             size: None,
             command: Ok(String::new()),
             command_lines: Ok(Vec::new()),
+            extra_arguments,
         };
         let variables = self.outputs(&mut node, stored)?;
         node.size = self.size(&node).ok();
@@ -836,6 +853,10 @@ impl<'a, 'r> Graph<'a, 'r> {
         if command.is_empty() {
             return Ok(vec![String::new(); blocks]);
         }
+        if !node.extra_arguments.is_empty() {
+            crate::compute::split_command(&node.extra_arguments)
+                .map_err(|error| Error::Value(format!("extra arguments: {error}")))?;
+        }
         (0..blocks)
             .map(|iteration| {
                 let mut line = command.clone();
@@ -857,6 +878,11 @@ impl<'a, 'r> Graph<'a, 'r> {
                     }
                 } else if desc.kind == Kind::AliceVision {
                     line += &limits;
+                }
+                // Last: after everything Meshroom gives.
+                if !node.extra_arguments.is_empty() {
+                    line += " ";
+                    line += &node.extra_arguments;
                 }
                 Ok(line)
             })

@@ -175,6 +175,9 @@ impl Inspector {
                     }
                 });
         }
+        if !evaluated.desc.command_line.trim().is_empty() {
+            self.extra_arguments(ui, node, evaluated, id);
+        }
         // Upstream's notes: what the node is called and how it looks.
         egui::CollapsingHeader::new("Notes")
             .id_salt(id.with("notes"))
@@ -202,6 +205,44 @@ impl Inspector {
                         _ => "Default Log Level",
                     };
                     self.attribute(ui, attribute, label, id.with(name), false, place);
+                }
+            });
+    }
+
+    /// Options the node has no attribute for, added to the end of its command lines: a
+    /// port addition, which upstream drops when it saves the project.
+    fn extra_arguments(
+        &mut self,
+        ui: &mut egui::Ui,
+        node: &GraphNode,
+        evaluated: &meshroom_core::Node,
+        id: Id,
+    ) {
+        let current = evaluated.extra_arguments.as_str();
+        egui::CollapsingHeader::new("Extra Arguments")
+            .id_salt(id.with("extra"))
+            .default_open(!current.is_empty())
+            .show(ui, |ui| {
+                ui.label(
+                    RichText::new(
+                        "Added to the end of each chunk's command, as typed in a shell, \
+                         for options without an attribute. Changing them computes the node \
+                         again. Upstream Meshroom drops them when it saves the project.",
+                    )
+                    .small()
+                    .color(theme::weak()),
+                );
+                if let Some(text) = self.text(ui, id.with("extra text"), current, false) {
+                    self.changes.push((
+                        Change::ExtraArguments {
+                            node: node.name.clone(),
+                            text,
+                        },
+                        false,
+                    ));
+                }
+                for problem in extra_problems(evaluated) {
+                    ui.colored_label(theme::WARNING, problem);
                 }
             });
     }
@@ -744,5 +785,88 @@ fn clipped(text: &str, length: usize) -> String {
     match text.char_indices().nth(length) {
         Some((end, _)) => format!("{}…", &text[..end]),
         None => text.into(),
+    }
+}
+
+/// What is wrong with a node's extra arguments: they cannot be read, or give an option
+/// the node gives already, which its program refuses.
+fn extra_problems(node: &meshroom_core::Node) -> Vec<String> {
+    let extra = node.extra_arguments.as_str();
+    if extra.is_empty() {
+        return Vec::new();
+    }
+    let words = match meshroom_core::compute::split_command(extra) {
+        Ok(words) => words,
+        Err(error) => return vec![format!("Cannot be read: {error}")],
+    };
+    // The options of a chunk's line, without the extra ones at its end.
+    let line = match &node.command_lines {
+        Ok(lines) => lines.first().cloned(),
+        Err(_) => node.command.clone().ok(),
+    }
+    .unwrap_or_default();
+    let line = line.strip_suffix(extra).unwrap_or(&line);
+    let given: Vec<String> = meshroom_core::compute::split_command(line)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|w| option_name(w))
+        .collect();
+    words
+        .iter()
+        .filter_map(|w| option_name(w))
+        .filter(|name| given.contains(name))
+        .map(|name| {
+            let attribute = node
+                .inputs
+                .iter()
+                .find(|a| a.name == name)
+                .map(|a| format!(": set its attribute {} instead", a.desc.label))
+                .unwrap_or_default();
+            format!("--{name} is given already, and given twice it is refused{attribute}")
+        })
+        .collect()
+}
+
+/// The name of `--name` or `--name=value`.
+fn option_name(word: &str) -> Option<String> {
+    let name = word.strip_prefix("--")?.split('=').next()?;
+    (!name.is_empty() && !name.starts_with(|c: char| c.is_ascii_digit())).then(|| name.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extra_arguments_given_twice_or_unreadable_are_told() {
+        let registry = meshroom_core::builtin();
+        let context = meshroom_core::Context::default();
+        let mut project = meshroom_core::Project::parse(r#"{"header": {}, "graph": {}}"#).unwrap();
+        let name = project.add_node(registry.get("ConvertSfMFormat").unwrap(), [0, 0]);
+        let problems = |project: &meshroom_core::Project| {
+            let evaluation = meshroom_core::evaluate::evaluate(project, registry, &context);
+            let node = evaluation
+                .into_iter()
+                .find(|(n, _)| *n == name)
+                .unwrap()
+                .1
+                .unwrap();
+            extra_problems(&node)
+        };
+        project.set_extra_arguments(&name, "--newOption 1").unwrap();
+        assert!(problems(&project).is_empty());
+        project
+            .set_extra_arguments(&name, "--verboseLevel=trace --newOption 1")
+            .unwrap();
+        let told = problems(&project);
+        assert_eq!(told.len(), 1);
+        assert!(
+            told[0].starts_with("--verboseLevel is given already"),
+            "{told:?}"
+        );
+        project
+            .set_extra_arguments(&name, r#"--note "open"#)
+            .unwrap();
+        assert!(problems(&project)[0].starts_with("Cannot be read"));
     }
 }
