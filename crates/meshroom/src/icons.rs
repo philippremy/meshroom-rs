@@ -8,6 +8,7 @@ use eframe::egui;
 
 pub const ACCOUNT_TREE: &str = "\u{e97a}";
 pub const ADD: &str = "\u{e145}";
+pub const ADD_PHOTO_ALTERNATE: &str = "\u{e43e}";
 pub const ASSESSMENT: &str = "\u{e85c}";
 pub const BUILD: &str = "\u{e869}";
 pub const CAMERA: &str = "\u{e3af}";
@@ -231,6 +232,7 @@ mod tests {
         for icon in [
             ACCOUNT_TREE,
             ADD,
+            ADD_PHOTO_ALTERNATE,
             BUILD,
             CAMERA,
             CENTER_FOCUS_STRONG,
@@ -300,6 +302,7 @@ mod tests {
         assert_eq!(named("home"), Some(HOME));
         assert_eq!(named("assessment"), Some(ASSESSMENT));
         assert_eq!(named("language"), Some(LANGUAGE));
+        assert_eq!(named("add_photo_alternate"), Some(ADD_PHOTO_ALTERNATE));
         assert_eq!(named("view_in_ar"), Some("\u{e9fe}"));
         assert_eq!(named("_3d_rotation"), Some("\u{e84d}"));
         assert_eq!(named("delete_"), Some(DELETE));

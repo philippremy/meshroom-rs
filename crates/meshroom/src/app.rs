@@ -15,6 +15,8 @@ use meshroom_core::{
     compute::{self, Computation, Event, Outcome},
 };
 
+use serde_json::Value;
+
 use crate::{
     dialogs::{self, Dialog},
     features,
@@ -24,6 +26,7 @@ use crate::{
     home::{self, Home},
     icons,
     images::Images,
+    importing::Importer,
     inspector::Inspector,
     log::Log,
     model::{self, Document, Viewpoint},
@@ -98,6 +101,12 @@ struct Panels {
     quit_computing: bool,
     /// The nodes whose data waits to be deleted, once confirmed.
     delete: Option<Vec<String>>,
+    /// Images being chosen or imported.
+    importer: Importer,
+    /// Where the graph editor was drawn last, which files dropped on it go to.
+    graph_rect: Option<egui::Rect>,
+    /// What the last action did, shown as long as nothing else is.
+    notice: Option<String>,
 }
 
 /// A computation, what it tells, and when the status shown was last read.
@@ -184,6 +193,9 @@ impl App {
             tasks: Vec::new(),
             quit_computing: false,
             delete: None,
+            importer: Importer::default(),
+            graph_rect: None,
+            notice: None,
         };
         if let Some(document) = document {
             panels.start(document, ctx);
@@ -276,6 +288,12 @@ impl App {
         }
     }
 
+    /// Imports files as dropped: on the graph editor with `on_graph`.
+    #[cfg(feature = "screenshot")]
+    pub fn import(&mut self, paths: &[PathBuf], on_graph: bool, ctx: &egui::Context) {
+        self.panels.import(paths, on_graph, ctx);
+    }
+
     #[cfg(feature = "screenshot")]
     pub fn show_statistics(&mut self) {
         if let Some(path) = self.dock.find_tab(&Tab::Statistics) {
@@ -312,6 +330,8 @@ impl Panels {
         self.inspector = Inspector::default();
         self.log = Log::default();
         self.statistics = Statistics::default();
+        self.importer.cancel();
+        self.notice = None;
         self.camera_init = None;
         self.shapes = None;
         self.displayed = None;
@@ -556,6 +576,15 @@ impl Panels {
         {
             self.ask_open(ui.ctx());
         }
+        let response = ui
+            .add_enabled(
+                self.importer.running().is_none(),
+                egui::Button::new(icons::ADD_PHOTO_ALTERNATE),
+            )
+            .tip("Import Images... (Ctrl+I)");
+        if response.clicked() {
+            self.ask_import(ui.ctx());
+        }
         let new = matches!(
             self.document.as_ref().map(|d| &d.source),
             Some(model::Source::Pipeline { .. } | model::Source::Empty)
@@ -664,6 +693,190 @@ impl Panels {
             if let Some(path) = chosen {
                 self.request_open(&path, ctx);
             }
+        }
+        if let Some(files) = self.importer.chosen() {
+            self.import(&files, false, ctx);
+        }
+        self.imported();
+    }
+
+    /// Upstream's Import Images: the dialog starts where images were imported
+    /// from last, else in the folder of the gallery's first image, else as the
+    /// others.
+    fn ask_import(&mut self, ctx: &egui::Context) {
+        if self.document.is_none() || self.busy() {
+            return;
+        }
+        let folder = self
+            .importer
+            .folder
+            .clone()
+            .filter(|f| f.is_dir())
+            .or_else(|| {
+                self.views
+                    .first()
+                    .and_then(|v| v.path.parent().map(Path::to_owned))
+            })
+            .or_else(|| self.dialog_folder());
+        self.importer.ask(ctx, folder);
+    }
+
+    /// Files dropped or chosen, as upstream's `handleFilesUrl`: a project is
+    /// opened; images go to the gallery's `CameraInit`, or to a new one when
+    /// `new_node` or there is none; videos to a new `KeyframeSelection`; a
+    /// panorama description to the `PanoramaInit` nodes.
+    fn import(&mut self, paths: &[PathBuf], new_node: bool, ctx: &egui::Context) {
+        let files = meshroom_core::import::FilesByType::of(paths, false);
+        if let [project] = &files.projects[..] {
+            self.request_open(project, ctx);
+            return;
+        }
+        if let [template] = &files.templates[..] {
+            self.request_open(template, ctx);
+            return;
+        }
+        if self.document.is_none() {
+            return;
+        }
+        if files.images.is_empty() && files.videos.is_empty() && files.panorama_info.is_empty() {
+            self.message = Some("Nothing to import: no images, videos or panorama files".into());
+            return;
+        }
+        if self.busy() {
+            return;
+        }
+        let document = self.document.as_ref().expect("a project");
+        let below = below_graph(&document.project);
+        if !files.images.is_empty() {
+            if let Some(images) = self.importer.running() {
+                self.message = Some(format!("{images} images are being imported: wait for them"));
+            } else {
+                let node = self.camera_init.clone().filter(|_| !new_node);
+                let (project, context) = (document.project.clone(), document.context());
+                self.importer
+                    .start(ctx, project, context, node, below, files.images.clone());
+            }
+        }
+        if !files.videos.is_empty() {
+            let videos: Vec<Value> = files
+                .videos
+                .iter()
+                .map(|v| dialogs::value_of(v).into())
+                .collect();
+            let many = videos.len() > 1;
+            self.change(Change::AddWith {
+                node_type: "KeyframeSelection".into(),
+                position: below,
+                values: vec![("inputPaths".into(), Value::Array(videos))],
+                label: "Add Node KeyframeSelection".into(),
+            });
+            if let Some(node) = self
+                .selected
+                .and_then(|i| self.document.as_ref()?.nodes.get(i))
+            {
+                let what = if many {
+                    format!("a rig of {} synchronized cameras", files.videos.len())
+                } else {
+                    "the input video".into()
+                };
+                self.notice = Some(format!(
+                    "New node '{}' added for {what}: compute it, then import the images it makes",
+                    node.label
+                ));
+            }
+        }
+        match &files.panorama_info[..] {
+            [] => {}
+            [file] => {
+                let Some(document) = &self.document else {
+                    return;
+                };
+                let nodes: Vec<&model::GraphNode> = document
+                    .nodes
+                    .iter()
+                    .filter(|n| n.node_type == "PanoramaInit")
+                    .collect();
+                if nodes.is_empty() {
+                    self.message = Some(format!(
+                        "No PanoramaInit node to set the panorama file {} on",
+                        file.display()
+                    ));
+                    return;
+                }
+                let labels: Vec<String> = nodes.iter().map(|n| n.label.clone()).collect();
+                let file = Value::from(dialogs::value_of(file));
+                let values = nodes
+                    .iter()
+                    .flat_map(|n| {
+                        [
+                            (n.name.clone(), "initializeCameras".into(), "File".into()),
+                            (n.name.clone(), "config".into(), file.clone()),
+                        ]
+                    })
+                    .collect();
+                self.change(Change::SetAll {
+                    values,
+                    label: "Set Panorama File".into(),
+                });
+                self.notice = Some(format!("Panorama file set on {}", labels.join(", ")));
+            }
+            many => {
+                let names: Vec<String> = many.iter().map(|f| f.display().to_string()).collect();
+                self.message = Some(format!(
+                    "Several panorama files: none is used ({})",
+                    names.join(", ")
+                ));
+            }
+        }
+    }
+
+    /// The views and intrinsics of an import that ended, set as one change.
+    fn imported(&mut self) {
+        let Some((job, result)) = self.importer.finished() else {
+            return;
+        };
+        let built = match result {
+            Ok(built) => built,
+            Err(error) => {
+                self.message = Some(format!("Failed to Import Images: {error}"));
+                return;
+            }
+        };
+        let label = format!("Add {} Images", job.images);
+        let node = job
+            .node
+            .filter(|n| self.document.as_ref().is_some_and(|d| d.find(n).is_some()));
+        let change = match &node {
+            Some(node) => Change::SetAll {
+                values: vec![
+                    (node.clone(), "viewpoints".into(), built.views),
+                    (node.clone(), "intrinsics".into(), built.intrinsics),
+                ],
+                label,
+            },
+            None => Change::AddWith {
+                node_type: "CameraInit".into(),
+                position: job.position,
+                values: vec![
+                    ("viewpoints".into(), built.views),
+                    ("intrinsics".into(), built.intrinsics),
+                ],
+                label,
+            },
+        };
+        let before = self.history.undo_label().map(str::to_owned);
+        self.change(change);
+        if self.history.undo_label().map(str::to_owned) == before {
+            return; // Not made.
+        }
+        // The gallery shows the images imported.
+        let made = node.or_else(|| {
+            let document = self.document.as_ref()?;
+            Some(document.nodes.get(self.selected?)?.name.clone())
+        });
+        if made.is_some() {
+            self.camera_init = made;
+            self.views_changed();
         }
     }
 
@@ -1227,6 +1440,7 @@ impl TabViewer for Panels {
                 }
             },
             Tab::Graph => {
+                self.graph_rect = Some(ui.max_rect());
                 let document = self.document.as_ref().expect("a project");
                 let mut selected = self.selected;
                 self.canvas.computing = self.computing.is_some();
@@ -1327,8 +1541,20 @@ impl eframe::App for App {
             }
             return;
         }
-        if let Some(path) = dropped {
-            self.panels.request_open(&path, &ctx);
+        let dropped_all: Vec<PathBuf> = ctx.input(|i| {
+            i.raw
+                .dropped_files
+                .iter()
+                .map(|f| f.path().to_path_buf())
+                .collect()
+        });
+        if dropped.is_some() && !dropped_all.is_empty() {
+            // On the graph editor, images go to a new `CameraInit`.
+            let at = ctx.input(|i| i.pointer.latest_pos());
+            let on_graph = (self.panels.graph_rect)
+                .zip(at)
+                .is_some_and(|(rect, at)| rect.contains(at));
+            self.panels.import(&dropped_all, on_graph, &ctx);
         }
         // Upstream's title: the file, a star while it has unsaved changes.
         let title = window_title(
@@ -1340,7 +1566,7 @@ impl eframe::App for App {
             self.title = title;
         }
         // A screenshot closes the window without asking: dropped, the
-        // computation stops.
+        // computation stops and the changes are lost.
         #[cfg(feature = "screenshot")]
         let capturing = self.capture.is_some();
         #[cfg(not(feature = "screenshot"))]
@@ -1354,6 +1580,7 @@ impl eframe::App for App {
         } else if ctx.input(|i| i.viewport().close_requested())
             && self.panels.history.modified()
             && self.panels.pending.is_none()
+            && !capturing
         {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             self.panels.pending = Some(Pending::Close);
@@ -1382,7 +1609,7 @@ impl eframe::App for App {
                 self.panels.step(1);
             }
             // The most modifiers first: egui takes Ctrl+S for Ctrl+Shift+S too.
-            let (redo, undo, save_as, new_version, save, open) = ctx.input_mut(|i| {
+            let (redo, undo, save_as, new_version, save, open, import) = ctx.input_mut(|i| {
                 let command = egui::Modifiers::COMMAND;
                 let shifted = command | egui::Modifiers::SHIFT;
                 let alt = command | egui::Modifiers::ALT;
@@ -1393,6 +1620,7 @@ impl eframe::App for App {
                     i.consume_key(alt, Key::S),
                     i.consume_key(command, Key::S),
                     i.consume_key(command, Key::O),
+                    i.consume_key(command, Key::I),
                 )
             });
             if undo {
@@ -1412,6 +1640,9 @@ impl eframe::App for App {
             }
             if open {
                 self.panels.ask_open(&ctx);
+            }
+            if import {
+                self.panels.ask_import(&ctx);
             }
         }
         // A drag or an edit of a value is one change.
@@ -1462,7 +1693,18 @@ impl eframe::App for App {
                     .document
                     .as_ref()
                     .and_then(|d| d.cache_dir.as_ref());
-                match (&self.panels.message, cache) {
+                if let Some(images) = self.panels.importer.running() {
+                    ui.horizontal(|ui| {
+                        ui.add(egui::Spinner::new().size(10.0));
+                        ui.label(RichText::new(format!("Importing {images} images…")).small());
+                    });
+                    return;
+                }
+                if let (None, Some(notice)) = (&self.panels.message, &self.panels.notice) {
+                    ui.label(RichText::new(notice).small());
+                    return;
+                }
+                let _ = match (&self.panels.message, cache) {
                     (Some(message), _) => ui.colored_label(theme::ERROR, message),
                     (None, Some(cache)) => ui.label(
                         RichText::new(format!("Cache: {}", cache.display()))
@@ -1474,7 +1716,7 @@ impl eframe::App for App {
                             .small()
                             .color(theme::weak()),
                     ),
-                }
+                };
             });
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
@@ -1584,8 +1826,33 @@ fn progress(ui: &mut egui::Ui, document: &Document) {
     }
 }
 
+/// Where upstream puts a node that has no place: below the others, at the
+/// left of them.
+fn below_graph(project: &meshroom_core::Project) -> [i64; 2] {
+    let positions: Vec<[i64; 2]> = project
+        .nodes()
+        .keys()
+        .map(|n| project.position(n))
+        .collect();
+    let left = positions.iter().map(|p| p[0]).min().unwrap_or(0);
+    // Upstream's height of a node.
+    let bottom = positions.iter().map(|p| p[1] + 120).max().unwrap_or(0);
+    [left, bottom]
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn new_nodes_go_below_the_others() {
+        let project = meshroom_core::Project::parse(
+            r#"{"graph": {"A": {"position": [40, 0]}, "B": {"position": [200, 300]}}}"#,
+        )
+        .unwrap();
+        assert_eq!(super::below_graph(&project), [40, 420]);
+        let empty = meshroom_core::Project::parse(r#"{"graph": {}}"#).unwrap();
+        assert_eq!(super::below_graph(&empty), [0, 0]);
+    }
+
     use super::*;
 
     #[test]

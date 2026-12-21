@@ -11,6 +11,7 @@ pub mod evaluate;
 pub mod expr;
 pub mod filter;
 pub mod format;
+pub mod import;
 pub mod process;
 pub mod project;
 pub mod python;

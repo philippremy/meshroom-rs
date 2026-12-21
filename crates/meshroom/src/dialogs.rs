@@ -101,6 +101,14 @@ pub fn save_project(ctx: &egui::Context, folder: Option<PathBuf>) -> Dialog<Path
     })
 }
 
+/// Upstream's "Import Images": any files, which the import sorts.
+pub fn import_images(ctx: &egui::Context, folder: Option<PathBuf>) -> Dialog<Vec<PathBuf>> {
+    Dialog::spawn(ctx, move || {
+        let dialog = rfd::FileDialog::new().set_title("Import Images");
+        in_folder(dialog, folder).pick_files()
+    })
+}
+
 /// A file or a folder for a value; it starts where `current` is.
 pub fn choose_path(ctx: &egui::Context, current: &str, folder: bool) -> Dialog<PathBuf> {
     let current = Path::new(current);

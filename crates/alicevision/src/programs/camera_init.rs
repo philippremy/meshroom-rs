@@ -280,9 +280,12 @@ fn initialize(matches: &ArgMatches) -> anyhow::Result<()> {
     let output = Path::new(output);
     let options = options(matches)?;
     let ids = view_ids(matches)?;
+    // Upstream loads the `.lcp` files of the path, a file or a folder, and
+    // finds none in a path that is neither, such as Meshroom's
+    // `${ALICEVISION_LENS_PROFILE_INFO}` left as it is when unset.
     let profiles = value(matches, "lensCorrectionProfileInfo");
     ensure!(
-        profiles.is_empty(),
+        !has_profiles(Path::new(profiles)),
         "lens correction profiles are not supported yet, so --lensCorrectionProfileInfo \
          '{profiles}' cannot be used"
     );
@@ -430,4 +433,15 @@ fn report(data: &SfmData, results: &BTreeMap<IndexT, Initialization>) {
             lines(&mut resized.iter().map(String::as_str))
         );
     }
+}
+
+/// Whether upstream's `LCPdatabase` would find a profile at `path`: a `.lcp`
+/// file, or one in the folders below it.
+fn has_profiles(path: &Path) -> bool {
+    if path.is_file() {
+        return path.extension().is_some_and(|e| e == "lcp");
+    }
+    std::fs::read_dir(path)
+        .map(|entries| entries.flatten().any(|e| has_profiles(&e.path())))
+        .unwrap_or(false)
 }

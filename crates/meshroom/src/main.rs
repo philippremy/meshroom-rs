@@ -15,6 +15,7 @@ mod history;
 mod home;
 mod icons;
 mod images;
+mod importing;
 mod inspector;
 mod log;
 mod model;
@@ -113,6 +114,10 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
                 }
                 if flag("MESHROOM_TASKS") {
                     app.show_tasks();
+                }
+                if let Some(paths) = std::env::var_os("MESHROOM_IMPORT") {
+                    let paths: Vec<_> = std::env::split_paths(&paths).collect();
+                    app.import(&paths, flag("MESHROOM_IMPORT_GRAPH"), &cc.egui_ctx);
                 }
                 if let Ok(name) = std::env::var("MESHROOM_COMPUTE") {
                     app.compute(&name);

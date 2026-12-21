@@ -6,7 +6,8 @@
 //! the features overlay (`MESHROOM_TRACKS=1` with its tracks), `MESHROOM_LIGHT=1` switches to the light palette,
 //! `MESHROOM_DUPLICATE=1` duplicates the node selected, `MESHROOM_COMPUTE=Node_1`
 //! computes a node, `MESHROOM_TASKS=1` brings the task manager forward, `MESHROOM_ADDING=1`
-//! opens the menu of node types, `MESHROOM_HOVER=x,y` puts
+//! opens the menu of node types, `MESHROOM_IMPORT=a.jpg:folder` imports files as dropped on the gallery
+//! (`MESHROOM_IMPORT_GRAPH=1` on the graph editor), `MESHROOM_HOVER=x,y` puts
 //! the pointer there (in points), for a tooltip, `MESHROOM_WAIT=2` waits that many seconds, for images to be read,
 //! `MESHROOM_SCENE=file.usda` shows a file in the 3D viewer (`MESHROOM_POINT_SIZE=3` its points that large),
 //! and `MESHROOM_SETTINGS=file.ini` keeps the recent projects there instead of in the user's settings.

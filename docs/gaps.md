@@ -25,7 +25,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| `--lensCorrectionProfileInfo` is refused | Profile (XML) reader and interpolation not ported; usually unset | `av-image` |
+| `--lensCorrectionProfileInfo` is refused when it holds `.lcp` profiles; a path without any, such as Meshroom's `${ALICEVISION_LENS_PROFILE_INFO}` when unset, is taken as none, as upstream does | Profile (XML) reader and interpolation not ported | `av-image` |
 | DNG color profiles (`--colorProfileDatabase`) do nothing | They apply to RAW only | `av-image`, with RAW |
 | The sensor database is not shipped | Upstream downloads it at build time; packaging is undecided | packaging |
 | The color configuration (`config.ocio` and its tables) is not shipped; EXR needs it in `ALICEVISION_ROOT` or `ALICEVISION_OCIO` | Packaging is undecided | packaging |
@@ -125,7 +125,8 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | The camera response chart was only tested on a file written by hand: `LdrToHdrCalibration` is not ported, and no project here has one computed by upstream | No HDR dataset computed yet | `meshroom/src/response.rs` |
 | `--maxMemory` and `--maxCores` are not given to programs from a Linux cgroup's limits | Upstream reads cgroup files; not ported | `meshroom-core/src/evaluate.rs` |
 | The graph editor has no cut, copy and paste, alignment, colour menu, backdrops, auto-layout, search, Alt-click to select the following nodes, Ctrl+Alt line to cut edges, or Delete Data; groups and list items are not expanded as pins | Not built yet | `meshroom/src/graph.rs` |
-| No Save As Template, Open Template, Import Project or Import Images | Saving a template, its information dialog and importing are not built yet | `meshroom/src/app.rs` |
+| No Save As Template, Open Template or Import Project | Saving a template, its information dialog and importing a project are not built yet | `meshroom/src/app.rs` |
+| Importing images: the folder they came from is not remembered between sessions (upstream's recent imported folders); images dropped on the graph editor make a `CameraInit` below the graph, not at the pointer; no Rebuild Intrinsics or Remove All Images; while images are imported, nothing else can be imported; drops tested only through the screenshot switch, not with a real drag | Not built yet | `meshroom/src/app.rs`, `meshroom/src/importing.rs` |
 | Keyable (animated) values and shapes are not edited in the node editor | Not built yet | `meshroom/src/inspector.rs` |
 | No status or files tabs, and the statistics tab has no summary of all chunks (time, cumulated time). Charts have no "ALL" box to hide and show every line at once: the legend hides them one by one | Not built yet | `meshroom` |
 | The home page has no plugin manager, no news of a newer release, no sponsors' logos and no recent templates; its logo is drawn still, not animated | Plugins are out of scope; the release check needs network access, not yet discussed; the logos are upstream's to show; the animation is a GIF, which needs another decoder | `meshroom/src/home.rs` |
@@ -143,7 +144,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | File dialogs are not children of the window: an overlay keeps the window from being used meanwhile. On Linux they need an XDG desktop portal; without one, none opens | `rfd` runs on a thread of its own, which cannot hold the window's handle; GTK is left out | `meshroom/src/dialogs.rs` |
 | `--import`, `--importRecursive`, `--save`, `--new`, `--latest`, `--output`, `--submitLabel` and `--env-help` are refused | Not built yet | `meshroom/src/cli.rs` |
 | A node being computed by another program is not followed: press F5 | Not built yet | `meshroom` |
-| `SketchfabUpload`, which is Python code upstream, cannot run: a computation that needs it is refused. A new or imported image gets no intrinsics (`CameraInit`'s Python runs its program on the new images for them) | Uploading needs network access, not yet discussed; images cannot be added in the gallery yet | `meshroom-core/src/process.rs` |
+| `SketchfabUpload`, which is Python code upstream, cannot run: a computation that needs it is refused | Uploading needs network access, not yet discussed | `meshroom-core/src/process.rs` |
 | `SfMFilter`'s `match()` takes the `regex` crate's syntax, which lacks Python's look-around and back-references | The `regex` crate in place of Python's `re` | `meshroom-core/src/filter.rs` |
 | Nodes of another major version than here are reported, not opened | Upstream's compatibility mode is not ported | `meshroom-core/src/evaluate.rs` |
 | Dynamic outputs have no value, and computing writes no values file for them | They are read from what a computation wrote | `meshroom-core` |

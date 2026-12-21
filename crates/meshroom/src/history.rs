@@ -46,6 +46,18 @@ pub enum Change {
     DuplicateFrom(Vec<String>),
     /// Nodes to their new places.
     Move(Vec<(String, [i64; 2])>),
+    /// A node added with inputs set, as one change: (input, value).
+    AddWith {
+        node_type: String,
+        position: [i64; 2],
+        values: Vec<(String, Value)>,
+        label: String,
+    },
+    /// Inputs set together, as one change: (node, input, value).
+    SetAll {
+        values: Vec<(String, String, Value)>,
+        label: String,
+    },
 }
 
 impl Change {
@@ -68,6 +80,7 @@ impl Change {
             Change::DuplicateFrom(_) => "Duplicate Nodes From Selected Nodes".into(),
             Change::Move(nodes) if nodes.len() == 1 => format!("Move {}", nodes[0].0),
             Change::Move(_) => "Move Selected Nodes".into(),
+            Change::AddWith { label, .. } | Change::SetAll { label, .. } => label.clone(),
         }
     }
 
@@ -123,6 +136,26 @@ impl Change {
             Change::Move(nodes) => {
                 for (node, position) in nodes {
                     project.move_node(node, *position)?;
+                }
+            }
+            Change::AddWith {
+                node_type,
+                position,
+                values,
+                ..
+            } => {
+                let desc = registry
+                    .get(node_type)
+                    .ok_or_else(|| edit::Error::NoType(node_type.clone()))?;
+                let node = project.add_node(desc, *position);
+                for (path, value) in values {
+                    project.set(registry, &node, path, value.clone())?;
+                }
+                return Ok(vec![node]);
+            }
+            Change::SetAll { values, .. } => {
+                for (node, path, value) in values {
+                    project.set(registry, node, path, value.clone())?;
                 }
             }
         }
@@ -251,5 +284,39 @@ mod tests {
         history.undo(project("B")).unwrap();
         assert!(history.modified());
         assert!(history.undo(project("A")).is_none());
+    }
+
+    #[test]
+    fn a_node_added_with_values_is_one_change() {
+        let mut project = project("A");
+        let context = Context::default();
+        let views = serde_json::json!([{"path": "/i/a.jpg", "viewId": "5"}]);
+        let add = Change::AddWith {
+            node_type: "CameraInit".into(),
+            position: [0, 120],
+            values: vec![("viewpoints".into(), views)],
+            label: "Add 1 Images".into(),
+        };
+        assert_eq!(add.label(), "Add 1 Images");
+        let made = add.apply(&mut project, &context).unwrap();
+        assert_eq!(made, ["CameraInit_1"]);
+        let node = &project.nodes()["CameraInit_1"];
+        assert_eq!(node["position"], serde_json::json!([0, 120]));
+        // Set as the input takes it: a number.
+        assert_eq!(node["inputs"]["viewpoints"][0]["viewId"], 5);
+
+        let set = Change::SetAll {
+            values: vec![(
+                "CameraInit_1".into(),
+                "viewpoints".into(),
+                serde_json::json!([]),
+            )],
+            label: "Add 0 Images".into(),
+        };
+        assert!(set.apply(&mut project, &context).unwrap().is_empty());
+        assert_eq!(
+            project.nodes()["CameraInit_1"]["inputs"]["viewpoints"],
+            serde_json::json!([])
+        );
     }
 }
