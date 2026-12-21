@@ -8,6 +8,7 @@ mod write;
 
 use av_core::Version;
 
+pub(crate) use read::legacy_models;
 pub use read::{from_value, partial_from_value};
 pub use write::{to_value, write};
 

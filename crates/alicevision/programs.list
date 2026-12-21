@@ -18,3 +18,7 @@ meshFiltering mesh_filtering
 intrinsicsTransforming intrinsics_transforming
 sfmTransform sfm_transform
 relativePoseEstimating relative_pose_estimating
+exportAlembic export_alembic
+importAlembic import_alembic
+exportAnimatedCamera export_animated_camera
+exportMeshroomMaya export_meshroom_maya

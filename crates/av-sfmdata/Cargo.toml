@@ -7,6 +7,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+av-alembic.workspace = true
 av-camera.workspace = true
 av-core.workspace = true
 av-features.workspace = true

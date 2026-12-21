@@ -33,7 +33,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-panorama` | panorama, colorHarmonization | matching and below |
 
 - One change from upstream is needed: `sfmData/MeshPointFetcher.hpp` moves into `av-mesh`. It causes the only cycle outside DepthMap, and only `sfmExpanding` and `sfmBootstrapping` use it.
-- Anything that needs a C or C++ library (Alembic, OpenCV, ONNX, Embree, CCTag, AprilTag) goes behind a feature or into its own `-sys` crate, so the pure-Rust crates build without a C++ toolchain.
+- Anything that needs a C or C++ library (OpenCV, ONNX, Embree, CCTag, AprilTag) goes behind a feature or into its own `-sys` crate, so the pure-Rust crates build without a C++ toolchain.
 
 ## Programs
 
@@ -73,7 +73,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | `system::MemoryInfo` | `sysinfo` |
 | Boost.Geometry, for the area of a convex hull | our own, some twenty lines |
 | Boost.JSON, for tracks files | `serde` derive over `serde_json`: they are large, and it needs no tree of generic values |
-| Alembic | deferred. Later: compile it from source (it needs Imath, also compiled; HDF5 is not needed) and reach it through a C++ bridge crate or a small C API covering what AliceVision uses. |
+| Alembic | `av-alembic`, pure Rust: an Ogawa reader and writer, with the Xform, Camera and Points schemas AliceVision uses. No HDF5. `av-sfmdata` builds the `mvg*` scene layout on top of it. |
 
 The rest of this section lists candidates.
 
@@ -154,7 +154,7 @@ Upstream's bugs are fixed in the port unless we decide to keep one. Both kinds a
 `convertSfMFormat`. It exercises `av-core`, `av-cli`, `av-camera` and `av-sfmdata` and involves no numeric solver.
 
 - **Done:** `.sfm` and `.json`, including older format versions, `.usda`, `.usdc` and `.usd` (Meshroom's default output is `.usda`, with the landmarks in a `.usdc` layer next to it), `.ply` and `.baf`, and reading ground truth datasets.
-- **Missing:** `.abc` (see [gaps.md](gaps.md)).
+- **Also:** `.abc` (Alembic, through `av-alembic`).
 
 `baseline/compare_convert.py` compares it with upstream: apart from the fixes in [upstream-quirks.md](upstream-quirks.md), the numbers are identical, except what upstream recomputes from a pose (within 1e-12).
 

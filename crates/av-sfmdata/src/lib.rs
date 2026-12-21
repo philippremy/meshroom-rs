@@ -2,6 +2,7 @@
 //!
 //! Ports the upstream modules: sfmData, sfmDataIO.
 
+mod abc;
 mod baf;
 mod folders;
 mod gt;
@@ -19,6 +20,9 @@ use av_core::IndexT;
 use av_features::DescriberType;
 use nalgebra::{Matrix3, Vector2, Vector3};
 
+pub use abc::{
+    AnimatedCamera, Frame, Keyframe, read_external as load_external_alembic, write_animated,
+};
 pub use image_info::{BadGps, ExposureSetting};
 pub use io::{Error, load, load_incomplete, save};
 
@@ -215,6 +219,25 @@ impl SfmData {
                     || name == view.image.path
             })
             .map(|(&id, _)| id)
+    }
+
+    /// Whether the view has an intrinsic and a pose, which for a view of a rig that moves with
+    /// it also means that the rig knows where the view is.
+    pub fn is_pose_and_intrinsic_defined(&self, view: &View) -> bool {
+        let (Some(pose), Some(intrinsic)) = (view.pose, view.intrinsic) else {
+            return false;
+        };
+        if !self.intrinsics.contains_key(&intrinsic) || !self.poses.contains_key(&pose) {
+            return false;
+        }
+        match view.rig {
+            Some(member) if !view.is_pose_independent() => self
+                .rigs
+                .get(&member.rig)
+                .and_then(|rig| rig.sub_poses.get(member.sub_pose as usize))
+                .is_some_and(|sub| sub.status != SubPoseStatus::Uninitialized),
+            _ => true,
+        }
     }
 
     /// The intrinsic of a view and where its camera is, which for a rig view combines the rig's

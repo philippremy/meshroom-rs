@@ -103,7 +103,9 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| No Alembic (`.abc`); Meshroom's photogrammetry template does not need it | C++ only: to be compiled from source with a small bridge | `av-sfmdata` |
+| Alembic (`.abc`) is pure Rust and Ogawa only: HDF5 archives and wide-string properties are refused, and object hashes are written as zeros (no reader checks them) | HDF5 is a C library; nothing Meshroom produces uses the rest | `av-alembic`, `av-sfmdata/src/abc/` |
+| `exportAnimatedCamera` writes only `--undistortedImageType` jpg, png and exr (not tif and the other types), and skips cameras that are not pinhole-like with a warning | Upstream casts every camera to `Pinhole` unchecked | `programs/export_animated_camera.rs` |
+| `exportMeshroomMaya`'s proxies and thumbnails are checked against upstream only on the six Monstree views: the JPEG files differ by the encoder (mean 0.013 on the proxies) | The resampling is upstream's, the JPEG encoder is not | `programs/export_meshroom_maya.rs` |
 
 ## All programs
 
@@ -182,7 +184,6 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Gap | Why | Where |
 | --- | --- | --- |
 | `--depthMapsFolder` with no bounding box and no landmarks, or `--estimateSpaceFromSfM false` without `--boundingBox`, fails: `divideSpaceFromDepthMaps` is not ported | Rarely used; needs the depth maps' extent | `programs/meshing.rs` |
-| `.abc` outputs fail. The raw dense cloud is saved as `densePointCloud_raw.<extension of --output>`, not `.abc` | Alembic is deferred | `programs/meshing.rs` |
 | `--exportDebugTetrahedralization` is ignored; `--partitioning auto` fails as upstream's; smoothing (`meshEnergyOpt`) is off and has no option, as upstream | Not on by default | `programs/meshing.rs` |
 | The Delaunay triangulation (`axiolid-tetrahedralize`) uses one thread: 100 000 points take 0.4 s, 1 million 4 s. The six views of Monstree take 0.1 s | Parallel code would mean vendoring the crate | `av-mesh/src/tetra.rs` |
 | The mesh has no colours | Upstream's meshing has none either (see quirks) | `av-mesh/src/clean.rs` |
