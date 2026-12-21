@@ -313,6 +313,19 @@ Found while building upstream's backend as the reference and porting it.
 - **A material named `DefaultMaterial`.** Upstream's `Mesh::save` leaves Assimp's default name, and its own `Mesh::load` then crashes reading such a glTF or GLB back. The port names the default material `material`.
 - **Node transforms.** A glTF or FBX file's nodes may move, rotate or scale their meshes. Upstream ignores that when it reads, and so does the port.
 
+### Alembic and animated cameras
+
+- **`mvg_sensorSizeMm` loses precision.** The exporter writes it from `float` locals, so a width of 4.89 becomes 4.8899998664855957. Fixed: the port writes the double.
+- **View ancestors are lost on a round trip.** The exporter writes `mvg_ancestorsParams`, the importer reads `mvg_ancestorImagesParams`. Fixed: the port reads both.
+- **Landmark ids are lost on import** (renumbered from 0). Fixed: the port writes the real ids to `.pointIds` and keeps them when they are unique; files without it are renumbered as upstream does.
+- **Colours are truncated** (`color * 255`) when read. Fixed: rounded.
+- **The first focal length is computed from the sensor's width** on import, not its larger side. Fixed: the larger side, as everywhere else.
+- **`exportAnimatedCamera` and `exportAlembic` cast every camera to `Pinhole` unchecked**, which is undefined behaviour for an equidistant camera. Fixed: such a camera is skipped with a warning.
+- **`convertSfMFormat` never passes the ancestors flag**, so a conversion to `.abc` drops ancestors and view ancestors. Kept (the port's `save` has the flag; the program does not set it).
+- **Object hashes are zeros** in the archives the port writes; no reader checks them.
+- **`_ai_AlembicVersion` says `alicevision-rs (Ogawa)`**, not Alembic's own version text.
+- **`CameraPose ==` ignores `removable`**, so a scene and its abc round trip compare equal where only that flag differs. Kept.
+
 ### BAF (written by upstream, read by nothing)
 
 - **Precision.** Upstream writes six significant digits. The port writes every number in full.

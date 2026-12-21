@@ -7,6 +7,7 @@ edition = "2024"
 license = "MPL-2.0"
 
 [workspace.dependencies]
+av-alembic = { path = "crates/av-alembic" }
 av-camera = { path = "crates/av-camera" }
 av-cli = { path = "crates/av-cli" }
 av-core = { path = "crates/av-core" }

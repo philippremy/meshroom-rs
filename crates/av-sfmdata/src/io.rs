@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use av_core::Version;
 
-use crate::{Parts, SfmData, View, baf, folders, gt, json, ply, usd};
+use crate::{Parts, SfmData, View, abc, baf, folders, gt, json, ply, usd};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -22,6 +22,8 @@ pub enum Error {
     Usd(String),
     #[error("PLY: {0}")]
     Ply(String),
+    #[error("Alembic: {0}")]
+    Alembic(String),
     #[error(".baf files can only be written")]
     BafInput,
     #[error("{0}")]
@@ -52,6 +54,7 @@ enum Format {
         binary: bool,
     },
     Ply,
+    Abc,
     /// Written only.
     Baf,
 }
@@ -62,6 +65,7 @@ fn format_of(path: &Path) -> Result<Format, Error> {
         Some("usda") => Ok(Format::Usd { binary: false }),
         Some("usd" | "usdc") => Ok(Format::Usd { binary: true }),
         Some("ply") => Ok(Format::Ply),
+        Some("abc") => Ok(Format::Abc),
         Some("baf") => Ok(Format::Baf),
         other => Err(Error::Extension(other.unwrap_or_default().to_owned())),
     }
@@ -100,6 +104,7 @@ pub fn load(path: &Path) -> Result<SfmData, Error> {
         }
         Format::Usd { .. } => usd::read(path)?,
         Format::Ply => ply::read(path)?,
+        Format::Abc => abc::read(path)?,
         Format::Baf => return Err(Error::BafInput),
     };
     check_references(&data)?;
@@ -149,6 +154,7 @@ pub fn save(data: &SfmData, path: &Path, parts: Parts) -> Result<(), Error> {
             let binary = name.contains(".bin.");
             replace(path, |file| ply::write(data, parts, file, binary))
         }
+        Format::Abc => replace(path, |file| abc::write(data, parts, file, &base)),
         Format::Baf => {
             let mut name = path.file_stem().unwrap_or_default().to_os_string();
             name.push("_imgList.txt");

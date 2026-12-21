@@ -218,7 +218,7 @@ fn view(object: &Value, incomplete: bool) -> Result<View, Error> {
 }
 
 /// The single type name used before version 1.2.8.
-fn legacy_models(
+pub(crate) fn legacy_models(
     name: &str,
 ) -> Result<
     (
