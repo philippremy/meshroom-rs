@@ -94,6 +94,7 @@ fn command() -> Command {
             "Number of nearest cameras.",
         ))
         .arg(av_cli::boolean("computeNormalMaps", false).help("Compute normal maps per depth map."))
+        .arg(super::gpu_count_argument())
         .arg(super::backend_argument())
 }
 
@@ -164,10 +165,10 @@ fn filter_maps(arguments: &ArgMatches) -> anyhow::Result<()> {
     let normals = *arguments
         .get_one("computeNormalMaps")
         .expect("has a default");
-    let client = if normals {
-        Some(super::gpu(arguments)?)
+    let clients = if normals {
+        super::gpus(arguments)?
     } else {
-        None
+        Vec::new()
     };
     fs::create_dir_all(output)
         .with_context(|| format!("cannot create the folder '{}'", output.display()))?;
@@ -178,7 +179,7 @@ fn filter_maps(arguments: &ArgMatches) -> anyhow::Result<()> {
         let path = folder.join(format!("{}_depthMap.exr", camera.view));
         av_image::read_exr_map(&path)
     };
-    for rc in range {
+    let process = |client: Option<&av_depthmap::Client>, rc: usize| -> anyhow::Result<()> {
         let camera = &cameras.cameras[rc];
         let view = camera.view;
         let start = Instant::now();
@@ -238,7 +239,7 @@ fn filter_maps(arguments: &ArgMatches) -> anyhow::Result<()> {
         };
         maps.write(output, "")?;
 
-        if let Some(client) = &client {
+        if let Some(client) = client {
             let gpu = av_depthmap::Camera::at_downscale(camera, 1)
                 .context("a camera's matrices cannot be inverted")?;
             let normals =
@@ -246,6 +247,16 @@ fn filter_maps(arguments: &ArgMatches) -> anyhow::Result<()> {
             maps.write_normals(output, &normals)?;
         }
         tracing::info!("view {view} done in {:.2} s", start.elapsed().as_secs_f64());
+        Ok(())
+    };
+    if normals {
+        super::on_gpus(
+            &clients,
+            range,
+            || (),
+            |client, _, rc| process(Some(client), rc),
+        )
+    } else {
+        range.into_iter().try_for_each(|rc| process(None, rc))
     }
-    Ok(())
 }

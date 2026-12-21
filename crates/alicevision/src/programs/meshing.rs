@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use std::str::FromStr;
 use std::time::Instant;
 
+use super::{mesh_format, mesh_write_options};
 use anyhow::{Context, bail};
 use av_features::DescriberType;
 use av_image::ColorConfig;
@@ -66,6 +67,10 @@ fn command() -> Command {
                 .help("Output mesh."),
         )
         .next_help_heading("Optional parameters")
+        .arg(
+            av_cli::boolean("asciiMesh", false)
+                .help("Write STL and PLY meshes as text, as upstream does (not in upstream: binary is the default here)."),
+        )
         .arg(
             Arg::new("depthMapsFolder")
                 .long("depthMapsFolder")
@@ -573,8 +578,9 @@ fn mesh_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     av_sfmdata::save(&dense, output, Parts::ALL_DENSE)
         .with_context(|| format!("cannot write '{}'", output.display()))?;
 
-    tracing::info!("Save obj mesh file.");
-    mesh.write_obj(output_mesh)
+    let format = mesh_format(output_mesh)?;
+    tracing::info!("Save {format} mesh file.");
+    mesh.write(output_mesh, format, mesh_write_options(arguments))
         .with_context(|| format!("cannot write '{}'", output_mesh.display()))?;
     tracing::info!("Task done in (s): {:.2}", timer.elapsed().as_secs_f64());
     Ok(())

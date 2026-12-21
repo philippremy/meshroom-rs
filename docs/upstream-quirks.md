@@ -305,6 +305,14 @@ Found while building upstream's backend as the reference and porting it.
 - **Colours out of range.** Upstream's reader lets them wrap around; the port clamps them.
 - **Binary output** is asked for by `.bin.` in the file name. Upstream looks for it in the whole path.
 
+### Mesh files (OBJ, FBX, glTF, GLB, STL, PLY)
+
+- **Text or binary.** Upstream's Assimp writes `stl` and `ply` as text. The port writes them as binary (a mesh of seven million triangles is over a gigabyte as text); `--asciiMesh true` on `meshing`, `meshFiltering` and `texturing` (not in upstream) gives the text back. `fbx` is binary in both.
+- **PLY texture coordinates.** Assimp declares them as the colour properties `red`, `green`, `blue` and `alpha`, which no reader takes as texture coordinates. The port writes the properties `s` and `t`.
+- **Flat shading in glTF and GLB.** Upstream has Assimp generate normals (`aiProcess_GenNormals`), which gives one normal for each triangle and no point shared between triangles. The port writes the same: Qt 3D shades the mesh faceted as it does upstream's.
+- **A material named `DefaultMaterial`.** Upstream's `Mesh::save` leaves Assimp's default name, and its own `Mesh::load` then crashes reading such a glTF or GLB back. The port names the default material `material`.
+- **Node transforms.** A glTF or FBX file's nodes may move, rotate or scale their meshes. Upstream ignores that when it reads, and so does the port.
+
 ### BAF (written by upstream, read by nothing)
 
 - **Precision.** Upstream writes six significant digits. The port writes every number in full.

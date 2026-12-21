@@ -16,7 +16,7 @@ pub enum ReadError {
         path: String,
         source: std::io::Error,
     },
-    #[error("'{path}' is not an OBJ file this port reads: {reason}")]
+    #[error("cannot read '{path}': {reason}")]
     Format { path: String, reason: String },
 }
 
@@ -95,12 +95,36 @@ fn assimp_float(text: &str) -> Option<f32> {
 }
 
 impl Mesh {
+    /// The triangles of a mesh file in any format, as `from_polygons` makes them; the format is
+    /// the extension's. As upstream, it takes the meshes of the file one after the other and
+    /// ignores where the file places them.
+    pub fn read(path: &Path) -> Result<Self, ReadError> {
+        use crate::formats::{MeshFormat, read_polygons};
+        let name = path.display().to_string();
+        let format = MeshFormat::of_path(path).ok_or_else(|| ReadError::Format {
+            path: name.clone(),
+            reason: "its extension is not one of obj, fbx, gltf, glb, stl and ply".into(),
+        })?;
+        if format == MeshFormat::Obj {
+            return Self::read_obj(path);
+        }
+        if !path.exists() {
+            return Err(ReadError::Io {
+                path: name,
+                source: std::io::ErrorKind::NotFound.into(),
+            });
+        }
+        let polygons = read_polygons(path, format)
+            .map_err(|reason| ReadError::Format { path: name, reason })?;
+        Ok(Self::from_polygons(&polygons.vertices, &polygons.faces))
+    }
+
     /// The triangles of an OBJ file, as upstream gets them from Assimp: polygons split into
     /// triangles, points equal in position joined (numbered by first use in the faces),
     /// triangles with a point twice dropped, and `y` and `z` negated into AliceVision's frame.
     ///
     /// Normals, texture coordinates, materials and colours are not read; neither are several
-    /// objects kept apart. Other formats are not read.
+    /// objects kept apart.
     pub fn read_obj(path: &Path) -> Result<Self, ReadError> {
         let name = path.display().to_string();
         let text = std::fs::read_to_string(path).map_err(|source| ReadError::Io {
@@ -156,6 +180,14 @@ impl Mesh {
             }
         }
 
+        Ok(Self::from_polygons(&vertices, &faces))
+    }
+
+    /// The triangles of polygons, as upstream gets them from Assimp whatever the file format:
+    /// polygons split into triangles, points equal in position joined (numbered by first use in
+    /// the faces), triangles with a point twice dropped, and `y` and `z` negated into
+    /// AliceVision's frame. `faces` index `vertices`.
+    pub fn from_polygons(vertices: &[[f32; 3]], faces: &[Vec<usize>]) -> Self {
         // Each corner of a face is a vertex of its own, then equal ones are joined.
         let mut joined: HashMap<[u32; 3], u32> = HashMap::new();
         let mut points: Vec<Vector3<f64>> = Vec::new();
@@ -173,7 +205,7 @@ impl Mesh {
                 (points.len() - 1) as u32
             })
         };
-        for face in &faces {
+        for face in faces {
             let corners: Vec<u32> = face.iter().map(|&i| corner(i)).collect();
             for k in 1..corners.len() - 1 {
                 triangles.push([corners[0], corners[k], corners[k + 1]]);
@@ -201,7 +233,7 @@ impl Mesh {
             }
             mesh.points = points;
         }
-        Ok(mesh)
+        mesh
     }
 
     fn length(&self, a: u32, b: u32) -> f64 {

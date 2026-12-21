@@ -173,7 +173,9 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Vulkan has run only through KosmicKrisp on an Apple M4 Pro (macOS, `--features vulkan`), where it finds depth maps of the same quality as Metal's, but not the same values (see `design.md`). On Linux and Windows no backend has run, and CUDA and ROCm compile at best: nothing is compared there | No such hardware here | `av-depthmap/src/backend.rs` |
 | CUDA and ROCm (`--features cuda,rocm`) cannot be cross-compiled, so a default build has Vulkan only on Linux and Windows (`cargo check` passes for x86_64 and aarch64 Linux and for Windows). A build with them has not been tried either | CubeCL's CUDA and HIP runtimes link an LLVM that its build script downloads for the machine doing the building | `av-depthmap/Cargo.toml`, `av-gpu` |
 | Vulkan on macOS is opt-in: building needs the Vulkan SDK (`VULKAN_SDK`), running needs the loader found (`DYLD_FALLBACK_LIBRARY_PATH=/usr/local/lib`) | `cubecl-wgpu`'s build script wants the SDK on macOS; Metal is the default there | `av-depthmap/Cargo.toml` |
-| `--backend` takes names (auto, cuda, rocm, vulkan, metal) and upstream's 0 (cuda) and 1 (auto); no `--nbGPUs`, always the first device | One GPU is used | `av-depthmap/src/backend.rs` |
+| Several GPUs and runtimes at once (`--backend rocm vulkan:Arc`, `--nbGPUs`, default all) are used, each card once, but only a one-GPU machine has run it: three workers sharing one device gave the same output as one, and the Metal/KosmicKrisp pair was told apart by name. Untested: PCI addresses, LUIDs, which devices Vulkan, CUDA and ROCm list, and a card reached by two runtimes with keys | No multi-GPU hardware here | `av-depthmap/src/gpu.rs`, `programs/mod.rs` (`on_gpus`) |
+| Two identical cards without any key in common, linked by more runtimes than another, count as one | Only the name is left to tell them apart | `av-depthmap/src/gpu.rs` |
+| Vulkan on macOS needs `DYLD_FALLBACK_LIBRARY_PATH`, which macOS drops when a program is started through `/bin/bash` or `/bin/sh` | wgpu loads the loader by name; the program would have to load it by path | `av-depthmap` |
 
 ## meshing
 
@@ -205,7 +207,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only OBJ is read and written (upstream's Assimp reads and writes ply, stl, fbx, gltf and glb too) | No decision yet on a crate for the others; Meshroom's graph uses OBJ | `av-mesh/src/filtering.rs`, `av-mesh/src/clean.rs` |
+| FBX is read only as binary 7.4/7.5 (not ASCII FBX or older versions), glTF buffers must be files or the GLB chunk (no data URIs), node transforms are ignored as upstream does, and normals, colours and texture coordinates of input meshes are dropped | `fbxcel-dom` is binary-only; upstream's Assimp reads many more formats than Meshroom produces | `av-mesh/src/formats/` |
 | The OBJ reader keeps positions only (no normals, texture coordinates, materials or colours), joins all objects into one and splits polygons as a fan | Meshing's output has none; texturing will need them | `av-mesh/src/filtering.rs` |
 
 ## texturing
@@ -213,7 +215,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Gap | Why | Where |
 | --- | --- | --- |
 | `--unwrapMethod LSCM` and `ABF` are both done by `uvunwrap` (least-squares conformal flattening, charts cut by its own rules, packed into pages), so the UVs differ from Geogram's and ABF has no angle-based flattening of its own; `--visibilityRemappingMethod MeshItself` is not ported | Geogram is C++; `uvunwrap` was the better of two pure-Rust candidates (0.45 s, 66 % fill, L2 stretch 1.000 on Monstree, against foil's 2.5 s, 59 %, 1.008). It brings a second `faer` (0.22) into the build | `av-mesh/src/unwrap.rs`, `programs/texturing.rs` |
-| Only OBJ (+ MTL) is written, and input meshes with texture coordinates are refused | Meshroom's graph uses OBJ and a mesh without UVs | `av-mesh/src/textured.rs` |
+| Input meshes with texture coordinates are refused (OBJ + MTL, glTF, GLB, FBX, STL and PLY are written) | Meshroom's graph uses OBJ and a mesh without UVs | `av-mesh/src/textured.rs` |
 | Normal, height and displacement maps are refused; `--normalsFolder` and `--inputRefMesh`, which upstream reads only for them, are ignored (Meshroom passes them empty) | Not in the Meshroom template | `programs/texturing.rs` |
 | Textures are written as exr, png or jpg, not tif | Time | `av-mesh/src/texturing.rs` |
 | `--visibilityRemappingMethod Push` and `PullPush` give other charts than upstream's where a reference point lies on a mesh point (95 charts against 93 on Monstree) | Upstream's nearest triangle on a tie is the one Geogram's tree meets first | `av-mesh/src/visibility.rs`, `av-mesh/src/bvh.rs` |

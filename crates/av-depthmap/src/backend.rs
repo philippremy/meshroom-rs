@@ -5,7 +5,7 @@
 //! picked by the target (see the manifest): Metal on macOS, CUDA, ROCm and Vulkan on Linux and
 //! Windows.
 
-use std::sync::{Arc, Once};
+use std::sync::{Arc, Mutex};
 
 use av_telemetry::{GpuProbe, GpuSample};
 use cubecl::device::{DeviceUnavailable, MetalDevice, WgpuDeviceKind};
@@ -39,10 +39,10 @@ impl Backend {
     }
 
     /// What `Auto` tries, native runtimes first and the portable one last.
-    const AUTO: [Self; 4] = [Self::Cuda, Self::Rocm, Self::Metal, Self::Vulkan];
+    pub(crate) const AUTO: [Self; 4] = [Self::Cuda, Self::Rocm, Self::Metal, Self::Vulkan];
 
     /// What to do about a runtime that this build does not link.
-    fn hint(self, reason: &DeviceUnavailable) -> &'static str {
+    pub(crate) fn hint(self, reason: &DeviceUnavailable) -> &'static str {
         match (reason, self) {
             (DeviceUnavailable::NotLinked(_), Self::Cuda) => " (build with --features cuda)",
             (DeviceUnavailable::NotLinked(_), Self::Rocm) => " (build with --features rocm)",
@@ -51,7 +51,43 @@ impl Backend {
         }
     }
 
-    fn device(self) -> Result<Device, cubecl::device::DeviceUnavailable> {
+    /// Every device of this runtime, in the order it lists them: what `--backend rocm:1` counts
+    /// in. Empty if the runtime is not linked or has no device.
+    pub(crate) fn listed(self) -> Vec<Device> {
+        match self {
+            Self::Cuda | Self::Rocm => (0..256)
+                .map_while(|index| match self {
+                    Self::Cuda => Device::cuda(index).ok(),
+                    _ => Device::rocm(index).ok(),
+                })
+                .collect(),
+            Self::Metal => Device::enumerate_all()
+                .into_iter()
+                .filter(|device| matches!(device, Device::Metal(_)))
+                .collect(),
+            Self::Vulkan => Device::enumerate_all()
+                .into_iter()
+                .filter_map(|device| match device {
+                    Device::Wgpu(device) => Device::vulkan(device.kind).ok(),
+                    _ => None,
+                })
+                .collect(),
+            Self::Auto => unreachable!("`Auto` is a list of the others"),
+        }
+    }
+
+    /// Whether `device` of this runtime is one that compute should use without being asked for:
+    /// every device, except that Vulkan leaves integrated GPUs and software rasterizers to the
+    /// machine that has nothing better, so that a laptop's does not take work from the fast one.
+    pub(crate) fn preferred(self, devices: &[Device], index: usize) -> bool {
+        if self != Self::Vulkan {
+            return true;
+        }
+        let discrete = |device: &Device| matches!(device, Device::Wgpu(device) if matches!(device.kind, WgpuDeviceKind::DiscreteGpu(_)));
+        discrete(&devices[index]) || !devices.iter().any(discrete)
+    }
+
+    pub(crate) fn device(self) -> Result<Device, cubecl::device::DeviceUnavailable> {
         match self {
             Self::Cuda => Device::cuda(0),
             Self::Rocm => Device::rocm(0),
@@ -62,10 +98,15 @@ impl Backend {
     }
 }
 
-/// The GPU to compute on: the first device of the runtime asked for, or with [`Backend::Auto`]
-/// of the first runtime that has one (CUDA, ROCm, Metal, then Vulkan), so that a machine without
-/// its vendor's compute stack still runs the portable one. The error says why each failed.
 pub fn client(backend: Backend) -> Result<Client, String> {
+    let (_, device) = resolve(backend)?;
+    let client = device.clone().client();
+    watch(device, client.clone());
+    Ok(client)
+}
+
+/// The runtime `backend` means on this machine, and its first device.
+fn resolve(backend: Backend) -> Result<(Backend, Device), String> {
     let one = [backend];
     let candidates: &[Backend] = match backend {
         Backend::Auto => &Backend::AUTO,
@@ -74,11 +115,7 @@ pub fn client(backend: Backend) -> Result<Client, String> {
     let mut reasons = Vec::new();
     for candidate in candidates {
         match candidate.device() {
-            Ok(device) => {
-                let client = device.clone().client();
-                watch(device, client.clone());
-                return Ok(client);
-            }
+            Ok(device) => return Ok((*candidate, device)),
             Err(reason) => {
                 reasons.push(format!("{candidate}: {reason}{}", candidate.hint(&reason)))
             }
@@ -109,17 +146,24 @@ impl GpuProbe for Probe {
     }
 }
 
-/// Adds the GPU to the program's statistics, once: a program computes on one.
-fn watch(device: Device, client: Client) {
-    static WATCHED: Once = Once::new();
-    WATCHED.call_once(|| {
-        let name = client.properties().identity.name.clone();
-        av_telemetry::watch_gpu(Arc::new(Probe {
-            device,
-            client,
-            name,
-        }));
-    });
+/// Adds a GPU the program computes on to its statistics, each device once however many times
+/// it is asked for.
+pub(crate) fn watch(device: Device, client: Client) {
+    static WATCHED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    let key = format!("{device:?}");
+    let Ok(mut watched) = WATCHED.lock() else {
+        return;
+    };
+    if watched.contains(&key) {
+        return;
+    }
+    watched.push(key);
+    let name = client.properties().identity.name.clone();
+    av_telemetry::watch_gpu(Arc::new(Probe {
+        device,
+        client,
+        name,
+    }));
 }
 
 #[cfg(test)]

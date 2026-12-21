@@ -61,6 +61,12 @@ openusd = "0.9"
 # Meshroom only, on macOS: the recent projects in upstream's QSettings.
 plist = { version = "1.10", default-features = false }
 ply-rs-bw = "4"
+stl_io = "0.11"
+# glTF without `import`, which would bring an image decoder: the files are read by hand.
+gltf = { version = "1.4", default-features = false, features = ["utils", "names"] }
+gltf-json = "1.4"
+fbxcel = { version = "0.9", features = ["writer", "tree"] }
+fbxcel-dom = "0.0.10"
 rayon = "1.12"
 serde = { version = "1", features = ["derive"] }
 regex = "1"
