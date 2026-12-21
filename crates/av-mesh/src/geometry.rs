@@ -37,6 +37,44 @@ pub fn angle_between(a: &Vector3<f64>, b: &Vector3<f64>) -> f64 {
     }
 }
 
+/// Upstream's `angleBetwV1andV2`: the angle between two vectors in degrees, divided out as
+/// upstream does; zero if it cannot be told.
+pub fn angle_between_vectors(a: &Vector3<f64>, b: &Vector3<f64>) -> f64 {
+    let angle = a.normalize().dot(&b.normalize()).acos();
+    if angle.is_nan() {
+        0.0
+    } else {
+        (angle / (std::f64::consts::PI / 180.0)).abs()
+    }
+}
+
+/// The distance of a point to a plane, negative behind it.
+pub fn oriented_point_plane_distance(
+    point: &Vector3<f64>,
+    plane_point: &Vector3<f64>,
+    normal: &Vector3<f64>,
+) -> f64 {
+    (point.dot(normal) - plane_point.dot(normal)) / normal.dot(normal).sqrt()
+}
+
+/// The distance of a point to a plane.
+pub fn point_plane_distance(
+    point: &Vector3<f64>,
+    plane_point: &Vector3<f64>,
+    normal: &Vector3<f64>,
+) -> f64 {
+    (point.dot(normal) - plane_point.dot(normal)).abs() / normal.dot(normal).sqrt()
+}
+
+/// The solid angle a triangle spans seen from `O`, from the vectors `OA`, `OB` and `OC`
+/// (Van Oosterom and Strackee, 1983).
+pub fn tetrahedron_solid_angle(oa: &Vector3<f64>, ob: &Vector3<f64>, oc: &Vector3<f64>) -> f64 {
+    let (a, b, c) = (oa.norm(), ob.norm(), oc.norm());
+    let numerator = oa.dot(&ob.cross(oc));
+    let denominator = a * b * c + oa.dot(ob) * c + oa.dot(oc) * b + ob.dot(oc) * a;
+    (numerator.atan2(denominator) * 2.0).abs()
+}
+
 /// The point halfway between two lines where they come closest; each line is given by two of
 /// its points. `None` if a line has no length or the two are parallel.
 pub fn lines_meet(

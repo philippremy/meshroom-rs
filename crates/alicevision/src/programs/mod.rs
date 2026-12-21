@@ -5,6 +5,7 @@ pub mod depth_map_filtering;
 pub mod feature_extraction;
 pub mod feature_matching;
 pub mod image_matching;
+pub mod meshing;
 pub mod relative_pose_estimating;
 pub mod sfm_bootstrapping;
 pub mod sfm_colorizing;

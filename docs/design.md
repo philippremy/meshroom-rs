@@ -424,3 +424,12 @@ cargo run --release -p av-depthmap --example compare_sgm -- <scene> <images fold
 python3 -I baseline/compare_depth_maps.py   # the program against upstream's, pixels and headers
 ```
 
+## Meshing
+
+`aliceVision_meshing` (`programs/meshing.rs`, the `av-mesh` modules `point_cloud`, `tetra`, `graph_cut`, `maxflow`, `mesher`, `clean`, `space`, `hexahedron`, `march`) ports `Fuser`, `PointCloud`, `DelaunayGraphCut` and `MeshClean`: the bounding box comes from the SfM landmarks (`space.rs`) or `--boundingBox`; the depth maps' pixels are fused into a point cloud with their views (`point_cloud.rs`); a Delaunay triangulation of it (`axiolid-tetrahedralize`, wrapped in `tetra.rs` with the infinite cells emulated) gets a weight per cell and facet by marching rays from each point to its views (`graph_cut.rs`, `march.rs`); a Boykov-Kolmogorov max-flow (`maxflow.rs`, own code, safe) labels cells full or empty; the surface between them is cleaned of bubbles, small groups, bad solid angles and large helper-point triangles (`mesher.rs`) and of non-manifold vertices (`clean.rs`). The kd-tree is `kiddo`. Float sums over cells are atomic (a compare-and-swap on the bits), so there is no `unsafe`.
+
+- With `--seed 1` the port's runs equal each other bit for bit; upstream's differ from each other (`upstream-quirks.md`).
+- On Monstree's six views (upstream's filtered depth maps, `--seed 1`): 41 463 points after the pixel size filter (upstream's three runs: 40 790 to 41 013), 37 418 to 37 629 mesh vertices (upstream 37 077 to 37 303), 74.7k to 75.1k triangles (74.0k to 74.4k), area 6.04 to 6.15 (6.03 to 6.10), the same bounding box. Vertices lie 2.4 mm from upstream's in the median (0.7 mm between two runs of upstream), 4.9 mm at 90 %.
+- It takes 1.7 to 2.6 s with 172 MB resident, against upstream's 5.1 s and 1.30 GB. The memory is mostly upstream's full-size arrays of points and kd-tree entries over every pixel; the port keeps the valid points of each view.
+- `python3 -I baseline/compare_meshing.py <A.obj> <B.obj>` compares two meshes: counts, area, bounding box and nearest-vertex distances.
+

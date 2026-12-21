@@ -23,6 +23,9 @@ av-sfmdata = { path = "crates/av-sfmdata" }
 av-solver = { path = "crates/av-solver" }
 
 anyhow = "1"
+# Exact 3D Delaunay tetrahedralisation (MPL-2.0 OR commercial); stands in for Geogram.
+axiolid-core = "0.3.5"
+axiolid-tetrahedralize = "0.1.2"
 clap = { version = "4", features = ["string"] }
 # GPU kernels written in Rust. Backends are chosen per platform by av-depthmap.
 cubecl = { version = "0.11.4", default-features = false, features = ["std", "stdlib"] }
@@ -35,6 +38,7 @@ kamadak-exif = "0.6"
 nalgebra = "0.35"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }
 imagesize = "0.15"
+kiddo = "6.4"
 ocio = "=0.3.1"
 openusd = "0.9"
 ply-rs-bw = "4"

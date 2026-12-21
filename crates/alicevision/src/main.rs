@@ -43,6 +43,10 @@ const PROGRAMS: &[Program] = &[
         run: programs::depth_map_filtering::run,
     },
     Program {
+        name: "meshing",
+        run: programs::meshing::run,
+    },
+    Program {
         name: "convertSfMFormat",
         run: programs::convert_sfm_format::run,
     },

@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 pub use color::ColorConfig;
 pub use linear::{LinearImage, read_linear};
-pub use map::{Map, read_exr_map, write_png_gray};
+pub use map::{Map, Map8, read_exr_map, read_png_gray, write_png_gray};
 pub use metadata::{
     ImageSpec, is_image, is_raw, is_unread_image, read as read_spec, read_exr_doubles,
 };

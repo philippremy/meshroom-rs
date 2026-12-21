@@ -123,6 +123,21 @@ Found while building upstream's backend as the reference and porting it.
 | The depth map of SGM is upscaled with the ratio of the two maps' sizes, which drifts from the true one where a tile's size is not a multiple of it. The port divides the coordinates by the whole ratio of the scales | A float ratio of sizes | `sycl_computeSgmUpscaledDepthPixSizeMap` |
 | Pixels masked by their alpha get a depth of -2 in the intermediate maps and the unblended output. The port's blended maps say -1, as for any pixel without a depth | `-2` is below the range the tile blending counts as a depth | `depthMap_sycl/sycl/planeSweeping/deviceDepthSimilarityMap.cpp` |
 
+### meshing
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| Two runs give two meshes: with the default seed of -1 the helper points' noise is random. On Monstree's six views two runs' vertices differ by 0.7 mm in the median; the port's differ from either's by 2.4 mm. `--seed` fixes it | `random_device` | `fuseCut/PointCloud.cpp`, `addGridHelperPoints` |
+| The pixel size filter runs in parallel on arrays it changes: a point reads the sizes other threads have set to -1 or not yet, so which points survive depends on the threads' order. Dropped points stay in the kd-tree at the origin and can take valid points near it with them. The port goes through the points in index order and builds the tree from the valid ones | | `PointCloud.cpp`, `filterByPixSize` |
+| The vertices move while the depth maps are read, in the order the threads get to them; a depth's distance is that to where its vertex has got to by then, found in a tree of where the vertices were. The result depends on the order. The port measures every distance to where the vertices began the pass and averages the points that contribute | | `PointCloud.cpp`, `createVerticesWithVisibilities` |
+| The same loops index the cameras with the loop's counter, not `cams[c]`; the same unless views are left out. The port uses `cams[c]` | | The same |
+| The neighbour walk of a vertex compares a vertex's index with the number of cells and may reach the infinite vertex. The port skips it | | `fuseCut/Tetrahedralization.cpp`, `get_neighbors` |
+| In ray marching, a vector's `.size()` is 3 (Eigen's number of rows) where a length is meant. Kept, so that the weights equal upstream's | | `fuseCut/GraphFiller.cpp` |
+| The first step of the forcing of t-edges reads `geometry.facet.cellIndex` of a geometry that is not a facet (a union holding garbage). The port uses the cell the ray enters | | `GraphFiller::forceTedgesByGradientIJCV` |
+| `MeshClean::cleanMesh` remaps the colours wrongly when it splits vertices. The port's meshes have no colours | | `fuseCut/MeshClean.cpp` |
+| `main_meshing` defaults to 2 iterations of solid angle filtering, the library to 10; `--outputMesh,o` shares its short name with `--output,o`. Kept (the long name only) | | `main_meshing.cpp` |
+| The mesh is written through Assimp as `(x, -y, -z)` in single precision, `.obj` without a material file. Kept | | `main_meshing.cpp` |
+
 ## Fixed
 
 ### sfmExpanding

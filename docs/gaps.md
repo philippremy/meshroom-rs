@@ -127,6 +127,16 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Half-precision math is matched to upstream's CPU build for the pyramid; the similarity volume still differs in 2 % of values | Unexplained | `similarity.rs` |
 | GPU kernels run on macOS only | Other CubeCL backends aren't wired up or tested | `av-depthmap/Cargo.toml` |
 
+## meshing
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| `--depthMapsFolder` with no bounding box and no landmarks, or `--estimateSpaceFromSfM false` without `--boundingBox`, fails: `divideSpaceFromDepthMaps` is not ported | Rarely used; needs the depth maps' extent | `programs/meshing.rs` |
+| `.abc` outputs fail. The raw dense cloud is saved as `densePointCloud_raw.<extension of --output>`, not `.abc` | Alembic is deferred | `programs/meshing.rs` |
+| `--exportDebugTetrahedralization` is ignored; `--partitioning auto` fails as upstream's; smoothing (`meshEnergyOpt`) is off and has no option, as upstream | Not on by default | `programs/meshing.rs` |
+| The Delaunay triangulation (`axiolid-tetrahedralize`) uses one thread: 100 000 points take 0.4 s, 1 million 4 s. The six views of Monstree take 0.1 s | Parallel code would mean vendoring the crate | `av-mesh/src/tetra.rs` |
+| The mesh has no colours | Upstream's meshing has none either (see quirks) | `av-mesh/src/clean.rs` |
+
 ## Deferred by decision
 
 | Gap | Why | Where |

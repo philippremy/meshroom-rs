@@ -330,4 +330,10 @@ impl Parts {
         surveys: true,
         constraints: true,
     };
+
+    /// Upstream's `ALL_DENSE`: what a dense point cloud needs, without survey points.
+    pub const ALL_DENSE: Self = Self {
+        surveys: false,
+        ..Self::ALL
+    };
 }

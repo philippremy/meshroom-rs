@@ -38,7 +38,7 @@ pub struct ViewMaps<'a> {
 }
 
 /// The size of a pixel at `point`, seen from the camera, `distance` pixels apart.
-fn pixel_size(camera: &Camera, point: Vector3<f64>, distance: f64) -> f64 {
+pub(crate) fn pixel_size(camera: &Camera, point: Vector3<f64>, distance: f64) -> f64 {
     if distance == 0.0 {
         return 0.0;
     }
