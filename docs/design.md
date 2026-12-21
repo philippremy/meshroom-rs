@@ -410,6 +410,12 @@ Against upstream's CPU build on Monstree's six views at `--downscale 8` (`compar
 
 Linux and Windows always link Vulkan (the portable runtime, pure Rust through wgpu, so it cross-compiles); macOS always links `metal-native`. `--features vulkan` adds Vulkan on macOS, through KosmicKrisp. `--features cuda,rocm` add the vendors' runtimes on Linux and Windows: they bring a bundled LLVM that CubeCL's build script downloads for the building machine, so they do not cross-compile. `av-gpu` carries the features, since a feature cannot depend on the target.
 
+#### Several GPUs
+
+`--nbGPUs` (0 is all, as upstream) of `depthMapEstimation` and `depthMapFiltering` takes that many of the runtime's devices (`av_depthmap::clients`). CUDA and ROCm count every GPU they report; Metal what it lists; Vulkan the discrete GPUs if there are any (so a laptop's integrated GPU does not take work from the fast one), else the first device. `on_gpus` in `programs/mod.rs` runs one thread per device. Upstream gives each device one contiguous share of the views, fixed in advance; here a thread takes a run of neighbouring views (a quarter of its fair share) and then the next run, so that a slower GPU is not waited for, and the views it takes still share their images. Each thread keeps its own pyramids, so a view's neighbours are uploaded once per GPU. The first error stops the others after their current view. In `depthMapFiltering` only `--computeNormalMaps` uses the GPUs; upstream has no `--nbGPUs` there and uses all, which is the default here too.
+
+On the one-GPU Mac, three workers sharing the Metal device gave the same maps as one worker, in 5.9 s against 3.8 s and with 1.9 GB against 0.84 GB: the threads work, but a device does not speed up for a second thread, as expected.
+
 #### Vulkan on the Mac (KosmicKrisp)
 
 Run on an M4 Pro with the LunarG SDK 1.4.370.0 (KosmicKrisp, Vulkan 1.4 on Metal 4; MoltenVK is deprecated). Build with `VULKAN_SDK=~/VulkanSDK/1.4.370.0/macOS cargo build --release --features vulkan`; run with `DYLD_FALLBACK_LIBRARY_PATH=/usr/local/lib` (the loader the SDK installer puts there) and `VK_DRIVER_FILES=$VULKAN_SDK/share/vulkan/icd.d/libkosmickrisp_icd.json` so that MoltenVK is not taken. `cargo run -p av-depthmap --example gpu_devices` lists what each backend finds. Tests run on another backend with `AV_TEST_BACKEND=vulkan cargo test -p av-depthmap`.

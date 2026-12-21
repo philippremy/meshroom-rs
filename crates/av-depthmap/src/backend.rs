@@ -36,10 +36,10 @@ impl Backend {
     }
 
     /// What `Auto` tries, native runtimes first and the portable one last.
-    const AUTO: [Self; 4] = [Self::Cuda, Self::Rocm, Self::Metal, Self::Vulkan];
+    pub(crate) const AUTO: [Self; 4] = [Self::Cuda, Self::Rocm, Self::Metal, Self::Vulkan];
 
     /// What to do about a runtime that this build does not link.
-    fn hint(self, reason: &DeviceUnavailable) -> &'static str {
+    pub(crate) fn hint(self, reason: &DeviceUnavailable) -> &'static str {
         match (reason, self) {
             (DeviceUnavailable::NotLinked(_), Self::Cuda) => " (build with --features cuda)",
             (DeviceUnavailable::NotLinked(_), Self::Rocm) => " (build with --features rocm)",
@@ -48,7 +48,43 @@ impl Backend {
         }
     }
 
-    fn device(self) -> Result<Device, cubecl::device::DeviceUnavailable> {
+    /// Every device of this runtime, in the order it lists them: what `--backend rocm:1` counts
+    /// in. Empty if the runtime is not linked or has no device.
+    pub(crate) fn listed(self) -> Vec<Device> {
+        match self {
+            Self::Cuda | Self::Rocm => (0..256)
+                .map_while(|index| match self {
+                    Self::Cuda => Device::cuda(index).ok(),
+                    _ => Device::rocm(index).ok(),
+                })
+                .collect(),
+            Self::Metal => Device::enumerate_all()
+                .into_iter()
+                .filter(|device| matches!(device, Device::Metal(_)))
+                .collect(),
+            Self::Vulkan => Device::enumerate_all()
+                .into_iter()
+                .filter_map(|device| match device {
+                    Device::Wgpu(device) => Device::vulkan(device.kind).ok(),
+                    _ => None,
+                })
+                .collect(),
+            Self::Auto => unreachable!("`Auto` is a list of the others"),
+        }
+    }
+
+    /// Whether `device` of this runtime is one that compute should use without being asked for:
+    /// every device, except that Vulkan leaves integrated GPUs and software rasterizers to the
+    /// machine that has nothing better, so that a laptop's does not take work from the fast one.
+    pub(crate) fn preferred(self, devices: &[Device], index: usize) -> bool {
+        if self != Self::Vulkan {
+            return true;
+        }
+        let discrete = |device: &Device| matches!(device, Device::Wgpu(device) if matches!(device.kind, WgpuDeviceKind::DiscreteGpu(_)));
+        discrete(&devices[index]) || !devices.iter().any(discrete)
+    }
+
+    pub(crate) fn device(self) -> Result<Device, cubecl::device::DeviceUnavailable> {
         match self {
             Self::Cuda => Device::cuda(0),
             Self::Rocm => Device::rocm(0),
@@ -59,10 +95,39 @@ impl Backend {
     }
 }
 
-/// The GPU to compute on: the first device of the runtime asked for, or with [`Backend::Auto`]
-/// of the first runtime that has one (CUDA, ROCm, Metal, then Vulkan), so that a machine without
-/// its vendor's compute stack still runs the portable one. The error says why each failed.
 pub fn client(backend: Backend) -> Result<Client, String> {
+    resolve(backend).map(|(_, device)| device.client())
+}
+
+/// One client per device of the runtime `backend` means, at most `count` of them (`0` is all).
+/// With `count` of 1 it is the one [`client`] gives.
+///
+/// CUDA and ROCm count every GPU they report. Metal counts what Metal lists. Vulkan counts the
+/// discrete GPUs if there are any, so that a laptop's integrated one does not take work from the
+/// fast one; else the first of the others.
+pub fn clients(backend: Backend, count: usize) -> Result<Vec<Client>, String> {
+    let (chosen, first) = resolve(backend)?;
+    // One device is the one `client` gives. With more, the runtime's own list replaces it: the
+    // default Vulkan device is one of that list, under another name.
+    let mut devices = Vec::new();
+    if count != 1 {
+        let listed = chosen.listed();
+        devices = (0..listed.len())
+            .filter(|&index| chosen.preferred(&listed, index))
+            .map(|index| listed[index].clone())
+            .collect();
+    }
+    if devices.is_empty() {
+        devices.push(first);
+    }
+    if count > 0 {
+        devices.truncate(count);
+    }
+    Ok(devices.iter().map(Device::client).collect())
+}
+
+/// The runtime `backend` means on this machine, and its first device.
+fn resolve(backend: Backend) -> Result<(Backend, Device), String> {
     let one = [backend];
     let candidates: &[Backend] = match backend {
         Backend::Auto => &Backend::AUTO,
@@ -71,7 +136,7 @@ pub fn client(backend: Backend) -> Result<Client, String> {
     let mut reasons = Vec::new();
     for candidate in candidates {
         match candidate.device() {
-            Ok(device) => return Ok(device.client()),
+            Ok(device) => return Ok((*candidate, device)),
             Err(reason) => {
                 reasons.push(format!("{candidate}: {reason}{}", candidate.hint(&reason)))
             }
@@ -101,6 +166,14 @@ mod tests {
         assert_eq!(Backend::parse("0"), Ok(Backend::Cuda));
         assert_eq!(Backend::parse("1"), Ok(Backend::Auto));
         assert!(Backend::parse("opencl").unwrap_err().contains("vulkan"));
+    }
+
+    #[test]
+    fn a_count_limits_the_devices_and_zero_takes_them_all() {
+        let all = clients(Backend::Auto, 0).expect("these tests need a GPU");
+        assert!(!all.is_empty());
+        assert_eq!(clients(Backend::Auto, 1).expect("one").len(), 1);
+        assert_eq!(clients(Backend::Auto, 1000).expect("many").len(), all.len());
     }
 
     #[test]

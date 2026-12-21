@@ -11,7 +11,10 @@ fn main() {
     }
     for backend in Backend::ALL {
         match av_depthmap::client(*backend) {
-            Ok(client) => println!("{backend}: {}", client.name()),
+            Ok(client) => {
+                let all = av_depthmap::clients(*backend, 0).map_or(0, |all| all.len());
+                println!("{backend}: {} ({all} to compute on)", client.name());
+            }
             Err(reason) => println!("{backend}: {reason}"),
         }
     }

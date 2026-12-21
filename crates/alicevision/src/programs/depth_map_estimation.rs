@@ -245,7 +245,7 @@ fn command() -> Command {
             "Not ported.",
         ))
         .arg(boolean("exportTilePattern", false, "Not ported."))
-        .arg(int("nbGPUs", "0", "Ignored: one GPU is used."))
+        .arg(super::gpu_count_argument())
         .arg(super::backend_argument())
 }
 
@@ -786,17 +786,16 @@ fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
         }
     }
 
-    let client = super::gpu(arguments)?;
+    let clients = super::gpus(arguments)?;
     fs::create_dir_all(output)
         .with_context(|| format!("cannot create the folder '{}'", output.display()))?;
-    let mut pyramids = BTreeMap::new();
-    for rc in range {
+    super::on_gpus(&clients, range, BTreeMap::new, |client, pyramids, rc| {
         let camera = &cameras.cameras[rc];
         let view = camera.view;
         tracing::info!("depth map of view {view} ({} / {count})", rc + 1);
         let start = Instant::now();
         // A view that cannot be matched still gets its maps, without any depth.
-        let computed = match_view(&client, &cameras, &sfm, rc, &settings, &mut pyramids)?;
+        let computed = match_view(client, &cameras, &sfm, rc, &settings, pyramids)?;
         let metadata = &sfm.views[&view].image.metadata;
         let maps = |map, step| maps_of(camera, metadata, settings.tiles, map, step);
         maps(&computed.refined, refine_apart).write(output, "")?;
@@ -815,6 +814,6 @@ fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
             maps(map, refine_apart).write(output, "_refinedFused")?;
         }
         tracing::info!("view {view} done in {:.2} s", start.elapsed().as_secs_f64());
-    }
-    Ok(())
+        Ok(())
+    })
 }

@@ -19,7 +19,7 @@ mod retrieve;
 mod sgm;
 mod similarity;
 
-pub use backend::{Backend, client};
+pub use backend::{Backend, client, clients};
 pub use camera::Camera;
 pub use cubecl::prelude::Client;
 pub use depth_list::{DepthList, DepthListSettings, depth_list};

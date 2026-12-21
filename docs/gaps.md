@@ -128,7 +128,8 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Vulkan has run only through KosmicKrisp on an Apple M4 Pro (macOS, `--features vulkan`), where it finds depth maps of the same quality as Metal's, but not the same values (see `design.md`). On Linux and Windows no backend has run, and CUDA and ROCm compile at best: nothing is compared there | No such hardware here | `av-depthmap/src/backend.rs` |
 | CUDA and ROCm (`--features cuda,rocm`) cannot be cross-compiled, so a default build has Vulkan only on Linux and Windows (`cargo check` passes for x86_64 and aarch64 Linux and for Windows). A build with them has not been tried either | CubeCL's CUDA and HIP runtimes link an LLVM that its build script downloads for the machine doing the building | `av-depthmap/Cargo.toml`, `av-gpu` |
 | Vulkan on macOS is opt-in: building needs the Vulkan SDK (`VULKAN_SDK`), running needs the loader found (`DYLD_FALLBACK_LIBRARY_PATH=/usr/local/lib`) | `cubecl-wgpu`'s build script wants the SDK on macOS; Metal is the default there | `av-depthmap/Cargo.toml` |
-| `--backend` takes names (auto, cuda, rocm, vulkan, metal) and upstream's 0 (cuda) and 1 (auto); no `--nbGPUs`, always the first device | One GPU is used | `av-depthmap/src/backend.rs` |
+| `--backend` takes names (auto, cuda, rocm, vulkan, metal) and upstream's 0 (cuda) and 1 (auto); one runtime is used for all devices | One runtime at a time | `av-depthmap/src/backend.rs` |
+| Several GPUs (`--nbGPUs`, default all) are used, but only a single-GPU machine has run it: the threading was tried with one device shared by three workers (same output as one worker), and which devices Vulkan, CUDA and ROCm list is untested | No multi-GPU hardware here | `programs/mod.rs` (`on_gpus`), `av-depthmap/src/backend.rs` (`clients`) |
 
 ## meshing
 
