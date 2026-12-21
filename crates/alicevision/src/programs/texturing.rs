@@ -5,8 +5,10 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::Instant;
 
+use super::mesh_write_options;
 use anyhow::{Context, bail};
 use av_image::ColorConfig;
+use av_mesh::MeshFormat;
 use av_mesh::{
     Cameras, Inputs, Material, Mesh, Remapping, TextureParams, TexturedMesh, UvAtlas, Views,
     Visibility, generate_textures, pull, push, reference_points, subdivide, unwrap_basic,
@@ -94,6 +96,10 @@ fn command() -> Command {
                 .value_parser(value_parser!(u32))
                 .default_value("1")
                 .help("Texture downscale factor."),
+        )
+        .arg(
+            av_cli::boolean("asciiMesh", false)
+                .help("Write STL and PLY meshes as text, as upstream does (not in upstream: binary is the default here)."),
         )
         .arg(
             Arg::new("outputMeshFileType")
@@ -301,10 +307,10 @@ fn texture(arguments: &ArgMatches) -> anyhow::Result<()> {
     let ratio: f32 = value(arguments, "subdivisionTargetRatio");
     let method: Remapping = value(arguments, "visibilityRemappingMethod");
 
+    let mesh_type: MeshFormat = text(arguments, "outputMeshFileType")
+        .parse()
+        .map_err(|e| anyhow::anyhow!("--outputMeshFileType: {e}"))?;
     // What upstream does that is not ported.
-    if !text(arguments, "outputMeshFileType").eq_ignore_ascii_case("obj") {
-        bail!("output mesh file types other than obj are not ported yet");
-    }
     let unwrap_method = text(arguments, "unwrapMethod");
     let basic_unwrap = unwrap_method.eq_ignore_ascii_case("basic");
     if !basic_unwrap
@@ -366,7 +372,7 @@ fn texture(arguments: &ArgMatches) -> anyhow::Result<()> {
         .with_context(|| format!("cannot create '{}'", output.display()))?;
 
     tracing::info!("Load input mesh.");
-    let mut mesh = Mesh::read_obj(input_mesh).with_context(|| {
+    let mut mesh = Mesh::read(input_mesh).with_context(|| {
         format!(
             "Unable to read input mesh from the file: {}",
             input_mesh.display()
@@ -456,9 +462,16 @@ fn texture(arguments: &ArgMatches) -> anyhow::Result<()> {
         names = generate_textures(&inputs, &params, output, av_cli::memory_budget(arguments))?;
     }
 
-    tracing::info!("Saving obj mesh file using Assimp.");
+    tracing::info!("Saving {mesh_type} mesh file.");
     textured
-        .write_obj(output, "texturedMesh", &Material::default(), &names)
+        .write(
+            output,
+            "texturedMesh",
+            mesh_type,
+            &Material::default(),
+            &names,
+            mesh_write_options(arguments),
+        )
         .with_context(|| format!("cannot write the mesh in '{}'", output.display()))?;
     tracing::info!("Task done in (s): {:.2}", timer.elapsed().as_secs_f64());
     Ok(())

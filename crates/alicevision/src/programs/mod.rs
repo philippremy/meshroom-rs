@@ -17,6 +17,23 @@ pub mod sfm_transform;
 pub mod texturing;
 pub mod tracks_building;
 
+/// The mesh format a program's output path names, as upstream takes it from the extension.
+fn mesh_format(path: &std::path::Path) -> anyhow::Result<av_mesh::MeshFormat> {
+    av_mesh::MeshFormat::of_path(path).ok_or_else(|| {
+        anyhow::anyhow!(
+            "cannot write '{}': the extension is not one of obj, fbx, gltf, glb, stl and ply",
+            path.display()
+        )
+    })
+}
+
+/// The options of `--asciiMesh`.
+fn mesh_write_options(arguments: &clap::ArgMatches) -> av_mesh::WriteOptions {
+    av_mesh::WriteOptions {
+        ascii: arguments.get_one::<bool>("asciiMesh") == Some(&true),
+    }
+}
+
 /// Which of `count` items the part `iteration` of `blocks` works on, as upstream splits them.
 fn part(count: usize, iteration: i64, blocks: i64) -> std::ops::Range<usize> {
     let iteration = iteration.max(0) as usize;

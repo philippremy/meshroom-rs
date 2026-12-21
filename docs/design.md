@@ -52,6 +52,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
 | Assimp, for PLY point clouds | `ply-rs-bw` |
+| Assimp, for mesh files | `stl_io` (read STL), `gltf` and `gltf-json` (read and write glTF and GLB), `fbxcel` (write FBX) and `fbxcel-dom` (read FBX); PLY by `ply-rs-bw` to read and by hand to write; STL is written by hand (`stl_io` wants the whole list at once) |
 | OpenImageIO, for image sizes | `imagesize`, the same as upstream on JPEG, PNG and TIFF |
 | OpenImageIO, for pixels | `image` (JPEG, PNG, TIFF, WebP; pure Rust), bit-exact with the baseline on photos: `baseline/compare_decode.py`, to be rerun after upgrading it. EXR through `exr`. |
 | OpenColorIO | `ocio`, pinned: a two months old Rust port, matching the baseline to the last bit for sRGB and linear. `opencolorio-rs` does not build on macOS. |

@@ -162,7 +162,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only OBJ is read and written (upstream's Assimp reads and writes ply, stl, fbx, gltf and glb too) | No decision yet on a crate for the others; Meshroom's graph uses OBJ | `av-mesh/src/filtering.rs`, `av-mesh/src/clean.rs` |
+| FBX is read only as binary 7.4/7.5 (not ASCII FBX or older versions), glTF buffers must be files or the GLB chunk (no data URIs), node transforms are ignored as upstream does, and normals, colours and texture coordinates of input meshes are dropped | `fbxcel-dom` is binary-only; upstream's Assimp reads many more formats than Meshroom produces | `av-mesh/src/formats/` |
 | The OBJ reader keeps positions only (no normals, texture coordinates, materials or colours), joins all objects into one and splits polygons as a fan | Meshing's output has none; texturing will need them | `av-mesh/src/filtering.rs` |
 
 ## texturing
@@ -170,7 +170,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Gap | Why | Where |
 | --- | --- | --- |
 | `--unwrapMethod LSCM` and `ABF` are both done by `uvunwrap` (least-squares conformal flattening, charts cut by its own rules, packed into pages), so the UVs differ from Geogram's and ABF has no angle-based flattening of its own; `--visibilityRemappingMethod MeshItself` is not ported | Geogram is C++; `uvunwrap` was the better of two pure-Rust candidates (0.45 s, 66 % fill, L2 stretch 1.000 on Monstree, against foil's 2.5 s, 59 %, 1.008). It brings a second `faer` (0.22) into the build | `av-mesh/src/unwrap.rs`, `programs/texturing.rs` |
-| Only OBJ (+ MTL) is written, and input meshes with texture coordinates are refused | Meshroom's graph uses OBJ and a mesh without UVs | `av-mesh/src/textured.rs` |
+| Input meshes with texture coordinates are refused (OBJ + MTL, glTF, GLB, FBX, STL and PLY are written) | Meshroom's graph uses OBJ and a mesh without UVs | `av-mesh/src/textured.rs` |
 | Normal, height and displacement maps, `--normalsFolder`, `--inputRefMesh` are refused | Not in the Meshroom template | `programs/texturing.rs` |
 | Textures are written as exr, png or jpg, not tif | Time | `av-mesh/src/texturing.rs` |
 | `--visibilityRemappingMethod Push` and `PullPush` give other charts than upstream's where a reference point lies on a mesh point (95 charts against 93 on Monstree) | Upstream's nearest triangle on a tie is the one Geogram's tree meets first | `av-mesh/src/visibility.rs`, `av-mesh/src/bvh.rs` |

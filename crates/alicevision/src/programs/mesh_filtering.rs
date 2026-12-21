@@ -8,6 +8,8 @@ use std::time::Instant;
 
 use anyhow::{Context, bail};
 use av_mesh::{Cleaner, Mesh, remove_free_points};
+
+use super::{mesh_format, mesh_write_options};
 use clap::{Arg, ArgMatches, Command, value_parser};
 
 /// Which part of the surface an operation is for.
@@ -49,6 +51,10 @@ fn command() -> Command {
                 .help("Output mesh."),
         )
         .next_help_heading("Optional parameters")
+        .arg(
+            av_cli::boolean("asciiMesh", false)
+                .help("Write STL and PLY meshes as text, as upstream does (not in upstream: binary is the default here)."),
+        )
         .arg(
             av_cli::boolean("keepLargestMeshOnly", false)
                 .help("Keep only the largest connected triangles group."),
@@ -163,7 +169,7 @@ fn filter(arguments: &ArgMatches) -> anyhow::Result<()> {
             .with_context(|| format!("cannot create '{}'", directory.display()))?;
     }
 
-    let mut mesh = Mesh::read_obj(input).with_context(|| {
+    let mut mesh = Mesh::read(input).with_context(|| {
         format!(
             "Unable to read input mesh from the file: {}",
             input.display()
@@ -253,7 +259,8 @@ fn filter(arguments: &ArgMatches) -> anyhow::Result<()> {
         bail!("Failed: the output mesh is empty.");
     }
     tracing::info!("Save mesh.");
-    mesh.write_obj(output)
+    let format = mesh_format(output)?;
+    mesh.write(output, format, mesh_write_options(arguments))
         .with_context(|| format!("cannot write '{}'", output.display()))?;
     tracing::info!("Mesh file: \"{}\" saved.", output.display());
     tracing::info!("Task done in (s): {:.2}", timer.elapsed().as_secs_f64());
