@@ -168,6 +168,17 @@ Found while building upstream's backend as the reference and porting it.
 - **Assimp numbers the points of the saved mesh by first use in the triangles** and drops the unused. Not an error, but the order is not the input's; the port does the same, so files compare point by point. The vertex coordinates are written with 9 digits upstream and the shortest that reads back here; the single precision values are equal.
 - Sums over the neighbours of a point are in another order than upstream's (it walks the fan from where it starts): a few points differ by one step of single precision (44 of 37 000 by 2.4e-7 on the default run).
 
+### texturing
+
+- **Triangles that no chart contains stay in the first atlas** with the first texture coordinate at all three corners (the material id defaults to 0, and the mesh is rebuilt from the ids when subdividing is on). On Monstree 17 triangles. Kept, so the OBJ has the same faces; the texture there is meaningless.
+- **The score of a triangle for a camera is cut to an integer** (a float is stored in an `int`), so cameras of the area 1.2 and 1.9 score alike. Fixed.
+- **Texels with no colour of the first band get the sums of the higher bands**, which is garbage in the texture where nothing was drawn. Fixed: they stay black.
+- **The accumulators are written by several threads at once** over the border texels of neighbouring triangles, so a texture differs between runs. Fixed: the port splits the rows between threads and draws in the same order each time.
+- **The edges of a triangle that is cut three ways are ordered by a comparison that is not a strict weak order**, so the result depends on the sort's implementation. Fixed: the edges are ordered by length, then by their points.
+- **The area of a projected triangle is Heron's**, which is NaN for a sliver that rounds to a negative root. Fixed: it counts as 0.
+- **`EVisibilityRemappingMethod_enumToString` has Pull and Push swapped** in its names. The port reads and writes the names as the options document them.
+- **Triangles are subdivided by a test of the length in single precision against a ratio of 0.45** and a target of `(points * ratio) as int` in single precision; the port keeps the arithmetic so the counts agree (1 431 triangles on Monstree at ratio 3).
+
 ## Fixed
 
 ### sfmExpanding

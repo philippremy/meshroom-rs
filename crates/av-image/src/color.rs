@@ -84,6 +84,22 @@ impl ColorConfig {
         self.convert(path, source, "linear", width, height, pixels)
     }
 
+    /// Converts RGB pixels, three values each, from the color space `source` to `target`; the
+    /// names are those of the configuration, and `linear` is its linear one. `path` is only
+    /// named in errors.
+    pub fn convert_rgb(
+        &self,
+        path: &Path,
+        source: &str,
+        target: &str,
+        width: usize,
+        height: usize,
+        values: &mut [f32],
+    ) -> Result<(), Error> {
+        assert_eq!(values.len(), width * height * 3);
+        self.convert_packed(path, source, target, width, height, 3, values)
+    }
+
     fn convert(
         &self,
         path: &Path,
@@ -92,6 +108,28 @@ impl ColorConfig {
         width: usize,
         height: usize,
         pixels: &mut [[f32; 4]],
+    ) -> Result<(), Error> {
+        self.convert_packed(
+            path,
+            source,
+            target,
+            width,
+            height,
+            4,
+            pixels.as_flattened_mut(),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn convert_packed(
+        &self,
+        path: &Path,
+        source: &str,
+        target: &str,
+        width: usize,
+        height: usize,
+        channels: usize,
+        values: &mut [f32],
     ) -> Result<(), Error> {
         let config = self
             .config
@@ -112,8 +150,9 @@ impl ColorConfig {
         let processor = config
             .get_processor(name(source), name(target))
             .map_err(failed)?;
-        let data = ocio::ImageData::F32(pixels.as_flattened_mut());
-        let mut image = ocio::PackedImageDesc::new(data, width, height, 4).map_err(failed)?;
+        let data = ocio::ImageData::F32(values);
+        let mut image =
+            ocio::PackedImageDesc::new(data, width, height, channels).map_err(failed)?;
         processor.default_cpu_processor().apply(&mut image);
         Ok(())
     }

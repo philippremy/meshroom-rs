@@ -446,3 +446,23 @@ The writer (`av-image/src/write.rs`) makes and compresses the scan lines on the 
 ## Mesh filtering
 
 `aliceVision_meshFiltering` (`programs/mesh_filtering.rs`, `av-mesh/src/filtering.rs`) is AliceVision's own code (`Mesh`, `MeshClean`, `MeshAnalyze`, `MeshEnergyOpt`), not the vendored MeshSDFilter, which only `meshDenoising` uses. The OBJ is read as Assimp reads it: its own float parser (integer and fraction rounded to single precision one after the other), points joined where equal and numbered by first use, triangles with a point twice dropped. Then the triangles the filters choose are removed, the points that make the surface a non-manifold are split (`Cleaner`, as meshing does), and the surface is smoothed by Laplacian steps (each point moves by `lambda` times the bi-Laplacian step, within the box of the original points). On Monstree's meshing output (37 020 points, 73 992 triangles) the default run gives the same triangles as upstream's and the points the same but for 44 that differ by one step of single precision; subsets, ratio and large-triangle filters give the same triangles. It takes 0.1 s and 40 MB against upstream's 0.35 s and 118 MB. `python3 -I baseline/compare_mesh_filtering.py <upstream .obj> <port .obj>` compares two outputs. `Mesh::write_obj` now numbers points by first use as Assimp's exporter does.
+
+## Texturing
+
+`aliceVision_texturing` is the last step of Meshroom's photogrammetry graph. Input: the dense point cloud scene (landmarks with observations), the filtered mesh, and the folder of `exportImages` EXRs (their `AliceVision:EVComp` is read for `--correctEV`). Output: `texturedMesh.obj` + `.mtl` and one texture per atlas (UDIM names `texture_1001.exr`, ...).
+
+Scope of the first port (decided): the template path. Colour textures, OBJ + MTL, UDIM, subdivision, PullPush visibility remapping, the Basic unwrap, multi-band blending, padding, `--fillHoles`, EV correction. Not ported, failing with "not ported yet": normal, height and displacement maps (`--inputRefMesh`, `--normalsFolder`), mesh output other than OBJ, LSCM and ABF unwrapping.
+
+Steps, each checked against upstream on Monstree's six views before the next:
+
+1. **Textured mesh**: `Mesh` gains UV coordinates, triangle UV ids and material ids; the OBJ reader takes `vt`, `usemtl`, `mtllib`; the writer makes OBJ + MTL as Assimp's exporter does.
+2. **Visibility**: reference points and their views from the dense scene; pull from the nearest reference point (kiddo); push to the nearest triangle (own BVH, tested against brute force); the union as PullPush.
+3. **Subdivision** towards `--subdivisionTargetRatio` (default 0.8) of the reference density, by edge midpoints, with the four nearest reference points as the local edge length.
+4. **Basic unwrap** (`UVAtlas`): one chart per triangle, merged along edges with a camera in common, packed by rectangle into atlases. Deterministic, so the UV coordinates should equal upstream's.
+5. **Texture generation**: per triangle the best cameras by projected area and vertex support, assigned to frequency bands; per camera a Laplacian pyramid (Gaussian downscale by `--multiBandDownscale`, via `av_image::resize::Taps` with a Gaussian kernel, OpenImageIO's arithmetic); rasterised into per-band accumulators. Upstream's loop over triangles writes shared border texels from several threads; the port splits the texture into bands of rows so no two threads write the same texel, and processes atlases in chunks as memory allows (an 8192-pixel atlas with 4 bands is 4 GB of accumulators).
+6. **Output**: edge padding or hole filling, optional downscale, working to output colour space (OCIO), EXR (half) / PNG / JPEG / TIFF through the existing writers.
+7. **Program**: the options of upstream's `main_texturing.cpp`, Meshroom's node names.
+
+Open: LSCM and ABF unwrapping come from Geogram upstream. Different (valid) UVs from a pure-Rust crate are acceptable; the candidates are `uvunwrap` and `foil` only, to be benchmarked for quality (texel stretch, atlas fill) against speed on the Monstree mesh once the Basic path works, and the better one used for both LSCM and ABF.
+
+Status: steps 1 to 7 are done. On Monstree's six views with Pull remapping the port's meshes have the same triangles as upstream's and the same texture coordinates (but for six triangles); the textures differ by less than 1e-3 on all but 0.04 % of the values. The default PullPush run takes 13 s against upstream's 26 s. `--fillHoles` is OpenImageIO's push-pull (`av_image::fill_holes`, triangle filter, now in `av_image::resize_with`); textures are written as exr, png or jpg.

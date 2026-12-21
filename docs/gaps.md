@@ -160,6 +160,18 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Only OBJ is read and written (upstream's Assimp reads and writes ply, stl, fbx, gltf and glb too) | No decision yet on a crate for the others; Meshroom's graph uses OBJ | `av-mesh/src/filtering.rs`, `av-mesh/src/clean.rs` |
 | The OBJ reader keeps positions only (no normals, texture coordinates, materials or colours), joins all objects into one and splits polygons as a fan | Meshing's output has none; texturing will need them | `av-mesh/src/filtering.rs` |
 
+## texturing
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Only `--unwrapMethod Basic` and `--visibilityRemappingMethod` Pull, Push, PullPush are ported (not LSCM, ABF, `MeshItself`) | LSCM and ABF are Geogram's; the plan is `uvunwrap` or `foil`, to be benchmarked, with different UVs than upstream | `programs/texturing.rs` |
+| Only OBJ (+ MTL) is written, and input meshes with texture coordinates are refused | Meshroom's graph uses OBJ and a mesh without UVs | `av-mesh/src/textured.rs` |
+| Normal, height and displacement maps, `--normalsFolder`, `--inputRefMesh` are refused | Not in the Meshroom template | `programs/texturing.rs` |
+| Textures are written as exr, png or jpg, not tif | Time | `av-mesh/src/texturing.rs` |
+| `--visibilityRemappingMethod Push` and `PullPush` give other charts than upstream's where a reference point lies on a mesh point (95 charts against 93 on Monstree) | Upstream's nearest triangle on a tie is the one Geogram's tree meets first | `av-mesh/src/visibility.rs`, `av-mesh/src/bvh.rs` |
+| About 7 % of the texture values differ from upstream's in the Pull run (mean 3e-5, 4 000 of 200 million by more than 0.1); six triangles of a 74 000 have their texture coordinates moved by a chart's height | Upstream accumulates from several threads, so its own sums depend on the order; the six triangles are not understood | `av-mesh/src/texturing.rs`, `av-mesh/src/uvatlas.rs` |
+| Peak memory is 4.9 GB at `--textureSide 8192` (upstream 4.7 GB); at 4096 the port uses more than upstream (3.4 against 1.9 GB) | The accumulators of every band are in memory at once | `av-mesh/src/texturing.rs` |
+
 ## Deferred by decision
 
 | Gap | Why | Where |

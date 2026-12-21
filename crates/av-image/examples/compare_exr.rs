@@ -37,12 +37,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut worst = 0.0f32;
         let mut worst_relative = 0.0f32;
         let mut sum = 0.0f64;
+        // How many values differ by more than a thousandth, a hundredth and a tenth.
+        let mut over = [0usize; 3];
         for (x, y) in image_a.pixels.iter().zip(&image_b.pixels) {
             let d = (x - y).abs();
             if d > 0.0 {
                 different += 1;
                 sum += f64::from(d);
                 worst = worst.max(d);
+                for (count, limit) in over.iter_mut().zip([1e-3, 1e-2, 1e-1]) {
+                    *count += usize::from(d > limit);
+                }
                 worst_relative = worst_relative.max(d / x.abs().max(y.abs()).max(1e-3));
             }
         }
@@ -52,6 +57,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             100.0 * different as f64 / total as f64,
             sum / total as f64
         );
+        println!("    by more than 1e-3, 1e-2, 1e-1: {over:?}");
         let spec_a = av_image::read_spec(&path_a)?.metadata;
         let spec_b = av_image::read_spec(&path_b)?.metadata;
         for key in spec_a.keys().chain(spec_b.keys()).collect::<BTreeSet<_>>() {

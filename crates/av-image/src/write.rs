@@ -359,6 +359,47 @@ fn write_blocks(
     )
 }
 
+/// Writes an image of three channels of 8 bits, PNG or JPEG by the extension (quality 90, no
+/// subsampling of the colours), from values between 0 and 1, three per pixel, row by row from
+/// the top: each rounded to the nearest of 255 steps.
+pub fn write_rgb8(
+    path: &Path,
+    (width, height): (usize, usize),
+    values: &[f32],
+) -> Result<(), Error> {
+    assert_eq!(values.len(), width * height * 3);
+    let bytes: Vec<u8> = values
+        .iter()
+        .map(|&v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8)
+        .collect();
+    let failed = |source| Error::Decode {
+        path: path.to_owned(),
+        source,
+    };
+    let is_jpeg = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"));
+    if is_jpeg {
+        let file =
+            std::fs::File::create(path).map_err(|e| failed(image::ImageError::IoError(e)))?;
+        let mut encoder =
+            image::codecs::jpeg::JpegEncoder::new_with_quality(std::io::BufWriter::new(file), 90);
+        encoder
+            .encode(
+                &bytes,
+                width as u32,
+                height as u32,
+                image::ExtendedColorType::Rgb8,
+            )
+            .map_err(failed)
+    } else {
+        image::RgbImage::from_raw(width as u32, height as u32, bytes)
+            .expect("the buffer has the size of the image")
+            .save(path)
+            .map_err(failed)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

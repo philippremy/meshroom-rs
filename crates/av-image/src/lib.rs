@@ -3,6 +3,7 @@
 //! Ports the upstream modules: image, lensCorrectionProfile, sensorDB, imageMasking.
 
 mod color;
+mod fill;
 mod linear;
 mod map;
 mod metadata;
@@ -17,6 +18,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub use color::ColorConfig;
+pub use fill::fill_holes;
 pub use linear::{LinearImage, read_linear};
 pub use map::{Map, Map8, read_exr_map, read_png_gray, write_png_gray};
 pub use metadata::{
@@ -24,11 +26,12 @@ pub use metadata::{
 };
 pub use pixels::{GrayImage, Mask, RgbImage, read_gray, read_mask, read_rgb};
 pub use remap::{contains, remap, remap_by, sample_linear};
-pub use resize::{Taps, downscale};
+pub use resize::{Filter, Taps, downscale, downscale_with, resize_with};
 pub use rgba::{RgbaImage, read_linear_rgba};
 pub use sensor_db::{Sensor, SensorDatabase};
 pub use write::{
     Attribute, Storage, Windows, exr_attributes, write_exr_channel, write_exr_rgb, write_exr_rgba,
+    write_rgb8,
 };
 
 #[derive(Debug, thiserror::Error)]

@@ -381,7 +381,13 @@ impl Mesh {
         writeln!(out, "o ")?;
         for &i in &used {
             let p = self.points[i as usize];
-            writeln!(out, "v {} {} {}", p.x as f32, -p.y as f32, -p.z as f32)?;
+            writeln!(
+                out,
+                "v {} {} {}",
+                crate::format_g9(p.x as f32),
+                crate::format_g9(-p.y as f32),
+                crate::format_g9(-p.z as f32)
+            )?;
         }
         writeln!(out, "# {} vertices", used.len())?;
         writeln!(out)?;

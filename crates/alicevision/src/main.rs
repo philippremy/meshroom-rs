@@ -71,6 +71,10 @@ const PROGRAMS: &[Program] = &[
         run: programs::export_images::run,
     },
     Program {
+        name: "texturing",
+        run: programs::texturing::run,
+    },
+    Program {
         name: "meshFiltering",
         run: programs::mesh_filtering::run,
     },

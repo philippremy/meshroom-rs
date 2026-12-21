@@ -14,6 +14,7 @@ pub mod sfm_bootstrapping;
 pub mod sfm_colorizing;
 pub mod sfm_expanding;
 pub mod sfm_transform;
+pub mod texturing;
 pub mod tracks_building;
 
 /// Which of `count` items the part `iteration` of `blocks` works on, as upstream splits them.
