@@ -6,7 +6,7 @@
 //! Windows.
 
 use cubecl::Device;
-use cubecl::device::{MetalDevice, WgpuDeviceKind};
+use cubecl::device::{DeviceUnavailable, MetalDevice, WgpuDeviceKind};
 use cubecl::prelude::Client;
 
 av_core::named_enum! {
@@ -38,6 +38,16 @@ impl Backend {
     /// What `Auto` tries, native runtimes first and the portable one last.
     const AUTO: [Self; 4] = [Self::Cuda, Self::Rocm, Self::Metal, Self::Vulkan];
 
+    /// What to do about a runtime that this build does not link.
+    fn hint(self, reason: &DeviceUnavailable) -> &'static str {
+        match (reason, self) {
+            (DeviceUnavailable::NotLinked(_), Self::Cuda) => " (build with --features cuda)",
+            (DeviceUnavailable::NotLinked(_), Self::Rocm) => " (build with --features rocm)",
+            (DeviceUnavailable::NotLinked(_), Self::Vulkan) => " (build with --features vulkan)",
+            _ => "",
+        }
+    }
+
     fn device(self) -> Result<Device, cubecl::device::DeviceUnavailable> {
         match self {
             Self::Cuda => Device::cuda(0),
@@ -62,7 +72,9 @@ pub fn client(backend: Backend) -> Result<Client, String> {
     for candidate in candidates {
         match candidate.device() {
             Ok(device) => return Ok(device.client()),
-            Err(reason) => reasons.push(format!("{candidate}: {reason}")),
+            Err(reason) => {
+                reasons.push(format!("{candidate}: {reason}{}", candidate.hint(&reason)))
+            }
         }
     }
     Err(format!("no usable GPU ({})", reasons.join("; ")))
@@ -70,7 +82,11 @@ pub fn client(backend: Backend) -> Result<Client, String> {
 
 #[cfg(test)]
 pub(crate) fn test_client() -> Client {
-    client(Backend::Auto).expect("these tests need a GPU")
+    // `AV_TEST_BACKEND=vulkan cargo test` runs them on another runtime.
+    let backend = std::env::var("AV_TEST_BACKEND")
+        .map(|name| Backend::parse(&name).expect("AV_TEST_BACKEND names a backend"))
+        .unwrap_or(Backend::Auto);
+    client(backend).expect("these tests need a GPU")
 }
 
 #[cfg(test)]

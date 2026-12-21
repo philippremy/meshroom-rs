@@ -17,24 +17,29 @@ half.workspace = true
 rayon.workspace = true
 
 # The GPU runtimes. Each loads its driver when first used, so none is needed to start: a machine
-# without one has no device of that kind and the next is tried (see `Backend::Auto`). Vulkan is
-# the portable one and the default; CUDA and ROCm are the vendors' own stacks, to be asked for
-# with `--features cuda,rocm`. They apply on Linux and Windows only: elsewhere they do nothing.
+# without one has no device of that kind and the next is tried (see `Backend::Auto`).
 #
-# CUDA and ROCm bring a bundled LLVM (CubeCL downloads one for the machine that builds, and links
-# it), so they cannot be cross-compiled from another system: build on the target (or in a
-# container) to have them.
+# - Linux and Windows always link Vulkan, the portable one, which also cross-compiles.
+# - macOS always links `metal-native`, CubeCL's own Metal backend (its `metal` feature goes through
+#   wgpu and turns fast math on).
+# - `vulkan` adds Vulkan on macOS, through KosmicKrisp: building then needs the Vulkan SDK
+#   (`VULKAN_SDK=~/VulkanSDK/<version>/macOS`) and running `DYLD_FALLBACK_LIBRARY_PATH=/usr/local/lib`.
+# - `cuda` and `rocm` are the vendors' own stacks, for a build on Linux or Windows. They bring a
+#   bundled LLVM (CubeCL downloads one for the machine that builds, and links it), so they cannot
+#   be cross-compiled from another system.
 [features]
-default = ["vulkan"]
+default = []
 cuda = ["av-gpu/cuda"]
 rocm = ["av-gpu/rocm"]
 vulkan = ["av-gpu/vulkan"]
 
-[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
-av-gpu.workspace = true
+[dependencies.av-gpu]
+workspace = true
+optional = true
 
-# On Apple's systems, `metal-native` is CubeCL's own Metal backend, which turns fast math off
-# (its `metal` feature goes through wgpu).
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
+cubecl = { workspace = true, features = ["vulkan"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 cubecl = { workspace = true, features = ["metal-native"] }
 

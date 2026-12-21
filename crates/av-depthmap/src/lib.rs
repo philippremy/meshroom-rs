@@ -2,6 +2,9 @@
 //!
 //! A prototype: the normal map kernel, and semi-global matching from the images to a depth map.
 
+#[cfg(any(feature = "cuda", feature = "rocm", feature = "vulkan"))]
+use av_gpu as _;
+
 mod backend;
 mod camera;
 mod depth_list;
