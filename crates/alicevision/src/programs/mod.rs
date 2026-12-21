@@ -7,6 +7,7 @@ pub mod feature_extraction;
 pub mod feature_matching;
 pub mod image_matching;
 pub mod intrinsics_transforming;
+pub mod mesh_filtering;
 pub mod meshing;
 pub mod relative_pose_estimating;
 pub mod sfm_bootstrapping;

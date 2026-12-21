@@ -356,22 +356,39 @@ pub fn post_process(mesh: &Mesh, points_cams: &[Vec<u32>]) -> Result<(Mesh, Vec<
 
 impl Mesh {
     /// As an OBJ file. Meshroom's frame has y and z the other way round, so upstream writes
-    /// the points as `(x, -y, -z)`.
+    /// the points as `(x, -y, -z)`. Assimp's exporter numbers the points by their first use
+    /// in the triangles and leaves out those no triangle uses; so does this.
     pub fn write_obj(&self, path: &std::path::Path) -> std::io::Result<()> {
         use std::io::Write;
+        let mut order = vec![u32::MAX; self.points.len()];
+        let mut used: Vec<u32> = Vec::with_capacity(self.points.len());
+        let triangles: Vec<[u32; 3]> = self
+            .triangles
+            .iter()
+            .map(|t| {
+                t.map(|p| {
+                    if order[p as usize] == u32::MAX {
+                        order[p as usize] = used.len() as u32;
+                        used.push(p);
+                    }
+                    order[p as usize]
+                })
+            })
+            .collect();
         let mut out = std::io::BufWriter::new(std::fs::File::create(path)?);
         writeln!(out, "# File produced by AliceVision (Rust)")?;
         writeln!(out)?;
         writeln!(out, "o ")?;
-        for p in &self.points {
+        for &i in &used {
+            let p = self.points[i as usize];
             writeln!(out, "v {} {} {}", p.x as f32, -p.y as f32, -p.z as f32)?;
         }
-        writeln!(out, "# {} vertices", self.points.len())?;
+        writeln!(out, "# {} vertices", used.len())?;
         writeln!(out)?;
-        for t in &self.triangles {
+        for t in &triangles {
             writeln!(out, "f {} {} {}", t[0] + 1, t[1] + 1, t[2] + 1)?;
         }
-        writeln!(out, "# {} faces", self.triangles.len())?;
+        writeln!(out, "# {} faces", triangles.len())?;
         out.flush()
     }
 }

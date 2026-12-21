@@ -156,6 +156,18 @@ Found while building upstream's backend as the reference and porting it.
 - **The scene is saved only by the chunk that starts at 0**, so a chunked run of the node leaves the other chunks without one. Kept.
 - Speed: the photos are exported through full resampling even where the target camera equals the source's, as upstream. On the six Monstree views, with the output on an internal drive, the port takes 1.35 s and 1.5 GB against upstream's 3.7 s and 1.1 GB; on the external drive both wait for the disk (11–12 s).
 
+### meshFiltering
+
+- **Smoothing always runs** (10 iterations by default, after a pass of `cleanMesh`), even if only filtering is wanted; `--smoothingIterations 0` turns it off. Kept.
+- **`--smoothingSubset surface_boundaries` or `surface_inner_part` reads past the end of its list of movable points.** The list is made before cleaning splits points, and the points cleaning adds are looked up in it. Fixed: a split point moves as the point it is a copy of.
+- **The last group of edges is never looked at** when finding the border of the surface (the loop ends without it), so a border edge that sorts last is missed. Fixed.
+- **`--filteringSubset surface_inner_part` is every triangle with an edge shared with another**, which includes most triangles on the border. `surface_boundaries` on a surface without a border, or a smoothing subset on one, means everything. Kept.
+- **A point at the origin, or a neighbour whose Laplacian is exactly zero, stops the point from moving**: upstream tests the value for zero, to tell "not computed". Fixed for the origin (the first Laplacian takes neighbours at the origin); a zero Laplacian still stops its neighbours, as it is none.
+- **`--keepLargestMeshOnly` follows the neighbours as a walk around each point finds them**, which on the border starts in the middle of the fan and sees one side, so it can cut off triangles that are connected (17 of 71 000 on Monstree's six views, after the filters). Fixed: the port takes the connected pieces of the triangles.
+- **The log of the output mesh's size is the input's** (it reads the mesh from before smoothing). Fixed.
+- **Assimp numbers the points of the saved mesh by first use in the triangles** and drops the unused. Not an error, but the order is not the input's; the port does the same, so files compare point by point. The vertex coordinates are written with 9 digits upstream and the shortest that reads back here; the single precision values are equal.
+- Sums over the neighbours of a point are in another order than upstream's (it walks the fan from where it starts): a few points differ by one step of single precision (44 of 37 000 by 2.4e-7 on the default run).
+
 ## Fixed
 
 ### sfmExpanding

@@ -9,6 +9,7 @@
 mod cameras;
 mod clean;
 mod filter;
+mod filtering;
 pub mod geometry;
 mod graph_cut;
 pub mod hexahedron;
@@ -25,6 +26,7 @@ mod tiles;
 pub use cameras::{Camera, Cameras, Error};
 pub use clean::{Cleaner, post_process, remove_free_points};
 pub use filter::{FilterSettings, ViewMaps, consistent_views, filter};
+pub use filtering::ReadError;
 pub use graph_cut::{GraphFiller, GraphSettings};
 pub use maps::DepthSimMaps;
 pub use march::{Geometry, RayMarching};

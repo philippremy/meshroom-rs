@@ -153,6 +153,13 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | `colorInteropID` is not in the written files | See the quirk: it is wrong for linear data | `av-image/src/write.rs` |
 | The options other than the defaults, the scale target, `--exportFullROD` and `--evCorrection` are untested against upstream: masks, naming modes other than `viewid`, range chunks, `--storageDataType` float and auto | Time | `programs/export_images.rs` |
 
+## meshFiltering
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Only OBJ is read and written (upstream's Assimp reads and writes ply, stl, fbx, gltf and glb too) | No decision yet on a crate for the others; Meshroom's graph uses OBJ | `av-mesh/src/filtering.rs`, `av-mesh/src/clean.rs` |
+| The OBJ reader keeps positions only (no normals, texture coordinates, materials or colours), joins all objects into one and splits polygons as a fan | Meshing's output has none; texturing will need them | `av-mesh/src/filtering.rs` |
+
 ## Deferred by decision
 
 | Gap | Why | Where |
