@@ -15,7 +15,7 @@ use std::time::Instant;
 use anyhow::{Context, bail, ensure};
 use av_depthmap::{
     Client, DepthList, DepthListSettings, Image, OptimizeSettings, Pyramid, RefineSettings,
-    RetrieveSettings, SgmSettings, SimilaritySettings, client, depth_list, image_pyramid, refine,
+    RetrieveSettings, SgmSettings, SimilaritySettings, depth_list, image_pyramid, refine,
     semi_global_matching,
 };
 use av_mesh::{
@@ -246,7 +246,7 @@ fn command() -> Command {
         ))
         .arg(boolean("exportTilePattern", false, "Not ported."))
         .arg(int("nbGPUs", "0", "Ignored: one GPU is used."))
-        .arg(int("backend", "1", "Ignored: there is one backend."))
+        .arg(super::backend_argument())
 }
 
 pub fn run(args: Vec<OsString>) -> ExitCode {
@@ -786,7 +786,7 @@ fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
         }
     }
 
-    let client = client().map_err(anyhow::Error::msg)?;
+    let client = super::gpu(arguments)?;
     fs::create_dir_all(output)
         .with_context(|| format!("cannot create the folder '{}'", output.display()))?;
     let mut pyramids = BTreeMap::new();

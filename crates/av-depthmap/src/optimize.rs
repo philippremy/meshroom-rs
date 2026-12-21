@@ -53,13 +53,29 @@ struct Guide {
     p2: f32,
 }
 
+/// The most cubes along one dimension of a grid that Vulkan (and so wgpu) allows; CUDA and Metal
+/// allow far more along the first.
+const MAX_CUBES_PER_DIMENSION: u32 = 65_535;
+
+/// A grid of at least `cubes` cubes, in two dimensions if one cannot hold them. The kernel must
+/// use `ABSOLUTE_POS`, which counts the units of all cubes whatever the shape, and skip the
+/// positions past its data.
+fn linear_grid(cubes: u32) -> CubeCount {
+    if cubes <= MAX_CUBES_PER_DIMENSION {
+        return CubeCount::new_1d(cubes);
+    }
+    let rows = cubes.div_ceil(MAX_CUBES_PER_DIMENSION);
+    CubeCount::new_2d(cubes.div_ceil(rows), rows)
+}
+
 /// Replaces a second best value that no view gave by the best.
 #[cube(launch)]
 fn fill_kernel(best: &[u8], second: &mut [u8], units: u32) {
-    if ABSOLUTE_POS_X >= units {
+    // The grid may be two-dimensional (see `linear_grid`): the linear position is the unit's.
+    if ABSOLUTE_POS >= units as usize {
         terminate!();
     }
-    let at = ABSOLUTE_POS_X as usize;
+    let at = ABSOLUTE_POS;
     if second[at] == 255u8 {
         second[at] = best[at];
     }
@@ -209,7 +225,7 @@ impl SimilarityVolume {
 
         fill_kernel::launch(
             client,
-            CubeCount::new_1d((units as u32).div_ceil(256)),
+            linear_grid((units as u32).div_ceil(256)),
             CubeDim::new_1d(256),
             buffer(&self.best, units),
             buffer(&self.second, units),

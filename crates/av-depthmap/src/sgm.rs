@@ -11,20 +11,6 @@ use crate::{
     SimilarityVolume, View, downscale,
 };
 
-/// The GPU to compute on.
-#[cfg(target_os = "macos")]
-pub fn client() -> Result<Client, String> {
-    let device = cubecl::metal::MetalDevice::default();
-    cubecl::Device::metal(device)
-        .map(|device| device.client())
-        .map_err(|error| format!("no usable GPU: {error}"))
-}
-
-#[cfg(not(target_os = "macos"))]
-pub fn client() -> Result<Client, String> {
-    Err("depth maps need a GPU, which so far only Apple's are supported as".to_owned())
-}
-
 /// The pyramid of an image processed `factor` times smaller, with `levels` levels.
 pub fn image_pyramid(client: &Client, image: &LinearImage, factor: u32, levels: u32) -> Pyramid {
     let (pixels, width, height) = downscale(

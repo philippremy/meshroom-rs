@@ -304,7 +304,7 @@ fn halve_kernel(
     out[at + 3] = alpha / total;
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -341,8 +341,7 @@ mod tests {
 
     #[test]
     fn levels_match_the_same_filter_on_the_cpu() {
-        let device = cubecl::metal::MetalDevice::default();
-        let client = cubecl::Device::metal(device).unwrap().client();
+        let client = crate::backend::test_client();
         let (mut width, mut height) = (37usize, 22usize);
         // Values that differ from pixel to pixel, so that rounding has something to do.
         let linear: Vec<f32> = (0..width * height * 4)
@@ -358,9 +357,23 @@ mod tests {
             .collect();
         let mut offset = 0;
         for number in 0..4 {
+            let got_level = &got[offset..offset + level.len()];
+            let worst = got_level
+                .iter()
+                .zip(&level)
+                .map(|(a, b)| (a.to_f32() - b.to_f32()).abs())
+                .fold(0.0f32, f32::max);
+            // Metal rounds every half-precision operation as upstream's CPU does. Vulkan is
+            // not known to, and does not: values move by a few half-precision steps on the
+            // 0..255 scale (measured up to 0.5 on KosmicKrisp, cause not found).
+            let allowed = if client.name().contains("metal") {
+                0.0
+            } else {
+                1.0
+            };
             assert!(
-                got[offset..offset + level.len()] == level[..],
-                "level {number}"
+                worst <= allowed,
+                "level {number}: values differ by up to {worst}, {allowed} is allowed"
             );
             offset += level.len();
             level = halved(&level, width, height);

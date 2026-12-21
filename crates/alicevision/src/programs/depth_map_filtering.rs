@@ -94,11 +94,7 @@ fn command() -> Command {
             "Number of nearest cameras.",
         ))
         .arg(av_cli::boolean("computeNormalMaps", false).help("Compute normal maps per depth map."))
-        .arg(number::<i32>(
-            "backend",
-            "1",
-            "Ignored: there is one backend.",
-        ))
+        .arg(super::backend_argument())
 }
 
 pub fn run(args: Vec<OsString>) -> ExitCode {
@@ -169,7 +165,7 @@ fn filter_maps(arguments: &ArgMatches) -> anyhow::Result<()> {
         .get_one("computeNormalMaps")
         .expect("has a default");
     let client = if normals {
-        Some(av_depthmap::client().map_err(anyhow::Error::msg)?)
+        Some(super::gpu(arguments)?)
     } else {
         None
     };

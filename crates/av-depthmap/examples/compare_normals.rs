@@ -8,8 +8,6 @@ use std::time::Instant;
 
 use anyhow::{Context, Result, bail, ensure};
 use av_depthmap::{Camera, Float3, normal_map};
-use cubecl::Device;
-use cubecl::metal::MetalDevice;
 use exr::prelude::*;
 
 /// An EXR image's channels, interleaved in the order `names`, with its attributes.
@@ -65,7 +63,7 @@ fn main() -> Result<()> {
         .nth(1)
         .context("usage: compare_normals <folder>")?;
     let folder = Path::new(&folder);
-    let client = Device::metal(MetalDevice::default())?.client();
+    let client = av_depthmap::client(av_depthmap::Backend::Auto).map_err(anyhow::Error::msg)?;
 
     let mut views: Vec<String> = std::fs::read_dir(folder)?
         .filter_map(|entry| {

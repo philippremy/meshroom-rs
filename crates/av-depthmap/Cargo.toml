@@ -7,6 +7,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+av-core.workspace = true
 av-image.workspace = true
 av-mesh.workspace = true
 av-sfmdata.workspace = true
@@ -15,8 +16,30 @@ nalgebra.workspace = true
 half.workspace = true
 rayon.workspace = true
 
-# Prototype: only Apple's GPUs are wired up so far. CubeCL's `metal` feature goes through wgpu;
-# `metal-native` is its own backend, which turns fast math off.
+# The GPU runtimes. Each loads its driver when first used, so none is needed to start: a machine
+# without one has no device of that kind and the next is tried (see `Backend::Auto`).
+#
+# - Linux and Windows always link Vulkan, the portable one, which also cross-compiles.
+# - macOS always links `metal-native`, CubeCL's own Metal backend (its `metal` feature goes through
+#   wgpu and turns fast math on).
+# - `vulkan` adds Vulkan on macOS, through KosmicKrisp: building then needs the Vulkan SDK
+#   (`VULKAN_SDK=~/VulkanSDK/<version>/macOS`) and running `DYLD_FALLBACK_LIBRARY_PATH=/usr/local/lib`.
+# - `cuda` and `rocm` are the vendors' own stacks, for a build on Linux or Windows. They bring a
+#   bundled LLVM (CubeCL downloads one for the machine that builds, and links it), so they cannot
+#   be cross-compiled from another system.
+[features]
+default = []
+cuda = ["av-gpu/cuda"]
+rocm = ["av-gpu/rocm"]
+vulkan = ["av-gpu/vulkan"]
+
+[dependencies.av-gpu]
+workspace = true
+optional = true
+
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
+cubecl = { workspace = true, features = ["vulkan"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 cubecl = { workspace = true, features = ["metal-native"] }
 

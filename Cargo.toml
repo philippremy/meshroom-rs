@@ -13,8 +13,9 @@ license = "MPL-2.0"
 av-camera = { path = "crates/av-camera" }
 av-cli = { path = "crates/av-cli" }
 av-core = { path = "crates/av-core" }
-av-depthmap = { path = "crates/av-depthmap" }
+av-depthmap = { path = "crates/av-depthmap", default-features = false }
 av-features = { path = "crates/av-features" }
+av-gpu = { path = "crates/av-gpu" }
 av-hdr = { path = "crates/av-hdr" }
 av-image = { path = "crates/av-image" }
 av-ingest = { path = "crates/av-ingest" }

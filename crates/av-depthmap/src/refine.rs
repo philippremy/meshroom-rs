@@ -986,8 +986,7 @@ mod tests {
 
     #[test]
     fn the_window_finds_the_depth_the_volume_favours() {
-        let device = cubecl::metal::MetalDevice::default();
-        let client = cubecl::Device::metal(device).unwrap().client();
+        let client = crate::backend::test_client();
         // Two pixels, five depths: the first agrees at the fourth, the second nowhere.
         let (half_depths, subsamples, planes) = (2u32, 3u32, 5usize);
         let mut volume = vec![f16::ZERO; 2 * planes];

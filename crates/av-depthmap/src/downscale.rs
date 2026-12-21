@@ -148,14 +148,13 @@ fn downscale_kernel(
     out[at + 3] = a;
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn equals_the_cpu_filter_in_one_dispatch_or_several() {
-        let device = cubecl::metal::MetalDevice::default();
-        let client = cubecl::Device::metal(device).unwrap().client();
+        let client = crate::backend::test_client();
         for (width, height, factor) in [(61, 43, 2), (97, 50, 8), (40, 27, 3)] {
             // Values that differ from pixel to pixel, below zero and above one among them.
             let pixels: Vec<f32> = (0..width * height * 4)

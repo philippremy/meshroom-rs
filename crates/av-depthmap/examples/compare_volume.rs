@@ -12,8 +12,6 @@ use av_depthmap::{
     DepthMap, OptimizeSettings, Pyramid, RetrieveSettings, SimilaritySettings, SimilarityVolume,
     View,
 };
-use cubecl::Device;
-use cubecl::metal::MetalDevice;
 use half::f16;
 
 mod common;
@@ -35,7 +33,7 @@ fn main() -> Result<()> {
     };
     let whole = |key: &str, i: usize| -> Result<usize> { Ok(number(key, i)? as usize) };
 
-    let client = Device::metal(MetalDevice::default())?.client();
+    let client = av_depthmap::client(av_depthmap::Backend::Auto).map_err(anyhow::Error::msg)?;
     let pyramid = |name: &str, width: usize, height: usize| -> Result<Pyramid> {
         let bytes = std::fs::read(folder.join(format!("{name}.mipmap")))?;
         let pixels: Vec<f16> = bytes
