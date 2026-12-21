@@ -137,6 +137,13 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | The Delaunay triangulation (`axiolid-tetrahedralize`) uses one thread: 100 000 points take 0.4 s, 1 million 4 s. The six views of Monstree take 0.1 s | Parallel code would mean vendoring the crate | `av-mesh/src/tetra.rs` |
 | The mesh has no colours | Upstream's meshing has none either (see quirks) | `av-mesh/src/clean.rs` |
 
+## intrinsicsTransforming
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| `--type equidistant` fails, as upstream's | Upstream has no conversion to it | `programs/intrinsics_transforming.rs` |
+| A camera that is not a pinhole, with `--type pinhole`, is only tested against unit tests | The test scene has pinhole cameras only | `programs/intrinsics_transforming.rs` |
+
 ## Deferred by decision
 
 | Gap | Why | Where |

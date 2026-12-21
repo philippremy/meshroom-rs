@@ -433,3 +433,7 @@ python3 -I baseline/compare_depth_maps.py   # the program against upstream's, pi
 - It takes 1.7 to 2.6 s with 172 MB resident, against upstream's 5.1 s and 1.30 GB. The memory is mostly upstream's full-size arrays of points and kd-tree entries over every pixel; the port keeps the valid points of each view.
 - `python3 -I baseline/compare_meshing.py <A.obj> <B.obj>` compares two meshes: counts, area, bounding box and nearest-vertex distances.
 
+## Intrinsics transforming
+
+`aliceVision_intrinsicsTransforming` (`programs/intrinsics_transforming.rs`) replaces every camera with an ideal pinhole (the focal length and principal point kept, `--scaleFactor` applied, a camera that is not a pinhole given `--fakeFov`) or an equirectangular one, and moves the landmarks' observations and the tracks to where the new camera sees the same ray. It is the step before `exportImages` in Meshroom's photogrammetry graph. On Monstree's six views, with and without `--scaleFactor 0.5 --correctPrincipalPoint true` and with `--type equirectangular`, the output scene equals upstream's to the last digit upstream writes. `python3 -I baseline/compare_intrinsics.py <upstream .sfm> <port .sfm>` compares two outputs.
+

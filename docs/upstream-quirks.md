@@ -138,6 +138,14 @@ Found while building upstream's backend as the reference and porting it.
 | `main_meshing` defaults to 2 iterations of solid angle filtering, the library to 10; `--outputMesh,o` shares its short name with `--output,o`. Kept (the long name only) | | `main_meshing.cpp` |
 | The mesh is written through Assimp as `(x, -y, -z)` in single precision, `.obj` without a material file. Kept | | `main_meshing.cpp` |
 
+### intrinsicsTransforming
+
+- **The output tracks file is never written.** Upstream converts the tracks and drops them, although the option is required and Meshroom lists the file as an output. Fixed: the port writes it.
+- **`--fakeFov` is taken as radians.** The default of 90 gives a camera of tan(45 rad), a field of view of 63 degrees, and the Meshroom node's range of 1 to 179 says degrees. Fixed: degrees. It matters only for an input that is not a pinhole.
+- **A ray behind a pinhole camera lands in the image**, upside down, so an observation from a fisheye beyond 90 degrees off the axis is kept at a wrong place. Fixed: the port drops it.
+- **`--type equidistant`** is accepted by the option and the Meshroom node, and then fails with "Invalid camera model". Kept.
+- `--inputTracks` and `--outputTracks` are required upstream, although the template leaves the first empty. Optional in the port.
+
 ## Fixed
 
 ### sfmExpanding

@@ -205,6 +205,40 @@ fn write_to(out: &mut impl Write, tracks: &[Track], features: &Features) -> io::
     out.write_all(b"]")
 }
 
+/// Writes tracks that were read, with whatever was changed in them, in the same format as
+/// [`save`].
+pub fn save_stored(tracks: &StoredTracks, path: &Path) -> io::Result<()> {
+    crate::file::replace(path, |out| {
+        out.write_all(b"[")?;
+        for (k, (number, track)) in tracks.iter().enumerate() {
+            if k > 0 {
+                out.write_all(b",")?;
+            }
+            write!(
+                out,
+                "[{number},{{\"descType\":\"{}\",\"featPerView\":[",
+                track.describer
+            )?;
+            for (k, (view, o)) in track.observations.iter().enumerate() {
+                if k > 0 {
+                    out.write_all(b",")?;
+                }
+                write!(out, "[{view},{{\"featureId\":{},\"coords\":[", o.feature)?;
+                serde_json::to_writer(&mut *out, &o.coords[0])?;
+                out.write_all(b",")?;
+                serde_json::to_writer(&mut *out, &o.coords[1])?;
+                out.write_all(b"],\"scale\":")?;
+                serde_json::to_writer(&mut *out, &o.scale)?;
+                out.write_all(b",\"depth\":")?;
+                serde_json::to_writer(&mut *out, &o.depth)?;
+                out.write_all(b"}]")?;
+            }
+            out.write_all(b"]}]")?;
+        }
+        out.write_all(b"]")
+    })
+}
+
 /// Writes the `double` that holds `value`.
 fn number_to(out: &mut impl Write, value: f32) -> io::Result<()> {
     serde_json::to_writer(out, &f64::from(value)).map_err(io::Error::from)
@@ -355,6 +389,21 @@ mod tests {
 
     fn features(tracks: &Tracks) -> Vec<Vec<(IndexT, u32)>> {
         tracks.tracks.iter().map(|t| t.features.clone()).collect()
+    }
+
+    #[test]
+    fn stored_tracks_are_written_as_they_are_read() {
+        let data = br#"[[0,{"descType":"sift","featPerView":[[1,{"featureId":3,"coords":[10.5,20.25],"scale":2.0,"depth":-1.0}],[4,{"featureId":0,"coords":[0.1,7.0],"scale":1.5,"depth":3.5}]]}],[2,{"descType":"sift","featPerView":[[2,{"featureId":9,"coords":[1.0,2.0],"scale":1.0,"depth":-1.0}]]}]]"#;
+        let tracks = parse(data).unwrap();
+        let folder = std::env::current_dir()
+            .unwrap()
+            .join("../../tmp/test-tracks");
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join(format!("stored_{}.json", std::process::id()));
+        save_stored(&tracks, &path).unwrap();
+        let again = load(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(tracks, again);
     }
 
     #[test]

@@ -67,6 +67,10 @@ const PROGRAMS: &[Program] = &[
         run: programs::sfm_colorizing::run,
     },
     Program {
+        name: "intrinsicsTransforming",
+        run: programs::intrinsics_transforming::run,
+    },
+    Program {
         name: "sfmTransform",
         run: programs::sfm_transform::run,
     },
