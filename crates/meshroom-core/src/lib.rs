@@ -6,6 +6,7 @@
 
 pub mod compute;
 pub mod desc;
+pub mod downloads;
 pub mod edit;
 pub mod evaluate;
 pub mod expr;

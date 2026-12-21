@@ -10,6 +10,7 @@
 //! (`MESHROOM_IMPORT_GRAPH=1` on the graph editor), `MESHROOM_HOVER=x,y` puts
 //! the pointer there (in points), for a tooltip, `MESHROOM_WAIT=2` waits that many seconds, for images to be read,
 //! `MESHROOM_SCENE=file.usda` shows a file in the 3D viewer (`MESHROOM_POINT_SIZE=3` its points that large),
+//! `MESHROOM_SHOW_DOWNLOADS=1` opens the Downloads window,
 //! `MESHROOM_PROFILE=1` prints how many frames were drawn and how often the 3D scene and the overlays were,
 //! and `MESHROOM_SETTINGS=file.ini` keeps the recent projects there instead of in the user's settings.
 

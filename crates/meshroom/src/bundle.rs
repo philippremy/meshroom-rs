@@ -1,7 +1,11 @@
-//! Run from an application bundle, as upstream's frozen Meshroom: AliceVision's
-//! programs are next to the executable and its data in
-//! `../Resources/aliceVision`, laid out as an installation (`share/aliceVision`,
-//! `share/meshroom`). What the environment sets already is kept.
+//! Run from a macOS application bundle: AliceVision's programs are next to
+//! the executable, in `Contents/MacOS`, and its data in `Contents/Resources`,
+//! as `macos.sh` puts them there: `cameraSensors.db`, `config.ocio` with its
+//! `luts`, the `templates`, and the vocabulary tree if it was bundled. A
+//! bundle laid out as an upstream installation, `Resources/aliceVision` with
+//! `share/aliceVision` and `share/meshroom`, is read too. Upstream's frozen
+//! Meshroom sets the same variables; what the environment sets already is
+//! kept.
 
 use std::{
     env,
@@ -9,31 +13,57 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Where the bundled data is, for an executable in `folder`.
-fn root_of(folder: &Path) -> Option<PathBuf> {
-    let root = folder.parent()?.join("Resources").join("aliceVision");
-    root.is_dir().then_some(root)
+/// Where a bundle keeps its data.
+#[derive(Debug, PartialEq)]
+enum Layout {
+    /// In `Contents/Resources` itself.
+    Flat(PathBuf),
+    /// An upstream installation: its root.
+    Installation(PathBuf),
+}
+
+/// The bundle's data, for an executable in `folder`, if that is a bundle's
+/// `Contents/MacOS`.
+fn layout(folder: &Path) -> Option<Layout> {
+    let contents = folder.parent()?;
+    if folder.file_name()? != "MacOS" || contents.file_name()? != "Contents" {
+        return None;
+    }
+    let resources = contents.join("Resources");
+    let root = resources.join("aliceVision");
+    if root.join("share").is_dir() {
+        Some(Layout::Installation(root))
+    } else {
+        resources.is_dir().then_some(Layout::Flat(resources))
+    }
 }
 
 /// The variables to set for a bundle: (name, value, whether it adds to a
 /// list of paths, and at its start).
-fn variables(folder: &Path, root: &Path) -> Vec<(&'static str, PathBuf, Option<bool>)> {
-    let share = root.join("share").join("aliceVision");
-    let mut variables = vec![
-        // Programs are called by name: theirs first, as upstream.
-        ("PATH", folder.to_owned(), Some(true)),
-        ("ALICEVISION_ROOT", root.to_owned(), None),
-    ];
-    for (name, file) in [
+fn variables(folder: &Path, layout: &Layout) -> Vec<(&'static str, PathBuf, Option<bool>)> {
+    // Programs are called by name: theirs first, as upstream.
+    let mut variables = vec![("PATH", folder.to_owned(), Some(true))];
+    let (data, templates) = match layout {
+        Layout::Flat(resources) => (resources.clone(), resources.join("templates")),
+        Layout::Installation(root) => {
+            variables.push(("ALICEVISION_ROOT", root.clone(), None));
+            let share = root.join("share");
+            (share.join("aliceVision"), share.join("meshroom"))
+        }
+    };
+    let files = [
         ("ALICEVISION_SENSOR_DB", "cameraSensors.db"),
         ("ALICEVISION_VOCTREE", "vlfeat_K80L3.SIFT.tree"),
-    ] {
-        let path = share.join(file);
-        if path.is_file() {
+        // An installation's is found through `ALICEVISION_ROOT`.
+        ("ALICEVISION_OCIO", "config.ocio"),
+    ];
+    for (name, file) in files {
+        let path = data.join(file);
+        let installed = matches!(layout, Layout::Installation(_)) && name == "ALICEVISION_OCIO";
+        if path.is_file() && !installed {
             variables.push((name, path, None));
         }
     }
-    let templates = root.join("share").join("meshroom");
     if templates.is_dir() {
         variables.push(("MESHROOM_PIPELINE_TEMPLATES_PATH", templates, Some(false)));
     }
@@ -73,10 +103,10 @@ pub fn use_bundle() -> Vec<(&'static str, OsString)> {
     else {
         return set;
     };
-    let Some(root) = root_of(&folder) else {
+    let Some(layout) = layout(&folder) else {
         return set;
     };
-    for (name, value, list) in variables(&folder, &root) {
+    for (name, value, list) in variables(&folder, &layout) {
         let new = match list {
             Some(first) => joined(env::var_os(name), &value, first),
             None if env::var_os(name).is_some_and(|v| !v.is_empty()) => None,
@@ -96,31 +126,66 @@ pub fn use_bundle() -> Vec<(&'static str, OsString)> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_bundle_is_found_and_described() {
+    fn bundle(name: &str) -> PathBuf {
         let app = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../tmp/meshroom-test/Bundle.app/Contents");
+            .join("../../tmp/meshroom-test")
+            .join(name)
+            .join("Contents");
         let _ = std::fs::remove_dir_all(&app);
+        std::fs::create_dir_all(app.join("MacOS")).unwrap();
+        app
+    }
+
+    fn names(folder: &Path) -> Vec<&'static str> {
+        variables(folder, &layout(folder).unwrap())
+            .iter()
+            .map(|v| v.0)
+            .collect()
+    }
+
+    #[test]
+    fn a_flat_bundle_is_described() {
+        let app = bundle("Flat.app");
+        let resources = app.join("Resources");
+        std::fs::create_dir_all(resources.join("templates")).unwrap();
+        std::fs::write(resources.join("cameraSensors.db"), "").unwrap();
+        std::fs::write(resources.join("config.ocio"), "").unwrap();
+        let folder = app.join("MacOS");
+        assert_eq!(layout(&folder), Some(Layout::Flat(resources)));
+        // No vocabulary tree in this one.
+        assert_eq!(
+            names(&folder),
+            [
+                "PATH",
+                "ALICEVISION_SENSOR_DB",
+                "ALICEVISION_OCIO",
+                "MESHROOM_PIPELINE_TEMPLATES_PATH"
+            ]
+        );
+        // Only a bundle's own folder is one.
+        assert_eq!(layout(&app), None);
+        let _ = std::fs::remove_dir_all(app.parent().unwrap());
+    }
+
+    #[test]
+    fn an_installation_in_a_bundle_is_described() {
+        let app = bundle("Installation.app");
         let share = app.join("Resources/aliceVision/share");
         std::fs::create_dir_all(share.join("aliceVision")).unwrap();
         std::fs::create_dir_all(share.join("meshroom")).unwrap();
         std::fs::write(share.join("aliceVision/cameraSensors.db"), "").unwrap();
-        let folder = app.join("MacOS");
-        std::fs::create_dir_all(&folder).unwrap();
-
-        let root = root_of(&folder).unwrap();
-        let names: Vec<&str> = variables(&folder, &root).iter().map(|v| v.0).collect();
-        // No vocabulary tree in this one.
+        std::fs::write(share.join("aliceVision/vlfeat_K80L3.SIFT.tree"), "").unwrap();
+        std::fs::write(share.join("aliceVision/config.ocio"), "").unwrap();
         assert_eq!(
-            names,
+            names(&app.join("MacOS")),
             [
                 "PATH",
                 "ALICEVISION_ROOT",
                 "ALICEVISION_SENSOR_DB",
+                "ALICEVISION_VOCTREE",
                 "MESHROOM_PIPELINE_TEMPLATES_PATH"
             ]
         );
-        assert!(root_of(&app).is_none());
         let _ = std::fs::remove_dir_all(app.parent().unwrap());
     }
 

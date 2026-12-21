@@ -123,6 +123,8 @@ pub struct Home {
     opening: Option<Dialog<PathBuf>>,
     /// Why the last project was not opened.
     pub message: Option<String>,
+    /// The Downloads window was asked for.
+    pub downloads: bool,
 }
 
 impl Home {
@@ -135,6 +137,7 @@ impl Home {
             loading: None,
             opening: None,
             message: None,
+            downloads: false,
         }
     }
 
@@ -237,6 +240,10 @@ impl Home {
                     if sidebar_entry(ui, icons::OPEN_IN_NEW, label).clicked() {
                         ui.ctx().open_url(egui::OpenUrl::new_tab(url));
                     }
+                }
+                ui.add_space(10.0);
+                if sidebar_entry(ui, icons::FILE_DOWNLOAD, "Downloads").clicked() {
+                    self.downloads = true;
                 }
             });
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Center), |ui| {

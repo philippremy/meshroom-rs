@@ -1,15 +1,19 @@
 #!/bin/zsh
 # Makes tmp/bundle/Meshroom.app: Meshroom and the alicevision executable with
-# its aliceVision_<name> links in Contents/MacOS, and AliceVision's data laid
-# out as an installation in Contents/Resources/aliceVision, which Meshroom
-# finds at start (src/bundle.rs). cargo-packager assembles the bundle; the
-# links, the icon and the signature are added after it, as it copies links as
-# files and has no step after assembling.
+# its aliceVision_<name> links in Contents/MacOS, and AliceVision's data in
+# Contents/Resources, where Meshroom finds it at start (src/bundle.rs):
+#   cameraSensors.db, config.ocio and its luts, templates/*.mgt, licenses/,
+#   and vlfeat_K80L3.SIFT.tree only if asked for: Meshroom downloads it when
+#   a node needs it (Downloads, meshroom-core/src/downloads.rs).
+# cargo-packager assembles the bundle; the links, the icon and the signature
+# are added after it, as it copies links as files and has no step after
+# assembling.
 #
 # Settings, from the environment:
 #   ALICEVISION_INSTALL  an upstream installation whose share/aliceVision and
 #                        share/meshroom are bundled (default: the baseline's,
 #                        tmp/baseline/install)
+#   BUNDLE_VOCTREE=1     bundle the vocabulary tree too (266 MB)
 #   CARGO_TARGET_DIR     Cargo's output (default: tmp/target)
 #   CODESIGN_IDENTITY    a signing identity; ad hoc ("-") by default
 # The icon is crates/meshroom/bundle/Meshroom.icon (Icon Composer) or
@@ -32,26 +36,26 @@ echo "== Building"
 CARGO_TARGET_DIR=$target cargo build --release --manifest-path $root/Cargo.toml -p meshroom -p alicevision
 
 echo "== Staging"
+resources=$stage/resources
 rm -rf $stage $app
-mkdir -p $stage/bin $stage/aliceVision/share/aliceVision $stage/aliceVision/share/meshroom
+mkdir -p $stage/bin $resources/templates $resources/licenses
 cp $target/release/meshroom $stage/bin/Meshroom
 cp $target/release/alicevision $stage/bin/alicevision
-# Hard links where possible: the vocabulary tree alone is 254 MB.
+# Hard links where possible: the vocabulary tree alone is 266 MB.
 put() { ln -f $1 $2 2>/dev/null || cp $1 $2 }
-put $data/cameraSensors.db $stage/aliceVision/share/aliceVision/
-put $data/config.ocio $stage/aliceVision/share/aliceVision/
-cp -RL $data/luts $stage/aliceVision/share/aliceVision/
+put $data/cameraSensors.db $resources/
+put $data/config.ocio $resources/
+cp -RL $data/luts $resources/
 for notice in $data/COPYING.md $data/LICENSE-*.md(N); do
-    cp $notice $stage/aliceVision/share/aliceVision/
+    cp $notice $resources/licenses/
 done
-if [[ -f $data/vlfeat_K80L3.SIFT.tree ]]; then
-    put $data/vlfeat_K80L3.SIFT.tree $stage/aliceVision/share/aliceVision/
-else
-    echo "warning: no vocabulary tree in $data: ImageMatching will need ALICEVISION_VOCTREE" >&2
+if [[ ${BUNDLE_VOCTREE:-0} == 1 ]]; then
+    [[ -f $data/vlfeat_K80L3.SIFT.tree ]] || { echo "no vocabulary tree in $data" >&2; exit 1; }
+    put $data/vlfeat_K80L3.SIFT.tree $resources/
 fi
 templates=($install/share/meshroom/*.mgt(N))
 (( ${#templates} )) || { echo "no templates in $install/share/meshroom" >&2; exit 1; }
-cp $templates $stage/aliceVision/share/meshroom/
+cp $templates $resources/templates/
 find $stage -name .DS_Store -delete
 
 echo "== Packaging"

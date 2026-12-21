@@ -20,6 +20,7 @@ pub const CONTENT_COPY: &str = "\u{e14d}";
 pub const DELETE: &str = "\u{e872}";
 pub const DELETE_SWEEP: &str = "\u{e16c}";
 pub const DESCRIPTION: &str = "\u{e873}";
+pub const FILE_DOWNLOAD: &str = "\u{e2c4}";
 pub const ERROR_OUTLINE: &str = "\u{e001}";
 pub const EXPAND_LESS: &str = "\u{e5ce}";
 pub const EXPAND_MORE: &str = "\u{e5cf}";
@@ -233,6 +234,7 @@ mod tests {
             ACCOUNT_TREE,
             ADD,
             ADD_PHOTO_ALTERNATE,
+            FILE_DOWNLOAD,
             BUILD,
             CAMERA,
             CENTER_FOCUS_STRONG,
@@ -303,6 +305,7 @@ mod tests {
         assert_eq!(named("assessment"), Some(ASSESSMENT));
         assert_eq!(named("language"), Some(LANGUAGE));
         assert_eq!(named("add_photo_alternate"), Some(ADD_PHOTO_ALTERNATE));
+        assert_eq!(named("file_download"), Some(FILE_DOWNLOAD));
         assert_eq!(named("view_in_ar"), Some("\u{e9fe}"));
         assert_eq!(named("_3d_rotation"), Some("\u{e84d}"));
         assert_eq!(named("delete_"), Some(DELETE));

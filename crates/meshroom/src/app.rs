@@ -19,6 +19,7 @@ use serde_json::Value;
 
 use crate::{
     dialogs::{self, Dialog},
+    downloading::{self, Downloads},
     features,
     gallery::{self, Gallery},
     graph::{Action, Canvas},
@@ -103,6 +104,8 @@ struct Panels {
     delete: Option<Vec<String>>,
     /// Images being chosen or imported.
     importer: Importer,
+    /// What is too large to ship, downloaded when wanted.
+    downloads: Downloads,
     /// Where the graph editor was drawn last, which files dropped on it go to.
     graph_rect: Option<egui::Rect>,
     /// What the last action did, shown as long as nothing else is.
@@ -196,6 +199,7 @@ impl App {
             quit_computing: false,
             delete: None,
             importer: Importer::default(),
+            downloads: Downloads::default(),
             graph_rect: None,
             notice: None,
         };
@@ -227,6 +231,11 @@ impl App {
     #[cfg(feature = "screenshot")]
     pub fn show_sfm_stats(&mut self, panel: crate::sfm_stats::Panel) {
         self.panels.viewer2d.stats.shown = Some(panel);
+    }
+
+    #[cfg(feature = "screenshot")]
+    pub fn show_downloads(&mut self) {
+        self.panels.downloads.open = true;
     }
 
     #[cfg(feature = "screenshot")]
@@ -1067,6 +1076,18 @@ impl Panels {
                 self.message = Some("Nothing to compute: it is computed already".into());
             }
             Ok(nodes) => {
+                // What the commands lack is downloaded first, if wanted.
+                let commands: Vec<(String, String)> =
+                    meshroom_core::evaluate::evaluate(&document.project, builtin(), &context)
+                        .into_iter()
+                        .filter(|(name, _)| nodes.contains(name))
+                        .filter_map(|(name, node)| Some((name, node.ok()?.command.ok()?)))
+                        .collect();
+                let needed = Downloads::needed(&commands);
+                if !needed.is_empty() {
+                    self.downloads.ask(targets, needed);
+                    return;
+                }
                 let (sender, events) = mpsc::channel();
                 self.tasks = nodes.clone();
                 let computation = Computation::start(
@@ -1085,6 +1106,24 @@ impl Panels {
                 });
                 self.message = None;
             }
+        }
+    }
+
+    /// Shows the downloads, and takes what they changed: the values that
+    /// use their variables are worked out again.
+    fn downloads(&mut self, ctx: &egui::Context) {
+        let outcome = self.downloads.ui(ctx);
+        if matches!(
+            outcome,
+            Some(downloading::Outcome::Changed | downloading::Outcome::Compute(_))
+        ) && let Some(document) = &self.document
+        {
+            self.document = Some(document.with(document.project.clone()));
+        }
+        match outcome {
+            Some(downloading::Outcome::Compute(targets)) => self.request_compute(targets),
+            Some(downloading::Outcome::Failed(error)) => self.message = Some(error),
+            _ => {}
         }
     }
 
@@ -1522,6 +1561,10 @@ impl eframe::App for App {
         }
         let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
         let dropped = dropped.filter(|_| !dialogs::any_open());
+        if std::mem::take(&mut self.home.downloads) {
+            self.panels.downloads.open = true;
+        }
+        self.panels.downloads(&ctx);
         if self.panels.document.is_none() {
             if self.title != window_title(None, false) {
                 self.title = window_title(None, false);
@@ -1676,6 +1719,13 @@ impl eframe::App for App {
                         self.panels.edit_buttons(ui);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let downloads =
+                            egui::Button::new(RichText::new(icons::FILE_DOWNLOAD).size(16.0))
+                                .selected(self.panels.downloads.open);
+                        if ui.add(downloads).tip("Downloads").clicked() {
+                            self.panels.downloads.open ^= true;
+                        }
+                        ui.separator();
                         let button = egui::Button::new(icons::with(icons::REFRESH, "Reload"));
                         let ready = self.panels.document.is_some();
                         if ui.add_enabled(ready, button).tip("F5").clicked() {
@@ -1697,6 +1747,13 @@ impl eframe::App for App {
                     .document
                     .as_ref()
                     .and_then(|d| d.cache_dir.as_ref());
+                if let Some(status) = self.panels.downloads.status() {
+                    ui.horizontal(|ui| {
+                        ui.add(egui::Spinner::new().size(10.0));
+                        ui.label(RichText::new(status).small());
+                    });
+                    return;
+                }
                 if let Some(images) = self.panels.importer.running() {
                     ui.horizontal(|ui| {
                         ui.add(egui::Spinner::new().size(10.0));

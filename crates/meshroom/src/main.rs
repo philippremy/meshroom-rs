@@ -8,6 +8,7 @@ mod canvas;
 mod capture;
 mod cli;
 mod dialogs;
+mod downloading;
 mod features;
 mod fonts;
 mod gallery;
@@ -117,6 +118,9 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
                 }
                 if flag("MESHROOM_STATISTICS") {
                     app.show_statistics();
+                }
+                if flag("MESHROOM_SHOW_DOWNLOADS") {
+                    app.show_downloads();
                 }
                 if flag("MESHROOM_TASKS") {
                     app.show_tasks();
