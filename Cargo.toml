@@ -26,6 +26,7 @@ av-robust = { path = "crates/av-robust" }
 av-sfm = { path = "crates/av-sfm" }
 av-sfmdata = { path = "crates/av-sfmdata" }
 av-solver = { path = "crates/av-solver" }
+av-telemetry = { path = "crates/av-telemetry" }
 meshroom-core = { path = "crates/meshroom-core" }
 
 anyhow = "1"

@@ -11,6 +11,7 @@ av-core.workspace = true
 av-image.workspace = true
 av-mesh.workspace = true
 av-sfmdata.workspace = true
+av-telemetry.workspace = true
 cubecl.workspace = true
 nalgebra.workspace = true
 half.workspace = true

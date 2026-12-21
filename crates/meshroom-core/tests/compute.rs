@@ -87,12 +87,13 @@ fn computes_as_upstream() {
         context.clone(),
         nodes,
         false,
+        av_telemetry::Interval::Auto,
         sender,
     );
     let outcome = loop {
         match events.recv_timeout(Duration::from_secs(600)).unwrap() {
             Event::Done(outcome) => break outcome,
-            Event::Changed => {}
+            Event::Changed | Event::Reported => {}
         }
     };
     drop(computation);
@@ -125,6 +126,10 @@ fn computes_as_upstream() {
             ("SUCCESS", "LOCAL")
         );
         assert!(ours.join(result).exists(), "{name}: {result}");
+        // Upstream's programs do not report: they are sampled from outside.
+        let statistics: serde_json::Value =
+            serde_json::from_slice(&fs::read(ours.join("0.statistics")).unwrap()).unwrap();
+        assert_eq!(statistics["fileVersion"], 2.0, "{name}");
     }
     // CameraInit gives the same views as upstream's.
     let views = |folder: &Path| {

@@ -46,7 +46,12 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     match PROGRAMS.iter().find(|program| program.name == name) {
-        Some(program) => (program.run)(args),
+        Some(program) => {
+            let code = (program.run)(args);
+            // The statistics file's last sample, and what is left to send.
+            av_telemetry::finish();
+            code
+        }
         None => {
             eprintln!("alicevision: program '{name}' is not ported yet");
             ExitCode::FAILURE

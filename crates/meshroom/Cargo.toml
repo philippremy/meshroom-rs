@@ -15,6 +15,7 @@ av-image = { workspace = true }
 av-matching = { workspace = true }
 av-sfm = { workspace = true }
 av-sfmdata = { workspace = true }
+av-telemetry = { workspace = true }
 clap = { workspace = true }
 eframe = { workspace = true }
 egui_dock = { workspace = true }

@@ -226,6 +226,7 @@ dependencies = [
  "av-robust",
  "av-sfm",
  "av-sfmdata",
+ "av-telemetry",
  "clap",
  "nalgebra",
  "rayon",
@@ -652,6 +653,8 @@ dependencies = [
 name = "av-cli"
 version = "0.0.0"
 dependencies = [
+ "av-core",
+ "av-telemetry",
  "clap",
  "sysinfo 0.40.5",
  "tracing",
@@ -678,6 +681,7 @@ dependencies = [
  "av-image",
  "av-mesh",
  "av-sfmdata",
+ "av-telemetry",
  "cubecl",
  "exr",
  "half",
@@ -838,6 +842,18 @@ version = "0.0.0"
 dependencies = [
  "faer 0.24.4",
  "rayon",
+]
+
+[[package]]
+name = "av-telemetry"
+version = "0.0.0"
+dependencies = [
+ "av-core",
+ "serde",
+ "serde_json",
+ "sysinfo 0.40.5",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -4806,6 +4822,7 @@ dependencies = [
  "av-matching",
  "av-sfm",
  "av-sfmdata",
+ "av-telemetry",
  "clap",
  "eframe",
  "egui_dock",
@@ -4832,6 +4849,7 @@ dependencies = [
  "av-hdr",
  "av-ingest",
  "av-sfmdata",
+ "av-telemetry",
  "jiff",
  "nalgebra",
  "regex",

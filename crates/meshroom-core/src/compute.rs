@@ -19,6 +19,9 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
+use av_telemetry::{
+    INTERVAL_VARIABLE, Interval, Listener, Live, STATISTICS_VARIABLE, TELEMETRY_VARIABLE, Watch,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -253,6 +256,8 @@ pub fn split_command(line: &str) -> Result<Vec<String>, String> {
 pub enum Event {
     /// A status file was written.
     Changed,
+    /// A program reported progress, resource use or its log.
+    Reported,
     /// Every node is done, or the computation stopped.
     Done(Outcome),
 }
@@ -267,6 +272,10 @@ pub enum Outcome {
         message: String,
     },
 }
+
+/// How long a program has to say hello before it is sampled from outside. Ours do so
+/// as soon as they have read their arguments.
+const HELLO_WAIT: Duration = Duration::from_secs(2);
 
 /// The node types that a graph has but are not computed.
 fn computed(project: &Project, registry: &Registry, name: &str) -> bool {
@@ -409,6 +418,9 @@ pub struct Computation {
     thread: Option<JoinHandle<()>>,
     /// The nodes it computes, in order.
     pub nodes: Vec<String>,
+    /// What its programs report; none if no socket could be opened, and then they are
+    /// sampled from outside, as upstream does.
+    pub telemetry: Option<Arc<Telemetry>>,
 }
 
 impl Computation {
@@ -420,6 +432,7 @@ impl Computation {
         context: Context,
         nodes: Vec<String>,
         force: bool,
+        interval: Interval,
         events: Sender<Event>,
     ) -> Computation {
         let evaluation: HashMap<_, _> =
@@ -431,6 +444,18 @@ impl Computation {
         }
         let _ = events.send(Event::Changed);
         let stop = Arc::new(AtomicBool::new(false));
+        let reported = events.clone();
+        let telemetry = Listener::start(interval, move || {
+            let _ = reported.send(Event::Reported);
+        })
+        .map_err(|error| tracing::warn!("no reports from the programs: {error}"))
+        .ok()
+        .map(|listener| {
+            Arc::new(Telemetry {
+                listener,
+                secret: unique_id(),
+            })
+        });
         let worker = Worker {
             project,
             registry,
@@ -439,11 +464,20 @@ impl Computation {
             force,
             stop: stop.clone(),
             events,
+            telemetry: telemetry.clone(),
         };
         Computation {
             stop,
             thread: Some(thread::spawn(move || worker.run())),
             nodes,
+            telemetry,
+        }
+    }
+
+    /// Samples resource use this often from now on, in the programs running too.
+    pub fn set_interval(&self, interval: Interval) {
+        if let Some(telemetry) = &self.telemetry {
+            telemetry.listener.set_interval(interval);
         }
     }
 
@@ -535,6 +569,29 @@ struct Worker {
     force: bool,
     stop: Arc<AtomicBool>,
     events: Sender<Event>,
+    telemetry: Option<Arc<Telemetry>>,
+}
+
+/// What the programs of a computation report, each chunk's under a token of its own.
+pub struct Telemetry {
+    listener: Listener,
+    /// Unguessable, so that only the programs started here report.
+    secret: String,
+}
+
+impl Telemetry {
+    fn token(&self, node: &str, chunk: usize) -> String {
+        format!("{}-{node}-{chunk}", self.secret)
+    }
+
+    /// Looks at what the program of a node's chunk reported.
+    pub fn with<R>(&self, node: &str, chunk: usize, look: impl FnOnce(&Live) -> R) -> Option<R> {
+        self.listener.with(&self.token(node, chunk), look)
+    }
+
+    pub fn interval(&self) -> Interval {
+        self.listener.interval()
+    }
 }
 
 enum ChunkEnd {
@@ -693,7 +750,8 @@ impl Worker {
                 } else {
                     status.command_line = line.into();
                     save(&status);
-                    self.execute(node, line, log)
+                    let statistics = chunk_path(folder, chunk, "statistics");
+                    self.execute(node, line, log, (name, index), statistics)
                 }
             }
         };
@@ -713,8 +771,16 @@ impl Worker {
     }
 
     /// Runs a command line, its output into the chunk's log, in the node's
-    /// folder; stops it when asked to.
-    fn execute(&self, node: &Node, line: &str, mut log: File) -> ChunkEnd {
+    /// folder; stops it when asked to. A program that reports itself writes the
+    /// chunk's statistics file; one that does not is sampled from outside.
+    fn execute(
+        &self,
+        node: &Node,
+        line: &str,
+        mut log: File,
+        (name, index): (&str, usize),
+        statistics: PathBuf,
+    ) -> ChunkEnd {
         let folder = Path::new(&node.internal_folder);
         let words = match split_command(line) {
             Ok(words) if !words.is_empty() => words,
@@ -742,6 +808,15 @@ impl Worker {
         // Its own process group, so that Meshroom is not killed with it.
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let token = self.telemetry.as_ref().map(|t| {
+            let token = t.token(name, index);
+            let endpoint = t.listener.expect(&token);
+            command
+                .env(TELEMETRY_VARIABLE, endpoint.to_string())
+                .env(STATISTICS_VARIABLE, &statistics)
+                .env(INTERVAL_VARIABLE, t.interval().to_string());
+            (t, token)
+        });
         let mut child: Child = match command.spawn() {
             Ok(child) => child,
             Err(error) => {
@@ -750,25 +825,65 @@ impl Worker {
                 return ChunkEnd::Failed(message);
             }
         };
-        loop {
+        // A program that does not report is sampled from outside, as upstream does. Until it
+        // has had time to say hello the samples are only kept, so that a short program
+        // still gets its file; one that reports writes the file itself.
+        let started = Instant::now();
+        let mut watch = Some(match &token {
+            Some((telemetry, _)) => Watch::held(
+                child.id(),
+                statistics.clone(),
+                telemetry.listener.shared_interval(),
+            ),
+            None => Watch::start(child.id(), statistics.clone(), Default::default()),
+        });
+        let end = loop {
+            if let Some((telemetry, token)) = &token {
+                if telemetry.listener.greeted(token) {
+                    if let Some(watch) = watch.take() {
+                        watch.cancel();
+                    }
+                } else if started.elapsed() >= HELLO_WAIT
+                    && let Some(watch) = &watch
+                {
+                    watch.release();
+                }
+            }
+            if let Some(end) = self.wait(&mut child, &words[0], &mut log) {
+                break end;
+            }
+            thread::sleep(Duration::from_millis(50));
+        };
+        if let Some(watch) = watch {
+            watch.finish();
+        }
+        end
+    }
+
+    /// How the program ended, once it has; stops it when asked to.
+    fn wait(&self, child: &mut Child, program: &str, log: &mut File) -> Option<ChunkEnd> {
+        // Only a signal is written to it, which Windows has none of.
+        #[cfg(not(unix))]
+        let _ = log;
+        {
             match child.try_wait() {
-                Ok(Some(exit)) if exit.success() => return ChunkEnd::Success,
+                Ok(Some(exit)) if exit.success() => return Some(ChunkEnd::Success),
                 Ok(Some(exit)) => {
                     #[cfg(unix)]
                     if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&exit) {
                         let _ = write!(log, "Process was killed by signal: {signal}");
                     }
-                    return ChunkEnd::Failed(format!("{} ended with {exit}", words[0]));
+                    return Some(ChunkEnd::Failed(format!("{program} ended with {exit}")));
                 }
                 Ok(None) => {}
-                Err(error) => return ChunkEnd::Failed(error.to_string()),
+                Err(error) => return Some(ChunkEnd::Failed(error.to_string())),
             }
             if self.stop.load(Ordering::Relaxed) {
                 let _ = child.kill();
                 let _ = child.wait();
-                return ChunkEnd::Stopped;
+                return Some(ChunkEnd::Stopped);
             }
-            thread::sleep(Duration::from_millis(50));
+            None
         }
     }
 }

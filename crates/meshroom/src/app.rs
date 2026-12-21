@@ -6,13 +6,14 @@ use std::{
     time::{Duration, Instant},
 };
 
+use av_telemetry::Interval;
 use eframe::egui::{self, Id, Key, Rect, RichText, ViewportCommand, vec2};
 use eframe::egui_wgpu::RenderState;
 use egui_dock::tab_viewer::OnCloseResponse;
 use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
 use meshroom_core::{
     Status, builtin,
-    compute::{self, Computation, Event, Outcome},
+    compute::{self, Computation, Event, Outcome, Telemetry},
 };
 
 use serde_json::Value;
@@ -110,6 +111,8 @@ struct Panels {
     graph_rect: Option<egui::Rect>,
     /// What the last action did, shown as long as nothing else is.
     notice: Option<String>,
+    /// How often the programs sample their resource use.
+    sampling: Interval,
 }
 
 /// A computation, what it tells, and when the status shown was last read.
@@ -202,6 +205,7 @@ impl App {
             downloads: Downloads::default(),
             graph_rect: None,
             notice: None,
+            sampling: Interval::Auto,
         };
         if let Some(document) = document {
             panels.start(document, ctx);
@@ -1096,6 +1100,7 @@ impl Panels {
                     context,
                     nodes,
                     false,
+                    self.sampling,
                     sender,
                 );
                 self.computing = Some(Computing {
@@ -1143,6 +1148,8 @@ impl Panels {
         for event in computing.events.try_iter() {
             match event {
                 Event::Changed => computing.changed = true,
+                // Read from the computation when drawn.
+                Event::Reported => {}
                 Event::Done(done) => outcome = Some(done),
             }
         }
@@ -1283,12 +1290,22 @@ impl Panels {
                     .filter(|&i| document.nodes[i].status.status == Status::Success)
                     .count();
                 let running = (self.tasks.iter())
-                    .filter_map(|n| document.find(n))
-                    .find(|&i| document.nodes[i].status.status == Status::Running)
-                    .map(|i| document.nodes[i].label.clone());
+                    .filter_map(|n| Some((n, document.find(n)?)))
+                    .find(|&(_, i)| document.nodes[i].status.status == Status::Running);
                 ui.spinner();
                 let text = format!("{done}/{}", self.tasks.len());
-                let text = running.map_or(text.clone(), |r| format!("{text} {r}"));
+                let text = match running {
+                    Some((name, i)) => {
+                        let node = &document.nodes[i];
+                        let reported = self
+                            .computing
+                            .as_ref()
+                            .and_then(|c| c.computation.telemetry.as_ref())
+                            .and_then(|telemetry| reported(telemetry, name, &node.status.chunks));
+                        format!("{text} {}{}", node.label, reported.unwrap_or_default())
+                    }
+                    None => text,
+                };
                 ui.label(RichText::new(text).color(theme::weak()));
             }
         } else {
@@ -1303,7 +1320,27 @@ impl Panels {
             }
         }
     }
+}
 
+/// How far the running chunk of a node is, as its program reported: ` 42 % Extract
+/// features`. Programs that do not report, or report no steps yet, say nothing.
+fn reported(telemetry: &Telemetry, node: &str, chunks: &[Status]) -> Option<String> {
+    let chunk = chunks
+        .iter()
+        .position(|s| *s == Status::Running)
+        .unwrap_or(0);
+    telemetry.with(node, chunk, |live| {
+        let progress = live.progress.as_ref().filter(|p| !p.steps.is_empty())?;
+        let step = progress.running().last().map(|t| t.name.clone());
+        let percent = (progress.fraction * 100.0).floor();
+        Some(match step {
+            Some(step) => format!(" {percent} % {step}"),
+            None => format!(" {percent} %"),
+        })
+    })?
+}
+
+impl Panels {
     /// The nodes of the last computation, in order, with their status;
     /// the one clicked, to select.
     fn task_manager(&mut self, ui: &mut egui::Ui) -> Option<usize> {
@@ -1516,7 +1553,13 @@ impl TabViewer for Panels {
             }
             Tab::Statistics => {
                 let document = self.document.as_ref().expect("a project");
-                self.statistics.ui(ui, document, self.selected);
+                if self
+                    .statistics
+                    .ui(ui, document, self.selected, &mut self.sampling)
+                    && let Some(computing) = &self.computing
+                {
+                    computing.computation.set_interval(self.sampling);
+                }
             }
             Tab::Tasks => {
                 if let Some(node) = self.task_manager(ui) {

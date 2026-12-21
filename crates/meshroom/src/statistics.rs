@@ -1,12 +1,14 @@
 //! Upstream's `StatViewer`: the CPU, memory and GPU use of the selected node's
 //! chunk over time, from the `<chunk>.statistics` file written while it was
-//! computed. Read again when the file changes.
+//! computed. Read again when the file changes. The interval the programs sample at is
+//! chosen here.
 
 use std::{
     path::PathBuf,
     time::{Duration, SystemTime},
 };
 
+use av_telemetry::Interval;
 use eframe::egui::{self, Color32, RichText};
 use egui_plot::{Legend, Line, Plot, PlotPoints};
 use meshroom_core::{Status, chunk_file};
@@ -33,6 +35,9 @@ pub struct Stats {
     pub version: f64,
     /// Minutes between two readings.
     pub minutes: f64,
+    /// When each reading was taken, in minutes from the first: readings are as far apart
+    /// as the interval only while it does not change.
+    pub times: Vec<f64>,
     pub cpu_frequency: f64,
     /// By core.
     pub cpus: Vec<Vec<f64>>,
@@ -51,13 +56,13 @@ pub struct Stats {
 impl Stats {
     pub fn parse(text: &str) -> Result<Self, String> {
         let json: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
-        let number = |v: Option<&Value>, default: f64| v.and_then(Value::as_f64).unwrap_or(default);
+        let number = |v: Option<&Value>, default: f64| v.and_then(as_number).unwrap_or(default);
         let computer = &json["computer"];
         let curves = &computer["curves"];
         let curve = |name: &str| -> Vec<f64> {
             curves[name]
                 .as_array()
-                .map(|values| values.iter().map(|v| v.as_f64().unwrap_or(0.0)).collect())
+                .map(|values| values.iter().map(|v| as_number(v).unwrap_or(0.0)).collect())
                 .unwrap_or_default()
         };
         let cpus = (0..)
@@ -69,7 +74,13 @@ impl Stats {
             .take_while(Option::is_some)
             .flatten()
             .collect();
+        let times: Vec<f64> = json["times"]
+            .as_array()
+            .map(|t| t.iter().filter_map(as_number).collect())
+            .unwrap_or_default();
+        let first = times.first().copied().unwrap_or(0.0);
         Ok(Self {
+            times: times.iter().map(|t| (t - first) / 60.0).collect(),
             version: number(json.get("fileVersion"), 0.0),
             minutes: number(json.get("interval"), 30.0) / 60.0,
             cpu_frequency: number(computer.get("cpuFreq"), -1.0),
@@ -84,6 +95,15 @@ impl Stats {
         })
     }
 
+    /// When reading `i` was taken, in minutes: from the file's times where it has them
+    /// all, or else as upstream draws it, one interval after the other.
+    fn minute(&self, i: usize, count: usize) -> f64 {
+        match self.times.get(i) {
+            Some(&time) if self.times.len() == count => time,
+            _ => i as f64 * self.minutes,
+        }
+    }
+
     /// The readings of a curve against minutes; one reading is drawn as a
     /// segment one interval long, as upstream.
     fn points(&self, values: &[f64], scale: f64) -> Vec<[f64; 2]> {
@@ -93,7 +113,7 @@ impl Stats {
             _ => values
                 .iter()
                 .enumerate()
-                .map(|(i, v)| [i as f64 * self.minutes, v * scale])
+                .map(|(i, v)| [self.minute(i, values.len()), v * scale])
                 .collect(),
         }
     }
@@ -110,6 +130,42 @@ impl Stats {
     }
 }
 
+/// A number, or a number written as text, as upstream's GPU readings are (`nvidia-smi`
+/// prints them).
+fn as_number(value: &Value) -> Option<f64> {
+    value
+        .as_f64()
+        .or_else(|| value.as_str()?.trim().parse().ok())
+}
+
+/// The intervals offered, besides upstream's.
+const INTERVALS: [f64; 6] = [0.5, 1.0, 2.0, 5.0, 10.0, 30.0];
+
+/// Chooses how often the programs sample; says whether it changed.
+fn sampling(ui: &mut egui::Ui, interval: &mut Interval) -> bool {
+    let name = |interval: &Interval| match interval {
+        Interval::Auto => "Auto".to_owned(),
+        Interval::Every(every) => format!("{} s", every.as_secs_f64()),
+    };
+    let before = *interval;
+    egui::ComboBox::from_id_salt("statistics sampling")
+        .selected_text(name(interval))
+        .show_ui(ui, |ui| {
+            ui.selectable_value(interval, Interval::Auto, "Auto")
+                .on_hover_text("As upstream: every second, less often as the run gets longer");
+            for seconds in INTERVALS {
+                let every = Interval::Every(Duration::from_secs_f64(seconds));
+                ui.selectable_value(interval, every, name(&every));
+            }
+        })
+        .response
+        .on_hover_text(
+            "How often the programs sample their resource use, running ones included. \
+             The statistics file keeps about a hundred samples whatever the interval.",
+        );
+    *interval != before
+}
+
 #[derive(Default)]
 pub struct Statistics {
     chunk: usize,
@@ -118,11 +174,24 @@ pub struct Statistics {
 }
 
 impl Statistics {
-    pub fn ui(&mut self, ui: &mut egui::Ui, document: &Document, selected: Option<usize>) {
+    /// Shows the statistics of the selected node's chunk, and the sampling interval;
+    /// says whether that changed.
+    pub fn ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        document: &Document,
+        selected: Option<usize>,
+        interval: &mut Interval,
+    ) -> bool {
         let node = selected.and_then(|i| document.nodes.get(i));
+        let mut changed = false;
         let Some((node, folder)) = node.and_then(|n| Some((n, n.folder.as_ref()?))) else {
+            ui.horizontal(|ui| {
+                ui.label("Sampling");
+                changed = sampling(ui, interval);
+            });
             hint(ui, "Select a computed node to see its statistics");
-            return;
+            return changed;
         };
         let chunks = node.status.chunks.len().max(1);
         self.chunk = self.chunk.min(chunks - 1);
@@ -132,14 +201,15 @@ impl Statistics {
                 ui.label("chunk");
                 ui.add(egui::DragValue::new(&mut self.chunk).range(0..=chunks - 1));
             }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                changed = sampling(ui, interval);
+                ui.label("Sampling");
+            });
         });
         let Some(file) = chunk_file(folder, self.chunk, "statistics") else {
             self.read = None;
-            hint(
-                ui,
-                "No statistics for this chunk: the port does not write them yet",
-            );
-            return;
+            hint(ui, "No statistics for this chunk yet");
+            return changed;
         };
         let modified = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
         let fresh = self
@@ -154,13 +224,13 @@ impl Statistics {
             self.read = Some((file, modified, stats));
         }
         let Some((_, _, stats)) = &self.read else {
-            return;
+            return changed;
         };
         let stats = match stats {
             Ok(stats) => stats,
             Err(error) => {
                 ui.colored_label(theme::ERROR, error);
-                return;
+                return changed;
             }
         };
         // Upstream reads the file again every interval while it is written.
@@ -172,21 +242,22 @@ impl Statistics {
         }
         if stats.version <= 0.0 {
             hint(ui, "No statistics in this file");
-            return;
+            return changed;
         }
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| charts(ui, stats));
+        changed
     }
 }
 
 fn charts(ui: &mut egui::Ui, stats: &Stats) {
     let height = (ui.available_width() / 2.0).max(120.0);
-    let span = stats.minutes
-        * stats
-            .cpus
-            .first()
-            .map_or(1, |c| c.len().saturating_sub(1).max(1)) as f64;
+    let count = stats.cpus.first().map_or(0, Vec::len);
+    let span = match count {
+        0 | 1 => stats.minutes,
+        _ => stats.minute(count - 1, count),
+    };
     let plot = |id: &str, y: &str| {
         Plot::new(id.to_owned())
             .height(height)
@@ -297,5 +368,21 @@ mod tests {
         // One reading: a segment one interval long.
         assert_eq!(stats.points(&[3.0], 2.0), [[0.0, 6.0], [0.5, 6.0]]);
         assert!(Stats::parse("not json").is_err());
+    }
+
+    #[test]
+    fn readings_are_placed_by_their_times() {
+        // Sampled every 30 s, then every 2 minutes.
+        let text = r#"{"fileVersion": 2.0, "interval": 120, "times": [100, 130, 250],
+            "computer": {"gpuMemoryTotal": "8192", "curves": {"ramUsage": [1, 2, 3],
+              "gpuMemoryUsed": ["1024", "2048", "x"]}}}"#;
+        let stats = Stats::parse(text).unwrap();
+        assert_eq!(
+            stats.points(&stats.ram, 1.0),
+            [[0.0, 1.0], [0.5, 2.0], [2.5, 3.0]]
+        );
+        // As upstream's GPU readings are written.
+        assert_eq!(stats.gpu_memory_total, 8192.0);
+        assert_eq!(stats.gpu_memory_used, [1024.0, 2048.0, 0.0]);
     }
 }

@@ -4,7 +4,8 @@
 //!
 //! Upstream parses with Boost.ProgramOptions, and Meshroom relies on what that accepts. A
 //! program describes its own options as a [`clap::Command`]; [`parse`] adds those that every
-//! program has.
+//! program has, and starts logging and reporting (`av-telemetry`): [`progress`] is where a
+//! program reports how far it has come.
 
 mod resources;
 
@@ -15,8 +16,16 @@ use std::process::ExitCode;
 use clap::error::ErrorKind;
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use tracing::Level;
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
 
 pub use resources::{memory_budget, threads};
+
+/// The program's progress, which whoever runs it is shown: split it into steps and count.
+pub fn progress() -> &'static av_core::progress::Progress {
+    av_core::progress::root()
+}
 
 /// A boolean option that takes a value, in any spelling Boost accepts. Meshroom passes `True`
 /// and `False`.
@@ -115,6 +124,7 @@ pub fn parse(command: Command, args: Vec<OsString>) -> Result<ArgMatches, ExitCo
         let _ = complete(command).print_help();
         return Err(ExitCode::FAILURE);
     }
+    let name = command.get_name().to_owned();
     let matches = match matches(command, args) {
         Ok(matches) => matches,
         Err(error) => {
@@ -128,13 +138,21 @@ pub fn parse(command: Command, args: Vec<OsString>) -> Result<ArgMatches, ExitCo
     };
 
     let level = matches.get_one::<Level>("verboseLevel");
-    // Failing means logging is already set up.
-    let _ = tracing_subscriber::fmt()
-        .with_max_level(level.copied().unwrap_or(Level::INFO))
+    // Reports to whoever runs the program, if they asked for it; the main function
+    // finishes it.
+    let telemetry = av_telemetry::start(&name);
+    let output = tracing_subscriber::fmt::layer()
         .with_writer(std::io::stderr)
         .with_target(false)
         // Meshroom collects the output in log files.
-        .with_ansi(std::io::stderr().is_terminal())
+        .with_ansi(std::io::stderr().is_terminal());
+    // Failing means logging is already set up.
+    let _ = tracing_subscriber::registry()
+        .with(LevelFilter::from_level(
+            level.copied().unwrap_or(Level::INFO),
+        ))
+        .with(output)
+        .with(telemetry)
         .try_init();
 
     let parameters: String = matches

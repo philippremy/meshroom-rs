@@ -163,6 +163,10 @@ fn extraction(matches: &ArgMatches) -> anyhow::Result<()> {
         })
     };
 
+    // Reading the scene is quick; each view is read, described and written.
+    let [reading, extracting] =
+        av_cli::progress().steps([("Read the scene", 1.0), ("Extract features", 20.0)]);
+    reading.start();
     fs::create_dir_all(&output).with_context(|| format!("cannot create '{}'", output.display()))?;
     let data =
         av_sfmdata::load(&input).with_context(|| format!("cannot read '{}'", input.display()))?;
@@ -224,6 +228,9 @@ fn extraction(matches: &ArgMatches) -> anyhow::Result<()> {
         largest >> 20
     );
     let colors = ColorConfig::from_environment()?;
-    extract(&data, &jobs, &settings, &colors, images)?;
+    reading.finish();
+    extracting.start();
+    extract(&data, &jobs, &settings, &colors, images, &extracting)?;
+    extracting.finish();
     Ok(())
 }

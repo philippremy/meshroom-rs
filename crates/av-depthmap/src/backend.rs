@@ -5,9 +5,12 @@
 //! picked by the target (see the manifest): Metal on macOS, CUDA, ROCm and Vulkan on Linux and
 //! Windows.
 
-use cubecl::Device;
+use std::sync::{Arc, Once};
+
+use av_telemetry::{GpuProbe, GpuSample};
 use cubecl::device::{DeviceUnavailable, MetalDevice, WgpuDeviceKind};
 use cubecl::prelude::Client;
+use cubecl::{Device, MemoryScope};
 
 av_core::named_enum! {
     /// A GPU runtime to compute on.
@@ -71,13 +74,52 @@ pub fn client(backend: Backend) -> Result<Client, String> {
     let mut reasons = Vec::new();
     for candidate in candidates {
         match candidate.device() {
-            Ok(device) => return Ok(device.client()),
+            Ok(device) => {
+                let client = device.clone().client();
+                watch(device, client.clone());
+                return Ok(client);
+            }
             Err(reason) => {
                 reasons.push(format!("{candidate}: {reason}{}", candidate.hint(&reason)))
             }
         }
     }
     Err(format!("no usable GPU ({})", reasons.join("; ")))
+}
+
+/// Reads how busy the device is and what this program holds on it, for the statistics.
+struct Probe {
+    device: Device,
+    client: Client,
+    name: String,
+}
+
+impl GpuProbe for Probe {
+    fn read(&self) -> GpuSample {
+        // Waits for the device's server to take the request, not for the work it runs.
+        let usage = self.client.memory_report(MemoryScope::Device).usage();
+        GpuSample {
+            name: self.name.clone(),
+            busy: self.device.utilization().ok().map(|u| u.busy_percent),
+            allocated: Some(usage.bytes_in_use),
+            reserved: Some(usage.bytes_reserved),
+            // CubeCL does not say how much memory the device has.
+            memory: None,
+        }
+    }
+}
+
+/// Adds the GPU to the program's statistics, once: a program computes on one.
+fn watch(device: Device, client: Client) {
+    static WATCHED: Once = Once::new();
+    WATCHED.call_once(|| {
+        let name = client.properties().identity.name.clone();
+        av_telemetry::watch_gpu(Arc::new(Probe {
+            device,
+            client,
+            name,
+        }));
+    });
 }
 
 #[cfg(test)]
@@ -101,6 +143,20 @@ mod tests {
         assert_eq!(Backend::parse("0"), Ok(Backend::Cuda));
         assert_eq!(Backend::parse("1"), Ok(Backend::Auto));
         assert!(Backend::parse("opencl").unwrap_err().contains("vulkan"));
+    }
+
+    #[test]
+    fn the_gpu_is_in_the_samples() {
+        let client = test_client();
+        let _buffer = client.empty(64 << 20);
+        let mut sampler = av_telemetry::sample::Sampler::of_this_process();
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        let sample = sampler.sample();
+        let gpu = sample.gpus.first().expect("the GPU is watched");
+        eprintln!("{gpu:?}");
+        assert!(!gpu.name.is_empty());
+        assert!(gpu.reserved.unwrap() >= 64 << 20);
+        assert!(gpu.allocated.unwrap() >= 64 << 20);
     }
 
     #[test]
