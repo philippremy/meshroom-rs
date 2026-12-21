@@ -1,8 +1,9 @@
-//! Run from a macOS application bundle: AliceVision's programs are next to
-//! the executable, in `Contents/MacOS`, and its data in `Contents/Resources`,
-//! as `macos.sh` puts them there: `cameraSensors.db`, `config.ocio` with its
-//! `luts`, the `templates`, and the vocabulary tree if it was bundled. A
-//! bundle laid out as an upstream installation, `Resources/aliceVision` with
+//! Run from an installed package: AliceVision's programs are next to the
+//! executable, and its data, as `tools/bundler` stages it, is either in a
+//! macOS bundle's `Contents/Resources` or, on Windows, next to the
+//! executables: `cameraSensors.db`, `config.ocio` with its `luts`, the
+//! `templates`, and the vocabulary tree if it was bundled. A macOS bundle
+//! laid out as an upstream installation, `Resources/aliceVision` with
 //! `share/aliceVision` and `share/meshroom`, is read too. Upstream's frozen
 //! Meshroom sets the same variables; what the environment sets already is
 //! kept.
@@ -13,18 +14,23 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Where a bundle keeps its data.
+/// Where a package keeps its data.
 #[derive(Debug, PartialEq)]
 enum Layout {
-    /// In `Contents/Resources` itself.
+    /// In this folder itself: a bundle's `Contents/Resources`, or the
+    /// executable's folder.
     Flat(PathBuf),
     /// An upstream installation: its root.
     Installation(PathBuf),
 }
 
-/// The bundle's data, for an executable in `folder`, if that is a bundle's
-/// `Contents/MacOS`.
+/// The package's data, for an executable in `folder`: a bundle's, if that
+/// is its `Contents/MacOS`, or what is next to it, if it has the templates
+/// and the camera database.
 fn layout(folder: &Path) -> Option<Layout> {
+    if folder.join("templates").is_dir() && folder.join("cameraSensors.db").is_file() {
+        return Some(Layout::Flat(folder.to_owned()));
+    }
     let contents = folder.parent()?;
     if folder.file_name()? != "MacOS" || contents.file_name()? != "Contents" {
         return None;
@@ -98,7 +104,16 @@ pub fn use_bundle() -> Vec<(&'static str, OsString)> {
     let mut set = Vec::new();
     let Some(folder) = env::current_exe()
         .ok()
-        .and_then(|e| e.canonicalize().ok())
+        // Through links to where it is; not on Windows, where that gives
+        // `\\?\` paths, which many programs cannot use, and where the path
+        // is whole already.
+        .and_then(|e| {
+            if cfg!(windows) {
+                Some(e)
+            } else {
+                e.canonicalize().ok()
+            }
+        })
         .and_then(|e| e.parent().map(Path::to_owned))
     else {
         return set;
@@ -165,6 +180,28 @@ mod tests {
         // Only a bundle's own folder is one.
         assert_eq!(layout(&app), None);
         let _ = std::fs::remove_dir_all(app.parent().unwrap());
+    }
+
+    #[test]
+    fn data_next_to_the_executable_is_found() {
+        let folder =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/meshroom-test/Installed");
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        // Not without the templates: a build's own folder is not a package.
+        std::fs::write(folder.join("cameraSensors.db"), "").unwrap();
+        assert_eq!(layout(&folder), None);
+        std::fs::create_dir_all(folder.join("templates")).unwrap();
+        assert_eq!(layout(&folder), Some(Layout::Flat(folder.clone())));
+        assert_eq!(
+            names(&folder),
+            [
+                "PATH",
+                "ALICEVISION_SENSOR_DB",
+                "MESHROOM_PIPELINE_TEMPLATES_PATH"
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]

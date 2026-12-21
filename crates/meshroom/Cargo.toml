@@ -20,7 +20,8 @@ eframe = { workspace = true }
 egui_dock = { workspace = true }
 egui_plot = { workspace = true }
 exr = { workspace = true }
-image = { workspace = true }
+# ico: the window icon on Windows (build.rs).
+image = { workspace = true, features = ["ico"] }
 jiff = { workspace = true }
 meshroom-core = { workspace = true }
 nalgebra = { workspace = true }
@@ -32,26 +33,6 @@ tracing-subscriber = { workspace = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 plist = { workspace = true }
 
-# The macOS application, made by `crates/meshroom/bundle/macos.sh` with
-# cargo-packager: see `docs/meshroom.md`.
-[package.metadata.packager]
-product-name = "Meshroom"
-identifier = "de.philippremy.meshroom-rs"
-description = "Photogrammetry: a Rust port of AliceVision's Meshroom"
-formats = ["app"]
-binaries = [
-    # Staged under this name by the script.
-    { path = "Meshroom", main = true },
-    { path = "alicevision", main = false },
-]
-# Into Contents/Resources itself: see src/bundle.rs.
-# A glob copies only files, so each folder is named.
-resources = [
-    { src = "../../tmp/bundle/stage/resources/*.*", target = "." },
-    { src = "../../tmp/bundle/stage/resources/luts", target = "luts" },
-    { src = "../../tmp/bundle/stage/resources/templates", target = "templates" },
-    { src = "../../tmp/bundle/stage/resources/licenses", target = "licenses" },
-]
-
-[package.metadata.packager.macos]
-minimum-system-version = "13.0"
+# On Windows, the icon in the executable (build.rs).
+[build-dependencies]
+embed-resource = "3"

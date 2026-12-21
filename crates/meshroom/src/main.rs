@@ -65,12 +65,36 @@ fn main() -> ExitCode {
 }
 
 #[cfg_attr(not(feature = "screenshot"), allow(unused_variables))]
+/// The window's icon: on Windows, the one in the executable (`build.rs`);
+/// none elsewhere, so that macOS shows the bundle's.
+fn window_icon() -> IconData {
+    #[cfg(meshroom_icon)]
+    {
+        let bytes = include_bytes!("../bundle/windows/Meshroom.ico");
+        match image::load_from_memory_with_format(bytes, image::ImageFormat::Ico) {
+            Ok(image) => {
+                let image = image.to_rgba8();
+                return IconData {
+                    width: image.width(),
+                    height: image.height(),
+                    rgba: image.into_raw(),
+                };
+            }
+            Err(error) => tracing::warn!("cannot read Meshroom's icon: {error}"),
+        }
+    }
+    IconData::default()
+}
+
 fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
+    // Only screenshots say how long the first frame took.
+    #[cfg(not(feature = "screenshot"))]
+    let _ = started;
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
             .with_title(app::window_title(document.as_ref(), false))
             .with_inner_size([1400.0, 820.0])
-            .with_icon(IconData::default()),
+            .with_icon(window_icon()),
         ..Default::default()
     };
     eframe::run_native(
@@ -142,4 +166,19 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
 #[cfg(feature = "screenshot")]
 fn flag(name: &str) -> bool {
     std::env::var_os(name).is_some_and(|v| !v.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    /// The icon `build.rs` puts in the Windows executable can be read for the
+    /// window, as `window_icon` reads it there.
+    #[test]
+    fn the_windows_icon_is_readable() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("bundle/windows/Meshroom.ico");
+        let Ok(bytes) = std::fs::read(path) else {
+            return;
+        };
+        let image = image::load_from_memory_with_format(&bytes, image::ImageFormat::Ico).unwrap();
+        assert!(image.width() >= 32 && image.width() == image.height());
+    }
 }
