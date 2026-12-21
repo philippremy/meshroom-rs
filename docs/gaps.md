@@ -109,7 +109,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering` and `texturing` exist | Work in progress | `crates/alicevision` |
 | `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmColorizing` and `imageMatching`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
@@ -164,6 +164,51 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Depth map images must be linear EXR, as `prepareDenseScene` writes them | No other format or color space is converted to linear | `av-image/src/linear.rs` |
 | Half-precision math is matched to upstream's CPU build for the pyramid; the similarity volume still differs in 2 % of values | Unexplained | `similarity.rs` |
 | GPU kernels run on macOS only | Other CubeCL backends aren't wired up or tested | `av-depthmap/Cargo.toml` |
+
+## meshing
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| `--depthMapsFolder` with no bounding box and no landmarks, or `--estimateSpaceFromSfM false` without `--boundingBox`, fails: `divideSpaceFromDepthMaps` is not ported | Rarely used; needs the depth maps' extent | `programs/meshing.rs` |
+| `.abc` outputs fail. The raw dense cloud is saved as `densePointCloud_raw.<extension of --output>`, not `.abc` | Alembic is deferred | `programs/meshing.rs` |
+| `--exportDebugTetrahedralization` is ignored; `--partitioning auto` fails as upstream's; smoothing (`meshEnergyOpt`) is off and has no option, as upstream | Not on by default | `programs/meshing.rs` |
+| The Delaunay triangulation (`axiolid-tetrahedralize`) uses one thread: 100 000 points take 0.4 s, 1 million 4 s. The six views of Monstree take 0.1 s | Parallel code would mean vendoring the crate | `av-mesh/src/tetra.rs` |
+| The mesh has no colours | Upstream's meshing has none either (see quirks) | `av-mesh/src/clean.rs` |
+
+## intrinsicsTransforming
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| `--type equidistant` fails, as upstream's | Upstream has no conversion to it | `programs/intrinsics_transforming.rs` |
+| A camera that is not a pinhole, with `--type pinhole`, is only tested against unit tests | The test scene has pinhole cameras only | `programs/intrinsics_transforming.rs` |
+
+## exportImages
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Only `--outputFileType exr` is written (jpg, png, tif fail with "not ported yet") | Meshroom's graph uses EXR | `programs/export_images.rs` |
+| RAW photos and the image orientation or colour profile are not applied, as upstream | No RAW decoder yet (see decoding) | `av-image/src/rgba.rs` |
+| `colorInteropID` is not in the written files | See the quirk: it is wrong for linear data | `av-image/src/write.rs` |
+| The options other than the defaults, the scale target, `--exportFullROD` and `--evCorrection` are untested against upstream: masks, naming modes other than `viewid`, range chunks, `--storageDataType` float and auto | Time | `programs/export_images.rs` |
+
+## meshFiltering
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Only OBJ is read and written (upstream's Assimp reads and writes ply, stl, fbx, gltf and glb too) | No decision yet on a crate for the others; Meshroom's graph uses OBJ | `av-mesh/src/filtering.rs`, `av-mesh/src/clean.rs` |
+| The OBJ reader keeps positions only (no normals, texture coordinates, materials or colours), joins all objects into one and splits polygons as a fan | Meshing's output has none; texturing will need them | `av-mesh/src/filtering.rs` |
+
+## texturing
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| `--unwrapMethod LSCM` and `ABF` are both done by `uvunwrap` (least-squares conformal flattening, charts cut by its own rules, packed into pages), so the UVs differ from Geogram's and ABF has no angle-based flattening of its own; `--visibilityRemappingMethod MeshItself` is not ported | Geogram is C++; `uvunwrap` was the better of two pure-Rust candidates (0.45 s, 66 % fill, L2 stretch 1.000 on Monstree, against foil's 2.5 s, 59 %, 1.008). It brings a second `faer` (0.22) into the build | `av-mesh/src/unwrap.rs`, `programs/texturing.rs` |
+| Only OBJ (+ MTL) is written, and input meshes with texture coordinates are refused | Meshroom's graph uses OBJ and a mesh without UVs | `av-mesh/src/textured.rs` |
+| Normal, height and displacement maps, `--normalsFolder`, `--inputRefMesh` are refused | Not in the Meshroom template | `programs/texturing.rs` |
+| Textures are written as exr, png or jpg, not tif | Time | `av-mesh/src/texturing.rs` |
+| `--visibilityRemappingMethod Push` and `PullPush` give other charts than upstream's where a reference point lies on a mesh point (95 charts against 93 on Monstree) | Upstream's nearest triangle on a tie is the one Geogram's tree meets first | `av-mesh/src/visibility.rs`, `av-mesh/src/bvh.rs` |
+| About 7 % of the texture values differ from upstream's in the Pull run (mean 3e-5, 4 000 of 200 million by more than 0.1); six triangles of a 74 000 have their texture coordinates moved by a chart's height | Upstream accumulates from several threads, so its own sums depend on the order; the six triangles are not understood | `av-mesh/src/texturing.rs`, `av-mesh/src/uvatlas.rs` |
+| Peak memory is 4.9 GB at `--textureSide 8192` (upstream 4.7 GB); at 4096 the port uses more than upstream (3.4 against 1.9 GB) | The accumulators of every band are in memory at once | `av-mesh/src/texturing.rs` |
 
 ## Deferred by decision
 

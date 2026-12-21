@@ -123,6 +123,62 @@ Found while building upstream's backend as the reference and porting it.
 | The depth map of SGM is upscaled with the ratio of the two maps' sizes, which drifts from the true one where a tile's size is not a multiple of it. The port divides the coordinates by the whole ratio of the scales | A float ratio of sizes | `sycl_computeSgmUpscaledDepthPixSizeMap` |
 | Pixels masked by their alpha get a depth of -2 in the intermediate maps and the unblended output. The port's blended maps say -1, as for any pixel without a depth | `-2` is below the range the tile blending counts as a depth | `depthMap_sycl/sycl/planeSweeping/deviceDepthSimilarityMap.cpp` |
 
+### meshing
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| Two runs give two meshes: with the default seed of -1 the helper points' noise is random. On Monstree's six views two runs' vertices differ by 0.7 mm in the median; the port's differ from either's by 2.4 mm. `--seed` fixes it | `random_device` | `fuseCut/PointCloud.cpp`, `addGridHelperPoints` |
+| The pixel size filter runs in parallel on arrays it changes: a point reads the sizes other threads have set to -1 or not yet, so which points survive depends on the threads' order. Dropped points stay in the kd-tree at the origin and can take valid points near it with them. The port goes through the points in index order and builds the tree from the valid ones | | `PointCloud.cpp`, `filterByPixSize` |
+| The vertices move while the depth maps are read, in the order the threads get to them; a depth's distance is that to where its vertex has got to by then, found in a tree of where the vertices were. The result depends on the order. The port measures every distance to where the vertices began the pass and averages the points that contribute | | `PointCloud.cpp`, `createVerticesWithVisibilities` |
+| The same loops index the cameras with the loop's counter, not `cams[c]`; the same unless views are left out. The port uses `cams[c]` | | The same |
+| The neighbour walk of a vertex compares a vertex's index with the number of cells and may reach the infinite vertex. The port skips it | | `fuseCut/Tetrahedralization.cpp`, `get_neighbors` |
+| In ray marching, a vector's `.size()` is 3 (Eigen's number of rows) where a length is meant. Kept, so that the weights equal upstream's | | `fuseCut/GraphFiller.cpp` |
+| The first step of the forcing of t-edges reads `geometry.facet.cellIndex` of a geometry that is not a facet (a union holding garbage). The port uses the cell the ray enters | | `GraphFiller::forceTedgesByGradientIJCV` |
+| `MeshClean::cleanMesh` remaps the colours wrongly when it splits vertices. The port's meshes have no colours | | `fuseCut/MeshClean.cpp` |
+| `main_meshing` defaults to 2 iterations of solid angle filtering, the library to 10; `--outputMesh,o` shares its short name with `--output,o`. Kept (the long name only) | | `main_meshing.cpp` |
+| The mesh is written through Assimp as `(x, -y, -z)` in single precision, `.obj` without a material file. Kept | | `main_meshing.cpp` |
+
+### intrinsicsTransforming
+
+- **The output tracks file is never written.** Upstream converts the tracks and drops them, although the option is required and Meshroom lists the file as an output. Fixed: the port writes it.
+- **`--fakeFov` is taken as radians.** The default of 90 gives a camera of tan(45 rad), a field of view of 63 degrees, and the Meshroom node's range of 1 to 179 says degrees. Fixed: degrees. It matters only for an input that is not a pinhole.
+- **A ray behind a pinhole camera lands in the image**, upside down, so an observation from a fisheye beyond 90 degrees off the axis is kept at a wrong place. Fixed: the port drops it.
+- **`--type equidistant`** is accepted by the option and the Meshroom node, and then fails with "Invalid camera model". Kept.
+- `--inputTracks` and `--outputTracks` are required upstream, although the template leaves the first empty. Optional in the port.
+
+### exportImages
+
+- **A failing image does not fail the program**: `processImage`'s result is ignored. Fixed: the port counts the failures and exits non-zero.
+- **`--output` and `--outputSfMData` share the short flag `-o`.** Kept off the second in the port; `--outputSfMData` has the long name only.
+- **A mask of another size than the image is ignored** without a message above debug level. Kept.
+- **The frame ID is padded as a signed integer**: a view without a frame is named `-000000001`. Kept, since the names are what Meshroom's graph expects.
+- **The written files say `colorInteropID` is `srgb_rec709_scene`** although the data are linear. Not reproduced.
+- **The scene is saved only by the chunk that starts at 0**, so a chunked run of the node leaves the other chunks without one. Kept.
+- Speed: the photos are exported through full resampling even where the target camera equals the source's, as upstream. On the six Monstree views, with the output on an internal drive, the port takes 1.35 s and 1.5 GB against upstream's 3.7 s and 1.1 GB; on the external drive both wait for the disk (11–12 s).
+
+### meshFiltering
+
+- **Smoothing always runs** (10 iterations by default, after a pass of `cleanMesh`), even if only filtering is wanted; `--smoothingIterations 0` turns it off. Kept.
+- **`--smoothingSubset surface_boundaries` or `surface_inner_part` reads past the end of its list of movable points.** The list is made before cleaning splits points, and the points cleaning adds are looked up in it. Fixed: a split point moves as the point it is a copy of.
+- **The last group of edges is never looked at** when finding the border of the surface (the loop ends without it), so a border edge that sorts last is missed. Fixed.
+- **`--filteringSubset surface_inner_part` is every triangle with an edge shared with another**, which includes most triangles on the border. `surface_boundaries` on a surface without a border, or a smoothing subset on one, means everything. Kept.
+- **A point at the origin, or a neighbour whose Laplacian is exactly zero, stops the point from moving**: upstream tests the value for zero, to tell "not computed". Fixed for the origin (the first Laplacian takes neighbours at the origin); a zero Laplacian still stops its neighbours, as it is none.
+- **`--keepLargestMeshOnly` follows the neighbours as a walk around each point finds them**, which on the border starts in the middle of the fan and sees one side, so it can cut off triangles that are connected (17 of 71 000 on Monstree's six views, after the filters). Fixed: the port takes the connected pieces of the triangles.
+- **The log of the output mesh's size is the input's** (it reads the mesh from before smoothing). Fixed.
+- **Assimp numbers the points of the saved mesh by first use in the triangles** and drops the unused. Not an error, but the order is not the input's; the port does the same, so files compare point by point. The vertex coordinates are written with 9 digits upstream and the shortest that reads back here; the single precision values are equal.
+- Sums over the neighbours of a point are in another order than upstream's (it walks the fan from where it starts): a few points differ by one step of single precision (44 of 37 000 by 2.4e-7 on the default run).
+
+### texturing
+
+- **Triangles that no chart contains stay in the first atlas** with the first texture coordinate at all three corners (the material id defaults to 0, and the mesh is rebuilt from the ids when subdividing is on). On Monstree 17 triangles. Kept, so the OBJ has the same faces; the texture there is meaningless.
+- **The score of a triangle for a camera is cut to an integer** (a float is stored in an `int`), so cameras of the area 1.2 and 1.9 score alike. Fixed.
+- **Texels with no colour of the first band get the sums of the higher bands**, which is garbage in the texture where nothing was drawn. Fixed: they stay black.
+- **The accumulators are written by several threads at once** over the border texels of neighbouring triangles, so a texture differs between runs. Fixed: the port splits the rows between threads and draws in the same order each time.
+- **The edges of a triangle that is cut three ways are ordered by a comparison that is not a strict weak order**, so the result depends on the sort's implementation. Fixed: the edges are ordered by length, then by their points.
+- **The area of a projected triangle is Heron's**, which is NaN for a sliver that rounds to a negative root. Fixed: it counts as 0.
+- **`EVisibilityRemappingMethod_enumToString` has Pull and Push swapped** in its names. The port reads and writes the names as the options document them.
+- **Triangles are subdivided by a test of the length in single precision against a ratio of 0.45** and a target of `(points * ratio) as int` in single precision; the port keeps the arithmetic so the counts agree (1 431 triangles on Monstree at ratio 3).
+
 ## Fixed
 
 ### sfmExpanding

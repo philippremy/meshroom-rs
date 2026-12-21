@@ -5,12 +5,18 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+use exr::block::writer::ChunksWriter;
+use exr::block::{BlockIndex, UncompressedBlock};
+use exr::image::write::layers::WritableLayers;
+use exr::math::Vec2;
+use exr::meta::attribute::IntegerBounds;
 use exr::meta::attribute::{AttributeValue, Text};
 use exr::meta::header::standard_names;
 use exr::prelude::{
     AnyChannel, AnyChannels, Blocks, Compression, Encoding, FlatSamples, Image, Layer,
-    LayerAttributes, LineOrder, WritableImage, f16,
+    LayerAttributes, LineOrder, f16,
 };
+use rayon::prelude::*;
 
 use crate::Error;
 
@@ -29,6 +35,17 @@ pub enum Attribute {
 pub enum Storage {
     Float,
     Half,
+}
+
+/// Where the part of an image that is stored lies in the image's whole, the display window:
+/// both in pixels of the image, from its top left corner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Windows {
+    /// The position of the stored part's first pixel.
+    pub data_origin: (i32, i32),
+    /// The position of the whole's first pixel, and its size.
+    pub display_origin: (i32, i32),
+    pub display_size: (usize, usize),
 }
 
 /// The attributes OpenImageIO puts into an EXR header for an image's metadata, which holds
@@ -68,7 +85,8 @@ pub fn exr_attributes(metadata: &BTreeMap<String, String>) -> BTreeMap<String, A
             | "pixelAspectRatio"
             | "screenWindowCenter"
             | "screenWindowWidth"
-            | "acesImageContainerFlag" => continue,
+            | "acesImageContainerFlag"
+            | "Exif:LensSpecification" => continue,
             _ => name,
         };
         let prefix = renamed.split_once(':').map(|(prefix, _)| prefix);
@@ -106,6 +124,8 @@ pub fn write_exr_channel(
         (width, height),
         vec![("Y", samples(values.iter().copied(), storage))],
         attributes,
+        None,
+        None,
     )
 }
 
@@ -124,8 +144,61 @@ pub fn write_exr_rgb(
         (width, height),
         vec![("R", channel(0)), ("G", channel(1)), ("B", channel(2))],
         attributes,
+        None,
+        None,
     )
 }
+
+/// Writes an image of four channels, `R`, `G`, `B` and `A`, from pixels row by row. With
+/// `windows`, the stored part may be only a piece of the image, or reach beyond it.
+pub fn write_exr_rgba(
+    path: &Path,
+    (width, height): (usize, usize),
+    pixels: &[[f32; 4]],
+    storage: Storage,
+    attributes: &BTreeMap<String, Attribute>,
+    windows: Option<Windows>,
+) -> Result<(), Error> {
+    assert_eq!(pixels.len(), width * height);
+    // The samples are made a line at a time while the file is written; the channels given
+    // here only say what they are. The file lists them by name: A, B, G, R.
+    let placeholder = |name| {
+        (
+            name,
+            match storage {
+                Storage::Float => FlatSamples::F32(Vec::new()),
+                Storage::Half => FlatSamples::F16(Vec::new()),
+            },
+        )
+    };
+    let lines = move |y: usize, line: &mut Vec<u8>| {
+        let row = &pixels[y * width..(y + 1) * width];
+        for k in [3, 2, 1, 0] {
+            match storage {
+                Storage::Float => line.extend(row.iter().flat_map(|p| p[k].to_ne_bytes())),
+                Storage::Half => {
+                    line.extend(row.iter().flat_map(|p| f16::from_f32(p[k]).to_ne_bytes()));
+                }
+            }
+        }
+    };
+    write_exr_channels(
+        path,
+        (width, height),
+        vec![
+            placeholder("R"),
+            placeholder("G"),
+            placeholder("B"),
+            placeholder("A"),
+        ],
+        attributes,
+        windows,
+        Some(&lines),
+    )
+}
+
+/// Makes the bytes of the line `y` of an image: the samples of each channel in turn.
+type LineSource<'a> = dyn Fn(usize, &mut Vec<u8>) + Sync + 'a;
 
 fn samples(values: impl Iterator<Item = f32>, storage: Storage) -> FlatSamples {
     match storage {
@@ -139,10 +212,15 @@ fn write_exr_channels(
     (width, height): (usize, usize),
     channels: Vec<(&str, FlatSamples)>,
     attributes: &BTreeMap<String, Attribute>,
+    windows: Option<Windows>,
+    lines: Option<&LineSource>,
 ) -> Result<(), Error> {
     // EXR's texts are bytes; OpenImageIO puts UTF-8 there.
     let text = |s: &str| Text::from_slice_unchecked(s.as_bytes());
     let mut header = LayerAttributes::default();
+    if let Some(windows) = windows {
+        header.layer_position = Vec2(windows.data_origin.0, windows.data_origin.1);
+    }
     for (name, value) in attributes {
         let value = match value {
             Attribute::Text(s) => AttributeValue::Text(text(s)),
@@ -188,9 +266,14 @@ fn write_exr_channels(
 
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
     let temporary = path.with_file_name(format!("{stem}.{}.exr", std::process::id()));
-    let written = Image::from_layer(layer)
-        .write()
-        .to_file(&temporary)
+    let mut image = Image::from_layer(layer);
+    if let Some(windows) = windows {
+        image.attributes.display_window = IntegerBounds::new(
+            Vec2(windows.display_origin.0, windows.display_origin.1),
+            Vec2(windows.display_size.0, windows.display_size.1),
+        );
+    }
+    let written = write_blocks(&image, &temporary, lines)
         .map_err(|source| Error::Write {
             path: path.to_owned(),
             source,
@@ -205,6 +288,116 @@ fn write_exr_channels(
         let _ = fs::remove_file(&temporary);
     }
     written
+}
+
+/// Writes an image of scan lines of one line each, like the library's own writer does, but
+/// with the lines taken from the samples and compressed on all threads of the current rayon
+/// pool: the library does it on threads of its own, and on one in effect, for it prepares
+/// the lines one after the other.
+fn write_blocks(
+    image: &Image<Layer<AnyChannels<FlatSamples>>>,
+    path: &Path,
+    lines: Option<&LineSource>,
+) -> exr::error::UnitResult {
+    let layer = &image.layer_data;
+    let (width, height) = (layer.size.width(), layer.size.height());
+    let headers = layer.infer_headers(&image.attributes);
+    let channels = &layer.channel_data.list;
+
+    let file = fs::File::create(path)?;
+    exr::block::write(
+        std::io::BufWriter::new(file),
+        headers,
+        true,
+        |meta, chunk_writer| {
+            // Lines are compressed a batch at a time, which bounds what is held.
+            const BATCH: usize = 256;
+            let finish = |y: usize, data: Vec<u8>| {
+                UncompressedBlock {
+                    index: BlockIndex {
+                        layer: 0,
+                        pixel_position: Vec2(0, y),
+                        pixel_size: Vec2(width, 1),
+                        level: Vec2(0, 0),
+                    },
+                    data,
+                }
+                .compress_to_chunk(&meta.headers)
+            };
+            for first in (0..height).step_by(BATCH) {
+                let chunks = (first..(first + BATCH).min(height))
+                    .into_par_iter()
+                    .map(|y| {
+                        let mut data = Vec::new();
+                        if let Some(lines) = lines {
+                            lines(y, &mut data);
+                            return finish(y, data);
+                        }
+                        for channel in channels {
+                            let at = y * width..(y + 1) * width;
+                            match &channel.sample_data {
+                                FlatSamples::F16(v) => {
+                                    data.extend(v[at].iter().flat_map(|s| s.to_ne_bytes()));
+                                }
+                                FlatSamples::F32(v) => {
+                                    data.extend(v[at].iter().flat_map(|s| s.to_ne_bytes()));
+                                }
+                                FlatSamples::U32(v) => {
+                                    data.extend(v[at].iter().flat_map(|s| s.to_ne_bytes()));
+                                }
+                            }
+                        }
+                        finish(y, data)
+                    })
+                    .collect::<exr::error::Result<Vec<_>>>()?;
+                for (k, chunk) in chunks.into_iter().enumerate() {
+                    chunk_writer.write_chunk(first + k, chunk)?;
+                }
+            }
+            Ok(())
+        },
+    )
+}
+
+/// Writes an image of three channels of 8 bits, PNG or JPEG by the extension (quality 90, no
+/// subsampling of the colours), from values between 0 and 1, three per pixel, row by row from
+/// the top: each rounded to the nearest of 255 steps.
+pub fn write_rgb8(
+    path: &Path,
+    (width, height): (usize, usize),
+    values: &[f32],
+) -> Result<(), Error> {
+    assert_eq!(values.len(), width * height * 3);
+    let bytes: Vec<u8> = values
+        .iter()
+        .map(|&v| (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8)
+        .collect();
+    let failed = |source| Error::Decode {
+        path: path.to_owned(),
+        source,
+    };
+    let is_jpeg = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"));
+    if is_jpeg {
+        let file =
+            std::fs::File::create(path).map_err(|e| failed(image::ImageError::IoError(e)))?;
+        let mut encoder =
+            image::codecs::jpeg::JpegEncoder::new_with_quality(std::io::BufWriter::new(file), 90);
+        encoder
+            .encode(
+                &bytes,
+                width as u32,
+                height as u32,
+                image::ExtendedColorType::Rgb8,
+            )
+            .map_err(failed)
+    } else {
+        image::RgbImage::from_raw(width as u32, height as u32, bytes)
+            .expect("the buffer has the size of the image")
+            .save(path)
+            .map_err(failed)
+    }
 }
 
 #[cfg(test)]
@@ -233,5 +426,33 @@ mod tests {
                 ("version".to_owned(), Attribute::Int(7)),
             ]
         );
+    }
+
+    #[test]
+    fn rgba_with_windows_reads_back_as_written() {
+        let dir = std::env::current_dir().unwrap().join("../../tmp/test-rgba");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("windows.exr");
+        let pixels: Vec<[f32; 4]> = (0..12)
+            .map(|i| [i as f32, 0.5, 2.0, if i % 2 == 0 { 1.0 } else { 0.0 }])
+            .collect();
+        let windows = Windows {
+            data_origin: (0, 0),
+            display_origin: (-2, -1),
+            display_size: (3, 2),
+        };
+        write_exr_rgba(
+            &path,
+            (4, 3),
+            &pixels,
+            Storage::Half,
+            &BTreeMap::new(),
+            Some(windows),
+        )
+        .unwrap();
+        let image = crate::read_linear_rgba(&path, &crate::ColorConfig::empty()).unwrap();
+        assert_eq!((image.width, image.height), (4, 3));
+        assert_eq!(image.pixels, pixels);
+        std::fs::remove_file(&path).unwrap();
     }
 }

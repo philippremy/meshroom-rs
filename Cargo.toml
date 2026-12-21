@@ -28,6 +28,9 @@ av-solver = { path = "crates/av-solver" }
 meshroom-core = { path = "crates/meshroom-core" }
 
 anyhow = "1"
+# Exact 3D Delaunay tetrahedralisation (MPL-2.0 OR commercial); stands in for Geogram.
+axiolid-core = "0.3.5"
+axiolid-tetrahedralize = "0.1.2"
 clap = { version = "4", features = ["string"] }
 # Meshroom only. egui_dock and egui_plot have to be built for the same egui as eframe.
 eframe = "=0.38.1"
@@ -48,6 +51,8 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 imagesize = "0.15"
 # Meshroom only: local dates on the home page.
 jiff = "1.1"
+kiddo = "6.4"
+uvunwrap = "0.3.0"
 ocio = "=0.3.1"
 openusd = "0.9"
 # Meshroom only, on macOS: the recent projects in upstream's QSettings.

@@ -1348,7 +1348,7 @@ fn hdr_exposure(metadata: &Map<String, Value>) -> Option<f64> {
     }
     let setting = av_sfmdata::ExposureSetting {
         shutter,
-        fnumber,
+        f_number: fnumber,
         iso,
     };
     Some(setting.exposure(100.0, 1.0))
