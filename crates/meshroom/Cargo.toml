@@ -13,6 +13,7 @@ av-core = { workspace = true }
 av-features = { workspace = true }
 av-image = { workspace = true }
 av-matching = { workspace = true }
+av-mesh = { workspace = true }
 av-sfm = { workspace = true }
 av-sfmdata = { workspace = true }
 av-telemetry = { workspace = true }

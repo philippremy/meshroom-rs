@@ -5012,6 +5012,7 @@ dependencies = [
  "av-features",
  "av-image",
  "av-matching",
+ "av-mesh",
  "av-sfm",
  "av-sfmdata",
  "av-telemetry",

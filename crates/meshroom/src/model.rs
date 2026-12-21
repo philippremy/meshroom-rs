@@ -30,6 +30,8 @@ pub const SFM_NODES: [&str; 9] = [
 ];
 
 /// Files the 3D viewer reads: SfMData in the forms the port reads.
+/// The extensions of the SfMData files the 3D viewer reads; it reads meshes too
+/// (`scene::MESH_EXTENSIONS`).
 const SCENE_EXTENSIONS: [&str; 6] = ["sfm", "json", "usda", "usdc", "usd", "ply"];
 
 /// The node types that upstream leaves out of a new project from a pipeline.
@@ -348,23 +350,40 @@ impl Document {
             let node = &self.nodes[i];
             SFM_NODES.contains(&node.node_type.as_str())
                 && node.status.status == meshroom_core::Status::Success
-                && self.scene_file(i).is_some()
+                && !self.scene_files(i).is_empty()
         })
     }
 
-    /// The first output of a node that the 3D viewer reads, if it exists.
-    pub fn scene_file(&self, node: usize) -> Option<PathBuf> {
-        self.output_files(node)
-            .into_iter()
-            .map(|(_, path)| path)
-            .find(|path| {
-                let extension = path
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .unwrap_or_default();
-                SCENE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
-                    && path.is_file()
-            })
+    /// The outputs of a node that the 3D viewer shows, as upstream's `viewNode` picks them:
+    /// the first it reads, and those meant for it (semantic `3d`), as (label, file). Only
+    /// files that exist.
+    pub fn scene_files(&self, node: usize) -> Vec<(String, PathBuf)> {
+        let graph_node = &self.nodes[node];
+        let Ok(evaluated) = &graph_node.result else {
+            return Vec::new();
+        };
+        let readable = |path: &Path| {
+            let extension = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            let extension = extension.as_str();
+            (SCENE_EXTENSIONS.contains(&extension)
+                || crate::scene::MESH_EXTENSIONS.contains(&extension))
+                && path.is_file()
+        };
+        let mut files = Vec::new();
+        for output in evaluated.outputs.iter().filter(|a| a.enabled) {
+            let Some(path) = output.value().as_str().map(PathBuf::from) else {
+                continue;
+            };
+            if (files.is_empty() || output.desc.semantic == "3d") && readable(&path) {
+                let label = format!("{}.{}", graph_node.label, output.desc.label);
+                files.push((label, path));
+            }
+        }
+        files
     }
 
     /// The outputs of a node that are images for each view: (name, template).
@@ -443,19 +462,6 @@ impl Document {
             }
         }
         depth
-    }
-
-    /// The enabled outputs of a node that name a file.
-    fn output_files(&self, node: usize) -> Vec<(String, PathBuf)> {
-        let Ok(evaluated) = &self.nodes[node].result else {
-            return Vec::new();
-        };
-        evaluated
-            .outputs
-            .iter()
-            .filter(|a| a.enabled)
-            .filter_map(|a| Some((a.name.clone(), a.value().as_str()?.into())))
-            .collect()
     }
 
     fn new(project: Project, source: Source, environment: HashMap<String, String>) -> Self {

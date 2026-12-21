@@ -1,4 +1,5 @@
-//! What the 3D viewer shows of an SfMData file, made ready for the GPU.
+//! What the 3D viewer shows of a file, made ready for the GPU: the points and cameras of an
+//! SfMData, or the triangles of a mesh.
 
 use std::{collections::HashMap, path::Path};
 
@@ -54,14 +55,97 @@ pub struct Scene {
     pub radius: f32,
 }
 
+/// A mesh's corner: its position and its normal, packed as `Snorm8x4`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MeshVertex {
+    pub position: [f32; 3],
+    pub normal: [i8; 4],
+}
+
+pub struct MeshScene {
+    pub vertices: Vec<MeshVertex>,
+    pub triangles: Vec<[u32; 3]>,
+    pub center: [f32; 3],
+    pub radius: f32,
+}
+
+/// What a file holds for the viewer.
+pub enum Content {
+    Sfm(Scene),
+    Mesh(MeshScene),
+}
+
+impl Content {
+    pub fn extent(&self) -> ([f32; 3], f32) {
+        match self {
+            Content::Sfm(scene) => (scene.center, scene.radius),
+            Content::Mesh(mesh) => (mesh.center, mesh.radius),
+        }
+    }
+}
+
+/// The extensions of the mesh files the viewer reads; `ply` is a mesh when it has faces.
+pub const MESH_EXTENSIONS: [&str; 6] = ["obj", "fbx", "gltf", "glb", "stl", "ply"];
+
 /// AliceVision's cameras look along +z with y down; the viewer has y up.
 fn up(p: Vector3<f64>) -> [f32; 3] {
     [p.x as f32, -p.y as f32, -p.z as f32]
 }
 
-pub fn load(path: &Path) -> Result<Scene, String> {
+/// Reads a file: a mesh by its extension, else an SfMData. A PLY file is a mesh when it has
+/// triangles, and else the points of an SfMData.
+pub fn load(path: &Path) -> Result<Content, String> {
+    let extension = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if MESH_EXTENSIONS.contains(&extension.as_str()) {
+        let mesh = av_mesh::Mesh::read(path).map_err(|e| e.to_string());
+        match mesh {
+            Ok(mesh) if !mesh.triangles.is_empty() || extension != "ply" => {
+                return Ok(Content::Mesh(mesh_scene(&mesh)));
+            }
+            Err(error) if extension != "ply" => return Err(error),
+            _ => {}
+        }
+    }
     let data = av_sfmdata::load(path).map_err(|e| e.to_string())?;
-    Ok(build(&data))
+    Ok(Content::Sfm(build(&data)))
+}
+
+/// A mesh in the viewer's frame, each point with the normal of the triangles around it,
+/// weighted by their areas.
+pub fn mesh_scene(mesh: &av_mesh::Mesh) -> MeshScene {
+    let positions: Vec<[f32; 3]> = mesh.points.iter().map(|&p| up(p)).collect();
+    let mut sums = vec![Vector3::<f32>::zeros(); positions.len()];
+    for t in &mesh.triangles {
+        let [a, b, c] = t.map(|i| Vector3::from(positions[i as usize]));
+        // Twice the area, along the normal.
+        let normal = (b - a).cross(&(c - a));
+        for &i in t {
+            sums[i as usize] += normal;
+        }
+    }
+    let pack = |n: Vector3<f32>| {
+        let n = n.try_normalize(1e-20).unwrap_or_else(Vector3::y);
+        [n.x, n.y, n.z, 0.0].map(|v| (v * 127.0).round() as i8)
+    };
+    let vertices = positions
+        .iter()
+        .zip(&sums)
+        .map(|(&position, &sum)| MeshVertex {
+            position,
+            normal: pack(sum),
+        })
+        .collect();
+    let (center, radius) = extent(&positions);
+    MeshScene {
+        vertices,
+        triangles: mesh.triangles.clone(),
+        center,
+        radius,
+    }
 }
 
 /// Where a view's camera is: its own pose, or its rig's moved by its place in the rig.
@@ -193,6 +277,48 @@ mod tests {
         assert_eq!(extent(&[]), ([0.0; 3], 1.0));
     }
 
+    #[test]
+    fn meshes_in_the_viewers_frame_with_smooth_normals() {
+        // Two triangles of the plane z = 1 in AliceVision's frame, facing -z there.
+        let mesh = av_mesh::Mesh {
+            points: vec![
+                Vector3::new(0.0, 0.0, 1.0),
+                Vector3::new(0.0, 1.0, 1.0),
+                Vector3::new(1.0, 0.0, 1.0),
+                Vector3::new(1.0, 1.0, 1.0),
+            ],
+            triangles: vec![[0, 1, 2], [2, 1, 3]],
+        };
+        let scene = mesh_scene(&mesh);
+        assert_eq!(scene.triangles, mesh.triangles);
+        // y and z turned over, as the points of an SfMData.
+        assert_eq!(scene.vertices[3].position, [1.0, -1.0, -1.0]);
+        // The normal turns with them: -z there is +z here.
+        for vertex in &scene.vertices {
+            assert_eq!(vertex.normal, [0, 0, 127, 0]);
+        }
+    }
+
+    #[test]
+    fn a_ply_without_faces_is_an_sfm() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/scene-test");
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("points.ply");
+        std::fs::write(
+            &file,
+            "ply\nformat ascii 1.0\nelement vertex 2\nproperty float x\nproperty float y\n\
+             property float z\nend_header\n0 0 0\n1 2 3\n",
+        )
+        .unwrap();
+        let content = load(&file);
+        std::fs::remove_dir_all(&folder).unwrap();
+        match content {
+            Ok(Content::Sfm(scene)) => assert_eq!(scene.points.len(), 2),
+            Ok(Content::Mesh(_)) => panic!("read as a mesh"),
+            Err(error) => panic!("{error}"),
+        }
+    }
+
     /// The reconstruction of the project upstream computed, when it is there.
     #[test]
     fn a_reconstruction() {
@@ -204,7 +330,10 @@ mod tests {
         let node = document
             .default_scene_node()
             .expect("a computed reconstruction");
-        let scene = load(&document.scene_file(node).unwrap()).unwrap();
+        let (_, file) = document.scene_files(node).into_iter().next().unwrap();
+        let Content::Sfm(scene) = load(&file).unwrap() else {
+            panic!("an SfMData");
+        };
         let views = document.viewpoints(document.camera_inits()[0]);
         assert_eq!(scene.cameras.len(), views.len());
         for camera in &scene.cameras {

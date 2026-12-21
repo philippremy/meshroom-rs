@@ -284,11 +284,35 @@ impl App {
         }
     }
 
-    /// Shows a scene file in the 3D viewer, as opening a node does.
+    /// Shows files in the 3D viewer, as opening a node does.
     #[cfg(feature = "screenshot")]
-    pub fn show_scene(&mut self, file: &Path, ctx: &egui::Context) {
+    pub fn show_scene(&mut self, files: &[PathBuf], ctx: &egui::Context) {
         if let Some(view3d) = &mut self.panels.view3d {
-            view3d.load(file, ctx);
+            view3d.clear(None);
+            for file in files {
+                let label = file.file_name().unwrap_or_default().to_string_lossy();
+                view3d.add(file, &label, ctx);
+            }
+        }
+    }
+
+    /// Draws the meshes of the 3D viewer so.
+    #[cfg(feature = "screenshot")]
+    pub fn set_mesh_drawing(&mut self, drawing: &str) {
+        use crate::view3d::{Shading, WireframeMode as Wireframe};
+        let mut parts = drawing.split(',');
+        let shading = match parts.next() {
+            Some("normal") => Shading::Normal,
+            _ => Shading::Shaded,
+        };
+        let wireframe = match parts.next() {
+            Some("both") => Wireframe::SolidAndWireframe,
+            Some("wire") => Wireframe::Wireframe,
+            _ => Wireframe::Solid,
+        };
+        let opacity = parts.next().and_then(|o| o.parse().ok()).unwrap_or(1.0);
+        if let Some(view3d) = &mut self.panels.view3d {
+            view3d.set_mesh_drawing(shading, wireframe, opacity);
         }
     }
 
@@ -409,15 +433,17 @@ impl Panels {
         self.history.clear();
         let scene = document
             .default_scene_node()
-            .and_then(|n| document.scene_file(n));
+            .map(|n| document.scene_files(n))
+            .unwrap_or_default();
         self.document = Some(document);
         self.message = None;
         self.camera_init = None;
         self.views_changed();
         if let Some(view3d) = &mut self.view3d {
-            match scene {
-                Some(file) => view3d.load(&file, ctx),
-                None => view3d.clear(None),
+            // As upstream: a project newly read shows its reconstruction only.
+            view3d.clear(None);
+            for (label, file) in scene {
+                view3d.add(&file, &label, ctx);
             }
         }
     }
@@ -452,10 +478,8 @@ impl Panels {
                     let init = self.camera_init.as_ref().and_then(|n| document.find(n));
                     self.active.reset(document, init);
                 }
-                if let Some(view3d) = &mut self.view3d
-                    && let Some(file) = view3d.file().map(Path::to_owned)
-                {
-                    view3d.load(&file, ctx);
+                if let Some(view3d) = &mut self.view3d {
+                    view3d.reload(ctx);
                 }
             }
             Err(error) => self.message = Some(error.to_string()),
@@ -1011,10 +1035,16 @@ impl Panels {
             self.displayed = Some(document.nodes[node].name.clone());
             self.source = 1;
         }
-        if let Some(view3d) = &mut self.view3d
-            && let Some(file) = document.scene_file(node)
-        {
-            view3d.load(&file, ctx);
+        // Added to what the 3D viewer shows; with Ctrl (Cmd on macOS), shown alone.
+        if let Some(view3d) = &mut self.view3d {
+            let files = document.scene_files(node);
+            for (label, file) in &files {
+                view3d.add(file, label, ctx);
+            }
+            if !files.is_empty() && ctx.input(|i| i.modifiers.command) {
+                let files: Vec<PathBuf> = files.into_iter().map(|(_, f)| f).collect();
+                view3d.show_only(&files);
+            }
         }
     }
 

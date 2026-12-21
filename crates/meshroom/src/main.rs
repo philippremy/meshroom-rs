@@ -93,6 +93,24 @@ fn window_icon() -> IconData {
     IconData::default()
 }
 
+/// egui's device, asking also for what the 3D viewer uses when the GPU has it: wireframes
+/// drawn as lines, and buffers as large as the GPU allows, for meshes of many millions of
+/// triangles.
+fn wgpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
+    use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, wgpu};
+    let mut options = WgpuConfiguration::default();
+    if let WgpuSetup::CreateNew(setup) = &mut options.wgpu_setup {
+        let base = setup.device_descriptor.clone();
+        setup.device_descriptor = std::sync::Arc::new(move |adapter| {
+            let mut descriptor = base(adapter);
+            descriptor.required_features |= adapter.features() & wgpu::Features::POLYGON_MODE_LINE;
+            descriptor.required_limits.max_buffer_size = adapter.limits().max_buffer_size;
+            descriptor
+        });
+    }
+    options
+}
+
 fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
     // Only screenshots say how long the first frame took.
     #[cfg(not(feature = "screenshot"))]
@@ -102,6 +120,7 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
             .with_title(app::window_title(document.as_ref(), false))
             .with_inner_size([1400.0, 820.0])
             .with_icon(window_icon()),
+        wgpu_options: wgpu_options(),
         ..Default::default()
     };
     eframe::run_native(
@@ -136,7 +155,11 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
                     app.duplicate();
                 }
                 if let Some(scene) = std::env::var_os("MESHROOM_SCENE") {
-                    app.show_scene(std::path::Path::new(&scene), &cc.egui_ctx);
+                    let files: Vec<_> = std::env::split_paths(&scene).collect();
+                    app.show_scene(&files, &cc.egui_ctx);
+                }
+                if let Ok(drawing) = std::env::var("MESHROOM_MESH") {
+                    app.set_mesh_drawing(&drawing);
                 }
                 if let Ok(size) = std::env::var("MESHROOM_POINT_SIZE") {
                     app.set_point_size(size.parse().unwrap_or(1.0));
