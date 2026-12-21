@@ -31,3 +31,20 @@ tracing-subscriber = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 plist = { workspace = true }
+
+# The macOS application, made by `crates/meshroom/bundle/macos.sh` with
+# cargo-packager: see `docs/meshroom.md`.
+[package.metadata.packager]
+product-name = "Meshroom"
+identifier = "de.philippremy.meshroom-rs"
+description = "Photogrammetry: a Rust port of AliceVision's Meshroom"
+formats = ["app"]
+binaries = [
+    # Staged under this name by the script.
+    { path = "Meshroom", main = true },
+    { path = "alicevision", main = false },
+]
+resources = [{ src = "../../tmp/bundle/stage/aliceVision", target = "aliceVision" }]
+
+[package.metadata.packager.macos]
+minimum-system-version = "13.0"

@@ -44,7 +44,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| The vocabulary tree (`vlfeat_K80L3.SIFT.tree`, 266 MB) is not shipped: the methods that use it need `--tree`, which Meshroom takes from `ALICEVISION_VOCTREE` | Upstream downloads it at build time; packaging is undecided | packaging |
+| The vocabulary tree (`vlfeat_K80L3.SIFT.tree`, 266 MB) is not in the repository: the methods that use it need `--tree`, which Meshroom takes from `ALICEVISION_VOCTREE`. `Meshroom.app` bundles it from an upstream installation | Upstream downloads it at build time | `crates/meshroom/bundle/macos.sh` |
 | No `Frustum` method, nor `FrustumOrVocabularyTree` on scenes with all poses known | Upstream tests whether two view cones meet with a linear programming solver, not yet chosen | `av-matching` |
 
 ## featureMatching
@@ -127,6 +127,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | The graph editor has no cut, copy and paste, alignment, colour menu, backdrops, auto-layout, search, Alt-click to select the following nodes, Ctrl+Alt line to cut edges, or Delete Data; groups and list items are not expanded as pins | Not built yet | `meshroom/src/graph.rs` |
 | No Save As Template, Open Template or Import Project | Saving a template, its information dialog and importing a project are not built yet | `meshroom/src/app.rs` |
 | Importing images: the folder they came from is not remembered between sessions (upstream's recent imported folders); images dropped on the graph editor make a `CameraInit` below the graph, not at the pointer; no Rebuild Intrinsics or Remove All Images; while images are imported, nothing else can be imported; drops tested only through the screenshot switch, not with a real drag | Not built yet | `meshroom/src/app.rs`, `meshroom/src/importing.rs` |
+| `Meshroom.app` is built for macOS only, for the machine's architecture; no DMG, installer or notarisation, and the camera database, colour configuration, templates and vocabulary tree are taken from an upstream installation (`ALICEVISION_INSTALL`) | macOS first; the data is upstream's, not in this repository | `crates/meshroom/bundle/macos.sh` |
 | Keyable (animated) values and shapes are not edited in the node editor | Not built yet | `meshroom/src/inspector.rs` |
 | No status or files tabs, and the statistics tab has no summary of all chunks (time, cumulated time). Charts have no "ALL" box to hide and show every line at once: the legend hides them one by one | Not built yet | `meshroom` |
 | The home page has no plugin manager, no news of a newer release, no sponsors' logos and no recent templates; its logo is drawn still, not animated | Plugins are out of scope; the release check needs network access, not yet discussed; the logos are upstream's to show; the animation is a GIF, which needs another decoder | `meshroom/src/home.rs` |
