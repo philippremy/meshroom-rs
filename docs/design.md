@@ -463,6 +463,6 @@ Steps, each checked against upstream on Monstree's six views before the next:
 6. **Output**: edge padding or hole filling, optional downscale, working to output colour space (OCIO), EXR (half) / PNG / JPEG / TIFF through the existing writers.
 7. **Program**: the options of upstream's `main_texturing.cpp`, Meshroom's node names.
 
-Open: LSCM and ABF unwrapping come from Geogram upstream. Different (valid) UVs from a pure-Rust crate are acceptable; the candidates are `uvunwrap` and `foil` only, to be benchmarked for quality (texel stretch, atlas fill) against speed on the Monstree mesh once the Basic path works, and the better one used for both LSCM and ABF.
+LSCM and ABF unwrapping come from Geogram upstream. Different (valid) UVs from a pure-Rust crate are accepted: `uvunwrap` (0.3.0) was benchmarked against `foil` on Monstree's mesh and chosen (faster, fuller atlas, less stretch). It does both LSCM and ABF; `av-mesh/src/unwrap.rs` converts its pages to atlases and flips v to the OBJ convention.
 
 Status: steps 1 to 7 are done. On Monstree's six views with Pull remapping the port's meshes have the same triangles as upstream's and the same texture coordinates (but for six triangles); the textures differ by less than 1e-3 on all but 0.04 % of the values. The default PullPush run takes 13 s against upstream's 26 s. `--fillHoles` is OpenImageIO's push-pull (`av_image::fill_holes`, triangle filter, now in `av_image::resize_with`); textures are written as exr, png or jpg.

@@ -27,6 +27,7 @@ mod tetra;
 mod textured;
 mod texturing;
 mod tiles;
+mod unwrap;
 mod uvatlas;
 mod views;
 mod visibility;
@@ -52,6 +53,7 @@ pub use texturing::{
     laplacian_pyramid,
 };
 pub use tiles::{Region, TileMerge, TileParams, one_tile, tile_regions};
+pub use unwrap::{UnwrapError, unwrap_charts};
 pub use uvatlas::{Chart, UvAtlas, unwrap_basic};
 pub use views::{Projection, Views};
 pub use visibility::{PointTree, Remapping, Visibility, pull, push, reference_points};

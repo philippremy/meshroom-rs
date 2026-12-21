@@ -39,6 +39,7 @@ nalgebra = "0.35"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }
 imagesize = "0.15"
 kiddo = "6.4"
+uvunwrap = "0.3.0"
 ocio = "=0.3.1"
 openusd = "0.9"
 ply-rs-bw = "4"

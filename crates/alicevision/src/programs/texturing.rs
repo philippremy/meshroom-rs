@@ -10,6 +10,7 @@ use av_image::ColorConfig;
 use av_mesh::{
     Cameras, Inputs, Material, Mesh, Remapping, TextureParams, TexturedMesh, UvAtlas, Views,
     Visibility, generate_textures, pull, push, reference_points, subdivide, unwrap_basic,
+    unwrap_charts,
 };
 use clap::{Arg, ArgMatches, Command, value_parser};
 
@@ -304,8 +305,13 @@ fn texture(arguments: &ArgMatches) -> anyhow::Result<()> {
     if !text(arguments, "outputMeshFileType").eq_ignore_ascii_case("obj") {
         bail!("output mesh file types other than obj are not ported yet");
     }
-    if !text(arguments, "unwrapMethod").eq_ignore_ascii_case("basic") {
-        bail!("--unwrapMethod other than Basic is not ported yet");
+    let unwrap_method = text(arguments, "unwrapMethod");
+    let basic_unwrap = unwrap_method.eq_ignore_ascii_case("basic");
+    if !basic_unwrap
+        && !unwrap_method.eq_ignore_ascii_case("lscm")
+        && !unwrap_method.eq_ignore_ascii_case("abf")
+    {
+        bail!("Invalid unwrap method: {unwrap_method}");
     }
     if method == Remapping::MeshItself {
         bail!("--visibilityRemappingMethod MeshItself is not ported yet");
@@ -390,20 +396,41 @@ fn texture(arguments: &ArgMatches) -> anyhow::Result<()> {
 
     // The mesh has no texture coordinates: they need to know which cameras see what.
     let mut visibility = remap(method, &reference, &reference_visibility, &textured.mesh)?;
-    tracing::info!("Input mesh has no UV coordinates, start unwrapping (Basic)");
     tracing::info!(
-        "Generating UVs (textureSide: {}; padding: {}).",
-        params.texture_side,
-        params.padding
+        "Input mesh has no UV coordinates, start unwrapping ({})",
+        if basic_unwrap {
+            "Basic"
+        } else {
+            unwrap_method.as_str()
+        }
     );
-    let atlas = UvAtlas::new(
-        &textured,
-        &views,
-        &visibility,
-        params.texture_side,
-        params.padding,
-    )?;
-    unwrap_basic(&mut textured, &atlas, &views, params.use_udim);
+    if basic_unwrap {
+        tracing::info!(
+            "Generating UVs (textureSide: {}; padding: {}).",
+            params.texture_side,
+            params.padding
+        );
+        let atlas = UvAtlas::new(
+            &textured,
+            &views,
+            &visibility,
+            params.texture_side,
+            params.padding,
+        )?;
+        unwrap_basic(&mut textured, &atlas, &views, params.use_udim);
+    } else {
+        // Upstream hands the mesh to Geograms ABF or spectral LSCM; both are done by one
+        // least-squares conformal flattening here.
+        tracing::info!("Start mesh atlasing.");
+        let charts = unwrap_charts(&mut textured, params.texture_side, params.padding)?;
+        tracing::info!("Mesh atlasing done ({charts} charts).");
+        if textured.atlas_count > 1 && !params.use_udim {
+            tracing::warn!(
+                "The charts need {} atlases: use --useUDIM to have them all.",
+                textured.atlas_count
+            );
+        }
+    }
     tracing::info!("Unwrapping done.");
 
     if ratio > 0.0 {

@@ -164,7 +164,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `--unwrapMethod Basic` and `--visibilityRemappingMethod` Pull, Push, PullPush are ported (not LSCM, ABF, `MeshItself`) | LSCM and ABF are Geogram's; the plan is `uvunwrap` or `foil`, to be benchmarked, with different UVs than upstream | `programs/texturing.rs` |
+| `--unwrapMethod LSCM` and `ABF` are both done by `uvunwrap` (least-squares conformal flattening, charts cut by its own rules, packed into pages), so the UVs differ from Geogram's and ABF has no angle-based flattening of its own; `--visibilityRemappingMethod MeshItself` is not ported | Geogram is C++; `uvunwrap` was the better of two pure-Rust candidates (0.45 s, 66 % fill, L2 stretch 1.000 on Monstree, against foil's 2.5 s, 59 %, 1.008). It brings a second `faer` (0.22) into the build | `av-mesh/src/unwrap.rs`, `programs/texturing.rs` |
 | Only OBJ (+ MTL) is written, and input meshes with texture coordinates are refused | Meshroom's graph uses OBJ and a mesh without UVs | `av-mesh/src/textured.rs` |
 | Normal, height and displacement maps, `--normalsFolder`, `--inputRefMesh` are refused | Not in the Meshroom template | `programs/texturing.rs` |
 | Textures are written as exr, png or jpg, not tif | Time | `av-mesh/src/texturing.rs` |
