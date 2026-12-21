@@ -120,18 +120,84 @@ impl Gpu {
     }
 }
 
-/// Every device of `backend`, as a client each.
-fn listed(backend: Backend) -> Vec<(Gpu, bool)> {
+/// A device that is listed but not yet opened. Opening it (making its client) starts the
+/// driver's device: on a machine with a slow or broken integrated GPU next to a fast card, that
+/// must not happen to a device that nothing asked for.
+struct Candidate {
+    backend: Backend,
+    index: usize,
+    device: cubecl::device::Device,
+}
+
+impl Candidate {
+    fn open(self) -> Gpu {
+        Gpu {
+            backend: self.backend,
+            index: self.index,
+            client: self.device.clone().client(),
+            device: self.device,
+        }
+    }
+}
+
+/// A listed device that has been opened, has not yet, or has been taken.
+enum Slot {
+    Closed(Candidate),
+    Open(Gpu),
+    Taken,
+}
+
+impl Slot {
+    fn index(&self) -> Option<usize> {
+        match self {
+            Self::Closed(candidate) => Some(candidate.index),
+            Self::Open(gpu) => Some(gpu.index),
+            Self::Taken => None,
+        }
+    }
+
+    /// The device, opened if it was not.
+    fn opened(&mut self) -> Option<&Gpu> {
+        if let Self::Closed(_) = self {
+            let Self::Closed(candidate) = std::mem::replace(self, Self::Taken) else {
+                unreachable!()
+            };
+            *self = Self::Open(candidate.open());
+        }
+        match self {
+            Self::Open(gpu) => Some(gpu),
+            _ => None,
+        }
+    }
+
+    fn matches(&mut self, selector: &str) -> bool {
+        if let Ok(index) = selector.parse::<usize>() {
+            return self.index() == Some(index);
+        }
+        self.opened().is_some_and(|gpu| gpu.matches(selector))
+    }
+
+    fn take(&mut self) -> Option<Gpu> {
+        match std::mem::replace(self, Self::Taken) {
+            Self::Closed(candidate) => Some(candidate.open()),
+            Self::Open(gpu) => Some(gpu),
+            Self::Taken => None,
+        }
+    }
+}
+
+/// Every device of `backend`, and whether compute uses it without being asked for.
+fn listed(backend: Backend) -> Vec<(Candidate, bool)> {
     let devices = backend.listed();
     (0..devices.len())
         .map(|index| {
-            let gpu = Gpu {
+            let preferred = backend.preferred(&devices, index);
+            let candidate = Candidate {
                 backend,
                 index,
-                client: devices[index].clone().client(),
                 device: devices[index].clone(),
             };
-            (gpu, backend.preferred(&devices, index))
+            (candidate, preferred)
         })
         .collect()
 }
@@ -165,7 +231,7 @@ pub fn gpus(requests: &[Request], count: usize) -> Result<Selection, String> {
                 for backend in Backend::AUTO {
                     for (gpu, preferred) in listed(backend) {
                         if preferred {
-                            take(gpu, &mut chosen);
+                            take(gpu.open(), &mut chosen);
                         }
                     }
                 }
@@ -182,19 +248,24 @@ pub fn gpus(requests: &[Request], count: usize) -> Result<Selection, String> {
                 if only.is_empty() {
                     for (gpu, preferred) in all {
                         if preferred {
-                            take(gpu, &mut chosen);
+                            take(gpu.open(), &mut chosen);
                         }
                     }
                     continue;
                 }
-                let mut all: Vec<Option<Gpu>> = all.into_iter().map(|(gpu, _)| Some(gpu)).collect();
+                // A number is the runtime's index and needs no open device; a name or an
+                // address has to ask each device who it is.
+                let mut all: Vec<Slot> =
+                    all.into_iter().map(|(gpu, _)| Slot::Closed(gpu)).collect();
                 for selector in only {
                     let hits: Vec<usize> = (0..all.len())
-                        .filter(|&at| all[at].as_ref().is_some_and(|gpu| gpu.matches(selector)))
+                        .filter(|&at| all[at].matches(selector))
                         .collect();
                     if hits.is_empty() {
-                        let inventory: Vec<String> =
-                            all.iter().flatten().map(|gpu| gpu.describe()).collect();
+                        let inventory: Vec<String> = all
+                            .iter_mut()
+                            .filter_map(|slot| slot.opened().map(|gpu| gpu.describe()))
+                            .collect();
                         problems.push(format!(
                             "{backend}: no device matches '{selector}'; it lists {}",
                             inventory.join("; ")
