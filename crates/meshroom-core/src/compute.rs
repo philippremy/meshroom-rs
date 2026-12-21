@@ -65,9 +65,22 @@ fn unique_id() -> String {
     )
 }
 
+/// A program to run without a window of its own: on Windows, a console
+/// program started by Meshroom, which has none, would open one each time.
+pub fn program(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[allow(unused_mut)]
+    let mut command = Command::new(program);
+    #[cfg(windows)]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::os::windows::process::CommandExt::creation_flags(&mut command, CREATE_NO_WINDOW);
+    }
+    command
+}
+
 /// The name of this machine, as Python's `platform.node()`.
 fn hostname() -> String {
-    let output = Command::new("hostname").output().ok();
+    let output = program("hostname").output().ok();
     let name = output.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned());
     name.filter(|n| !n.is_empty())
         .or_else(|| std::env::var("HOSTNAME").ok())
@@ -719,7 +732,7 @@ impl Worker {
         let (Ok(stdout), Ok(stderr)) = (output(&log), output(&log)) else {
             return ChunkEnd::Failed("cannot write the log".into());
         };
-        let mut command = Command::new(&words[0]);
+        let mut command = program(&words[0]);
         command
             .args(&words[1..])
             .current_dir(folder)

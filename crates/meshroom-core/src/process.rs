@@ -403,7 +403,7 @@ fn extract_metadata(node: &Node, log: &mut Log, exiftool: &str) -> Result<(), St
         .map_err(|e| format!("arguments: {e}"))?;
     let mut data = av_sfmdata::load(Path::new(&input)).map_err(|e| format!("{input}: {e}"))?;
     let run = |args: Vec<&std::ffi::OsStr>| {
-        std::process::Command::new(exiftool)
+        crate::compute::program(exiftool)
             .args(args)
             .stdin(std::process::Stdio::null())
             .output()

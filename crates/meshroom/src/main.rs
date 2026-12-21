@@ -1,6 +1,10 @@
 //! Meshroom: AliceVision's pipelines as a graph. So far it opens and shows
 //! projects, and changes nothing.
 
+// A window, not a console, on Windows. Debug builds keep the console, for
+// the log.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod app;
 mod bundle;
 mod canvas;
@@ -174,7 +178,8 @@ mod tests {
     /// window, as `window_icon` reads it there.
     #[test]
     fn the_windows_icon_is_readable() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("bundle/windows/Meshroom.ico");
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("bundle/windows/Meshroom.ico");
         let Ok(bytes) = std::fs::read(path) else {
             return;
         };

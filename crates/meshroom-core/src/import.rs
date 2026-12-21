@@ -5,7 +5,7 @@
 use std::{
     fs::{self, File},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
 };
 
 use serde_json::{Map, Value, json};
@@ -207,7 +207,7 @@ fn run(
     let (program, arguments) = words.split_first().ok_or("no command line")?;
     let log_path = folder.join("log");
     let log = File::create(&log_path).map_err(|e| e.to_string())?;
-    let status = Command::new(program)
+    let status = crate::compute::program(program)
         .args(arguments)
         .current_dir(folder)
         .stdin(Stdio::null())
