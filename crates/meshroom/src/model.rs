@@ -29,10 +29,21 @@ pub const SFM_NODES: [&str; 9] = [
     "SfMColorizing",
 ];
 
-/// Files the 3D viewer reads: SfMData in the forms the port reads.
 /// The extensions of the SfMData files the 3D viewer reads; it reads meshes too
-/// (`scene::MESH_EXTENSIONS`).
-const SCENE_EXTENSIONS: [&str; 6] = ["sfm", "json", "usda", "usdc", "usd", "ply"];
+/// (`scene::MESH_EXTENSIONS`). Not `json`, which is text, as upstream: nodes
+/// write their tracks, lights and detections in it.
+const SCENE_EXTENSIONS: [&str; 5] = ["sfm", "usda", "usdc", "usd", "ply"];
+
+/// Whether the 3D viewer reads a file, by its extension.
+fn is_scene(path: &Path) -> bool {
+    let extension = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let extension = extension.as_str();
+    SCENE_EXTENSIONS.contains(&extension) || crate::scene::MESH_EXTENSIONS.contains(&extension)
+}
 
 /// The node types that upstream leaves out of a new project from a pipeline.
 const OUTPUT_NODES: [&str; 1] = ["CopyFiles"];
@@ -362,23 +373,15 @@ impl Document {
         let Ok(evaluated) = &graph_node.result else {
             return Vec::new();
         };
-        let readable = |path: &Path| {
-            let extension = path
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or_default()
-                .to_ascii_lowercase();
-            let extension = extension.as_str();
-            (SCENE_EXTENSIONS.contains(&extension)
-                || crate::scene::MESH_EXTENSIONS.contains(&extension))
-                && path.is_file()
-        };
         let mut files = Vec::new();
         for output in evaluated.outputs.iter().filter(|a| a.enabled) {
             let Some(path) = output.value().as_str().map(PathBuf::from) else {
                 continue;
             };
-            if (files.is_empty() || output.desc.semantic == "3d") && readable(&path) {
+            if (files.is_empty() || output.desc.semantic == "3d")
+                && is_scene(&path)
+                && path.is_file()
+            {
                 let label = format!("{}.{}", graph_node.label, output.desc.label);
                 files.push((label, path));
             }
@@ -787,6 +790,17 @@ mod tests {
         let pattern = format!("{}/mo*.rs", here.display());
         assert!(file(&pattern).unwrap().ends_with("src/model.rs"));
         assert_eq!(file(&format!("{}/none*.rs", here.display())), None);
+    }
+
+    #[test]
+    fn files_of_the_3d_viewer() {
+        for file in ["cameraInit.sfm", "sfm.USDA", "mesh.obj", "cloud.ply"] {
+            assert!(is_scene(Path::new(file)), "{file}");
+        }
+        // Tracks, not a scene.
+        for file in ["tracksFile.json", "matches.txt", "image.exr", "folder"] {
+            assert!(!is_scene(Path::new(file)), "{file}");
+        }
     }
 
     #[test]
