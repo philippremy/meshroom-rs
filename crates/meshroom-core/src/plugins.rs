@@ -3,9 +3,12 @@
 //! upstream's, whose plugins are Python code.
 
 use std::{
-    collections::HashSet,
-    env, fs,
-    path::{Component, Path, PathBuf},
+    collections::{BTreeMap, HashSet},
+    env,
+    ffi::OsString,
+    fs,
+    path::{Component, Path, PathBuf, absolute},
+    process::Command,
     sync::OnceLock,
 };
 
@@ -20,6 +23,13 @@ use crate::{
 const VARIABLE: &str = "MESHROOM_PLUGINS_PATH";
 /// The file that makes a folder a plugin.
 const DESCRIPTION: &str = "plugin.json";
+/// Where a plugin that is a macOS bundle has that file and its data, and its
+/// library and executables.
+const BUNDLE: [&str; 2] = ["Contents/Resources", "Contents/MacOS"];
+/// The program that runs those in plugins' libraries, in packages and as Cargo
+/// builds it, and the variable that names another.
+const WORKER: [&str; 2] = ["MeshroomWorker", "meshroom-worker"];
+const WORKER_VARIABLE: &str = "MESHROOM_WORKER";
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -34,8 +44,22 @@ pub struct Plugin {
     /// What its nodes need that is too large to come with it.
     #[serde(default)]
     pub downloads: Vec<Download>,
+    /// The name of the library its programs are in, without what the system
+    /// puts around it.
+    #[serde(default)]
+    library: Option<String>,
+    /// What the names of programs begin with that it has for any node.
+    #[serde(default)]
+    programs: Option<String>,
+    /// Environment variables to set to files of the plugin.
+    #[serde(default)]
+    variables: BTreeMap<String, String>,
+    /// Where its description and data are.
     #[serde(skip)]
     pub folder: PathBuf,
+    /// Where its library and executables are.
+    #[serde(skip)]
+    code: PathBuf,
     #[serde(skip)]
     pub nodes: Vec<NodeType>,
 }
@@ -59,15 +83,22 @@ pub fn installed() -> &'static Plugins {
     PLUGINS.get_or_init(|| {
         let listed = env::var_os(VARIABLE).unwrap_or_default();
         let folders = folder().into_iter().chain(env::split_paths(&listed));
-        let plugins = find(folders.filter(|f| !f.as_os_str().is_empty()));
-        for plugin in &plugins.loaded {
-            tracing::info!("plugin {} {}", plugin.name, plugin.version);
-        }
-        for (folder, error) in &plugins.failed {
-            tracing::warn!("the plugin '{}' is not loaded: {error}", folder.display());
-        }
-        plugins
+        // Programs run in other folders than this one.
+        let folders = folders.filter(|f| !f.as_os_str().is_empty());
+        find(folders.map(|f| absolute(&f).unwrap_or(f)))
     })
+}
+
+/// Logs what was found. Apart from finding them, which comes before logging is
+/// set up.
+pub fn report() {
+    let plugins = installed();
+    for plugin in &plugins.loaded {
+        tracing::info!("plugin {} {}", plugin.name, plugin.version);
+    }
+    for (folder, error) in &plugins.failed {
+        tracing::warn!("the plugin '{}' is not loaded: {error}", folder.display());
+    }
 }
 
 /// AliceVision's nodes and the plugins'.
@@ -89,17 +120,129 @@ pub fn downloads() -> impl Iterator<Item = &'static Download> {
     std::iter::once(&TREE).chain(plugins.flat_map(|p| &p.downloads))
 }
 
-/// The program that a node's command calls `name`: the plugin's, if it is a
-/// plugin's node and that has it; else the one of that name on the path.
-pub fn program(node: &NodeType, name: &str) -> PathBuf {
-    let own = node.plugin.as_ref().map(|folder| {
-        folder
-            .join("bin")
-            .join(format!("{name}{}", env::consts::EXE_SUFFIX))
+/// The variables that plugins set to files of theirs, the first of a name.
+pub fn variables() -> BTreeMap<&'static str, PathBuf> {
+    let mut variables = BTreeMap::new();
+    for plugin in &installed().loaded {
+        for (name, file) in &plugin.variables {
+            let path = plugin.folder.join(file);
+            if path.exists() {
+                variables.entry(name.as_str()).or_insert(path);
+            }
+        }
+    }
+    variables
+}
+
+/// A way to run a program.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Launch {
+    /// The worker, which loads the library that has it.
+    Library { worker: PathBuf, library: PathBuf },
+    /// An executable.
+    Executable(PathBuf),
+}
+
+impl Launch {
+    /// The command for the program that a command line calls `name`.
+    pub fn command(&self, name: &str) -> Command {
+        match self {
+            Self::Library { worker, library } => {
+                let mut command = crate::compute::program(worker);
+                command.arg(library).arg(name);
+                command
+            }
+            Self::Executable(path) => crate::compute::program(path),
+        }
+    }
+
+    /// Whether this exit code says that the program was not run this way, so
+    /// that the next one is to be tried.
+    pub fn failed_to_start(&self, code: Option<i32>) -> bool {
+        let codes = [
+            meshroom_plugin::NOT_LOADED,
+            meshroom_plugin::NO_SUCH_PROGRAM,
+        ];
+        matches!(self, Self::Library { .. }) && code.is_some_and(|c| codes.contains(&c))
+    }
+}
+
+/// The ways to run the program that a node's command calls `name`, to be tried
+/// in this order: those of the node's plugin, those of the plugins that have
+/// programs of such names, and the executable of that name on the path. A
+/// plugin's library comes before its executable. There is at least one.
+pub fn launches(node: &NodeType, name: &str) -> Vec<Launch> {
+    static FOUND: OnceLock<Option<PathBuf>> = OnceLock::new();
+    let worker = FOUND.get_or_init(worker);
+    launches_of(&installed().loaded, worker.as_deref(), node, name)
+}
+
+fn launches_of(
+    plugins: &[Plugin],
+    worker: Option<&Path>,
+    node: &NodeType,
+    name: &str,
+) -> Vec<Launch> {
+    let own = plugins
+        .iter()
+        .filter(|p| node.plugin.as_ref() == Some(&p.folder));
+    let others = plugins.iter().filter(|p| {
+        let has = p.programs.as_ref().is_some_and(|p| name.starts_with(p));
+        has && node.plugin.as_ref() != Some(&p.folder)
     });
-    own.filter(|_| is_name(name))
-        .filter(|path| path.is_file())
-        .unwrap_or_else(|| name.into())
+    let mut launches = Vec::new();
+    if is_name(name) {
+        for plugin in own.chain(others) {
+            if let (Some(worker), Some(library)) = (worker, plugin.library()) {
+                launches.push(Launch::Library {
+                    worker: worker.to_owned(),
+                    library,
+                });
+            }
+            let executable = format!("{name}{}", env::consts::EXE_SUFFIX);
+            let executable = plugin.code.join(executable);
+            if executable.is_file() {
+                launches.push(Launch::Executable(executable));
+            }
+        }
+    }
+    launches.push(Launch::Executable(name.into()));
+    launches
+}
+
+/// `MeshroomWorker`: next to this executable, or in a macOS bundle's `Helpers`.
+fn worker() -> Option<PathBuf> {
+    let named = env::var_os(WORKER_VARIABLE).filter(|v: &OsString| !v.is_empty());
+    if named.is_some() {
+        return named.and_then(|path| absolute(path).ok());
+    }
+    let executable = env::current_exe().ok()?;
+    // Through links to where it is; not on Windows, where that gives paths
+    // that many programs cannot use.
+    let executable = if cfg!(windows) {
+        executable
+    } else {
+        executable.canonicalize().ok()?
+    };
+    let folder = executable.parent()?;
+    let folders = [folder.to_owned(), folder.parent()?.join("Helpers")];
+    let files = folders.iter().flat_map(|folder| {
+        WORKER.map(|name| folder.join(format!("{name}{}", env::consts::EXE_SUFFIX)))
+    });
+    files.into_iter().find(|file| file.is_file())
+}
+
+impl Plugin {
+    /// The file of its library, if it is there for this system.
+    fn library(&self) -> Option<PathBuf> {
+        let name = self.library.as_ref()?;
+        let (prefix, suffix) = (env::consts::DLL_PREFIX, env::consts::DLL_SUFFIX);
+        // A macOS bundle's has its plain name.
+        [format!("{prefix}{name}{suffix}"), name.clone()]
+            .into_iter()
+            .map(|file| self.code.join(file))
+            .find(|file| file.is_file())
+    }
 }
 
 /// The plugins in these folders, each a plugin itself or a folder of them.
@@ -144,25 +287,47 @@ fn find(folders: impl Iterator<Item = PathBuf>) -> Plugins {
 }
 
 fn in_folder(folder: &Path) -> Vec<PathBuf> {
-    if folder.join(DESCRIPTION).is_file() {
+    if place(folder).is_some() {
         return vec![folder.to_owned()];
     }
     let entries = fs::read_dir(folder).into_iter().flatten().flatten();
     let mut found: Vec<PathBuf> = entries
         .map(|entry| entry.path())
-        .filter(|path| path.join(DESCRIPTION).is_file())
+        .filter(|path| place(path).is_some())
         .collect();
     found.sort();
     found
 }
 
+/// Where the plugin in this folder has its description and data, and where its
+/// library and executables, if it is one: in the folder itself and its `bin`,
+/// or where a macOS bundle has them.
+fn place(folder: &Path) -> Option<(PathBuf, PathBuf)> {
+    let bundle = BUNDLE.map(|part| folder.join(part));
+    let places = [(folder.to_owned(), folder.join("bin")), bundle.into()];
+    places
+        .into_iter()
+        .find(|(data, _)| data.join(DESCRIPTION).is_file())
+}
+
 fn load(folder: &Path) -> Result<Plugin, String> {
+    let (folder, code) = place(folder).ok_or("it is no plugin")?;
     let read = |path: &Path| {
         fs::read_to_string(path).map_err(|e| format!("cannot read '{}': {e}", path.display()))
     };
     let mut plugin: Plugin = serde_json::from_str(&read(&folder.join(DESCRIPTION))?)
         .map_err(|e| format!("{DESCRIPTION}: {e}"))?;
-    plugin.folder = folder.to_owned();
+    plugin.folder = folder.clone();
+    plugin.code = code;
+    if let Some(name) = plugin.library.as_ref().filter(|name| !is_name(name)) {
+        return Err(format!("its library is '{name}', which is not a name"));
+    }
+    if plugin.programs.as_ref().is_some_and(String::is_empty) {
+        return Err("it claims all programs".into());
+    }
+    if let Some(file) = plugin.variables.values().find(|file| !is_inside(file)) {
+        return Err(format!("a variable is a file outside of it: {file}"));
+    }
     for download in &mut plugin.downloads {
         check(download).map_err(|e| format!("the download '{}' {e}", download.name))?;
         if let Some(license) = &mut download.license {
@@ -170,11 +335,10 @@ fn load(folder: &Path) -> Result<Plugin, String> {
         }
     }
 
-    let nodes = folder.join("nodes");
-    let entries = fs::read_dir(&nodes)
-        .map_err(|e| format!("cannot read '{}': {e}", nodes.display()))?
-        .flatten();
+    // It may have only programs.
+    let entries = fs::read_dir(folder.join("nodes")).into_iter().flatten();
     let mut files: Vec<PathBuf> = entries
+        .flatten()
         .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|e| e == "json"))
         .collect();
@@ -186,7 +350,7 @@ fn load(folder: &Path) -> Result<Plugin, String> {
         if node.kind != Kind::CommandLine || node.mr_node_type != MrNodeType::Commandline {
             return Err(format!("{name}: a plugin's node has to run a program"));
         }
-        node.plugin = Some(folder.to_owned());
+        node.plugin = Some(folder.clone());
         plugin.nodes.push(node);
     }
     Ok(plugin)
@@ -211,11 +375,16 @@ fn check(download: &Download) -> Result<(), String> {
         return Err(format!("does not use HTTPS: {}", file.url));
     }
     if let Some(license) = &download.license
-        && !(Path::new(&*license.file).components()).all(|c| matches!(c, Component::Normal(_)))
+        && !is_inside(&license.file)
     {
         return Err(format!("has its licence outside of it: {}", license.file));
     }
     Ok(())
+}
+
+/// Whether this path stays in the folder it is relative to.
+fn is_inside(path: &str) -> bool {
+    (Path::new(path).components()).all(|c| matches!(c, Component::Normal(_)))
 }
 
 /// Whether it is the name of a file or folder, not a path to one.
@@ -252,9 +421,9 @@ mod tests {
     }
 
     #[test]
-    fn plugins_add_nodes_and_programs() {
+    fn plugins_add_nodes() {
         let root = scratch("add");
-        let good = plugin(&root, "a", r#"{"name": "A", "version": "1"}"#, NODE);
+        plugin(&root, "a", r#"{"name": "A", "version": "1"}"#, NODE);
         // The same again, as if it came with Meshroom.
         plugin(&root, "b", r#"{"name": "A", "version": "0"}"#, NODE);
         plugin(&root, "c", r#"{"name": "C", "version": "1"}"#, NODE);
@@ -269,19 +438,89 @@ mod tests {
         assert_eq!(failed[0], "there is a node type Mine already");
         assert_eq!(failed[1], "there is a node type CameraInit already");
 
-        let node = &found.loaded[0].nodes[0];
-        assert_eq!(program(node, "mine"), Path::new("mine"));
-        let own = good
-            .join("bin")
-            .join(format!("mine{}", env::consts::EXE_SUFFIX));
-        fs::create_dir_all(good.join("bin")).unwrap();
-        fs::write(&own, "").unwrap();
-        assert_eq!(program(node, "mine"), own);
-        assert_eq!(program(node, "other"), Path::new("other"));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn programs_are_tried_in_order() {
+        let root = scratch("programs");
+        let description = r#"{"name": "A", "version": "1", "library": "Mine"}"#;
+        let own = plugin(&root, "own", description, NODE);
+        // One that is a macOS bundle, and has programs for others.
+        let bundle = root.join("Other.bundle/Contents");
+        let [data, code] = [bundle.join("Resources"), bundle.join("MacOS")];
+        fs::create_dir_all(&data).unwrap();
+        fs::create_dir_all(&code).unwrap();
+        let description = r#"{"name": "B", "version": "1", "library": "Other",
+            "programs": "other_", "variables": {"DATA": "data.txt"}}"#;
+        fs::write(data.join(DESCRIPTION), description).unwrap();
+        let found = find([root.clone()].into_iter());
+        assert_eq!((found.loaded.len(), found.failed.len()), (2, 0));
+
+        let node = found.loaded.iter().find_map(|p| p.nodes.first()).unwrap();
+        let worker = Path::new("/worker");
+        let launches = |node, name| launches_of(&found.loaded, Some(worker), node, name);
+        let on_path = |name: &str| Launch::Executable(name.into());
+        assert_eq!(launches(node, "mine"), [on_path("mine")]);
+
+        let suffix = env::consts::EXE_SUFFIX;
+        let executable = own.join("bin").join(format!("mine{suffix}"));
+        let (prefix, extension) = (env::consts::DLL_PREFIX, env::consts::DLL_SUFFIX);
+        let library = own.join("bin").join(format!("{prefix}Mine{extension}"));
+        fs::create_dir_all(own.join("bin")).unwrap();
+        fs::write(&executable, "").unwrap();
+        fs::write(&library, "").unwrap();
+        fs::write(code.join("Other"), "").unwrap();
+        let from = |library: PathBuf| Launch::Library {
+            worker: worker.to_owned(),
+            library,
+        };
         assert_eq!(
-            program(builtin().get("CameraInit").unwrap(), "mine"),
-            Path::new("mine")
+            launches(node, "mine"),
+            [
+                from(library.clone()),
+                Launch::Executable(executable.clone()),
+                on_path("mine")
+            ]
         );
+        // Without a worker, the executable is left.
+        assert_eq!(
+            launches_of(&found.loaded, None, node, "mine"),
+            [Launch::Executable(executable), on_path("mine")]
+        );
+        let builtin = builtin().get("CameraInit").unwrap();
+        assert_eq!(launches(builtin, "mine"), [on_path("mine")]);
+        let other = from(code.join("Other"));
+        assert_eq!(
+            launches(builtin, "other_a"),
+            [other.clone(), on_path("other_a")]
+        );
+        assert_eq!(
+            launches(node, "other_a"),
+            [from(library), other.clone(), on_path("other_a")]
+        );
+        assert_eq!(launches(builtin, "../other_a"), [on_path("../other_a")]);
+
+        assert!(other.failed_to_start(Some(126)) && other.failed_to_start(Some(127)));
+        assert!(!other.failed_to_start(Some(1)) && !other.failed_to_start(None));
+        assert!(!on_path("mine").failed_to_start(Some(127)));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_plugins_files_are_in_it() {
+        let root = scratch("files");
+        for (extra, good) in [
+            (r#""library": "../Mine""#, false),
+            (r#""programs": """#, false),
+            (r#""variables": {"A": "../a"}"#, false),
+            (r#""variables": {"A": "/a"}"#, false),
+            (r#""variables": {"A": "data/a"}"#, true),
+        ] {
+            let description = format!(r#"{{"name": "A", "version": "1", {extra}}}"#);
+            let folder = plugin(&root, "a", &description, NODE);
+            assert_eq!(load(&folder).is_ok(), good, "{extra}");
+        }
         let _ = fs::remove_dir_all(&root);
     }
 

@@ -4,20 +4,10 @@
 //! like upstream's executables (`aliceVision_cameraInit`) work as drop-in replacements. It can
 //! also be given as the first argument: `alicevision cameraInit ...`.
 
-mod programs;
-
 use std::env;
 use std::ffi::OsString;
 use std::path::Path;
 use std::process::ExitCode;
-
-struct Program {
-    name: &'static str,
-    run: fn(Vec<OsString>) -> ExitCode,
-}
-
-// `PROGRAMS`, made by build.rs from programs.list.
-include!(concat!(env!("OUT_DIR"), "/programs.rs"));
 
 /// Splits a command line into the requested program and that program's arguments.
 fn split_invocation(mut args: Vec<OsString>) -> Option<(String, Vec<OsString>)> {
@@ -26,9 +16,7 @@ fn split_invocation(mut args: Vec<OsString>) -> Option<(String, Vec<OsString>)> 
     }
     let invoked_as = args.remove(0);
     let stem = Path::new(&invoked_as).file_stem()?.to_str()?;
-    if let Some(name) = stem.strip_prefix("aliceVision_") {
-        // Upstream also installs versioned names, such as `aliceVision_cameraInit-13_1`.
-        let name = name.split_once('-').map_or(name, |(name, _version)| name);
+    if let Some(name) = alicevision::program_of(stem) {
         return Some((name.to_owned(), args));
     }
     if args.is_empty() {
@@ -41,22 +29,14 @@ fn split_invocation(mut args: Vec<OsString>) -> Option<(String, Vec<OsString>)> 
 fn main() -> ExitCode {
     let Some((name, args)) = split_invocation(env::args_os().collect()) else {
         eprintln!("usage: alicevision <program> [arguments...]");
-        let names: Vec<_> = PROGRAMS.iter().map(|program| program.name).collect();
+        let names: Vec<_> = alicevision::names().collect();
         eprintln!("programs: {}", names.join(", "));
         return ExitCode::FAILURE;
     };
-    match PROGRAMS.iter().find(|program| program.name == name) {
-        Some(program) => {
-            let code = (program.run)(args);
-            // The statistics file's last sample, and what is left to send.
-            av_telemetry::finish();
-            code
-        }
-        None => {
-            eprintln!("alicevision: program '{name}' is not ported yet");
-            ExitCode::FAILURE
-        }
-    }
+    alicevision::run(&name, args).unwrap_or_else(|| {
+        eprintln!("alicevision: program '{name}' is not ported yet");
+        ExitCode::FAILURE
+    })
 }
 
 #[cfg(test)]
@@ -98,14 +78,6 @@ mod tests {
             split(&["alicevision", "meshing", "--help"]),
             expected("meshing", &["--help"])
         );
-    }
-
-    #[test]
-    fn every_program_is_listed_once() {
-        let mut names: Vec<_> = PROGRAMS.iter().map(|program| program.name).collect();
-        names.sort_unstable();
-        names.dedup();
-        assert_eq!(names.len(), PROGRAMS.len());
     }
 
     #[test]

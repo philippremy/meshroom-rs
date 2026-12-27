@@ -45,16 +45,17 @@ use std::{process::ExitCode, time::Instant};
 use eframe::egui::{ViewportBuilder, viewport::IconData};
 
 fn main() -> ExitCode {
-    let bundled = bundle::use_bundle();
+    let environment = bundle::set_environment();
     let started = Instant::now();
     let arguments = cli::command().get_matches();
     tracing_subscriber::fmt()
         .with_max_level(cli::level(&arguments))
         .with_writer(std::io::stderr)
         .init();
-    for (name, value) in bundled {
-        tracing::debug!("from the application bundle: {name}={}", value.display());
+    for (name, value) in environment {
+        tracing::debug!("set for this package: {name}={}", value.display());
     }
+    meshroom_core::plugins::report();
     let document = match cli::document(&arguments) {
         Ok(document) => document,
         Err(error) => {

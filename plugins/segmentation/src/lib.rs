@@ -5,5 +5,10 @@
 
 pub mod masks;
 pub mod picture;
+pub mod program;
 pub mod sam3;
 pub mod weights;
+
+meshroom_plugin::export!(|program, arguments| {
+    (program == "imageSegmentationSam3").then(|| program::run(arguments))
+});

@@ -1,5 +1,7 @@
-//! `Meshroom.app`: Meshroom and `alicevision` with its `aliceVision_<name>`
-//! links in `Contents/MacOS`, AliceVision's data in `Contents/Resources`.
+//! `Meshroom.app`: Meshroom in `Contents/MacOS` with its data in
+//! `Contents/Resources`, the worker that runs plugins' programs in
+//! `Contents/Helpers`, and the plugins, AliceVision among them, each in a
+//! loadable bundle in `Contents/PlugIns`.
 
 use std::{
     fs,
@@ -12,26 +14,37 @@ use apple_codesign::{
     BundleSigner, CodeSignatureFlags, SettingsScope, SigningSettings, cryptography::parse_pfx_data,
 };
 
-use crate::{Context, PRODUCT, package, packager_config, put, run};
+use crate::{Context, IDENTIFIER, PRODUCT, WORKER, package, packager_config, put, run};
 
 /// The oldest macOS the bundle says it runs on.
-const MINIMUM_SYSTEM: &str = "13.0";
+pub const MINIMUM_SYSTEM: &str = "13.0";
 /// Apple's time-stamp server, for signatures with a certificate.
 const TIME_STAMP_URL: &str = "http://timestamp.apple.com/ts01";
+/// What the worker may do under the hardened runtime: load libraries that
+/// others signed, or nobody, as those of plugins that users install. Meshroom
+/// itself may not, and loads none.
+const WORKER_ENTITLEMENTS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+</dict>
+</plist>
+"#;
 
 pub fn bundle(context: &Context, target: &str, p12: Option<&Path>) -> Result<()> {
     if !target.contains("apple-darwin") {
         bail!("{target} is not a macOS target");
     }
-    let built = context.build(target)?;
+    let built = context.build(target, &["meshroom", "meshroom-worker"])?;
     let stage = context.fresh("stage")?;
     let bin = stage.join("bin");
     fs::create_dir_all(&bin)?;
     // Staged under the name the bundle runs.
     put(&built.join("meshroom"), &bin.join(PRODUCT))?;
-    put(&built.join("alicevision"), &bin.join("alicevision"))?;
     let resources = stage.join("resources");
-    context.stage_resources(target, &resources)?;
+    context.stage_resources(&resources)?;
 
     let app = context.out.join(format!("{PRODUCT}.app"));
     if app.exists() {
@@ -43,37 +56,25 @@ pub fn bundle(context: &Context, target: &str, p12: Option<&Path>) -> Result<()>
         serde_json::json!({
             "formats": ["app"],
             "binariesDir": bin,
-            "binaries": [
-                { "path": PRODUCT, "main": true },
-                { "path": "alicevision", "main": false },
-            ],
-            "resources": context.resources(&resources),
+            "binaries": [{ "path": PRODUCT, "main": true }],
+            "resources": context.resources(&resources)?,
             "macos": { "minimumSystemVersion": MINIMUM_SYSTEM },
         }),
     )?;
     package(&config)?;
 
-    // cargo-packager copies links as files: the programs Meshroom calls by
-    // name are made here, as the build makes them next to `alicevision`.
-    let macos = app.join("Contents/MacOS");
-    for name in context.programs()? {
-        link("alicevision", &macos.join(format!("aliceVision_{name}")))?;
-    }
+    let contents = app.join("Contents");
+    let helpers = contents.join("Helpers");
+    fs::create_dir_all(&helpers)?;
+    put(&built.join("meshroom-worker"), &helpers.join(WORKER))?;
+    let plugins = contents.join("PlugIns");
+    context.stage_alicevision(target, &plugins, true)?;
+    context.stage_plugins(target, &plugins, true)?;
     add_icon(context, &app)?;
     remove_metadata(&app)?;
     sign(&app, p12)?;
     tracing::info!("made {}", app.display());
     Ok(())
-}
-
-#[cfg(unix)]
-fn link(to: &str, at: &Path) -> Result<()> {
-    std::os::unix::fs::symlink(to, at).with_context(|| format!("cannot link {}", at.display()))
-}
-
-#[cfg(not(unix))]
-fn link(_: &str, _: &Path) -> Result<()> {
-    bail!("a macOS bundle's links can only be made on macOS or Linux")
 }
 
 /// The icons `compile_icons` made, if there are any.
@@ -122,7 +123,8 @@ fn remove_metadata(folder: &Path) -> Result<()> {
 /// certificate and key in a .p12 file, with the hardened runtime and a time
 /// stamp, as notarisation wants.
 fn sign(app: &Path, p12: Option<&Path>) -> Result<()> {
-    let signer = BundleSigner::new_from_path(app)?;
+    let mut signer = BundleSigner::new_from_path(app)?;
+    signer.collect_nested_bundles()?;
     let mut settings = SigningSettings::default();
     let key;
     if let Some(p12) = p12 {
@@ -134,13 +136,36 @@ fn sign(app: &Path, p12: Option<&Path>) -> Result<()> {
         settings.chain_apple_certificates();
         settings.set_team_id_from_signing_certificate();
         settings.set_time_stamp_url(TIME_STAMP_URL)?;
+        // Not inherited by what is in the bundle, so each is named.
         settings.set_code_signature_flags(SettingsScope::Main, CodeSignatureFlags::RUNTIME);
+        for path in nested_code(app)? {
+            let scope = SettingsScope::Path(path);
+            settings.set_code_signature_flags(scope, CodeSignatureFlags::RUNTIME);
+        }
         tracing::info!("signing with {}", p12.display());
     } else {
         tracing::info!("signing ad hoc");
     }
+    let worker = SettingsScope::Path(format!("Contents/Helpers/{WORKER}"));
+    settings.set_binary_identifier(worker.clone(), format!("{IDENTIFIER}.{WORKER}"));
+    settings.set_entitlements_xml(worker, WORKER_ENTITLEMENTS)?;
     signer.write_signed_bundle(app, &settings)?;
     Ok(())
+}
+
+/// The worker, the plugins' bundles, and the libraries and executables in
+/// those, by their paths in the bundle.
+fn nested_code(app: &Path) -> Result<Vec<String>> {
+    let mut paths = vec![format!("Contents/Helpers/{WORKER}")];
+    for entry in fs::read_dir(app.join("Contents/PlugIns"))? {
+        let plugin = format!("Contents/PlugIns/{}", entry?.file_name().display());
+        for entry in fs::read_dir(app.join(&plugin).join("Contents/MacOS"))? {
+            let file = entry?.file_name();
+            paths.push(format!("{plugin}/Contents/MacOS/{}", file.display()));
+        }
+        paths.push(plugin);
+    }
+    Ok(paths)
 }
 
 fn icons_folder(root: &Path) -> PathBuf {

@@ -1,17 +1,18 @@
-//! Meshroom's installer for Windows, made with NSIS: everything in one
-//! folder, the data next to the executables, as Meshroom finds it.
+//! Meshroom's installer for Windows, made with NSIS: `Meshroom.exe`,
+//! `MeshroomWorker.exe`, and next to them `templates`, `licenses` and
+//! `plugins`, as Meshroom finds them.
 
-use std::{fmt::Write as _, fs, path::Path};
+use std::fs;
 
 use anyhow::{Result, bail};
 
-use crate::{Context, PRODUCT, package, packager_config, put};
+use crate::{Context, PRODUCT, WORKER, package, packager_config, put};
 
 pub fn bundle(context: &Context, target: &str) -> Result<()> {
     if !target.contains("windows") {
         bail!("{target} is not a Windows target");
     }
-    let built = context.build(target)?;
+    let built = context.build(target, &["meshroom", "meshroom-worker"])?;
     let stage = context.fresh("stage")?;
     let bin = stage.join("bin");
     fs::create_dir_all(&bin)?;
@@ -19,15 +20,20 @@ pub fn bundle(context: &Context, target: &str) -> Result<()> {
         &built.join("meshroom.exe"),
         &bin.join(format!("{PRODUCT}.exe")),
     )?;
-    put(&built.join("alicevision.exe"), &bin.join("alicevision.exe"))?;
+    put(
+        &built.join("meshroom-worker.exe"),
+        &bin.join(format!("{WORKER}.exe")),
+    )?;
     let resources = stage.join("resources");
-    context.stage_resources(target, &resources)?;
+    context.stage_resources(&resources)?;
+    let plugins = resources.join("plugins");
+    context.stage_alicevision(target, &plugins, false)?;
+    context.stage_plugins(target, &plugins, false)?;
 
     let mut nsis = serde_json::json!({
         // For every user, in Program Files by default: the installer asks for
         // administrator rights, without which it cannot write there.
         "installMode": "perMachine",
-        "preinstallSection": programs_section(&bin.join("alicevision.exe"), &context.programs()?),
     });
     let icon = context
         .root
@@ -43,9 +49,11 @@ pub fn bundle(context: &Context, target: &str) -> Result<()> {
         serde_json::json!({
             "formats": ["nsis"],
             "binariesDir": bin,
-            // alicevision.exe is installed with its programs, below.
-            "binaries": [{ "path": PRODUCT, "main": true }],
-            "resources": context.resources(&resources),
+            "binaries": [
+                { "path": PRODUCT, "main": true },
+                { "path": WORKER, "main": false },
+            ],
+            "resources": context.resources(&resources)?,
             "nsis": nsis,
         }),
     )?;
@@ -53,52 +61,4 @@ pub fn bundle(context: &Context, target: &str) -> Result<()> {
         tracing::info!("made {}", installer.display());
     }
     Ok(())
-}
-
-/// NSIS sections, run before cargo-packager's: they install
-/// `alicevision.exe` and make each `aliceVision_<name>.exe` a hard link to
-/// it, as the build makes links next to it elsewhere. Symbolic links need
-/// administrator rights or Developer Mode; hard links do not. Where the disk
-/// cannot have them (FAT), it is copied. The uninstaller's section, also run
-/// first, removes them.
-fn programs_section(alicevision: &Path, programs: &[String]) -> String {
-    let mut nsis = String::from(
-        r#"!macro AliceVisionProgram NAME
-  Delete "$INSTDIR\aliceVision_${NAME}.exe"
-  System::Call 'kernel32::CreateHardLinkW(w "$INSTDIR\aliceVision_${NAME}.exe", w "$INSTDIR\alicevision.exe", p 0) i .r0'
-  IntCmp $0 0 0 +2 +2
-    CopyFiles /SILENT "$INSTDIR\alicevision.exe" "$INSTDIR\aliceVision_${NAME}.exe"
-!macroend
-
-Section AliceVisionPrograms
-  SetOutPath "$INSTDIR"
-"#,
-    );
-    let _ = writeln!(nsis, "  File \"{}\"", alicevision.display());
-    for name in programs {
-        let _ = writeln!(nsis, "  !insertmacro AliceVisionProgram {name}");
-    }
-    nsis.push_str(
-        r#"SectionEnd
-
-Section un.AliceVisionPrograms
-  Delete "$INSTDIR\aliceVision_*.exe"
-  Delete "$INSTDIR\alicevision.exe"
-SectionEnd
-"#,
-    );
-    nsis
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn each_program_is_linked() {
-        let section = programs_section(Path::new("/stage/alicevision.exe"), &["cameraInit".into()]);
-        assert!(section.contains("  File \"/stage/alicevision.exe\"\n"));
-        assert!(section.contains("!insertmacro AliceVisionProgram cameraInit\n"));
-        assert!(section.contains("Section un.AliceVisionPrograms"));
-    }
 }

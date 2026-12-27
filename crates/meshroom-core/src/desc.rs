@@ -220,7 +220,7 @@ pub struct NodeType {
     /// What the export could not translate.
     #[serde(default)]
     pub unsupported: Vec<String>,
-    /// The folder of the plugin it is from: its programs are in `bin` there.
+    /// The folder of the plugin it is from.
     #[serde(skip)]
     pub plugin: Option<PathBuf>,
 }

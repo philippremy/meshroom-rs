@@ -1,8 +1,8 @@
 //! Builds Meshroom for people to install: `Meshroom.app` on macOS, an NSIS
 //! installer on Windows. Each builds the release executables (cross-compiling
-//! where it can), stages AliceVision's data, has cargo-packager assemble the
-//! package, and does what cargo-packager does not: the `aliceVision_<name>`
-//! programs, the icon and the signature.
+//! where it can) and the plugins, stages their data, has cargo-packager
+//! assemble the package, and does what cargo-packager does not: the plugins'
+//! bundles, the icon and the signature.
 //!
 //! Run from the repository: `cargo bundler macos`, `cargo bundler windows`
 //! (an alias in `.cargo/config.toml`). The result is in `tmp/bundle`.
@@ -12,7 +12,9 @@
 #[allow(dead_code)]
 #[path = "../../../crates/meshroom-core/src/downloads.rs"]
 mod downloads;
+mod legacy;
 mod macos;
+mod plugins;
 mod windows;
 
 use std::{
@@ -29,6 +31,8 @@ use downloads::DownloadFile;
 
 /// What every package is called and says about itself.
 const PRODUCT: &str = "Meshroom";
+/// What packages call the program that runs those in plugins.
+const WORKER: &str = "MeshroomWorker";
 const IDENTIFIER: &str = "de.philippremy.meshroom-rs";
 const DESCRIPTION: &str = "Photogrammetry: a Rust port of AliceVision's Meshroom";
 /// The camera database, at version 1.1.0 of its repository. Upstream's build
@@ -71,10 +75,18 @@ enum Commands {
     /// Compiles crates/meshroom/bundle/Meshroom.icon (Icon Composer) into the
     /// macOS icons that bundles use, in bundle/macos. Needs Xcode's actool.
     Icons,
-    /// Meshroom's plugins alone, for this machine, into tmp/bundle/plugins:
-    /// set MESHROOM_PLUGINS_PATH to that to use them with a Meshroom built
-    /// by Cargo.
+    /// Meshroom's plugins alone, for this machine, into tmp/bundle/plugins,
+    /// and the worker that loads them, next to Cargo's executables: set
+    /// MESHROOM_PLUGINS_PATH to that folder to use them with a Meshroom built
+    /// by Cargo. AliceVision's programs are then still those on the PATH.
     Plugins,
+    /// Legacy: AliceVision without Meshroom, as upstream installs it, with
+    /// its programs as aliceVision_<name> executables, into
+    /// tmp/bundle/alicevision. To put in the place of upstream's.
+    Alicevision {
+        #[command(flatten)]
+        options: Options,
+    },
 }
 
 #[derive(Args)]
@@ -122,10 +134,20 @@ fn main() -> Result<()> {
         Commands::Icons => macos::compile_icons(&root),
         Commands::Plugins => {
             let context = Context::new(root, "plugins")?;
-            let out = context.out.clone();
-            context.stage_plugins(&host()?, &out)?;
-            tracing::info!("made {}", out.display());
+            let out = context.fresh("")?;
+            let host = host()?;
+            context.stage_plugins(&host, &out, host.contains("apple"))?;
+            let worker = context.build(&host, &["meshroom-worker"])?;
+            tracing::info!(
+                "made {} and the worker in {}",
+                out.display(),
+                worker.display()
+            );
             Ok(())
+        }
+        Commands::Alicevision { options } => {
+            let target = options.target.clone().unwrap_or(host()?);
+            legacy::install(&Context::new(root, "alicevision")?, &target)
         }
     }
 }
@@ -139,23 +161,36 @@ impl Context {
         })
     }
 
-    /// Builds Meshroom and AliceVision's programs for `target`, and gives the
-    /// folder they are in.
-    fn build(&self, target: &str) -> Result<PathBuf> {
-        tracing::info!("building for {target}");
-        self.cargo(&self.root, target, &["-p", "meshroom", "-p", "alicevision"])
+    /// Builds these executables for `target`, and gives the folder they are
+    /// in.
+    fn build(&self, target: &str, packages: &[&str]) -> Result<PathBuf> {
+        tracing::info!("building {} for {target}", packages.join(" and "));
+        let arguments: Vec<&str> = packages.iter().flat_map(|p| ["-p", p]).collect();
+        self.cargo(&self.root, target, &arguments)
     }
 
     /// Builds the workspace in `folder`, and gives the folder its programs are
     /// in.
     fn cargo(&self, folder: &Path, target: &str, arguments: &[&str]) -> Result<PathBuf> {
+        self.cargo_with("build", folder, target, arguments)
+    }
+
+    /// The same with another of Cargo's commands that builds.
+    fn cargo_with(
+        &self,
+        command: &str,
+        folder: &Path,
+        target: &str,
+        arguments: &[&str],
+    ) -> Result<PathBuf> {
         let host = host()?;
         let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or("cargo".into()));
-        cargo.current_dir(folder).args(["build", "--release"]);
-        cargo.args(arguments);
+        cargo.current_dir(folder).args([command, "--release"]);
         if target != host {
             cargo.args(["--target", target]);
         }
+        // Last: they may end with some for the compiler.
+        cargo.args(arguments);
         // llvm-mingw's clang links for Windows elsewhere.
         if target.ends_with("windows-gnullvm") && !host.contains("windows") {
             let variable = format!(
@@ -195,57 +230,28 @@ impl Context {
         Ok(std::env::join_paths(paths)?)
     }
 
-    /// Builds the plugins in `plugins` and stages each as a folder that
-    /// Meshroom finds: its description, nodes and licences, and in `bin` the
-    /// programs its nodes run.
-    fn stage_plugins(&self, target: &str, out: &Path) -> Result<()> {
-        for entry in fs::read_dir(self.root.join("plugins"))? {
-            let source = entry?.path();
-            if !source.join("plugin.json").is_file() {
-                continue;
-            }
-            let name = source.file_name().unwrap_or_default().to_owned();
-            tracing::info!("building the plugin {} for {target}", name.display());
-            let built = self.cargo(&source, target, &[])?;
-            let plugin = out.join(name);
-            if plugin.exists() {
-                fs::remove_dir_all(&plugin)?;
-            }
-            fs::create_dir_all(plugin.join("bin"))?;
-            put(&source.join("plugin.json"), &plugin.join("plugin.json"))?;
-            for folder in ["nodes", "licenses"] {
-                copy_folder(&source.join(folder), &plugin.join(folder))?;
-            }
-            let extension = if target.contains("windows") {
-                ".exe"
-            } else {
-                ""
-            };
-            for program in node_programs(&source.join("nodes"))? {
-                let program = format!("{program}{extension}");
-                put(&built.join(&program), &plugin.join("bin").join(&program))?;
-            }
+    /// Stages Meshroom's own data. What upstream has in its repository is in
+    /// `tools/bundler/data`.
+    fn stage_resources(&self, resources: &Path) -> Result<()> {
+        let data = self.root.join("tools/bundler/data");
+        for folder in ["templates", "licenses"] {
+            copy_folder(&data.join(folder), &resources.join(folder))?;
         }
         Ok(())
     }
 
-    /// Stages AliceVision's data, as it is to be installed: flat, as
-    /// Meshroom finds it next to it (`crates/meshroom/src/bundle.rs`). What
-    /// upstream has in its repository is in `tools/bundler/data`; the camera
-    /// database is downloaded. The vocabulary tree is left to Meshroom, which
-    /// downloads it when a node needs it.
-    fn stage_resources(&self, target: &str, resources: &Path) -> Result<()> {
+    /// Stages the data AliceVision's programs need. The camera database is
+    /// downloaded; the vocabulary tree is left to Meshroom, which downloads it
+    /// when a node needs it.
+    fn stage_data(&self, out: &Path) -> Result<()> {
         let data = self.root.join("tools/bundler/data");
-        fs::create_dir_all(resources)?;
-        put(&data.join("config.ocio"), &resources.join("config.ocio"))?;
-        for folder in ["luts", "templates", "licenses"] {
-            copy_folder(&data.join(folder), &resources.join(folder))?;
-        }
+        fs::create_dir_all(out)?;
+        put(&data.join("config.ocio"), &out.join("config.ocio"))?;
+        copy_folder(&data.join("luts"), &out.join("luts"))?;
         put(
             &self.download(&CAMERA_DATABASE)?,
-            &resources.join(&*CAMERA_DATABASE.file),
-        )?;
-        self.stage_plugins(target, &resources.join("plugins"))
+            &out.join(&*CAMERA_DATABASE.file),
+        )
     }
 
     /// The file, downloaded unless an earlier run did. Each version has its
@@ -265,17 +271,19 @@ impl Context {
         Ok(folder.join(&*download.file))
     }
 
-    /// cargo-packager's resources for what `stage_resources` staged: a glob
-    /// copies only files, so each folder is named.
-    fn resources(&self, resources: &Path) -> serde_json::Value {
-        let source = |p: &str| resources.join(p).display().to_string();
-        serde_json::json!([
-            { "src": source("*.*"), "target": "." },
-            { "src": source("luts"), "target": "luts" },
-            { "src": source("templates"), "target": "templates" },
-            { "src": source("licenses"), "target": "licenses" },
-            { "src": source("plugins"), "target": "plugins" },
-        ])
+    /// cargo-packager's resources for the folders in `resources`: a glob copies
+    /// only files, so each is named.
+    fn resources(&self, resources: &Path) -> Result<serde_json::Value> {
+        let mut folders = Vec::new();
+        for entry in fs::read_dir(resources)? {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            folders.push(serde_json::json!({
+                "src": entry.path().display().to_string(),
+                "target": name,
+            }));
+        }
+        Ok(folders.into())
     }
 
     /// The ported programs, as `crates/alicevision/programs.list` names them.

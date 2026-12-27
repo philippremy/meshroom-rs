@@ -29,7 +29,9 @@ use crate::{
     Context, Project, Status,
     desc::{Kind, MrNodeType, Registry},
     evaluate::{ChunkSetup, Node, evaluate},
-    node_status, plugins, process,
+    node_status,
+    plugins::{self, Launch},
+    process,
 };
 
 /// This run of the program, which status files name as the one that submitted
@@ -794,11 +796,43 @@ impl Worker {
         {
             return ChunkEnd::Failed(format!("viewpoints.sfm: {error}"));
         }
+        let mut launches = plugins::launches(node.desc, &words[0])
+            .into_iter()
+            .peekable();
+        while let Some(launch) = launches.next() {
+            let last = launches.peek().is_none();
+            let end = self.launch(
+                &launch,
+                folder,
+                &words,
+                &mut log,
+                (name, index),
+                &statistics,
+            );
+            match end {
+                Some(end) => return end,
+                None if last => break,
+                None => {}
+            }
+        }
+        ChunkEnd::Failed(format!("{} cannot be run", words[0]))
+    }
+
+    /// Runs a command line in this way; `None` if it cannot be.
+    fn launch(
+        &self,
+        launch: &Launch,
+        folder: &Path,
+        words: &[String],
+        log: &mut File,
+        (name, index): (&str, usize),
+        statistics: &Path,
+    ) -> Option<ChunkEnd> {
         let output = |log: &File| log.try_clone().map(Stdio::from);
-        let (Ok(stdout), Ok(stderr)) = (output(&log), output(&log)) else {
-            return ChunkEnd::Failed("cannot write the log".into());
+        let (Ok(stdout), Ok(stderr)) = (output(log), output(log)) else {
+            return Some(ChunkEnd::Failed("cannot write the log".into()));
         };
-        let mut command = program(plugins::program(node.desc, &words[0]));
+        let mut command = launch.command(&words[0]);
         command
             .args(&words[1..])
             .current_dir(folder)
@@ -813,7 +847,7 @@ impl Worker {
             let endpoint = t.listener.expect(&token);
             command
                 .env(TELEMETRY_VARIABLE, endpoint.to_string())
-                .env(STATISTICS_VARIABLE, &statistics)
+                .env(STATISTICS_VARIABLE, statistics)
                 .env(INTERVAL_VARIABLE, t.interval().to_string());
             (t, token)
         });
@@ -822,7 +856,10 @@ impl Worker {
             Err(error) => {
                 let message = format!("{}: {error}", words[0]);
                 let _ = writeln!(log, "{message}");
-                return ChunkEnd::Failed(message);
+                if matches!(launch, Launch::Library { .. }) {
+                    return None;
+                }
+                return Some(ChunkEnd::Failed(message));
             }
         };
         // A program that does not report is sampled from outside, as upstream does. Until it
@@ -832,10 +869,10 @@ impl Worker {
         let mut watch = Some(match &token {
             Some((telemetry, _)) => Watch::held(
                 child.id(),
-                statistics.clone(),
+                statistics.to_owned(),
                 telemetry.listener.shared_interval(),
             ),
-            None => Watch::start(child.id(), statistics.clone(), Default::default()),
+            None => Watch::start(child.id(), statistics.to_owned(), Default::default()),
         });
         let end = loop {
             if let Some((telemetry, token)) = &token {
@@ -849,7 +886,7 @@ impl Worker {
                     watch.release();
                 }
             }
-            if let Some(end) = self.wait(&mut child, &words[0], &mut log) {
+            if let Some(end) = self.wait(&mut child, launch, &words[0], log) {
                 break end;
             }
             thread::sleep(Duration::from_millis(50));
@@ -860,28 +897,38 @@ impl Worker {
         end
     }
 
-    /// How the program ended, once it has; stops it when asked to.
-    fn wait(&self, child: &mut Child, program: &str, log: &mut File) -> Option<ChunkEnd> {
+    /// How the program ended, once it has, or `None` in it if it was not run;
+    /// stops it when asked to.
+    fn wait(
+        &self,
+        child: &mut Child,
+        launch: &Launch,
+        program: &str,
+        log: &mut File,
+    ) -> Option<Option<ChunkEnd>> {
         // Only a signal is written to it, which Windows has none of.
         #[cfg(not(unix))]
         let _ = log;
         {
             match child.try_wait() {
-                Ok(Some(exit)) if exit.success() => return Some(ChunkEnd::Success),
+                Ok(Some(exit)) if exit.success() => return Some(Some(ChunkEnd::Success)),
+                Ok(Some(exit)) if launch.failed_to_start(exit.code()) => return Some(None),
                 Ok(Some(exit)) => {
                     #[cfg(unix)]
                     if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&exit) {
                         let _ = write!(log, "Process was killed by signal: {signal}");
                     }
-                    return Some(ChunkEnd::Failed(format!("{program} ended with {exit}")));
+                    return Some(Some(ChunkEnd::Failed(format!(
+                        "{program} ended with {exit}"
+                    ))));
                 }
                 Ok(None) => {}
-                Err(error) => return Some(ChunkEnd::Failed(error.to_string())),
+                Err(error) => return Some(Some(ChunkEnd::Failed(error.to_string()))),
             }
             if self.stop.load(Ordering::Relaxed) {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Some(ChunkEnd::Stopped);
+                return Some(Some(ChunkEnd::Stopped));
             }
             None
         }

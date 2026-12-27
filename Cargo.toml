@@ -30,6 +30,7 @@ av-sfmdata = { path = "crates/av-sfmdata" }
 av-solver = { path = "crates/av-solver" }
 av-telemetry = { path = "crates/av-telemetry" }
 meshroom-core = { path = "crates/meshroom-core" }
+meshroom-plugin = { path = "crates/meshroom-plugin" }
 
 anyhow = "1"
 # Exact 3D Delaunay tetrahedralisation (MPL-2.0 OR commercial); stands in for Geogram.

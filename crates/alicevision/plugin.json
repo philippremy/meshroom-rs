@@ -1,0 +1,12 @@
+{
+ "name": "AliceVision",
+ "version": "0.1.0",
+ "description": "The programs of AliceVision's own nodes.",
+ "license": "MPL-2.0",
+ "library": "AliceVision",
+ "programs": "aliceVision_",
+ "variables": {
+  "ALICEVISION_SENSOR_DB": "cameraSensors.db",
+  "ALICEVISION_OCIO": "config.ocio"
+ }
+}

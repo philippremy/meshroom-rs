@@ -206,15 +206,27 @@ fn run(
     let words = split_command(&line)?;
     let (program, arguments) = words.split_first().ok_or("no command line")?;
     let log_path = folder.join("log");
+    // One log for every way tried: it says why a library was not loaded.
     let log = File::create(&log_path).map_err(|e| e.to_string())?;
-    let status = crate::compute::program(program)
-        .args(arguments)
-        .current_dir(folder)
-        .stdin(Stdio::null())
-        .stdout(log.try_clone().map_err(|e| e.to_string())?)
-        .stderr(log)
-        .status()
-        .map_err(|e| format!("{program}: {e}"))?;
+    let mut ended = Err(format!("{program} cannot be run"));
+    for launch in crate::plugins::launches(node.desc, program) {
+        ended = launch
+            .command(program)
+            .args(arguments)
+            .current_dir(folder)
+            .stdin(Stdio::null())
+            .stdout(log.try_clone().map_err(|e| e.to_string())?)
+            .stderr(log.try_clone().map_err(|e| e.to_string())?)
+            .status()
+            .map_err(|e| format!("{program}: {e}"));
+        let started = ended
+            .as_ref()
+            .is_ok_and(|s| !launch.failed_to_start(s.code()));
+        if started {
+            break;
+        }
+    }
+    let status = ended?;
     if !status.success() {
         let log = fs::read_to_string(&log_path).unwrap_or_default();
         let last: Vec<&str> = log.lines().rev().take(5).collect();

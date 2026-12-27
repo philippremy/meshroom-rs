@@ -399,7 +399,11 @@ fn plugins_ui(ui: &mut egui::Ui) {
         ui.label(RichText::new(format!("{} {}", plugin.name, plugin.version)).strong())
             .on_hover_text(plugin.folder.display().to_string());
         let nodes: Vec<&str> = plugin.nodes.iter().map(|n| n.name.as_str()).collect();
-        for text in [&plugin.description, &format!("Nodes: {}", nodes.join(", "))] {
+        let nodes = (!nodes.is_empty()).then(|| format!("Nodes: {}", nodes.join(", ")));
+        for text in [Some(&plugin.description), nodes.as_ref()]
+            .into_iter()
+            .flatten()
+        {
             ui.label(RichText::new(text).color(theme::weak()));
         }
     }

@@ -1,13 +1,25 @@
 # Plugins
 
-A plugin adds node types to Meshroom and brings the programs that compute them. It is a folder; nothing of it is Python, and upstream's plugins, which are, do not load.
+A plugin adds node types to Meshroom and brings the programs that compute them, in a library, as executables or both. AliceVision itself is one, with programs only: its nodes are built into Meshroom. Nothing of a plugin is Python, and upstream's plugins, which are, do not load.
+
+It is a folder:
 
 ```
-segmentation/
+ImageSegmentation/
   plugin.json    what it is, and what it needs downloaded
-  nodes/*.json   its node types
-  bin/           the programs its nodes run
+  nodes/*.json   its node types, if it has any
+  bin/           its library (ImageSegmentation.dll, libImageSegmentation.so or .dylib)
+                 and executables
   licenses/      whatever its licences ask for
+```
+
+or, on macOS, a loadable bundle:
+
+```
+ImageSegmentation.bundle/Contents/
+  Info.plist
+  MacOS/         the library, with the plugin's plain name, and executables
+  Resources/     plugin.json and everything else
 ```
 
 A plugin's programs run with the user's rights: only install those you trust.
@@ -18,7 +30,7 @@ At start, in this order; the first plugin of a name counts:
 
 1. The user's own folder: `~/Library/Application Support/AliceVision/Meshroom/Plugins`, `%LOCALAPPDATA%\AliceVision\Meshroom\Plugins` or `~/.local/share/AliceVision/Meshroom/Plugins`. The Downloads window opens it.
 2. Each folder in `MESHROOM_PLUGINS_PATH`, a plugin itself or a folder of them.
-3. `plugins` in Meshroom's package.
+3. Meshroom's package: `Contents/PlugIns` on macOS, else `plugins`.
 
 The Downloads window lists the plugins found, and why one could not be loaded. To remove one, delete its folder. There is no catalogue to install from.
 
@@ -26,10 +38,11 @@ The Downloads window lists the plugins found, and why one could not be loaded. T
 
 ```json
 {
- "name": "Segmentation",
+ "name": "ImageSegmentation",
  "version": "0.1.0",
  "description": "Masks of what a text names, with Meta's SAM 3.",
  "license": "MPL-2.0",
+ "library": "ImageSegmentation",
  "downloads": [
   {
    "name": "SAM 3 Model",
@@ -45,17 +58,45 @@ The Downloads window lists the plugins found, and why one could not be loaded. T
 }
 ```
 
+Only `name` and `version` are required.
+
+- `library` names the plugin's library, without the prefix and extension that the system gives it.
+- `programs` is what the names of programs begin with that the plugin has for any node, not only its own. AliceVision's is `aliceVision_`.
+- `variables` are environment variables and the plugin's files they are set to when Meshroom starts, unless they are set already. AliceVision's name its camera database and colour configuration.
+
 `downloads` is for what is too large to come with the plugin. When a node about to be computed has `${VARIABLE}` in its command and nothing sets that variable, Meshroom offers the download, shows its licence, if it has one, for the user to agree to, and checks each file against its SHA-256. The variable's value is then the folder, or the file if there is one file and no `folder`. Only HTTPS is allowed, and files go nowhere but to Meshroom's downloads. Change `folder` with the files' version, so that an old one is not taken for the new.
 
 ## Nodes
 
-The files are those of AliceVision's own nodes (`crates/meshroom-core/nodes`, read by `src/desc.rs`), with `"kind": "commandLine"` and `"mrNodeType": "COMMANDLINE"`. The first word of `commandLine` is the program: the one in `bin`, else one on `PATH`. A plugin with a node type whose name is in use already is refused.
+The files are those of AliceVision's own nodes (`crates/meshroom-core/nodes`, read by `src/desc.rs`), with `"kind": "commandLine"` and `"mrNodeType": "COMMANDLINE"`. The first word of `commandLine` is the program. A node needs a `size`, `{"static": 1}` if it is computed in one go. A plugin with a node type whose name is in use already is refused.
 
-A program may be written in anything. It gets its arguments as AliceVision's programs do, runs in the node's cache folder, and what it prints is the log; an exit code other than 0 is a failure. One in Rust that uses `av-cli` also reports its progress.
+## Programs
+
+Meshroom tries these in order, first in the node's own plugin, then in those whose `programs` fit the name:
+
+1. the plugin's library, if it has one that can be loaded and has the program;
+2. the plugin's executable of that name;
+3. at last, the executable of that name on `PATH`. This is how a Meshroom run by Cargo finds the port's programs, and how upstream's can be used.
+
+A program that ran and failed is not tried another way.
+
+**A library** is loaded by `MeshroomWorker` (`crates/meshroom-worker`), a small executable that Meshroom starts for each program, so that one can be stopped, crash or run out of memory without Meshroom. It is next to Meshroom, or in `Contents/Helpers` on macOS; `MESHROOM_WORKER` chooses another. Without one, libraries are passed over. The library exports one C function:
+
+```c
+int32_t meshroom_plugin_run(uint32_t version, const char *program,
+                            uint32_t count, const char *const *arguments);
+```
+
+It runs the named program and returns its exit code; 126 if it does not know `version`, which is 1, and 127 if it has no such program, so a program should not return these itself. `arguments` are those after the program's name, in UTF-8 on Windows. In Rust, `meshroom_plugin::export!` (`crates/meshroom-plugin`) makes the function. `MESHROOM_PLUGIN_LIBRARY` is the library's file.
+
+- The library is built with the crate type `cdylib`. CubeCL needs one linker argument more on macOS, which `tools/bundler/src/plugins.rs` gives.
+- What asks for the running executable gets the worker. On Windows CubeCL does so for the key of its cache of compiled programs: a plugin that turns that on needs a cache folder for each build, as the segmentation plugin has.
+
+**Either kind** may be written in anything. It gets its arguments as AliceVision's programs do, runs in the node's cache folder, and what it prints is the log; an exit code other than 0 is a failure. One in Rust that uses `av-cli` also reports its progress.
 
 ## Segmentation
 
-`plugins/segmentation` is a plugin that comes with Meshroom: `ImageSegmentationSam3`, a node of [mrSegmentation](https://github.com/meshroomHub/mrSegmentation), rewritten on [`burn`](https://github.com/tracel-ai/burn) with SAM 3. It is a workspace of its own, so that `burn` and its some hundred crates stay out of the port's lock file and of Meshroom. `cargo bundler plugins` builds it into `tmp/bundle/plugins`, for a Meshroom run by Cargo with `MESHROOM_PLUGINS_PATH` set to that.
+`plugins/segmentation` is a plugin that comes with Meshroom: `ImageSegmentationSam3`, a node of [mrSegmentation](https://github.com/meshroomHub/mrSegmentation), rewritten on [`burn`](https://github.com/tracel-ai/burn) with SAM 3. It is a workspace of its own, so that `burn` and its some hundred crates stay out of the port's lock file and of Meshroom. `cargo bundler plugins` builds it into `tmp/bundle/plugins`, and the worker, for a Meshroom run by Cargo in release mode with `MESHROOM_PLUGINS_PATH` set to that.
 
 - **The model** is Meta's own `model.safetensors` (3.4 GB) with its tokenizer, under Meta's SAM License, which excludes some uses (military and weapons among them). [Meta's page](https://huggingface.co/facebook/sam3) gives it only after a request that is approved by hand, so it comes from the [copy on ModelScope](https://modelscope.cn/models/facebook/sam3) that upstream's plugin uses too. `plugin.json` has the SHA-256 that Meta's page lists for it, so no other file is accepted. One got from Meta works as well: set `RDS_SAM3_MODEL_PATH` to a folder with both files.
 - **Nothing is converted beforehand**: the program reads the weights from that file and rounds them to half precision while it loads them. `src/sam3/*.weights` says where each one is.

@@ -246,6 +246,7 @@ dependencies = [
  "av-sfmdata",
  "av-telemetry",
  "clap",
+ "meshroom-plugin",
  "nalgebra",
  "rayon",
  "regex",
@@ -5324,6 +5325,7 @@ dependencies = [
  "av-sfmdata",
  "av-telemetry",
  "jiff",
+ "meshroom-plugin",
  "nalgebra",
  "regex",
  "serde",
@@ -5333,6 +5335,21 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "ureq",
+]
+
+[[package]]
+name = "meshroom-plugin"
+version = "0.1.0"
+
+[[package]]
+name = "meshroom-worker"
+version = "0.1.0"
+dependencies = [
+ "av-telemetry",
+ "libloading 0.9.1",
+ "meshroom-core",
+ "meshroom-plugin",
+ "serde_json",
 ]
 
 [[package]]

@@ -1,12 +1,10 @@
-//! Run from an installed package: AliceVision's programs are next to the
-//! executable, and its data, as `tools/bundler` stages it, is either in a
-//! macOS bundle's `Contents/Resources` or, on Windows, next to the
-//! executables: `cameraSensors.db`, `config.ocio` with its `luts` and the
-//! `templates` and `plugins`. The vocabulary tree is downloaded instead. A macOS bundle
-//! laid out as an upstream installation, `Resources/aliceVision` with
-//! `share/aliceVision` and `share/meshroom`, is read too. Upstream's frozen
-//! Meshroom sets the same variables; what the environment sets already is
-//! kept.
+//! Run from a package, as `tools/bundler` makes it: the templates and the
+//! plugins, AliceVision among them, are in a macOS bundle's
+//! `Contents/Resources` and `Contents/PlugIns`, or next to the executable. A
+//! macOS bundle with an upstream installation, `Resources/aliceVision` with
+//! `share/aliceVision` and `share/meshroom`, and its programs in
+//! `Contents/MacOS`, is read too. Upstream's frozen Meshroom sets the same
+//! variables; what the environment sets already is kept.
 
 use std::{
     env,
@@ -17,69 +15,69 @@ use std::{
 /// Where a package keeps its data.
 #[derive(Debug, PartialEq)]
 enum Layout {
-    /// In this folder itself: a bundle's `Contents/Resources`, or the
-    /// executable's folder.
-    Flat(PathBuf),
+    /// As the bundler makes it.
+    Package {
+        templates: PathBuf,
+        plugins: PathBuf,
+    },
     /// An upstream installation: its root.
     Installation(PathBuf),
 }
 
-/// The package's data, for an executable in `folder`: a bundle's, if that
-/// is its `Contents/MacOS`, or what is next to it, if it has the templates
-/// and the camera database.
+/// The package that an executable in `folder` is in, if it is in one.
 fn layout(folder: &Path) -> Option<Layout> {
-    if folder.join("templates").is_dir() && folder.join("cameraSensors.db").is_file() {
-        return Some(Layout::Flat(folder.to_owned()));
-    }
+    let package = |resources: &Path, plugins: PathBuf| {
+        let templates = resources.join("templates");
+        (templates.is_dir() && plugins.is_dir()).then_some(Layout::Package { templates, plugins })
+    };
     let contents = folder.parent()?;
     if folder.file_name()? != "MacOS" || contents.file_name()? != "Contents" {
-        return None;
+        return package(folder, folder.join("plugins"));
     }
     let resources = contents.join("Resources");
     let root = resources.join("aliceVision");
     if root.join("share").is_dir() {
         Some(Layout::Installation(root))
     } else {
-        resources.is_dir().then_some(Layout::Flat(resources))
+        package(&resources, contents.join("PlugIns"))
     }
 }
 
-/// The variables to set for a bundle: (name, value, whether it adds to a
+/// The variables to set for a package: (name, value, whether it adds to a
 /// list of paths, and at its start).
 fn variables(folder: &Path, layout: &Layout) -> Vec<(&'static str, PathBuf, Option<bool>)> {
-    // Programs are called by name: theirs first, as upstream.
-    let mut variables = vec![("PATH", folder.to_owned(), Some(true))];
-    let (data, templates) = match layout {
-        Layout::Flat(resources) => (resources.clone(), resources.join("templates")),
+    match layout {
+        Layout::Package { templates, plugins } => vec![
+            (
+                "MESHROOM_PIPELINE_TEMPLATES_PATH",
+                templates.clone(),
+                Some(false),
+            ),
+            ("MESHROOM_PLUGINS_PATH", plugins.clone(), Some(false)),
+        ],
         Layout::Installation(root) => {
-            variables.push(("ALICEVISION_ROOT", root.clone(), None));
-            let share = root.join("share");
-            (share.join("aliceVision"), share.join("meshroom"))
-        }
-    };
-    let files = [
-        ("ALICEVISION_SENSOR_DB", "cameraSensors.db"),
-        ("ALICEVISION_VOCTREE", "vlfeat_K80L3.SIFT.tree"),
-        // An installation's is found through `ALICEVISION_ROOT`.
-        ("ALICEVISION_OCIO", "config.ocio"),
-    ];
-    for (name, file) in files {
-        let path = data.join(file);
-        let installed = matches!(layout, Layout::Installation(_)) && name == "ALICEVISION_OCIO";
-        if path.is_file() && !installed {
-            variables.push((name, path, None));
-        }
-    }
-    if templates.is_dir() {
-        variables.push(("MESHROOM_PIPELINE_TEMPLATES_PATH", templates, Some(false)));
-    }
-    if let Layout::Flat(resources) = layout {
-        let plugins = resources.join("plugins");
-        if plugins.is_dir() {
-            variables.push(("MESHROOM_PLUGINS_PATH", plugins, Some(false)));
+            let data = root.join("share/aliceVision");
+            // `config.ocio` is found through `ALICEVISION_ROOT`.
+            let mut variables = vec![
+                // Programs are called by name: theirs first, as upstream.
+                ("PATH", folder.to_owned(), Some(true)),
+                ("ALICEVISION_ROOT", root.clone(), None),
+                ("ALICEVISION_SENSOR_DB", data.join("cameraSensors.db"), None),
+                (
+                    "ALICEVISION_VOCTREE",
+                    data.join("vlfeat_K80L3.SIFT.tree"),
+                    None,
+                ),
+                (
+                    "MESHROOM_PIPELINE_TEMPLATES_PATH",
+                    root.join("share/meshroom"),
+                    Some(false),
+                ),
+            ];
+            variables.retain(|(_, path, _)| path.exists());
+            variables
         }
     }
-    variables
 }
 
 /// `value` added to the list of paths in `current`, at its start or its end,
@@ -104,30 +102,12 @@ fn joined(current: Option<OsString>, value: &Path, first: bool) -> Option<OsStri
     env::join_paths(paths).ok()
 }
 
-/// Sets the environment for a bundle, if this executable is in one, and
-/// returns what it set. To be called first, before any thread is started.
-pub fn use_bundle() -> Vec<(&'static str, OsString)> {
+/// Sets the environment for the package this executable is in, if it is in one,
+/// and what the plugins want set, and returns it. To be called first, before
+/// any thread is started.
+pub fn set_environment() -> Vec<(&'static str, OsString)> {
     let mut set = Vec::new();
-    let Some(folder) = env::current_exe()
-        .ok()
-        // Through links to where it is; not on Windows, where that gives
-        // `\\?\` paths, which many programs cannot use, and where the path
-        // is whole already.
-        .and_then(|e| {
-            if cfg!(windows) {
-                Some(e)
-            } else {
-                e.canonicalize().ok()
-            }
-        })
-        .and_then(|e| e.parent().map(Path::to_owned))
-    else {
-        return set;
-    };
-    let Some(layout) = layout(&folder) else {
-        return set;
-    };
-    for (name, value, list) in variables(&folder, &layout) {
+    let mut add = |(name, value, list): (&'static str, PathBuf, Option<bool>)| {
         let new = match list {
             Some(first) => joined(env::var_os(name), &value, first),
             None if env::var_os(name).is_some_and(|v| !v.is_empty()) => None,
@@ -139,8 +119,31 @@ pub fn use_bundle() -> Vec<(&'static str, OsString)> {
             unsafe { env::set_var(name, &new) };
             set.push((name, new));
         }
+    };
+    if let Some(folder) = folder()
+        && let Some(layout) = layout(&folder)
+    {
+        variables(&folder, &layout).into_iter().for_each(&mut add);
+    }
+    // The plugins are looked for now, where the package has them.
+    for (name, path) in meshroom_core::plugins::variables() {
+        add((name, path, None));
     }
     set
+}
+
+/// The folder this executable is in.
+fn folder() -> Option<PathBuf> {
+    let executable = env::current_exe().ok()?;
+    // Through links to where it is; not on Windows, where that gives `\\?\`
+    // paths, which many programs cannot use, and where the path is whole
+    // already.
+    let executable = if cfg!(windows) {
+        executable
+    } else {
+        executable.canonicalize().ok()?
+    };
+    executable.parent().map(Path::to_owned)
 }
 
 #[cfg(test)]
@@ -165,25 +168,19 @@ mod tests {
     }
 
     #[test]
-    fn a_flat_bundle_is_described() {
-        let app = bundle("Flat.app");
-        let resources = app.join("Resources");
-        std::fs::create_dir_all(resources.join("templates")).unwrap();
-        std::fs::create_dir_all(resources.join("plugins")).unwrap();
-        std::fs::write(resources.join("cameraSensors.db"), "").unwrap();
-        std::fs::write(resources.join("config.ocio"), "").unwrap();
+    fn a_macos_bundle_is_described() {
+        let app = bundle("Package.app");
+        let (templates, plugins) = (app.join("Resources/templates"), app.join("PlugIns"));
+        std::fs::create_dir_all(&templates).unwrap();
+        std::fs::create_dir_all(&plugins).unwrap();
         let folder = app.join("MacOS");
-        assert_eq!(layout(&folder), Some(Layout::Flat(resources)));
-        // No vocabulary tree in this one.
+        assert_eq!(
+            layout(&folder),
+            Some(Layout::Package { templates, plugins })
+        );
         assert_eq!(
             names(&folder),
-            [
-                "PATH",
-                "ALICEVISION_SENSOR_DB",
-                "ALICEVISION_OCIO",
-                "MESHROOM_PIPELINE_TEMPLATES_PATH",
-                "MESHROOM_PLUGINS_PATH"
-            ]
+            ["MESHROOM_PIPELINE_TEMPLATES_PATH", "MESHROOM_PLUGINS_PATH"]
         );
         // Only a bundle's own folder is one.
         assert_eq!(layout(&app), None);
@@ -191,23 +188,18 @@ mod tests {
     }
 
     #[test]
-    fn data_next_to_the_executable_is_found() {
+    fn a_package_next_to_the_executable_is_found() {
         let folder =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/meshroom-test/Installed");
         let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).unwrap();
-        // Not without the templates: a build's own folder is not a package.
-        std::fs::write(folder.join("cameraSensors.db"), "").unwrap();
+        let (templates, plugins) = (folder.join("templates"), folder.join("plugins"));
+        std::fs::create_dir_all(&templates).unwrap();
+        // Not without both: a build's own folder is not a package.
         assert_eq!(layout(&folder), None);
-        std::fs::create_dir_all(folder.join("templates")).unwrap();
-        assert_eq!(layout(&folder), Some(Layout::Flat(folder.clone())));
+        std::fs::create_dir_all(&plugins).unwrap();
         assert_eq!(
-            names(&folder),
-            [
-                "PATH",
-                "ALICEVISION_SENSOR_DB",
-                "MESHROOM_PIPELINE_TEMPLATES_PATH"
-            ]
+            layout(&folder),
+            Some(Layout::Package { templates, plugins })
         );
         let _ = std::fs::remove_dir_all(&folder);
     }

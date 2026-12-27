@@ -13,6 +13,7 @@ mod vision_encoder;
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::time::UNIX_EPOCH;
 
 use anyhow::{Context, Result, anyhow, ensure};
 use burn::cubecl::config::cache::CacheConfig;
@@ -85,12 +86,20 @@ fn cache_folder() -> Option<PathBuf> {
     } else {
         some("XDG_CACHE_HOME").or_else(|| some("HOME").map(|h| h.join(".cache")))?
     };
-    Some(
-        caches
-            .join("AliceVision")
-            .join("Meshroom")
-            .join("Segmentation"),
-    )
+    let folder = caches.join("AliceVision/Meshroom/Segmentation");
+    Some(match build() {
+        Some(build) if cfg!(windows) => folder.join(build),
+        _ => folder,
+    })
+}
+
+/// What tells this build of the library from others. CubeCL keeps compiled programs by the
+/// build that made them, but on Windows it asks the executable, which is Meshroom's worker.
+fn build() -> Option<String> {
+    let library = std::env::var_os(meshroom_plugin::LIBRARY_VARIABLE)?;
+    let file = std::fs::metadata(library).ok()?;
+    let time = file.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+    Some(format!("{:x}-{:x}", file.len(), time.as_nanos()))
 }
 
 /// The GPU, set to half precision where it has that.

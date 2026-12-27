@@ -12,6 +12,7 @@ av-ingest = { workspace = true }
 av-sfmdata = { workspace = true }
 av-telemetry = { workspace = true }
 jiff = { workspace = true }
+meshroom-plugin = { workspace = true }
 nalgebra = { workspace = true }
 regex = { workspace = true }
 serde = { workspace = true }

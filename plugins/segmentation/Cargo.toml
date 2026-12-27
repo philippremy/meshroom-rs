@@ -25,6 +25,7 @@ av-sfmdata = { path = "../../crates/av-sfmdata" }
 av-telemetry = { path = "../../crates/av-telemetry" }
 burn = { version = "0.22.1", default-features = false, features = ["std", "cubecl", "fusion", "autotune", "persistence"] }
 burn-store = "0.22.1"
+meshroom-plugin = { path = "../../crates/meshroom-plugin" }
 clap = { version = "4", features = ["string"] }
 half = "2.7"
 rayon = "1"

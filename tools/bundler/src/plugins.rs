@@ -1,0 +1,227 @@
+//! Stages Meshroom's plugins, AliceVision among them: each in a macOS bundle
+//! ("loadable bundle") of its own, or in a folder, as `docs/plugins.md` says.
+
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use anyhow::{Context as _, Result};
+use serde_json::Value;
+
+use crate::{Context, IDENTIFIER, copy_folder, macos::MINIMUM_SYSTEM, node_programs, put};
+
+/// Where a staged plugin's files go.
+pub struct Place {
+    /// The bundle, or the folder.
+    root: PathBuf,
+    /// `plugin.json`, the nodes, licences and data.
+    data: PathBuf,
+    /// The library or the executables.
+    code: PathBuf,
+}
+
+impl Place {
+    /// For the plugin called `name` in `out`, emptied.
+    fn new(out: &Path, name: &str, bundle: bool) -> Result<Self> {
+        let place = if bundle {
+            let root = out.join(format!("{name}.bundle"));
+            let contents = root.join("Contents");
+            Self {
+                root,
+                data: contents.join("Resources"),
+                code: contents.join("MacOS"),
+            }
+        } else {
+            let root = out.join(name);
+            Self {
+                data: root.clone(),
+                code: root.join("bin"),
+                root,
+            }
+        };
+        if place.root.exists() {
+            fs::remove_dir_all(&place.root)?;
+        }
+        fs::create_dir_all(&place.data)?;
+        fs::create_dir_all(&place.code)?;
+        Ok(place)
+    }
+}
+
+impl Context {
+    /// Builds the plugins in `plugins` and stages them in `out`, in bundles or
+    /// folders.
+    pub fn stage_plugins(&self, target: &str, out: &Path, bundles: bool) -> Result<()> {
+        for entry in fs::read_dir(self.root.join("plugins"))? {
+            let source = entry?.path();
+            if source.join("plugin.json").is_file() {
+                self.stage_plugin(target, &source, None, out, bundles)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Builds AliceVision as a plugin and stages it in `out`, with its data.
+    pub fn stage_alicevision(&self, target: &str, out: &Path, bundle: bool) -> Result<()> {
+        let source = self.root.join("crates/alicevision");
+        let place = self.stage_plugin(target, &source, Some("alicevision"), out, bundle)?;
+        self.stage_data(&place.data)?;
+        copy_folder(
+            &self.root.join("tools/bundler/data/licenses"),
+            &place.data.join("licenses"),
+        )
+    }
+
+    /// Stages the plugin in the folder `source`: its description, nodes and
+    /// licences, and the library its description names, or without one the
+    /// executables its nodes run. `package` is its crate, if the workspace has
+    /// others.
+    fn stage_plugin(
+        &self,
+        target: &str,
+        source: &Path,
+        package: Option<&str>,
+        out: &Path,
+        bundle: bool,
+    ) -> Result<Place> {
+        let description: Value = serde_json::from_slice(&fs::read(source.join("plugin.json"))?)?;
+        let text = |name: &str| description[name].as_str().map(str::to_owned);
+        let name = text("name").context("a plugin has no name")?;
+        tracing::info!("building the plugin {name} for {target}");
+        let place = Place::new(out, &name, bundle)?;
+
+        let mut main = None;
+        if let Some(library) = text("library") {
+            let built = self.build_library(source, target, package)?;
+            // A bundle's has its plain name.
+            let file = if bundle {
+                library
+            } else {
+                library_file(target, &library)
+            };
+            put(&built, &place.code.join(&file))?;
+            main = Some(file);
+        } else {
+            let built = self.cargo(source, target, &[])?;
+            for program in node_programs(&source.join("nodes"))? {
+                let program = format!("{program}{}", executable_suffix(target));
+                put(&built.join(&program), &place.code.join(&program))?;
+                main.get_or_insert(program);
+            }
+        }
+
+        put(&source.join("plugin.json"), &place.data.join("plugin.json"))?;
+        for folder in ["nodes", "licenses"] {
+            if source.join(folder).is_dir() {
+                copy_folder(&source.join(folder), &place.data.join(folder))?;
+            }
+        }
+        if bundle {
+            let version = text("version").context("a plugin has no version")?;
+            information(&name, &version, main.as_deref())
+                .to_file_xml(place.root.join("Contents/Info.plist"))?;
+        }
+        Ok(place)
+    }
+
+    /// Builds the library of the crate in `folder` to be loaded at run time,
+    /// and gives its file. Only here, so that other builds need not link it.
+    fn build_library(&self, folder: &Path, target: &str, package: Option<&str>) -> Result<PathBuf> {
+        let mut arguments = vec!["--lib", "--crate-type", "cdylib"];
+        if let Some(package) = package {
+            arguments.extend(["-p", package]);
+        }
+        if target.contains("apple") {
+            // The crate `buildid`, which CubeCL uses, wants the header of the
+            // executable it is in, which a library calls differently.
+            arguments.extend([
+                "--",
+                "-C",
+                "link-arg=-Wl,-alias,__mh_dylib_header,__mh_execute_header",
+            ]);
+        }
+        let built = self.cargo_with("rustc", folder, target, &arguments)?;
+        let manifest = fs::read_to_string(folder.join("Cargo.toml"))?;
+        let name = manifest
+            .lines()
+            .find_map(|l| l.strip_prefix("name = \"")?.strip_suffix('"'))
+            .context("a plugin's crate has no name")?;
+        Ok(built.join(library_file(target, &name.replace('-', "_"))))
+    }
+}
+
+/// The file of the library `name`, as the target has them.
+fn library_file(target: &str, name: &str) -> String {
+    if target.contains("windows") {
+        format!("{name}.dll")
+    } else if target.contains("apple") {
+        format!("lib{name}.dylib")
+    } else {
+        format!("lib{name}.so")
+    }
+}
+
+pub fn executable_suffix(target: &str) -> &'static str {
+    if target.contains("windows") {
+        ".exe"
+    } else {
+        ""
+    }
+}
+
+/// A loadable bundle's `Info.plist`.
+fn information(name: &str, version: &str, executable: Option<&str>) -> plist::Value {
+    let mut information = plist::Dictionary::new();
+    let identifier = format!("{IDENTIFIER}.{name}");
+    for (key, value) in [
+        ("CFBundleDevelopmentRegion", "en"),
+        ("CFBundleIdentifier", &identifier),
+        ("CFBundleInfoDictionaryVersion", "6.0"),
+        ("CFBundleName", name),
+        ("CFBundlePackageType", "BNDL"),
+        ("CFBundleShortVersionString", version),
+        ("CFBundleVersion", version),
+        ("LSMinimumSystemVersion", MINIMUM_SYSTEM),
+    ] {
+        information.insert(key.into(), value.into());
+    }
+    if let Some(executable) = executable {
+        information.insert("CFBundleExecutable".into(), executable.into());
+    }
+    information.into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn libraries_are_named_as_the_system_does() {
+        let names = [
+            "aarch64-apple-darwin",
+            "x86_64-pc-windows-msvc",
+            "x86_64-unknown-linux-gnu",
+        ]
+        .map(|target| library_file(target, "Mine"));
+        assert_eq!(names, ["libMine.dylib", "Mine.dll", "libMine.so"]);
+    }
+
+    #[test]
+    fn plugins_go_where_meshroom_finds_them() {
+        let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/bundler-test/place");
+        let folder = Place::new(&out, "Mine", false).unwrap();
+        assert_eq!(folder.data, out.join("Mine"));
+        assert_eq!(folder.code, out.join("Mine/bin"));
+        let bundle = Place::new(&out, "Mine", true).unwrap();
+        assert_eq!(bundle.data, out.join("Mine.bundle/Contents/Resources"));
+        assert_eq!(bundle.code, out.join("Mine.bundle/Contents/MacOS"));
+        fs::remove_dir_all(&out).unwrap();
+
+        let information = information("Mine", "1.0", Some("Mine"));
+        let entry = |key: &str| information.as_dictionary()?.get(key)?.as_string();
+        assert_eq!(entry("CFBundlePackageType"), Some("BNDL"));
+        assert_eq!(entry("CFBundleExecutable"), Some("Mine"));
+        assert!(entry("CFBundleIdentifier").unwrap().ends_with(".Mine"));
+    }
+}
