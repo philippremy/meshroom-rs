@@ -123,7 +123,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| `panoramaRefining`, `panoramaRigging`, `nodalSfM` and `sphereDetection` are missing | Not ported; Meshroom's panorama templates do not use them | `crates/alicevision` |
+| `panoramaRefining`, `panoramaRigging` and `nodalSfM` are missing | Not ported; Meshroom's panorama templates do not use them | `crates/alicevision` |
 | Panoramas are written as EXR by rows, not by tiles, and only as EXR (`PanoramaMerging` also offers jpg, png and tif) | The `exr` crate writes only what it has whole in tiles. The port reads either; upstream's `panoramaPostProcessing` needs tiles | `av-image/src/strips.rs` |
 | `--compressionMethod dwaa` and `dwab` write zip, with a warning; `--compressionLevel` has no effect | The `exr` crate cannot write them | `programs/panorama_post_processing.rs` |
 | A panorama in the camera's own colors (`no_conversion`) is refused by `panoramaPostProcessing` | Needs DCP profiles, see `cameraInit` | `programs/panorama_post_processing.rs` |
@@ -139,6 +139,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmColorizing` and `imageMatching`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
+| `photometricStereo`, `normalIntegration`, `lightingCalibration`, `lightingEstimation` and `sphereDetection` are not to be ported (decided 2026-12-28). Meshroom still offers their nodes and the templates `photometricStereo` and `multiViewPhotometricStereo`, which cannot be computed | Upstream is about to remove them for a plugin of their own ([#2302](https://github.com/alicevision/AliceVision/pull/2302), open on that day). Once it is merged, remove the nodes, the templates and the empty crate `av-photometry` | `meshroom-core/nodes`, `tools/bundler/data/templates` |
 
 ## Meshroom
 
