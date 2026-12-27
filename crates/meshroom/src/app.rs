@@ -1811,7 +1811,6 @@ impl eframe::App for App {
                     if ui.add(home).tip("Home").clicked() {
                         self.panels.request_home();
                     }
-                    ui.heading("Meshroom");
                     ui.separator();
                     if let Some(document) = &self.panels.document {
                         let modified = self.panels.history.modified();

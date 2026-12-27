@@ -455,7 +455,11 @@ impl Home {
             let statuses = FILTERS[filter].2;
             statuses.is_empty() || entry.info().is_some_and(|i| statuses.contains(&i.status))
         };
-        ui.horizontal(|ui| {
+        // As high as the filters from the start: a row centres what comes
+        // before its highest item in the height it has until then.
+        let row = vec2(ui.available_width(), 34.0);
+        let centered = egui::Layout::left_to_right(egui::Align::Center);
+        ui.allocate_ui_with_layout(row, centered, |ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
             section_title(ui, "Projects", &format!("{} total", recent.entries.len()));
             // A segmented control, with the number of projects of each filter.
