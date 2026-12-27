@@ -2684,7 +2684,8 @@
             ],
             "inputs": {
                 "input": "{CameraInit_1.output}",
-                "masksFolder": "{ImageSegmentationSam3_1.output}"
+                "masksFolder": "{ImageSegmentationSam3_1.output}",
+                "maskExtension": "exr"
             }
         },
         "FeatureMatching_1": {
@@ -2725,7 +2726,7 @@
             ],
             "inputs": {
                 "input": "{CameraInit_1.output}",
-                "prompt": "main",
+                "prompt": "",
                 "maskInvert": true
             }
         },

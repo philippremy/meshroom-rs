@@ -2723,7 +2723,7 @@
             ],
             "inputs": {
                 "input": "{CameraInit_1.output}",
-                "prompt": "main",
+                "prompt": "",
                 "maskInvert": true
             }
         },

@@ -1,0 +1,761 @@
+submodule1.constant1684 1x576x64 @ cos
+submodule1.constant1685 1x576x64 @ sin
+submodule1.constant1686 1x576x64 @ cos
+submodule1.constant1687 1x576x64 @ sin
+submodule1.constant342 1x1024x24x24 detector_model.vision_encoder.backbone.embeddings.position_embeddings T
+submodule1.constant559 1 = f32 0000b53f
+submodule1.constant560 1 = f32 0000803f
+submodule1.constant561 1 = f32 0000003f
+submodule1.conv2d1.weight 1024x3x14x14 detector_model.vision_encoder.backbone.embeddings.patch_embeddings.projection.weight
+submodule1.layernormalization1.beta 1024 detector_model.vision_encoder.backbone.layer_norm.bias
+submodule1.layernormalization1.gamma 1024 detector_model.vision_encoder.backbone.layer_norm.weight
+submodule1.layernormalization2.beta 1024 detector_model.vision_encoder.backbone.layers.0.layer_norm1.bias
+submodule1.layernormalization2.gamma 1024 detector_model.vision_encoder.backbone.layers.0.layer_norm1.weight
+submodule1.layernormalization3.beta 1024 detector_model.vision_encoder.backbone.layers.0.layer_norm2.bias
+submodule1.layernormalization3.gamma 1024 detector_model.vision_encoder.backbone.layers.0.layer_norm2.weight
+submodule1.linear1.bias 1024 detector_model.vision_encoder.backbone.layers.0.attention.q_proj.bias
+submodule1.linear1.weight 1024x1024 detector_model.vision_encoder.backbone.layers.0.attention.q_proj.weight T
+submodule1.linear2.bias 1024 detector_model.vision_encoder.backbone.layers.0.attention.k_proj.bias
+submodule1.linear2.weight 1024x1024 detector_model.vision_encoder.backbone.layers.0.attention.k_proj.weight T
+submodule1.linear3.bias 1024 detector_model.vision_encoder.backbone.layers.0.attention.v_proj.bias
+submodule1.linear3.weight 1024x1024 detector_model.vision_encoder.backbone.layers.0.attention.v_proj.weight T
+submodule1.linear4.bias 1024 detector_model.vision_encoder.backbone.layers.0.attention.o_proj.bias
+submodule1.linear4.weight 1024x1024 detector_model.vision_encoder.backbone.layers.0.attention.o_proj.weight T
+submodule1.linear5.bias 4736 detector_model.vision_encoder.backbone.layers.0.mlp.fc1.bias
+submodule1.linear5.weight 1024x4736 detector_model.vision_encoder.backbone.layers.0.mlp.fc1.weight T
+submodule1.linear6.bias 1024 detector_model.vision_encoder.backbone.layers.0.mlp.fc2.bias
+submodule1.linear6.weight 4736x1024 detector_model.vision_encoder.backbone.layers.0.mlp.fc2.weight T
+submodule10.constant1736 1x576x64 @ cos
+submodule10.constant1737 1x576x64 @ sin
+submodule10.constant1738 1x576x64 @ cos
+submodule10.constant1739 1x576x64 @ sin
+submodule10.constant1740 1x576x64 @ cos
+submodule10.constant1741 1x576x64 @ sin
+submodule10.constant1742 1x576x64 @ cos
+submodule10.constant1743 1x576x64 @ sin
+submodule10.constant826 1 = f32 0000b53f
+submodule10.constant827 1 = f32 0000803f
+submodule10.constant828 1 = f32 0000003f
+submodule10.layernormalization28.beta 1024 detector_model.vision_encoder.backbone.layers.13.layer_norm1.bias
+submodule10.layernormalization28.gamma 1024 detector_model.vision_encoder.backbone.layers.13.layer_norm1.weight
+submodule10.layernormalization29.beta 1024 detector_model.vision_encoder.backbone.layers.13.layer_norm2.bias
+submodule10.layernormalization29.gamma 1024 detector_model.vision_encoder.backbone.layers.13.layer_norm2.weight
+submodule10.layernormalization30.beta 1024 detector_model.vision_encoder.backbone.layers.14.layer_norm1.bias
+submodule10.layernormalization30.gamma 1024 detector_model.vision_encoder.backbone.layers.14.layer_norm1.weight
+submodule10.linear79.bias 1024 detector_model.vision_encoder.backbone.layers.13.attention.q_proj.bias
+submodule10.linear79.weight 1024x1024 detector_model.vision_encoder.backbone.layers.13.attention.q_proj.weight T
+submodule10.linear80.bias 1024 detector_model.vision_encoder.backbone.layers.13.attention.k_proj.bias
+submodule10.linear80.weight 1024x1024 detector_model.vision_encoder.backbone.layers.13.attention.k_proj.weight T
+submodule10.linear81.bias 1024 detector_model.vision_encoder.backbone.layers.13.attention.v_proj.bias
+submodule10.linear81.weight 1024x1024 detector_model.vision_encoder.backbone.layers.13.attention.v_proj.weight T
+submodule10.linear82.bias 1024 detector_model.vision_encoder.backbone.layers.13.attention.o_proj.bias
+submodule10.linear82.weight 1024x1024 detector_model.vision_encoder.backbone.layers.13.attention.o_proj.weight T
+submodule10.linear83.bias 4736 detector_model.vision_encoder.backbone.layers.13.mlp.fc1.bias
+submodule10.linear83.weight 1024x4736 detector_model.vision_encoder.backbone.layers.13.mlp.fc1.weight T
+submodule10.linear84.bias 1024 detector_model.vision_encoder.backbone.layers.13.mlp.fc2.bias
+submodule10.linear84.weight 4736x1024 detector_model.vision_encoder.backbone.layers.13.mlp.fc2.weight T
+submodule10.linear85.bias 1024 detector_model.vision_encoder.backbone.layers.14.attention.q_proj.bias
+submodule10.linear85.weight 1024x1024 detector_model.vision_encoder.backbone.layers.14.attention.q_proj.weight T
+submodule10.linear86.bias 1024 detector_model.vision_encoder.backbone.layers.14.attention.k_proj.bias
+submodule10.linear86.weight 1024x1024 detector_model.vision_encoder.backbone.layers.14.attention.k_proj.weight T
+submodule10.linear87.bias 1024 detector_model.vision_encoder.backbone.layers.14.attention.v_proj.bias
+submodule10.linear87.weight 1024x1024 detector_model.vision_encoder.backbone.layers.14.attention.v_proj.weight T
+submodule10.linear88.bias 1024 detector_model.vision_encoder.backbone.layers.14.attention.o_proj.bias
+submodule10.linear88.weight 1024x1024 detector_model.vision_encoder.backbone.layers.14.attention.o_proj.weight T
+submodule11.constant1744 1x5184x64 @ cos
+submodule11.constant1745 1x5184x64 @ sin
+submodule11.constant1746 1x5184x64 @ cos
+submodule11.constant1747 1x5184x64 @ sin
+submodule11.constant847 1 = f32 0000b53f
+submodule11.constant848 1 = f32 0000803f
+submodule11.constant849 1 = f32 0000003f
+submodule11.constant862 1 = f32 0000b53f
+submodule11.constant863 1 = f32 0000803f
+submodule11.constant864 1 = f32 0000003f
+submodule11.layernormalization31.beta 1024 detector_model.vision_encoder.backbone.layers.14.layer_norm2.bias
+submodule11.layernormalization31.gamma 1024 detector_model.vision_encoder.backbone.layers.14.layer_norm2.weight
+submodule11.layernormalization32.beta 1024 detector_model.vision_encoder.backbone.layers.15.layer_norm1.bias
+submodule11.layernormalization32.gamma 1024 detector_model.vision_encoder.backbone.layers.15.layer_norm1.weight
+submodule11.layernormalization33.beta 1024 detector_model.vision_encoder.backbone.layers.15.layer_norm2.bias
+submodule11.layernormalization33.gamma 1024 detector_model.vision_encoder.backbone.layers.15.layer_norm2.weight
+submodule11.linear89.bias 4736 detector_model.vision_encoder.backbone.layers.14.mlp.fc1.bias
+submodule11.linear89.weight 1024x4736 detector_model.vision_encoder.backbone.layers.14.mlp.fc1.weight T
+submodule11.linear90.bias 1024 detector_model.vision_encoder.backbone.layers.14.mlp.fc2.bias
+submodule11.linear90.weight 4736x1024 detector_model.vision_encoder.backbone.layers.14.mlp.fc2.weight T
+submodule11.linear91.bias 1024 detector_model.vision_encoder.backbone.layers.15.attention.q_proj.bias
+submodule11.linear91.weight 1024x1024 detector_model.vision_encoder.backbone.layers.15.attention.q_proj.weight T
+submodule11.linear92.bias 1024 detector_model.vision_encoder.backbone.layers.15.attention.k_proj.bias
+submodule11.linear92.weight 1024x1024 detector_model.vision_encoder.backbone.layers.15.attention.k_proj.weight T
+submodule11.linear93.bias 1024 detector_model.vision_encoder.backbone.layers.15.attention.v_proj.bias
+submodule11.linear93.weight 1024x1024 detector_model.vision_encoder.backbone.layers.15.attention.v_proj.weight T
+submodule11.linear94.bias 1024 detector_model.vision_encoder.backbone.layers.15.attention.o_proj.bias
+submodule11.linear94.weight 1024x1024 detector_model.vision_encoder.backbone.layers.15.attention.o_proj.weight T
+submodule11.linear95.bias 4736 detector_model.vision_encoder.backbone.layers.15.mlp.fc1.bias
+submodule11.linear95.weight 1024x4736 detector_model.vision_encoder.backbone.layers.15.mlp.fc1.weight T
+submodule11.linear96.bias 1024 detector_model.vision_encoder.backbone.layers.15.mlp.fc2.bias
+submodule11.linear96.weight 4736x1024 detector_model.vision_encoder.backbone.layers.15.mlp.fc2.weight T
+submodule12.constant1748 1x576x64 @ cos
+submodule12.constant1749 1x576x64 @ sin
+submodule12.constant1750 1x576x64 @ cos
+submodule12.constant1751 1x576x64 @ sin
+submodule12.constant1752 1x576x64 @ cos
+submodule12.constant1753 1x576x64 @ sin
+submodule12.constant1754 1x576x64 @ cos
+submodule12.constant1755 1x576x64 @ sin
+submodule12.constant883 1 = f32 0000b53f
+submodule12.constant884 1 = f32 0000803f
+submodule12.constant885 1 = f32 0000003f
+submodule12.layernormalization34.beta 1024 detector_model.vision_encoder.backbone.layers.16.layer_norm1.bias
+submodule12.layernormalization34.gamma 1024 detector_model.vision_encoder.backbone.layers.16.layer_norm1.weight
+submodule12.layernormalization35.beta 1024 detector_model.vision_encoder.backbone.layers.16.layer_norm2.bias
+submodule12.layernormalization35.gamma 1024 detector_model.vision_encoder.backbone.layers.16.layer_norm2.weight
+submodule12.layernormalization36.beta 1024 detector_model.vision_encoder.backbone.layers.17.layer_norm1.bias
+submodule12.layernormalization36.gamma 1024 detector_model.vision_encoder.backbone.layers.17.layer_norm1.weight
+submodule12.linear100.bias 1024 detector_model.vision_encoder.backbone.layers.16.attention.o_proj.bias
+submodule12.linear100.weight 1024x1024 detector_model.vision_encoder.backbone.layers.16.attention.o_proj.weight T
+submodule12.linear101.bias 4736 detector_model.vision_encoder.backbone.layers.16.mlp.fc1.bias
+submodule12.linear101.weight 1024x4736 detector_model.vision_encoder.backbone.layers.16.mlp.fc1.weight T
+submodule12.linear102.bias 1024 detector_model.vision_encoder.backbone.layers.16.mlp.fc2.bias
+submodule12.linear102.weight 4736x1024 detector_model.vision_encoder.backbone.layers.16.mlp.fc2.weight T
+submodule12.linear103.bias 1024 detector_model.vision_encoder.backbone.layers.17.attention.q_proj.bias
+submodule12.linear103.weight 1024x1024 detector_model.vision_encoder.backbone.layers.17.attention.q_proj.weight T
+submodule12.linear104.bias 1024 detector_model.vision_encoder.backbone.layers.17.attention.k_proj.bias
+submodule12.linear104.weight 1024x1024 detector_model.vision_encoder.backbone.layers.17.attention.k_proj.weight T
+submodule12.linear105.bias 1024 detector_model.vision_encoder.backbone.layers.17.attention.v_proj.bias
+submodule12.linear105.weight 1024x1024 detector_model.vision_encoder.backbone.layers.17.attention.v_proj.weight T
+submodule12.linear106.bias 1024 detector_model.vision_encoder.backbone.layers.17.attention.o_proj.bias
+submodule12.linear106.weight 1024x1024 detector_model.vision_encoder.backbone.layers.17.attention.o_proj.weight T
+submodule12.linear97.bias 1024 detector_model.vision_encoder.backbone.layers.16.attention.q_proj.bias
+submodule12.linear97.weight 1024x1024 detector_model.vision_encoder.backbone.layers.16.attention.q_proj.weight T
+submodule12.linear98.bias 1024 detector_model.vision_encoder.backbone.layers.16.attention.k_proj.bias
+submodule12.linear98.weight 1024x1024 detector_model.vision_encoder.backbone.layers.16.attention.k_proj.weight T
+submodule12.linear99.bias 1024 detector_model.vision_encoder.backbone.layers.16.attention.v_proj.bias
+submodule12.linear99.weight 1024x1024 detector_model.vision_encoder.backbone.layers.16.attention.v_proj.weight T
+submodule13.constant1756 1x576x64 @ cos
+submodule13.constant1757 1x576x64 @ sin
+submodule13.constant1758 1x576x64 @ cos
+submodule13.constant1759 1x576x64 @ sin
+submodule13.constant904 1 = f32 0000b53f
+submodule13.constant905 1 = f32 0000803f
+submodule13.constant906 1 = f32 0000003f
+submodule13.constant925 1 = f32 0000b53f
+submodule13.constant926 1 = f32 0000803f
+submodule13.constant927 1 = f32 0000003f
+submodule13.layernormalization37.beta 1024 detector_model.vision_encoder.backbone.layers.17.layer_norm2.bias
+submodule13.layernormalization37.gamma 1024 detector_model.vision_encoder.backbone.layers.17.layer_norm2.weight
+submodule13.layernormalization38.beta 1024 detector_model.vision_encoder.backbone.layers.18.layer_norm1.bias
+submodule13.layernormalization38.gamma 1024 detector_model.vision_encoder.backbone.layers.18.layer_norm1.weight
+submodule13.layernormalization39.beta 1024 detector_model.vision_encoder.backbone.layers.18.layer_norm2.bias
+submodule13.layernormalization39.gamma 1024 detector_model.vision_encoder.backbone.layers.18.layer_norm2.weight
+submodule13.linear107.bias 4736 detector_model.vision_encoder.backbone.layers.17.mlp.fc1.bias
+submodule13.linear107.weight 1024x4736 detector_model.vision_encoder.backbone.layers.17.mlp.fc1.weight T
+submodule13.linear108.bias 1024 detector_model.vision_encoder.backbone.layers.17.mlp.fc2.bias
+submodule13.linear108.weight 4736x1024 detector_model.vision_encoder.backbone.layers.17.mlp.fc2.weight T
+submodule13.linear109.bias 1024 detector_model.vision_encoder.backbone.layers.18.attention.q_proj.bias
+submodule13.linear109.weight 1024x1024 detector_model.vision_encoder.backbone.layers.18.attention.q_proj.weight T
+submodule13.linear110.bias 1024 detector_model.vision_encoder.backbone.layers.18.attention.k_proj.bias
+submodule13.linear110.weight 1024x1024 detector_model.vision_encoder.backbone.layers.18.attention.k_proj.weight T
+submodule13.linear111.bias 1024 detector_model.vision_encoder.backbone.layers.18.attention.v_proj.bias
+submodule13.linear111.weight 1024x1024 detector_model.vision_encoder.backbone.layers.18.attention.v_proj.weight T
+submodule13.linear112.bias 1024 detector_model.vision_encoder.backbone.layers.18.attention.o_proj.bias
+submodule13.linear112.weight 1024x1024 detector_model.vision_encoder.backbone.layers.18.attention.o_proj.weight T
+submodule13.linear113.bias 4736 detector_model.vision_encoder.backbone.layers.18.mlp.fc1.bias
+submodule13.linear113.weight 1024x4736 detector_model.vision_encoder.backbone.layers.18.mlp.fc1.weight T
+submodule13.linear114.bias 1024 detector_model.vision_encoder.backbone.layers.18.mlp.fc2.bias
+submodule13.linear114.weight 4736x1024 detector_model.vision_encoder.backbone.layers.18.mlp.fc2.weight T
+submodule14.constant1760 1x576x64 @ cos
+submodule14.constant1761 1x576x64 @ sin
+submodule14.constant1762 1x576x64 @ cos
+submodule14.constant1763 1x576x64 @ sin
+submodule14.constant1764 1x576x64 @ cos
+submodule14.constant1765 1x576x64 @ sin
+submodule14.constant1766 1x576x64 @ cos
+submodule14.constant1767 1x576x64 @ sin
+submodule14.constant946 1 = f32 0000b53f
+submodule14.constant947 1 = f32 0000803f
+submodule14.constant948 1 = f32 0000003f
+submodule14.layernormalization40.beta 1024 detector_model.vision_encoder.backbone.layers.19.layer_norm1.bias
+submodule14.layernormalization40.gamma 1024 detector_model.vision_encoder.backbone.layers.19.layer_norm1.weight
+submodule14.layernormalization41.beta 1024 detector_model.vision_encoder.backbone.layers.19.layer_norm2.bias
+submodule14.layernormalization41.gamma 1024 detector_model.vision_encoder.backbone.layers.19.layer_norm2.weight
+submodule14.layernormalization42.beta 1024 detector_model.vision_encoder.backbone.layers.20.layer_norm1.bias
+submodule14.layernormalization42.gamma 1024 detector_model.vision_encoder.backbone.layers.20.layer_norm1.weight
+submodule14.linear115.bias 1024 detector_model.vision_encoder.backbone.layers.19.attention.q_proj.bias
+submodule14.linear115.weight 1024x1024 detector_model.vision_encoder.backbone.layers.19.attention.q_proj.weight T
+submodule14.linear116.bias 1024 detector_model.vision_encoder.backbone.layers.19.attention.k_proj.bias
+submodule14.linear116.weight 1024x1024 detector_model.vision_encoder.backbone.layers.19.attention.k_proj.weight T
+submodule14.linear117.bias 1024 detector_model.vision_encoder.backbone.layers.19.attention.v_proj.bias
+submodule14.linear117.weight 1024x1024 detector_model.vision_encoder.backbone.layers.19.attention.v_proj.weight T
+submodule14.linear118.bias 1024 detector_model.vision_encoder.backbone.layers.19.attention.o_proj.bias
+submodule14.linear118.weight 1024x1024 detector_model.vision_encoder.backbone.layers.19.attention.o_proj.weight T
+submodule14.linear119.bias 4736 detector_model.vision_encoder.backbone.layers.19.mlp.fc1.bias
+submodule14.linear119.weight 1024x4736 detector_model.vision_encoder.backbone.layers.19.mlp.fc1.weight T
+submodule14.linear120.bias 1024 detector_model.vision_encoder.backbone.layers.19.mlp.fc2.bias
+submodule14.linear120.weight 4736x1024 detector_model.vision_encoder.backbone.layers.19.mlp.fc2.weight T
+submodule14.linear121.bias 1024 detector_model.vision_encoder.backbone.layers.20.attention.q_proj.bias
+submodule14.linear121.weight 1024x1024 detector_model.vision_encoder.backbone.layers.20.attention.q_proj.weight T
+submodule14.linear122.bias 1024 detector_model.vision_encoder.backbone.layers.20.attention.k_proj.bias
+submodule14.linear122.weight 1024x1024 detector_model.vision_encoder.backbone.layers.20.attention.k_proj.weight T
+submodule14.linear123.bias 1024 detector_model.vision_encoder.backbone.layers.20.attention.v_proj.bias
+submodule14.linear123.weight 1024x1024 detector_model.vision_encoder.backbone.layers.20.attention.v_proj.weight T
+submodule14.linear124.bias 1024 detector_model.vision_encoder.backbone.layers.20.attention.o_proj.bias
+submodule14.linear124.weight 1024x1024 detector_model.vision_encoder.backbone.layers.20.attention.o_proj.weight T
+submodule15.constant1768 1x576x64 @ cos
+submodule15.constant1769 1x576x64 @ sin
+submodule15.constant1770 1x576x64 @ cos
+submodule15.constant1771 1x576x64 @ sin
+submodule15.constant967 1 = f32 0000b53f
+submodule15.constant968 1 = f32 0000803f
+submodule15.constant969 1 = f32 0000003f
+submodule15.constant988 1 = f32 0000b53f
+submodule15.constant989 1 = f32 0000803f
+submodule15.constant990 1 = f32 0000003f
+submodule15.layernormalization43.beta 1024 detector_model.vision_encoder.backbone.layers.20.layer_norm2.bias
+submodule15.layernormalization43.gamma 1024 detector_model.vision_encoder.backbone.layers.20.layer_norm2.weight
+submodule15.layernormalization44.beta 1024 detector_model.vision_encoder.backbone.layers.21.layer_norm1.bias
+submodule15.layernormalization44.gamma 1024 detector_model.vision_encoder.backbone.layers.21.layer_norm1.weight
+submodule15.layernormalization45.beta 1024 detector_model.vision_encoder.backbone.layers.21.layer_norm2.bias
+submodule15.layernormalization45.gamma 1024 detector_model.vision_encoder.backbone.layers.21.layer_norm2.weight
+submodule15.linear125.bias 4736 detector_model.vision_encoder.backbone.layers.20.mlp.fc1.bias
+submodule15.linear125.weight 1024x4736 detector_model.vision_encoder.backbone.layers.20.mlp.fc1.weight T
+submodule15.linear126.bias 1024 detector_model.vision_encoder.backbone.layers.20.mlp.fc2.bias
+submodule15.linear126.weight 4736x1024 detector_model.vision_encoder.backbone.layers.20.mlp.fc2.weight T
+submodule15.linear127.bias 1024 detector_model.vision_encoder.backbone.layers.21.attention.q_proj.bias
+submodule15.linear127.weight 1024x1024 detector_model.vision_encoder.backbone.layers.21.attention.q_proj.weight T
+submodule15.linear128.bias 1024 detector_model.vision_encoder.backbone.layers.21.attention.k_proj.bias
+submodule15.linear128.weight 1024x1024 detector_model.vision_encoder.backbone.layers.21.attention.k_proj.weight T
+submodule15.linear129.bias 1024 detector_model.vision_encoder.backbone.layers.21.attention.v_proj.bias
+submodule15.linear129.weight 1024x1024 detector_model.vision_encoder.backbone.layers.21.attention.v_proj.weight T
+submodule15.linear130.bias 1024 detector_model.vision_encoder.backbone.layers.21.attention.o_proj.bias
+submodule15.linear130.weight 1024x1024 detector_model.vision_encoder.backbone.layers.21.attention.o_proj.weight T
+submodule15.linear131.bias 4736 detector_model.vision_encoder.backbone.layers.21.mlp.fc1.bias
+submodule15.linear131.weight 1024x4736 detector_model.vision_encoder.backbone.layers.21.mlp.fc1.weight T
+submodule15.linear132.bias 1024 detector_model.vision_encoder.backbone.layers.21.mlp.fc2.bias
+submodule15.linear132.weight 4736x1024 detector_model.vision_encoder.backbone.layers.21.mlp.fc2.weight T
+submodule16.constant1009 1 = f32 0000b53f
+submodule16.constant1010 1 = f32 0000803f
+submodule16.constant1011 1 = f32 0000003f
+submodule16.constant1772 1x576x64 @ cos
+submodule16.constant1773 1x576x64 @ sin
+submodule16.constant1774 1x576x64 @ cos
+submodule16.constant1775 1x576x64 @ sin
+submodule16.constant1776 1x5184x64 @ cos
+submodule16.constant1777 1x5184x64 @ sin
+submodule16.constant1778 1x5184x64 @ cos
+submodule16.constant1779 1x5184x64 @ sin
+submodule16.layernormalization46.beta 1024 detector_model.vision_encoder.backbone.layers.22.layer_norm1.bias
+submodule16.layernormalization46.gamma 1024 detector_model.vision_encoder.backbone.layers.22.layer_norm1.weight
+submodule16.layernormalization47.beta 1024 detector_model.vision_encoder.backbone.layers.22.layer_norm2.bias
+submodule16.layernormalization47.gamma 1024 detector_model.vision_encoder.backbone.layers.22.layer_norm2.weight
+submodule16.layernormalization48.beta 1024 detector_model.vision_encoder.backbone.layers.23.layer_norm1.bias
+submodule16.layernormalization48.gamma 1024 detector_model.vision_encoder.backbone.layers.23.layer_norm1.weight
+submodule16.linear133.bias 1024 detector_model.vision_encoder.backbone.layers.22.attention.q_proj.bias
+submodule16.linear133.weight 1024x1024 detector_model.vision_encoder.backbone.layers.22.attention.q_proj.weight T
+submodule16.linear134.bias 1024 detector_model.vision_encoder.backbone.layers.22.attention.k_proj.bias
+submodule16.linear134.weight 1024x1024 detector_model.vision_encoder.backbone.layers.22.attention.k_proj.weight T
+submodule16.linear135.bias 1024 detector_model.vision_encoder.backbone.layers.22.attention.v_proj.bias
+submodule16.linear135.weight 1024x1024 detector_model.vision_encoder.backbone.layers.22.attention.v_proj.weight T
+submodule16.linear136.bias 1024 detector_model.vision_encoder.backbone.layers.22.attention.o_proj.bias
+submodule16.linear136.weight 1024x1024 detector_model.vision_encoder.backbone.layers.22.attention.o_proj.weight T
+submodule16.linear137.bias 4736 detector_model.vision_encoder.backbone.layers.22.mlp.fc1.bias
+submodule16.linear137.weight 1024x4736 detector_model.vision_encoder.backbone.layers.22.mlp.fc1.weight T
+submodule16.linear138.bias 1024 detector_model.vision_encoder.backbone.layers.22.mlp.fc2.bias
+submodule16.linear138.weight 4736x1024 detector_model.vision_encoder.backbone.layers.22.mlp.fc2.weight T
+submodule16.linear139.bias 1024 detector_model.vision_encoder.backbone.layers.23.attention.q_proj.bias
+submodule16.linear139.weight 1024x1024 detector_model.vision_encoder.backbone.layers.23.attention.q_proj.weight T
+submodule16.linear140.bias 1024 detector_model.vision_encoder.backbone.layers.23.attention.k_proj.bias
+submodule16.linear140.weight 1024x1024 detector_model.vision_encoder.backbone.layers.23.attention.k_proj.weight T
+submodule16.linear141.bias 1024 detector_model.vision_encoder.backbone.layers.23.attention.v_proj.bias
+submodule16.linear141.weight 1024x1024 detector_model.vision_encoder.backbone.layers.23.attention.v_proj.weight T
+submodule16.linear142.bias 1024 detector_model.vision_encoder.backbone.layers.23.attention.o_proj.bias
+submodule16.linear142.weight 1024x1024 detector_model.vision_encoder.backbone.layers.23.attention.o_proj.weight T
+submodule17.constant1024 1 = f32 0000b53f
+submodule17.constant1025 1 = f32 0000803f
+submodule17.constant1026 1 = f32 0000003f
+submodule17.constant1045 1 = f32 0000b53f
+submodule17.constant1046 1 = f32 0000803f
+submodule17.constant1047 1 = f32 0000003f
+submodule17.constant1780 1x576x64 @ cos
+submodule17.constant1781 1x576x64 @ sin
+submodule17.constant1782 1x576x64 @ cos
+submodule17.constant1783 1x576x64 @ sin
+submodule17.layernormalization49.beta 1024 detector_model.vision_encoder.backbone.layers.23.layer_norm2.bias
+submodule17.layernormalization49.gamma 1024 detector_model.vision_encoder.backbone.layers.23.layer_norm2.weight
+submodule17.layernormalization50.beta 1024 detector_model.vision_encoder.backbone.layers.24.layer_norm1.bias
+submodule17.layernormalization50.gamma 1024 detector_model.vision_encoder.backbone.layers.24.layer_norm1.weight
+submodule17.layernormalization51.beta 1024 detector_model.vision_encoder.backbone.layers.24.layer_norm2.bias
+submodule17.layernormalization51.gamma 1024 detector_model.vision_encoder.backbone.layers.24.layer_norm2.weight
+submodule17.linear143.bias 4736 detector_model.vision_encoder.backbone.layers.23.mlp.fc1.bias
+submodule17.linear143.weight 1024x4736 detector_model.vision_encoder.backbone.layers.23.mlp.fc1.weight T
+submodule17.linear144.bias 1024 detector_model.vision_encoder.backbone.layers.23.mlp.fc2.bias
+submodule17.linear144.weight 4736x1024 detector_model.vision_encoder.backbone.layers.23.mlp.fc2.weight T
+submodule17.linear145.bias 1024 detector_model.vision_encoder.backbone.layers.24.attention.q_proj.bias
+submodule17.linear145.weight 1024x1024 detector_model.vision_encoder.backbone.layers.24.attention.q_proj.weight T
+submodule17.linear146.bias 1024 detector_model.vision_encoder.backbone.layers.24.attention.k_proj.bias
+submodule17.linear146.weight 1024x1024 detector_model.vision_encoder.backbone.layers.24.attention.k_proj.weight T
+submodule17.linear147.bias 1024 detector_model.vision_encoder.backbone.layers.24.attention.v_proj.bias
+submodule17.linear147.weight 1024x1024 detector_model.vision_encoder.backbone.layers.24.attention.v_proj.weight T
+submodule17.linear148.bias 1024 detector_model.vision_encoder.backbone.layers.24.attention.o_proj.bias
+submodule17.linear148.weight 1024x1024 detector_model.vision_encoder.backbone.layers.24.attention.o_proj.weight T
+submodule17.linear149.bias 4736 detector_model.vision_encoder.backbone.layers.24.mlp.fc1.bias
+submodule17.linear149.weight 1024x4736 detector_model.vision_encoder.backbone.layers.24.mlp.fc1.weight T
+submodule17.linear150.bias 1024 detector_model.vision_encoder.backbone.layers.24.mlp.fc2.bias
+submodule17.linear150.weight 4736x1024 detector_model.vision_encoder.backbone.layers.24.mlp.fc2.weight T
+submodule18.constant1066 1 = f32 0000b53f
+submodule18.constant1067 1 = f32 0000803f
+submodule18.constant1068 1 = f32 0000003f
+submodule18.constant1784 1x576x64 @ cos
+submodule18.constant1785 1x576x64 @ sin
+submodule18.constant1786 1x576x64 @ cos
+submodule18.constant1787 1x576x64 @ sin
+submodule18.constant1788 1x576x64 @ cos
+submodule18.constant1789 1x576x64 @ sin
+submodule18.constant1790 1x576x64 @ cos
+submodule18.constant1791 1x576x64 @ sin
+submodule18.layernormalization52.beta 1024 detector_model.vision_encoder.backbone.layers.25.layer_norm1.bias
+submodule18.layernormalization52.gamma 1024 detector_model.vision_encoder.backbone.layers.25.layer_norm1.weight
+submodule18.layernormalization53.beta 1024 detector_model.vision_encoder.backbone.layers.25.layer_norm2.bias
+submodule18.layernormalization53.gamma 1024 detector_model.vision_encoder.backbone.layers.25.layer_norm2.weight
+submodule18.layernormalization54.beta 1024 detector_model.vision_encoder.backbone.layers.26.layer_norm1.bias
+submodule18.layernormalization54.gamma 1024 detector_model.vision_encoder.backbone.layers.26.layer_norm1.weight
+submodule18.linear151.bias 1024 detector_model.vision_encoder.backbone.layers.25.attention.q_proj.bias
+submodule18.linear151.weight 1024x1024 detector_model.vision_encoder.backbone.layers.25.attention.q_proj.weight T
+submodule18.linear152.bias 1024 detector_model.vision_encoder.backbone.layers.25.attention.k_proj.bias
+submodule18.linear152.weight 1024x1024 detector_model.vision_encoder.backbone.layers.25.attention.k_proj.weight T
+submodule18.linear153.bias 1024 detector_model.vision_encoder.backbone.layers.25.attention.v_proj.bias
+submodule18.linear153.weight 1024x1024 detector_model.vision_encoder.backbone.layers.25.attention.v_proj.weight T
+submodule18.linear154.bias 1024 detector_model.vision_encoder.backbone.layers.25.attention.o_proj.bias
+submodule18.linear154.weight 1024x1024 detector_model.vision_encoder.backbone.layers.25.attention.o_proj.weight T
+submodule18.linear155.bias 4736 detector_model.vision_encoder.backbone.layers.25.mlp.fc1.bias
+submodule18.linear155.weight 1024x4736 detector_model.vision_encoder.backbone.layers.25.mlp.fc1.weight T
+submodule18.linear156.bias 1024 detector_model.vision_encoder.backbone.layers.25.mlp.fc2.bias
+submodule18.linear156.weight 4736x1024 detector_model.vision_encoder.backbone.layers.25.mlp.fc2.weight T
+submodule18.linear157.bias 1024 detector_model.vision_encoder.backbone.layers.26.attention.q_proj.bias
+submodule18.linear157.weight 1024x1024 detector_model.vision_encoder.backbone.layers.26.attention.q_proj.weight T
+submodule18.linear158.bias 1024 detector_model.vision_encoder.backbone.layers.26.attention.k_proj.bias
+submodule18.linear158.weight 1024x1024 detector_model.vision_encoder.backbone.layers.26.attention.k_proj.weight T
+submodule18.linear159.bias 1024 detector_model.vision_encoder.backbone.layers.26.attention.v_proj.bias
+submodule18.linear159.weight 1024x1024 detector_model.vision_encoder.backbone.layers.26.attention.v_proj.weight T
+submodule18.linear160.bias 1024 detector_model.vision_encoder.backbone.layers.26.attention.o_proj.bias
+submodule18.linear160.weight 1024x1024 detector_model.vision_encoder.backbone.layers.26.attention.o_proj.weight T
+submodule19.constant1087 1 = f32 0000b53f
+submodule19.constant1088 1 = f32 0000803f
+submodule19.constant1089 1 = f32 0000003f
+submodule19.constant1108 1 = f32 0000b53f
+submodule19.constant1109 1 = f32 0000803f
+submodule19.constant1110 1 = f32 0000003f
+submodule19.constant1792 1x576x64 @ cos
+submodule19.constant1793 1x576x64 @ sin
+submodule19.constant1794 1x576x64 @ cos
+submodule19.constant1795 1x576x64 @ sin
+submodule19.layernormalization55.beta 1024 detector_model.vision_encoder.backbone.layers.26.layer_norm2.bias
+submodule19.layernormalization55.gamma 1024 detector_model.vision_encoder.backbone.layers.26.layer_norm2.weight
+submodule19.layernormalization56.beta 1024 detector_model.vision_encoder.backbone.layers.27.layer_norm1.bias
+submodule19.layernormalization56.gamma 1024 detector_model.vision_encoder.backbone.layers.27.layer_norm1.weight
+submodule19.layernormalization57.beta 1024 detector_model.vision_encoder.backbone.layers.27.layer_norm2.bias
+submodule19.layernormalization57.gamma 1024 detector_model.vision_encoder.backbone.layers.27.layer_norm2.weight
+submodule19.linear161.bias 4736 detector_model.vision_encoder.backbone.layers.26.mlp.fc1.bias
+submodule19.linear161.weight 1024x4736 detector_model.vision_encoder.backbone.layers.26.mlp.fc1.weight T
+submodule19.linear162.bias 1024 detector_model.vision_encoder.backbone.layers.26.mlp.fc2.bias
+submodule19.linear162.weight 4736x1024 detector_model.vision_encoder.backbone.layers.26.mlp.fc2.weight T
+submodule19.linear163.bias 1024 detector_model.vision_encoder.backbone.layers.27.attention.q_proj.bias
+submodule19.linear163.weight 1024x1024 detector_model.vision_encoder.backbone.layers.27.attention.q_proj.weight T
+submodule19.linear164.bias 1024 detector_model.vision_encoder.backbone.layers.27.attention.k_proj.bias
+submodule19.linear164.weight 1024x1024 detector_model.vision_encoder.backbone.layers.27.attention.k_proj.weight T
+submodule19.linear165.bias 1024 detector_model.vision_encoder.backbone.layers.27.attention.v_proj.bias
+submodule19.linear165.weight 1024x1024 detector_model.vision_encoder.backbone.layers.27.attention.v_proj.weight T
+submodule19.linear166.bias 1024 detector_model.vision_encoder.backbone.layers.27.attention.o_proj.bias
+submodule19.linear166.weight 1024x1024 detector_model.vision_encoder.backbone.layers.27.attention.o_proj.weight T
+submodule19.linear167.bias 4736 detector_model.vision_encoder.backbone.layers.27.mlp.fc1.bias
+submodule19.linear167.weight 1024x4736 detector_model.vision_encoder.backbone.layers.27.mlp.fc1.weight T
+submodule19.linear168.bias 1024 detector_model.vision_encoder.backbone.layers.27.mlp.fc2.bias
+submodule19.linear168.weight 4736x1024 detector_model.vision_encoder.backbone.layers.27.mlp.fc2.weight T
+submodule2.constant1688 1x576x64 @ cos
+submodule2.constant1689 1x576x64 @ sin
+submodule2.constant1690 1x576x64 @ cos
+submodule2.constant1691 1x576x64 @ sin
+submodule2.constant1692 1x576x64 @ cos
+submodule2.constant1693 1x576x64 @ sin
+submodule2.constant1694 1x576x64 @ cos
+submodule2.constant1695 1x576x64 @ sin
+submodule2.constant580 1 = f32 0000b53f
+submodule2.constant581 1 = f32 0000803f
+submodule2.constant582 1 = f32 0000003f
+submodule2.layernormalization4.beta 1024 detector_model.vision_encoder.backbone.layers.1.layer_norm1.bias
+submodule2.layernormalization4.gamma 1024 detector_model.vision_encoder.backbone.layers.1.layer_norm1.weight
+submodule2.layernormalization5.beta 1024 detector_model.vision_encoder.backbone.layers.1.layer_norm2.bias
+submodule2.layernormalization5.gamma 1024 detector_model.vision_encoder.backbone.layers.1.layer_norm2.weight
+submodule2.layernormalization6.beta 1024 detector_model.vision_encoder.backbone.layers.2.layer_norm1.bias
+submodule2.layernormalization6.gamma 1024 detector_model.vision_encoder.backbone.layers.2.layer_norm1.weight
+submodule2.linear10.bias 1024 detector_model.vision_encoder.backbone.layers.1.attention.o_proj.bias
+submodule2.linear10.weight 1024x1024 detector_model.vision_encoder.backbone.layers.1.attention.o_proj.weight T
+submodule2.linear11.bias 4736 detector_model.vision_encoder.backbone.layers.1.mlp.fc1.bias
+submodule2.linear11.weight 1024x4736 detector_model.vision_encoder.backbone.layers.1.mlp.fc1.weight T
+submodule2.linear12.bias 1024 detector_model.vision_encoder.backbone.layers.1.mlp.fc2.bias
+submodule2.linear12.weight 4736x1024 detector_model.vision_encoder.backbone.layers.1.mlp.fc2.weight T
+submodule2.linear13.bias 1024 detector_model.vision_encoder.backbone.layers.2.attention.q_proj.bias
+submodule2.linear13.weight 1024x1024 detector_model.vision_encoder.backbone.layers.2.attention.q_proj.weight T
+submodule2.linear14.bias 1024 detector_model.vision_encoder.backbone.layers.2.attention.k_proj.bias
+submodule2.linear14.weight 1024x1024 detector_model.vision_encoder.backbone.layers.2.attention.k_proj.weight T
+submodule2.linear15.bias 1024 detector_model.vision_encoder.backbone.layers.2.attention.v_proj.bias
+submodule2.linear15.weight 1024x1024 detector_model.vision_encoder.backbone.layers.2.attention.v_proj.weight T
+submodule2.linear16.bias 1024 detector_model.vision_encoder.backbone.layers.2.attention.o_proj.bias
+submodule2.linear16.weight 1024x1024 detector_model.vision_encoder.backbone.layers.2.attention.o_proj.weight T
+submodule2.linear7.bias 1024 detector_model.vision_encoder.backbone.layers.1.attention.q_proj.bias
+submodule2.linear7.weight 1024x1024 detector_model.vision_encoder.backbone.layers.1.attention.q_proj.weight T
+submodule2.linear8.bias 1024 detector_model.vision_encoder.backbone.layers.1.attention.k_proj.bias
+submodule2.linear8.weight 1024x1024 detector_model.vision_encoder.backbone.layers.1.attention.k_proj.weight T
+submodule2.linear9.bias 1024 detector_model.vision_encoder.backbone.layers.1.attention.v_proj.bias
+submodule2.linear9.weight 1024x1024 detector_model.vision_encoder.backbone.layers.1.attention.v_proj.weight T
+submodule20.constant1129 1 = f32 0000b53f
+submodule20.constant1130 1 = f32 0000803f
+submodule20.constant1131 1 = f32 0000003f
+submodule20.constant1796 1x576x64 @ cos
+submodule20.constant1797 1x576x64 @ sin
+submodule20.constant1798 1x576x64 @ cos
+submodule20.constant1799 1x576x64 @ sin
+submodule20.constant1800 1x576x64 @ cos
+submodule20.constant1801 1x576x64 @ sin
+submodule20.constant1802 1x576x64 @ cos
+submodule20.constant1803 1x576x64 @ sin
+submodule20.layernormalization58.beta 1024 detector_model.vision_encoder.backbone.layers.28.layer_norm1.bias
+submodule20.layernormalization58.gamma 1024 detector_model.vision_encoder.backbone.layers.28.layer_norm1.weight
+submodule20.layernormalization59.beta 1024 detector_model.vision_encoder.backbone.layers.28.layer_norm2.bias
+submodule20.layernormalization59.gamma 1024 detector_model.vision_encoder.backbone.layers.28.layer_norm2.weight
+submodule20.layernormalization60.beta 1024 detector_model.vision_encoder.backbone.layers.29.layer_norm1.bias
+submodule20.layernormalization60.gamma 1024 detector_model.vision_encoder.backbone.layers.29.layer_norm1.weight
+submodule20.linear169.bias 1024 detector_model.vision_encoder.backbone.layers.28.attention.q_proj.bias
+submodule20.linear169.weight 1024x1024 detector_model.vision_encoder.backbone.layers.28.attention.q_proj.weight T
+submodule20.linear170.bias 1024 detector_model.vision_encoder.backbone.layers.28.attention.k_proj.bias
+submodule20.linear170.weight 1024x1024 detector_model.vision_encoder.backbone.layers.28.attention.k_proj.weight T
+submodule20.linear171.bias 1024 detector_model.vision_encoder.backbone.layers.28.attention.v_proj.bias
+submodule20.linear171.weight 1024x1024 detector_model.vision_encoder.backbone.layers.28.attention.v_proj.weight T
+submodule20.linear172.bias 1024 detector_model.vision_encoder.backbone.layers.28.attention.o_proj.bias
+submodule20.linear172.weight 1024x1024 detector_model.vision_encoder.backbone.layers.28.attention.o_proj.weight T
+submodule20.linear173.bias 4736 detector_model.vision_encoder.backbone.layers.28.mlp.fc1.bias
+submodule20.linear173.weight 1024x4736 detector_model.vision_encoder.backbone.layers.28.mlp.fc1.weight T
+submodule20.linear174.bias 1024 detector_model.vision_encoder.backbone.layers.28.mlp.fc2.bias
+submodule20.linear174.weight 4736x1024 detector_model.vision_encoder.backbone.layers.28.mlp.fc2.weight T
+submodule20.linear175.bias 1024 detector_model.vision_encoder.backbone.layers.29.attention.q_proj.bias
+submodule20.linear175.weight 1024x1024 detector_model.vision_encoder.backbone.layers.29.attention.q_proj.weight T
+submodule20.linear176.bias 1024 detector_model.vision_encoder.backbone.layers.29.attention.k_proj.bias
+submodule20.linear176.weight 1024x1024 detector_model.vision_encoder.backbone.layers.29.attention.k_proj.weight T
+submodule20.linear177.bias 1024 detector_model.vision_encoder.backbone.layers.29.attention.v_proj.bias
+submodule20.linear177.weight 1024x1024 detector_model.vision_encoder.backbone.layers.29.attention.v_proj.weight T
+submodule20.linear178.bias 1024 detector_model.vision_encoder.backbone.layers.29.attention.o_proj.bias
+submodule20.linear178.weight 1024x1024 detector_model.vision_encoder.backbone.layers.29.attention.o_proj.weight T
+submodule21.constant1150 1 = f32 0000b53f
+submodule21.constant1151 1 = f32 0000803f
+submodule21.constant1152 1 = f32 0000003f
+submodule21.constant1171 1 = f32 0000b53f
+submodule21.constant1172 1 = f32 0000803f
+submodule21.constant1173 1 = f32 0000003f
+submodule21.constant1804 1x576x64 @ cos
+submodule21.constant1805 1x576x64 @ sin
+submodule21.constant1806 1x576x64 @ cos
+submodule21.constant1807 1x576x64 @ sin
+submodule21.layernormalization61.beta 1024 detector_model.vision_encoder.backbone.layers.29.layer_norm2.bias
+submodule21.layernormalization61.gamma 1024 detector_model.vision_encoder.backbone.layers.29.layer_norm2.weight
+submodule21.layernormalization62.beta 1024 detector_model.vision_encoder.backbone.layers.30.layer_norm1.bias
+submodule21.layernormalization62.gamma 1024 detector_model.vision_encoder.backbone.layers.30.layer_norm1.weight
+submodule21.layernormalization63.beta 1024 detector_model.vision_encoder.backbone.layers.30.layer_norm2.bias
+submodule21.layernormalization63.gamma 1024 detector_model.vision_encoder.backbone.layers.30.layer_norm2.weight
+submodule21.linear179.bias 4736 detector_model.vision_encoder.backbone.layers.29.mlp.fc1.bias
+submodule21.linear179.weight 1024x4736 detector_model.vision_encoder.backbone.layers.29.mlp.fc1.weight T
+submodule21.linear180.bias 1024 detector_model.vision_encoder.backbone.layers.29.mlp.fc2.bias
+submodule21.linear180.weight 4736x1024 detector_model.vision_encoder.backbone.layers.29.mlp.fc2.weight T
+submodule21.linear181.bias 1024 detector_model.vision_encoder.backbone.layers.30.attention.q_proj.bias
+submodule21.linear181.weight 1024x1024 detector_model.vision_encoder.backbone.layers.30.attention.q_proj.weight T
+submodule21.linear182.bias 1024 detector_model.vision_encoder.backbone.layers.30.attention.k_proj.bias
+submodule21.linear182.weight 1024x1024 detector_model.vision_encoder.backbone.layers.30.attention.k_proj.weight T
+submodule21.linear183.bias 1024 detector_model.vision_encoder.backbone.layers.30.attention.v_proj.bias
+submodule21.linear183.weight 1024x1024 detector_model.vision_encoder.backbone.layers.30.attention.v_proj.weight T
+submodule21.linear184.bias 1024 detector_model.vision_encoder.backbone.layers.30.attention.o_proj.bias
+submodule21.linear184.weight 1024x1024 detector_model.vision_encoder.backbone.layers.30.attention.o_proj.weight T
+submodule21.linear185.bias 4736 detector_model.vision_encoder.backbone.layers.30.mlp.fc1.bias
+submodule21.linear185.weight 1024x4736 detector_model.vision_encoder.backbone.layers.30.mlp.fc1.weight T
+submodule21.linear186.bias 1024 detector_model.vision_encoder.backbone.layers.30.mlp.fc2.bias
+submodule21.linear186.weight 4736x1024 detector_model.vision_encoder.backbone.layers.30.mlp.fc2.weight T
+submodule22.constant1186 1 = f32 0000b53f
+submodule22.constant1187 1 = f32 0000803f
+submodule22.constant1188 1 = f32 0000003f
+submodule22.constant1189 1 = f32 0000b53f
+submodule22.constant1190 1 = f32 0000803f
+submodule22.constant1191 1 = f32 0000003f
+submodule22.constant1808 1x5184x64 @ cos
+submodule22.constant1809 1x5184x64 @ sin
+submodule22.constant1810 1x5184x64 @ cos
+submodule22.constant1811 1x5184x64 @ sin
+submodule22.conv2d2.bias 256 detector_model.vision_encoder.neck.fpn_layers.0.proj1.bias
+submodule22.conv2d2.weight 256x256x1x1 detector_model.vision_encoder.neck.fpn_layers.0.proj1.weight
+submodule22.conv2d3.bias 256 detector_model.vision_encoder.neck.fpn_layers.0.proj2.bias
+submodule22.conv2d3.weight 256x256x3x3 detector_model.vision_encoder.neck.fpn_layers.0.proj2.weight
+submodule22.conv2d4.bias 256 detector_model.vision_encoder.neck.fpn_layers.1.proj1.bias
+submodule22.conv2d4.weight 256x512x1x1 detector_model.vision_encoder.neck.fpn_layers.1.proj1.weight
+submodule22.conv2d5.bias 256 detector_model.vision_encoder.neck.fpn_layers.1.proj2.bias
+submodule22.conv2d5.weight 256x256x3x3 detector_model.vision_encoder.neck.fpn_layers.1.proj2.weight
+submodule22.conv2d6.bias 256 detector_model.vision_encoder.neck.fpn_layers.2.proj1.bias
+submodule22.conv2d6.weight 256x1024x1x1 detector_model.vision_encoder.neck.fpn_layers.2.proj1.weight
+submodule22.conv2d7.bias 256 detector_model.vision_encoder.neck.fpn_layers.2.proj2.bias
+submodule22.conv2d7.weight 256x256x3x3 detector_model.vision_encoder.neck.fpn_layers.2.proj2.weight
+submodule22.convtranspose2d1.bias 512 detector_model.vision_encoder.neck.fpn_layers.0.scale_layers.0.bias
+submodule22.convtranspose2d1.weight 1024x512x2x2 detector_model.vision_encoder.neck.fpn_layers.0.scale_layers.0.weight
+submodule22.convtranspose2d2.bias 256 detector_model.vision_encoder.neck.fpn_layers.0.scale_layers.2.bias
+submodule22.convtranspose2d2.weight 512x256x2x2 detector_model.vision_encoder.neck.fpn_layers.0.scale_layers.2.weight
+submodule22.convtranspose2d3.bias 512 detector_model.vision_encoder.neck.fpn_layers.1.scale_layers.0.bias
+submodule22.convtranspose2d3.weight 1024x512x2x2 detector_model.vision_encoder.neck.fpn_layers.1.scale_layers.0.weight
+submodule22.layernormalization64.beta 1024 detector_model.vision_encoder.backbone.layers.31.layer_norm1.bias
+submodule22.layernormalization64.gamma 1024 detector_model.vision_encoder.backbone.layers.31.layer_norm1.weight
+submodule22.layernormalization65.beta 1024 detector_model.vision_encoder.backbone.layers.31.layer_norm2.bias
+submodule22.layernormalization65.gamma 1024 detector_model.vision_encoder.backbone.layers.31.layer_norm2.weight
+submodule22.linear187.bias 1024 detector_model.vision_encoder.backbone.layers.31.attention.q_proj.bias
+submodule22.linear187.weight 1024x1024 detector_model.vision_encoder.backbone.layers.31.attention.q_proj.weight T
+submodule22.linear188.bias 1024 detector_model.vision_encoder.backbone.layers.31.attention.k_proj.bias
+submodule22.linear188.weight 1024x1024 detector_model.vision_encoder.backbone.layers.31.attention.k_proj.weight T
+submodule22.linear189.bias 1024 detector_model.vision_encoder.backbone.layers.31.attention.v_proj.bias
+submodule22.linear189.weight 1024x1024 detector_model.vision_encoder.backbone.layers.31.attention.v_proj.weight T
+submodule22.linear190.bias 1024 detector_model.vision_encoder.backbone.layers.31.attention.o_proj.bias
+submodule22.linear190.weight 1024x1024 detector_model.vision_encoder.backbone.layers.31.attention.o_proj.weight T
+submodule22.linear191.bias 4736 detector_model.vision_encoder.backbone.layers.31.mlp.fc1.bias
+submodule22.linear191.weight 1024x4736 detector_model.vision_encoder.backbone.layers.31.mlp.fc1.weight T
+submodule22.linear192.bias 1024 detector_model.vision_encoder.backbone.layers.31.mlp.fc2.bias
+submodule22.linear192.weight 4736x1024 detector_model.vision_encoder.backbone.layers.31.mlp.fc2.weight T
+submodule3.constant1696 1x576x64 @ cos
+submodule3.constant1697 1x576x64 @ sin
+submodule3.constant1698 1x576x64 @ cos
+submodule3.constant1699 1x576x64 @ sin
+submodule3.constant601 1 = f32 0000b53f
+submodule3.constant602 1 = f32 0000803f
+submodule3.constant603 1 = f32 0000003f
+submodule3.constant622 1 = f32 0000b53f
+submodule3.constant623 1 = f32 0000803f
+submodule3.constant624 1 = f32 0000003f
+submodule3.layernormalization7.beta 1024 detector_model.vision_encoder.backbone.layers.2.layer_norm2.bias
+submodule3.layernormalization7.gamma 1024 detector_model.vision_encoder.backbone.layers.2.layer_norm2.weight
+submodule3.layernormalization8.beta 1024 detector_model.vision_encoder.backbone.layers.3.layer_norm1.bias
+submodule3.layernormalization8.gamma 1024 detector_model.vision_encoder.backbone.layers.3.layer_norm1.weight
+submodule3.layernormalization9.beta 1024 detector_model.vision_encoder.backbone.layers.3.layer_norm2.bias
+submodule3.layernormalization9.gamma 1024 detector_model.vision_encoder.backbone.layers.3.layer_norm2.weight
+submodule3.linear17.bias 4736 detector_model.vision_encoder.backbone.layers.2.mlp.fc1.bias
+submodule3.linear17.weight 1024x4736 detector_model.vision_encoder.backbone.layers.2.mlp.fc1.weight T
+submodule3.linear18.bias 1024 detector_model.vision_encoder.backbone.layers.2.mlp.fc2.bias
+submodule3.linear18.weight 4736x1024 detector_model.vision_encoder.backbone.layers.2.mlp.fc2.weight T
+submodule3.linear19.bias 1024 detector_model.vision_encoder.backbone.layers.3.attention.q_proj.bias
+submodule3.linear19.weight 1024x1024 detector_model.vision_encoder.backbone.layers.3.attention.q_proj.weight T
+submodule3.linear20.bias 1024 detector_model.vision_encoder.backbone.layers.3.attention.k_proj.bias
+submodule3.linear20.weight 1024x1024 detector_model.vision_encoder.backbone.layers.3.attention.k_proj.weight T
+submodule3.linear21.bias 1024 detector_model.vision_encoder.backbone.layers.3.attention.v_proj.bias
+submodule3.linear21.weight 1024x1024 detector_model.vision_encoder.backbone.layers.3.attention.v_proj.weight T
+submodule3.linear22.bias 1024 detector_model.vision_encoder.backbone.layers.3.attention.o_proj.bias
+submodule3.linear22.weight 1024x1024 detector_model.vision_encoder.backbone.layers.3.attention.o_proj.weight T
+submodule3.linear23.bias 4736 detector_model.vision_encoder.backbone.layers.3.mlp.fc1.bias
+submodule3.linear23.weight 1024x4736 detector_model.vision_encoder.backbone.layers.3.mlp.fc1.weight T
+submodule3.linear24.bias 1024 detector_model.vision_encoder.backbone.layers.3.mlp.fc2.bias
+submodule3.linear24.weight 4736x1024 detector_model.vision_encoder.backbone.layers.3.mlp.fc2.weight T
+submodule4.constant1700 1x576x64 @ cos
+submodule4.constant1701 1x576x64 @ sin
+submodule4.constant1702 1x576x64 @ cos
+submodule4.constant1703 1x576x64 @ sin
+submodule4.constant1704 1x576x64 @ cos
+submodule4.constant1705 1x576x64 @ sin
+submodule4.constant1706 1x576x64 @ cos
+submodule4.constant1707 1x576x64 @ sin
+submodule4.constant643 1 = f32 0000b53f
+submodule4.constant644 1 = f32 0000803f
+submodule4.constant645 1 = f32 0000003f
+submodule4.layernormalization10.beta 1024 detector_model.vision_encoder.backbone.layers.4.layer_norm1.bias
+submodule4.layernormalization10.gamma 1024 detector_model.vision_encoder.backbone.layers.4.layer_norm1.weight
+submodule4.layernormalization11.beta 1024 detector_model.vision_encoder.backbone.layers.4.layer_norm2.bias
+submodule4.layernormalization11.gamma 1024 detector_model.vision_encoder.backbone.layers.4.layer_norm2.weight
+submodule4.layernormalization12.beta 1024 detector_model.vision_encoder.backbone.layers.5.layer_norm1.bias
+submodule4.layernormalization12.gamma 1024 detector_model.vision_encoder.backbone.layers.5.layer_norm1.weight
+submodule4.linear25.bias 1024 detector_model.vision_encoder.backbone.layers.4.attention.q_proj.bias
+submodule4.linear25.weight 1024x1024 detector_model.vision_encoder.backbone.layers.4.attention.q_proj.weight T
+submodule4.linear26.bias 1024 detector_model.vision_encoder.backbone.layers.4.attention.k_proj.bias
+submodule4.linear26.weight 1024x1024 detector_model.vision_encoder.backbone.layers.4.attention.k_proj.weight T
+submodule4.linear27.bias 1024 detector_model.vision_encoder.backbone.layers.4.attention.v_proj.bias
+submodule4.linear27.weight 1024x1024 detector_model.vision_encoder.backbone.layers.4.attention.v_proj.weight T
+submodule4.linear28.bias 1024 detector_model.vision_encoder.backbone.layers.4.attention.o_proj.bias
+submodule4.linear28.weight 1024x1024 detector_model.vision_encoder.backbone.layers.4.attention.o_proj.weight T
+submodule4.linear29.bias 4736 detector_model.vision_encoder.backbone.layers.4.mlp.fc1.bias
+submodule4.linear29.weight 1024x4736 detector_model.vision_encoder.backbone.layers.4.mlp.fc1.weight T
+submodule4.linear30.bias 1024 detector_model.vision_encoder.backbone.layers.4.mlp.fc2.bias
+submodule4.linear30.weight 4736x1024 detector_model.vision_encoder.backbone.layers.4.mlp.fc2.weight T
+submodule4.linear31.bias 1024 detector_model.vision_encoder.backbone.layers.5.attention.q_proj.bias
+submodule4.linear31.weight 1024x1024 detector_model.vision_encoder.backbone.layers.5.attention.q_proj.weight T
+submodule4.linear32.bias 1024 detector_model.vision_encoder.backbone.layers.5.attention.k_proj.bias
+submodule4.linear32.weight 1024x1024 detector_model.vision_encoder.backbone.layers.5.attention.k_proj.weight T
+submodule4.linear33.bias 1024 detector_model.vision_encoder.backbone.layers.5.attention.v_proj.bias
+submodule4.linear33.weight 1024x1024 detector_model.vision_encoder.backbone.layers.5.attention.v_proj.weight T
+submodule4.linear34.bias 1024 detector_model.vision_encoder.backbone.layers.5.attention.o_proj.bias
+submodule4.linear34.weight 1024x1024 detector_model.vision_encoder.backbone.layers.5.attention.o_proj.weight T
+submodule5.constant1708 1x576x64 @ cos
+submodule5.constant1709 1x576x64 @ sin
+submodule5.constant1710 1x576x64 @ cos
+submodule5.constant1711 1x576x64 @ sin
+submodule5.constant664 1 = f32 0000b53f
+submodule5.constant665 1 = f32 0000803f
+submodule5.constant666 1 = f32 0000003f
+submodule5.constant685 1 = f32 0000b53f
+submodule5.constant686 1 = f32 0000803f
+submodule5.constant687 1 = f32 0000003f
+submodule5.layernormalization13.beta 1024 detector_model.vision_encoder.backbone.layers.5.layer_norm2.bias
+submodule5.layernormalization13.gamma 1024 detector_model.vision_encoder.backbone.layers.5.layer_norm2.weight
+submodule5.layernormalization14.beta 1024 detector_model.vision_encoder.backbone.layers.6.layer_norm1.bias
+submodule5.layernormalization14.gamma 1024 detector_model.vision_encoder.backbone.layers.6.layer_norm1.weight
+submodule5.layernormalization15.beta 1024 detector_model.vision_encoder.backbone.layers.6.layer_norm2.bias
+submodule5.layernormalization15.gamma 1024 detector_model.vision_encoder.backbone.layers.6.layer_norm2.weight
+submodule5.linear35.bias 4736 detector_model.vision_encoder.backbone.layers.5.mlp.fc1.bias
+submodule5.linear35.weight 1024x4736 detector_model.vision_encoder.backbone.layers.5.mlp.fc1.weight T
+submodule5.linear36.bias 1024 detector_model.vision_encoder.backbone.layers.5.mlp.fc2.bias
+submodule5.linear36.weight 4736x1024 detector_model.vision_encoder.backbone.layers.5.mlp.fc2.weight T
+submodule5.linear37.bias 1024 detector_model.vision_encoder.backbone.layers.6.attention.q_proj.bias
+submodule5.linear37.weight 1024x1024 detector_model.vision_encoder.backbone.layers.6.attention.q_proj.weight T
+submodule5.linear38.bias 1024 detector_model.vision_encoder.backbone.layers.6.attention.k_proj.bias
+submodule5.linear38.weight 1024x1024 detector_model.vision_encoder.backbone.layers.6.attention.k_proj.weight T
+submodule5.linear39.bias 1024 detector_model.vision_encoder.backbone.layers.6.attention.v_proj.bias
+submodule5.linear39.weight 1024x1024 detector_model.vision_encoder.backbone.layers.6.attention.v_proj.weight T
+submodule5.linear40.bias 1024 detector_model.vision_encoder.backbone.layers.6.attention.o_proj.bias
+submodule5.linear40.weight 1024x1024 detector_model.vision_encoder.backbone.layers.6.attention.o_proj.weight T
+submodule5.linear41.bias 4736 detector_model.vision_encoder.backbone.layers.6.mlp.fc1.bias
+submodule5.linear41.weight 1024x4736 detector_model.vision_encoder.backbone.layers.6.mlp.fc1.weight T
+submodule5.linear42.bias 1024 detector_model.vision_encoder.backbone.layers.6.mlp.fc2.bias
+submodule5.linear42.weight 4736x1024 detector_model.vision_encoder.backbone.layers.6.mlp.fc2.weight T
+submodule6.constant1712 1x5184x64 @ cos
+submodule6.constant1713 1x5184x64 @ sin
+submodule6.constant1714 1x5184x64 @ cos
+submodule6.constant1715 1x5184x64 @ sin
+submodule6.constant1716 1x576x64 @ cos
+submodule6.constant1717 1x576x64 @ sin
+submodule6.constant1718 1x576x64 @ cos
+submodule6.constant1719 1x576x64 @ sin
+submodule6.constant700 1 = f32 0000b53f
+submodule6.constant701 1 = f32 0000803f
+submodule6.constant702 1 = f32 0000003f
+submodule6.layernormalization16.beta 1024 detector_model.vision_encoder.backbone.layers.7.layer_norm1.bias
+submodule6.layernormalization16.gamma 1024 detector_model.vision_encoder.backbone.layers.7.layer_norm1.weight
+submodule6.layernormalization17.beta 1024 detector_model.vision_encoder.backbone.layers.7.layer_norm2.bias
+submodule6.layernormalization17.gamma 1024 detector_model.vision_encoder.backbone.layers.7.layer_norm2.weight
+submodule6.layernormalization18.beta 1024 detector_model.vision_encoder.backbone.layers.8.layer_norm1.bias
+submodule6.layernormalization18.gamma 1024 detector_model.vision_encoder.backbone.layers.8.layer_norm1.weight
+submodule6.linear43.bias 1024 detector_model.vision_encoder.backbone.layers.7.attention.q_proj.bias
+submodule6.linear43.weight 1024x1024 detector_model.vision_encoder.backbone.layers.7.attention.q_proj.weight T
+submodule6.linear44.bias 1024 detector_model.vision_encoder.backbone.layers.7.attention.k_proj.bias
+submodule6.linear44.weight 1024x1024 detector_model.vision_encoder.backbone.layers.7.attention.k_proj.weight T
+submodule6.linear45.bias 1024 detector_model.vision_encoder.backbone.layers.7.attention.v_proj.bias
+submodule6.linear45.weight 1024x1024 detector_model.vision_encoder.backbone.layers.7.attention.v_proj.weight T
+submodule6.linear46.bias 1024 detector_model.vision_encoder.backbone.layers.7.attention.o_proj.bias
+submodule6.linear46.weight 1024x1024 detector_model.vision_encoder.backbone.layers.7.attention.o_proj.weight T
+submodule6.linear47.bias 4736 detector_model.vision_encoder.backbone.layers.7.mlp.fc1.bias
+submodule6.linear47.weight 1024x4736 detector_model.vision_encoder.backbone.layers.7.mlp.fc1.weight T
+submodule6.linear48.bias 1024 detector_model.vision_encoder.backbone.layers.7.mlp.fc2.bias
+submodule6.linear48.weight 4736x1024 detector_model.vision_encoder.backbone.layers.7.mlp.fc2.weight T
+submodule6.linear49.bias 1024 detector_model.vision_encoder.backbone.layers.8.attention.q_proj.bias
+submodule6.linear49.weight 1024x1024 detector_model.vision_encoder.backbone.layers.8.attention.q_proj.weight T
+submodule6.linear50.bias 1024 detector_model.vision_encoder.backbone.layers.8.attention.k_proj.bias
+submodule6.linear50.weight 1024x1024 detector_model.vision_encoder.backbone.layers.8.attention.k_proj.weight T
+submodule6.linear51.bias 1024 detector_model.vision_encoder.backbone.layers.8.attention.v_proj.bias
+submodule6.linear51.weight 1024x1024 detector_model.vision_encoder.backbone.layers.8.attention.v_proj.weight T
+submodule6.linear52.bias 1024 detector_model.vision_encoder.backbone.layers.8.attention.o_proj.bias
+submodule6.linear52.weight 1024x1024 detector_model.vision_encoder.backbone.layers.8.attention.o_proj.weight T
+submodule7.constant1720 1x576x64 @ cos
+submodule7.constant1721 1x576x64 @ sin
+submodule7.constant1722 1x576x64 @ cos
+submodule7.constant1723 1x576x64 @ sin
+submodule7.constant721 1 = f32 0000b53f
+submodule7.constant722 1 = f32 0000803f
+submodule7.constant723 1 = f32 0000003f
+submodule7.constant742 1 = f32 0000b53f
+submodule7.constant743 1 = f32 0000803f
+submodule7.constant744 1 = f32 0000003f
+submodule7.layernormalization19.beta 1024 detector_model.vision_encoder.backbone.layers.8.layer_norm2.bias
+submodule7.layernormalization19.gamma 1024 detector_model.vision_encoder.backbone.layers.8.layer_norm2.weight
+submodule7.layernormalization20.beta 1024 detector_model.vision_encoder.backbone.layers.9.layer_norm1.bias
+submodule7.layernormalization20.gamma 1024 detector_model.vision_encoder.backbone.layers.9.layer_norm1.weight
+submodule7.layernormalization21.beta 1024 detector_model.vision_encoder.backbone.layers.9.layer_norm2.bias
+submodule7.layernormalization21.gamma 1024 detector_model.vision_encoder.backbone.layers.9.layer_norm2.weight
+submodule7.linear53.bias 4736 detector_model.vision_encoder.backbone.layers.8.mlp.fc1.bias
+submodule7.linear53.weight 1024x4736 detector_model.vision_encoder.backbone.layers.8.mlp.fc1.weight T
+submodule7.linear54.bias 1024 detector_model.vision_encoder.backbone.layers.8.mlp.fc2.bias
+submodule7.linear54.weight 4736x1024 detector_model.vision_encoder.backbone.layers.8.mlp.fc2.weight T
+submodule7.linear55.bias 1024 detector_model.vision_encoder.backbone.layers.9.attention.q_proj.bias
+submodule7.linear55.weight 1024x1024 detector_model.vision_encoder.backbone.layers.9.attention.q_proj.weight T
+submodule7.linear56.bias 1024 detector_model.vision_encoder.backbone.layers.9.attention.k_proj.bias
+submodule7.linear56.weight 1024x1024 detector_model.vision_encoder.backbone.layers.9.attention.k_proj.weight T
+submodule7.linear57.bias 1024 detector_model.vision_encoder.backbone.layers.9.attention.v_proj.bias
+submodule7.linear57.weight 1024x1024 detector_model.vision_encoder.backbone.layers.9.attention.v_proj.weight T
+submodule7.linear58.bias 1024 detector_model.vision_encoder.backbone.layers.9.attention.o_proj.bias
+submodule7.linear58.weight 1024x1024 detector_model.vision_encoder.backbone.layers.9.attention.o_proj.weight T
+submodule7.linear59.bias 4736 detector_model.vision_encoder.backbone.layers.9.mlp.fc1.bias
+submodule7.linear59.weight 1024x4736 detector_model.vision_encoder.backbone.layers.9.mlp.fc1.weight T
+submodule7.linear60.bias 1024 detector_model.vision_encoder.backbone.layers.9.mlp.fc2.bias
+submodule7.linear60.weight 4736x1024 detector_model.vision_encoder.backbone.layers.9.mlp.fc2.weight T
+submodule8.constant1724 1x576x64 @ cos
+submodule8.constant1725 1x576x64 @ sin
+submodule8.constant1726 1x576x64 @ cos
+submodule8.constant1727 1x576x64 @ sin
+submodule8.constant1728 1x576x64 @ cos
+submodule8.constant1729 1x576x64 @ sin
+submodule8.constant1730 1x576x64 @ cos
+submodule8.constant1731 1x576x64 @ sin
+submodule8.constant763 1 = f32 0000b53f
+submodule8.constant764 1 = f32 0000803f
+submodule8.constant765 1 = f32 0000003f
+submodule8.layernormalization22.beta 1024 detector_model.vision_encoder.backbone.layers.10.layer_norm1.bias
+submodule8.layernormalization22.gamma 1024 detector_model.vision_encoder.backbone.layers.10.layer_norm1.weight
+submodule8.layernormalization23.beta 1024 detector_model.vision_encoder.backbone.layers.10.layer_norm2.bias
+submodule8.layernormalization23.gamma 1024 detector_model.vision_encoder.backbone.layers.10.layer_norm2.weight
+submodule8.layernormalization24.beta 1024 detector_model.vision_encoder.backbone.layers.11.layer_norm1.bias
+submodule8.layernormalization24.gamma 1024 detector_model.vision_encoder.backbone.layers.11.layer_norm1.weight
+submodule8.linear61.bias 1024 detector_model.vision_encoder.backbone.layers.10.attention.q_proj.bias
+submodule8.linear61.weight 1024x1024 detector_model.vision_encoder.backbone.layers.10.attention.q_proj.weight T
+submodule8.linear62.bias 1024 detector_model.vision_encoder.backbone.layers.10.attention.k_proj.bias
+submodule8.linear62.weight 1024x1024 detector_model.vision_encoder.backbone.layers.10.attention.k_proj.weight T
+submodule8.linear63.bias 1024 detector_model.vision_encoder.backbone.layers.10.attention.v_proj.bias
+submodule8.linear63.weight 1024x1024 detector_model.vision_encoder.backbone.layers.10.attention.v_proj.weight T
+submodule8.linear64.bias 1024 detector_model.vision_encoder.backbone.layers.10.attention.o_proj.bias
+submodule8.linear64.weight 1024x1024 detector_model.vision_encoder.backbone.layers.10.attention.o_proj.weight T
+submodule8.linear65.bias 4736 detector_model.vision_encoder.backbone.layers.10.mlp.fc1.bias
+submodule8.linear65.weight 1024x4736 detector_model.vision_encoder.backbone.layers.10.mlp.fc1.weight T
+submodule8.linear66.bias 1024 detector_model.vision_encoder.backbone.layers.10.mlp.fc2.bias
+submodule8.linear66.weight 4736x1024 detector_model.vision_encoder.backbone.layers.10.mlp.fc2.weight T
+submodule8.linear67.bias 1024 detector_model.vision_encoder.backbone.layers.11.attention.q_proj.bias
+submodule8.linear67.weight 1024x1024 detector_model.vision_encoder.backbone.layers.11.attention.q_proj.weight T
+submodule8.linear68.bias 1024 detector_model.vision_encoder.backbone.layers.11.attention.k_proj.bias
+submodule8.linear68.weight 1024x1024 detector_model.vision_encoder.backbone.layers.11.attention.k_proj.weight T
+submodule8.linear69.bias 1024 detector_model.vision_encoder.backbone.layers.11.attention.v_proj.bias
+submodule8.linear69.weight 1024x1024 detector_model.vision_encoder.backbone.layers.11.attention.v_proj.weight T
+submodule8.linear70.bias 1024 detector_model.vision_encoder.backbone.layers.11.attention.o_proj.bias
+submodule8.linear70.weight 1024x1024 detector_model.vision_encoder.backbone.layers.11.attention.o_proj.weight T
+submodule9.constant1732 1x576x64 @ cos
+submodule9.constant1733 1x576x64 @ sin
+submodule9.constant1734 1x576x64 @ cos
+submodule9.constant1735 1x576x64 @ sin
+submodule9.constant784 1 = f32 0000b53f
+submodule9.constant785 1 = f32 0000803f
+submodule9.constant786 1 = f32 0000003f
+submodule9.constant805 1 = f32 0000b53f
+submodule9.constant806 1 = f32 0000803f
+submodule9.constant807 1 = f32 0000003f
+submodule9.layernormalization25.beta 1024 detector_model.vision_encoder.backbone.layers.11.layer_norm2.bias
+submodule9.layernormalization25.gamma 1024 detector_model.vision_encoder.backbone.layers.11.layer_norm2.weight
+submodule9.layernormalization26.beta 1024 detector_model.vision_encoder.backbone.layers.12.layer_norm1.bias
+submodule9.layernormalization26.gamma 1024 detector_model.vision_encoder.backbone.layers.12.layer_norm1.weight
+submodule9.layernormalization27.beta 1024 detector_model.vision_encoder.backbone.layers.12.layer_norm2.bias
+submodule9.layernormalization27.gamma 1024 detector_model.vision_encoder.backbone.layers.12.layer_norm2.weight
+submodule9.linear71.bias 4736 detector_model.vision_encoder.backbone.layers.11.mlp.fc1.bias
+submodule9.linear71.weight 1024x4736 detector_model.vision_encoder.backbone.layers.11.mlp.fc1.weight T
+submodule9.linear72.bias 1024 detector_model.vision_encoder.backbone.layers.11.mlp.fc2.bias
+submodule9.linear72.weight 4736x1024 detector_model.vision_encoder.backbone.layers.11.mlp.fc2.weight T
+submodule9.linear73.bias 1024 detector_model.vision_encoder.backbone.layers.12.attention.q_proj.bias
+submodule9.linear73.weight 1024x1024 detector_model.vision_encoder.backbone.layers.12.attention.q_proj.weight T
+submodule9.linear74.bias 1024 detector_model.vision_encoder.backbone.layers.12.attention.k_proj.bias
+submodule9.linear74.weight 1024x1024 detector_model.vision_encoder.backbone.layers.12.attention.k_proj.weight T
+submodule9.linear75.bias 1024 detector_model.vision_encoder.backbone.layers.12.attention.v_proj.bias
+submodule9.linear75.weight 1024x1024 detector_model.vision_encoder.backbone.layers.12.attention.v_proj.weight T
+submodule9.linear76.bias 1024 detector_model.vision_encoder.backbone.layers.12.attention.o_proj.bias
+submodule9.linear76.weight 1024x1024 detector_model.vision_encoder.backbone.layers.12.attention.o_proj.weight T
+submodule9.linear77.bias 4736 detector_model.vision_encoder.backbone.layers.12.mlp.fc1.bias
+submodule9.linear77.weight 1024x4736 detector_model.vision_encoder.backbone.layers.12.mlp.fc1.weight T
+submodule9.linear78.bias 1024 detector_model.vision_encoder.backbone.layers.12.mlp.fc2.bias
+submodule9.linear78.weight 4736x1024 detector_model.vision_encoder.backbone.layers.12.mlp.fc2.weight T

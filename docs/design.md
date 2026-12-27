@@ -110,7 +110,6 @@ Provisional code that stands in until a choice above is made.
 | Assimp | `russimp-ng` has few users; `tobj` and `gltf` cover only some formats. |
 | OpenMesh, MeshSDFilter | port the parts that are used. |
 | OpenCV | `opencv` bindings, which need an installed OpenCV. |
-| ONNX Runtime | `ort` binds Microsoft's C++ runtime; a Rust runtime such as `tract` needs testing with the models used. |
 
 Crate versions and download counts were checked on crates.io on 2026-12-18. That shows they exist and are used, not that they do our job.
 

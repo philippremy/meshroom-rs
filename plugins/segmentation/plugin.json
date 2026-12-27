@@ -1,0 +1,32 @@
+{
+ "name": "Segmentation",
+ "version": "0.1.0",
+ "description": "Masks of what a text names, with Meta's SAM 3.",
+ "license": "MPL-2.0",
+ "downloads": [
+  {
+   "name": "SAM 3 Model",
+   "purpose": "Image segmentation uses it to find what the prompt names.",
+   "variable": "RDS_SAM3_MODEL_PATH",
+   "folder": "sam3-6d06f0a5",
+   "license": {
+    "name": "SAM License",
+    "file": "licenses/LICENSE-SAM3.txt"
+   },
+   "files": [
+    {
+     "file": "model.safetensors",
+     "url": "https://modelscope.cn/models/facebook/sam3/resolve/96f3e1b404ba14f2cfac60ee6ae87c269a7b7923/model.safetensors",
+     "sha256": "6d06f0a5f84e435071fe6603e61d0b4cc7b40e0d39d487cfd4d67d8cc11cc14a",
+     "size": 3439938512
+    },
+    {
+     "file": "tokenizer.json",
+     "url": "https://modelscope.cn/models/facebook/sam3/resolve/96f3e1b404ba14f2cfac60ee6ae87c269a7b7923/tokenizer.json",
+     "sha256": "6d9109cc838977f3ca94a379eec36aecc7c807e1785cd729660ca2fc0171fb35",
+     "size": 3642073
+    }
+   ]
+  }
+ ]
+}

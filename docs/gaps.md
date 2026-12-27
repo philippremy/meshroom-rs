@@ -147,10 +147,10 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | No Save As Template, Open Template or Import Project | Saving a template, its information dialog and importing a project are not built yet | `meshroom/src/app.rs` |
 | Importing images: the folder they came from is not remembered between sessions (upstream's recent imported folders); images dropped on the graph editor make a `CameraInit` below the graph, not at the pointer; no Rebuild Intrinsics or Remove All Images; while images are imported, nothing else can be imported; drops tested only through the screenshot switch, not with a real drag | Not built yet | `meshroom/src/app.rs`, `meshroom/src/importing.rs` |
 | Packages only for macOS (`Meshroom.app`, for one architecture, no DMG or notarisation) and Windows (an x86-64 NSIS installer, unsigned); none for Linux | Linux later | `tools/bundler` |
-| Downloads cannot be resumed: a stopped or broken download starts again; only the vocabulary tree can be downloaded (upstream's ML models are not ported) | Not built yet | `meshroom-core/src/downloads.rs` |
+| Downloads cannot be resumed: a file whose download stopped or broke starts again | Not built yet | `meshroom-core/src/downloads.rs` |
 | Keyable (animated) values and shapes are not edited in the node editor | Not built yet | `meshroom/src/inspector.rs` |
 | No status or files tabs, and the statistics tab has no summary of all chunks (time, cumulated time). Charts have no "ALL" box to hide and show every line at once: the legend hides them one by one | Not built yet | `meshroom` |
-| The home page has no plugin manager, no news of a newer release, no sponsors' logos and no recent templates; its logo is drawn still, not animated | Plugins are out of scope; the release check needs network access, not yet discussed; the logos are upstream's to show; the animation is a GIF, which needs another decoder | `meshroom/src/home.rs` |
+| The home page has no plugin manager (the Downloads window lists plugins), no news of a newer release, no sponsors' logos and no recent templates; its logo is drawn still, not animated | Plugins are installed by hand; the release check needs network access, not yet discussed; the logos are upstream's to show; the animation is a GIF, which needs another decoder | `meshroom/src/home.rs` |
 | On Windows the recent projects are not shared with upstream: they are kept in `%APPDATA%\AliceVision\Meshroom.ini`, in Qt's INI format | Upstream's `QSettings` uses the registry there: not read | `meshroom/src/recent.rs` |
 | The 3D viewer shows SfMData only (`.sfm`, `.usda`, `.usdc`, `.ply`): no meshes, Alembic or textures, no depth maps | `av-mesh` reads the meshes, but only their positions and triangles (no texture coordinates, normals, materials or colours), and the viewer has no pipeline for triangles nor more than one file at a time; Alembic is not read by the port yet | `meshroom/src/scene.rs`, `meshroom/src/view3d.rs`, `av-mesh/src/formats` |
 | No text viewer: opening a node whose only outputs are text, such as `TracksBuilding`'s `tracksFile.json`, shows nothing | Not built yet | `meshroom/src/app.rs` |
@@ -170,9 +170,18 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | `SfMFilter`'s `match()` takes the `regex` crate's syntax, which lacks Python's look-around and back-references | The `regex` crate in place of Python's `re` | `meshroom-core/src/filter.rs` |
 | Nodes of another major version than here are reported, not opened | Upstream's compatibility mode is not ported | `meshroom-core/src/evaluate.rs` |
 | Dynamic outputs have no value, and computing writes no values file for them | They are read from what a computation wrote | `meshroom-core` |
-| Nodes of third-party plugins are unknown; their project data is kept | Out of scope by decision | `meshroom-core` |
-| Meshroom's own node types but `CopyFiles` (`Backdrop`, `InputFile`, among others) are unknown too, as are those of other plugins (`ImageSegmentationSam3`, `MoGe`); AliceVision's pipelines use both | Only AliceVision's descriptions and those in the export's `OWN` list were exported | `meshroom-core/nodes` |
+| Upstream's plugins do not load: their nodes are unknown, and their project data is kept | They are Python; ours have a format of their own ([plugins.md](plugins.md)) | `meshroom-core/src/plugins.rs` |
+| Meshroom's own node types but `CopyFiles` (`Backdrop`, `InputFile`, among others) are unknown too, as are those of other plugins (`MoGe`); AliceVision's pipelines use both | Only AliceVision's descriptions and those in the export's `OWN` list were exported | `meshroom-core/nodes` |
 | A node linked to one of an unknown type gets no id, command line or attributes in the node editor | Its values depend on what that node gives | `meshroom-core/src/evaluate.rs` |
+
+## Segmentation plugin
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| `ImageSegmentationSam3` takes no boxes (`positiveBoxes`, `negativeBoxes`, `splitBoxPrompt`, `bboxFolder`), and writes no file with the boxes it found | The ONNX export that the networks' code was generated from takes text only; Meshroom cannot draw shapes yet either | `plugins/segmentation` |
+| It only runs on a GPU: there is no `useGpu` | On a CPU an image would take minutes | `plugins/segmentation/src/sam3.rs` |
+| It has only run on an Apple M4 Pro, with Metal. For Windows and Linux, with Vulkan, the code was type-checked, nothing more | No such machine here | `plugins/segmentation/src/sam3.rs` |
+| mrSegmentation's other nodes (BiRefNet, detection, tracking in video and more) are missing | Not looked at; `burn` ran BiRefNet in a trial | `plugins/segmentation` |
 
 ## depthMapEstimation, depthMapFiltering
 

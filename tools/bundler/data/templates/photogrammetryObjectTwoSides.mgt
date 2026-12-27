@@ -4287,7 +4287,7 @@
             ],
             "inputs": {
                 "input": "{CameraInit_3.output}",
-                "prompt": "main"
+                "prompt": ""
             }
         },
         "ImageSegmentationSam3_2": {
@@ -4299,7 +4299,7 @@
             ],
             "inputs": {
                 "input": "{CameraInit_4.output}",
-                "prompt": "main"
+                "prompt": ""
             }
         },
         "IntrinsicsTransforming_1": {

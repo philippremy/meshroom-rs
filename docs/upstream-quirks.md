@@ -404,6 +404,15 @@ Found while building upstream's backend as the reference and porting it.
 | `CopyFiles` leaves out inputs that do not exist without a word, and so files whose path has `[` in it | Every input is read as a pattern by `glob`, which finds nothing | Fixed: a path that exists is taken as it is, and an input nothing is found for is a warning in the log |
 | `CopyFiles` keeps only the last of several input files with the same name | All are copied to the same place | Fixed: it fails, naming both |
 
+### ImageSegmentationSam3 (mrSegmentation)
+
+Fixed:
+
+- **The object templates** (`photogrammetryObject` and its variants) ask for `main`, which finds nothing: the plain and the turntable one, which invert the masks, mask nothing, and the two-sided one masks everything. Ours have an empty prompt, for the user to fill in: `hand` where hands hold the object, for example. **An empty prompt** masks nothing in ours, inverted or not, and needs no model; upstream's finds nothing then, which masks everything unless inverted.
+- **The turntable template** gives the masks' folder to `FeatureExtraction` but leaves its `maskExtension` at `png`, while the masks are EXR, so they are not found. Ours says `exr`.
+- **Images whose names are the same** in different folders overwrite each other's masks; ours stops and says to turn off `keepFilename`.
+- **Pixels that are not square** are corrected after the image was turned, so along the wrong side of one turned by 90 degrees.
+
 ## Not ported yet
 
 To be fixed when the mesh methods of `sfmBootstrapping` are ported:
