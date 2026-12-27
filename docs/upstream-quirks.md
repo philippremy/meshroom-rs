@@ -81,6 +81,8 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | What happens | Cause | Where |
 | --- | --- | --- |
 | Far from the solution, the result depends on rounding: another digit in the input, or another number of threads, ends elsewhere | Ceres inverts each point's 3x3 matrix by cofactors, which loses accuracy when a point is seen under a small angle | `av-solver/src/schur.rs` |
+| `fisheye1` distortion that starts at 0, as `cameraInit` leaves it, is never refined | The model is even in its parameter, so its derivative there is 0 | `av-camera/src/projector.rs` |
+| In 360° images, an observation at one edge of a point projected to the other counts as an image width off, and is dropped as an outlier | Errors are measured in pixels, without wrapping around | `av-sfm` |
 
 ### Scenes and convertSfMFormat
 
@@ -203,6 +205,9 @@ Found while building upstream's backend as the reference and porting it.
 
 - **A locked focal ratio other than 1** has its derivatives the wrong way round: `fx` follows the step by the ratio and `fy` by 1, upstream says the opposite.
 - **Results change with the number of threads.** The port's do not.
+- **Everything behind a 360° camera is removed as an outlier** (`removeOutliersWithPixelResidualError` tests the depth along z for every camera model), and so is what a fisheye sees past 90 degrees off its axis. Fixed: for these cameras, a point is behind if it lies opposite the ray it was seen along. In a made-up 360° scene, 150 of 150 points stay, against 83.
+- **A point on the axis of an equidistant camera, or at the pole of a 360° one,** gives derivatives that are not numbers (0/0). Fixed.
+- **`radialk3pt` and `fisheye1` have the wrong derivative at the centre of the image**: that of no distortion, though both scale the image there. Fixed.
 
 ### depthMapFiltering
 

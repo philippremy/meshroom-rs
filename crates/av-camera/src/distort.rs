@@ -8,12 +8,17 @@ use crate::{Distortion, DistortionKind, Intrinsic, Projection, Undistortion, Und
 impl Distortion {
     /// The distorted position, in the camera plane, of an undistorted one.
     pub fn add(&self, p: Vector2<f64>) -> Vector2<f64> {
-        let k = |i: usize| self.params.get(i).copied().unwrap_or(0.0);
+        Self::add_with(self.kind, &self.params, p)
+    }
+
+    /// `add` of the model with these parameters.
+    pub(crate) fn add_with(kind: DistortionKind, params: &[f64], p: Vector2<f64>) -> Vector2<f64> {
+        let k = |i: usize| params.get(i).copied().unwrap_or(0.0);
         let (x, y) = (p.x, p.y);
         let r2 = x * x + y * y;
         let r4 = r2 * r2;
         let r6 = r4 * r2;
-        match self.kind {
+        match kind {
             DistortionKind::RadialK1 => p * (1.0 + k(0) * r2),
             DistortionKind::RadialK3 => p * (1.0 + k(0) * r2 + k(1) * r4 + k(2) * r6),
             DistortionKind::RadialK3Pt => {
@@ -89,7 +94,7 @@ impl Undistortion {
     }
 
     /// The derivative of `undistort_normalized` with respect to its point.
-    fn undistort_jacobian(&self, p: Vector2<f64>) -> Matrix2<f64> {
+    pub(crate) fn undistort_jacobian(&self, p: Vector2<f64>) -> Matrix2<f64> {
         let k = |i: usize| self.params.get(i).copied().unwrap_or(0.0);
         let (x, y) = (p.x, p.y);
         let (x2, y2) = (x * x, y * y);
@@ -259,11 +264,11 @@ impl Intrinsic {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::CameraModel;
 
-    fn distortion(kind: DistortionKind) -> Distortion {
+    pub(crate) fn distortion(kind: DistortionKind) -> Distortion {
         let mut distortion = Distortion::new(kind);
         distortion.params = match kind {
             DistortionKind::RadialK1 => vec![-0.1],
@@ -275,7 +280,7 @@ mod tests {
         distortion
     }
 
-    fn undistortion(kind: UndistortionKind) -> Undistortion {
+    pub(crate) fn undistortion(kind: UndistortionKind) -> Undistortion {
         let mut undistortion = Undistortion::new(kind, 4000, 3000);
         undistortion.params = match kind {
             UndistortionKind::RadialK3 => vec![-0.1, 0.02, -0.003],
@@ -301,16 +306,18 @@ mod tests {
         [0.0, 0.0],
     ];
 
+    pub(crate) const DISTORTIONS: [DistortionKind; 6] = [
+        DistortionKind::RadialK1,
+        DistortionKind::RadialK3,
+        DistortionKind::RadialK3Pt,
+        DistortionKind::Brown,
+        DistortionKind::Fisheye,
+        DistortionKind::Fisheye1,
+    ];
+
     #[test]
     fn adding_is_taken_back_by_removing() {
-        for kind in [
-            DistortionKind::RadialK1,
-            DistortionKind::RadialK3,
-            DistortionKind::RadialK3Pt,
-            DistortionKind::Brown,
-            DistortionKind::Fisheye,
-            DistortionKind::Fisheye1,
-        ] {
+        for kind in DISTORTIONS {
             let distortion = distortion(kind);
             for p in POINTS.map(Vector2::from) {
                 let back = distortion.remove(distortion.add(p));
@@ -320,7 +327,7 @@ mod tests {
         }
     }
 
-    const UNDISTORTIONS: [UndistortionKind; 4] = [
+    pub(crate) const UNDISTORTIONS: [UndistortionKind; 4] = [
         UndistortionKind::RadialK3,
         UndistortionKind::Anamorphic4,
         UndistortionKind::ClassicLd,

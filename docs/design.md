@@ -273,6 +273,8 @@ On 41 views (188,273 observations), 50 iterations with bounds, the solver's own 
 | Upstream | 22.5 s | 10.7 s | 1.5 to 1.8 GB |
 | Port | 9.4 s | 3.5 s | 0.6 GB |
 
+All camera models are handled, each with every distortion. `av-camera/src/projector.rs` has the derivatives of their projections; an `Undistortion` is constant, so it is applied to the observations beforehand, with its inverse derivative as their weight, as upstream does. `baseline/compare_derivatives.py` compares residuals and derivatives with upstream's cost function, for 23 cameras and 499 random points each: they agree to about 1e-12. It compiles upstream's camera classes by themselves and does not need the baseline.
+
 The port gives the same result with any number of threads; upstream does not. Its derivatives are written out and take a seventh of the time of upstream's. Its linear step takes three times as long as upstream's on one thread (6.2 s against 2.1 s), and is what to speed up next.
 
 ## Ninth port

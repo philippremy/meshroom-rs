@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use anyhow::{Context, bail};
 use av_matching::tracks::{self, StoredTracks};
 use av_sfm::bootstrap::Tracks;
-use av_sfm::bundle::{self, BundleOptions};
+use av_sfm::bundle::BundleOptions;
 use av_sfm::expand::{self, expand};
 use av_sfm::{resection, triangulation};
 use av_sfmdata::{Parts, SfmData};
@@ -245,11 +245,6 @@ fn check(arguments: &ArgMatches, sfm: &SfmData, tracks: &StoredTracks) -> anyhow
     };
     if get(arguments, "enableDepthPrior") && has_depths() {
         bail!("depths in tracks are not ported yet; --enableDepthPrior 0 leaves them out");
-    }
-    for view in sfm.views.values() {
-        if let Some(intrinsic) = view.intrinsic.and_then(|id| sfm.intrinsics.get(&id)) {
-            bundle::supports(intrinsic)?;
-        }
     }
     Ok(())
 }

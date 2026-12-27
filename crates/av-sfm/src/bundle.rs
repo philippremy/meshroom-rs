@@ -1,16 +1,16 @@
 //! One bundle adjustment of a scene, as upstream's `BundleAdjustmentCeres` poses it to Ceres.
 //!
-//! Pinhole cameras with no distortion or `radialk3`, and reprojection errors only. What else
-//! upstream's adjuster knows is refused: rigs, depths, landmarks held in a view's frame,
+//! All camera models, and reprojection errors only. What else upstream's adjuster knows is
+//! refused: rigs, depths, landmarks held in a view's frame,
 //! surveys, constraints and priors.
 
 use std::collections::BTreeMap;
 
-use av_camera::{DistortionKind, InitMode, Intrinsic, Projection, rotation_exp};
+use av_camera::{InitMode, Intrinsic, Projector, rotation_exp};
 use av_core::IndexT;
 use av_sfmdata::{Pose, SfmData};
 use av_solver::{BlockId, CostFunction, Loss, Manifold, Options, Problem, Summary, Termination};
-use nalgebra::{Matrix2x3, Matrix3, Vector2, Vector3};
+use nalgebra::{Matrix2, Matrix3, Vector2, Vector3};
 
 /// The largest correction to the focal length's prior, as a part of the longer image side.
 const FOCAL_RANGE: f64 = 0.2;
@@ -203,19 +203,35 @@ impl Manifold for FocalAndCenter {
 /// The reprojection error of one observation, in feature scales. Its parameter blocks are the
 /// intrinsics, the distortion, the pose and the point.
 struct Reprojection {
+    projector: Projector,
+    /// Where a camera without its `Undistortion` would have seen the point.
     observed: Vector2<f64>,
-    scale: f64,
-    half_size: Vector2<f64>,
-    distorted: bool,
+    /// From an error there to one in the image, in feature scales.
+    weight: Matrix2<f64>,
 }
 
 impl Reprojection {
     fn new(intrinsic: &Intrinsic, observed: Vector2<f64>, scale: f64) -> Self {
+        // Below this the undistortion folds back at the observation, and its inverse would
+        // make the error arbitrarily large: it is left in undistorted pixels.
+        const MIN_DETERMINANT: f64 = 1e-3;
+        let scale = if scale > 1e-12 { scale } else { 1.0 };
+        let mut weight = Matrix2::identity();
+        let mut target = observed;
+        if let Some(undistortion) = &intrinsic.undistortion {
+            target = undistortion.undistort(observed);
+            let derivative = undistortion.undistort_derivative(observed);
+            if derivative.iter().all(|v| v.is_finite())
+                && derivative.determinant() > MIN_DETERMINANT
+                && let Some(inverse) = derivative.try_inverse()
+            {
+                weight = inverse;
+            }
+        }
         Self {
-            observed,
-            scale: if scale > 1e-12 { scale } else { 1.0 },
-            half_size: Vector2::new(f64::from(intrinsic.width), f64::from(intrinsic.height)) * 0.5,
-            distorted: intrinsic.distortion.is_some(),
+            projector: Projector::new(intrinsic),
+            observed: target,
+            weight: weight / scale,
         }
     }
 }
@@ -233,69 +249,41 @@ impl CostFunction for Reprojection {
     ) {
         let [intrinsics, distortion, pose, point] =
             [parameters[0], parameters[1], parameters[2], parameters[3]];
+        let scale = Vector2::new(intrinsics[0], intrinsics[1]);
+        let principal = Vector2::new(intrinsics[2], intrinsics[3]);
         let turn = Vector3::new(pose[0], pose[1], pose[2]);
         let offset = Vector3::new(point[0] - pose[3], point[1] - pose[4], point[2] - pose[5]);
         let x = rotate(&turn, &offset);
-        let inverse = 1.0 / x.z;
-        let p = Vector2::new(x.x * inverse, x.y * inverse);
-        let r2 = p.norm_squared();
-        let k = if self.distorted {
-            [distortion[0], distortion[1], distortion[2]]
-        } else {
-            [0.0; 3]
+        let mut store = |pixel: Vector2<f64>| {
+            let residual = self.weight * (pixel - self.observed);
+            residuals[0] = residual.x;
+            residuals[1] = residual.y;
         };
-        let factor = 1.0 + k[0] * r2 + k[1] * r2 * r2 + k[2] * r2 * r2 * r2;
-        let d = p * factor;
-        let focal = Vector2::new(intrinsics[0], intrinsics[1]);
-        let principal = Vector2::new(intrinsics[2], intrinsics[3]) + self.half_size;
-        let weight = 1.0 / self.scale;
-        let residual = (d.component_mul(&focal) + principal - self.observed) * weight;
-        residuals[0] = residual.x;
-        residuals[1] = residual.y;
 
-        let Some(jacobians) = jacobians else {
+        let Some([by_intrinsics, by_distortion, by_pose, by_position]) = jacobians else {
+            store(self.projector.project(scale, principal, distortion, x));
             return;
         };
-        let by_intrinsics = &mut *jacobians[0];
-        by_intrinsics[0] = d.x * weight;
-        by_intrinsics[2] = weight;
-        by_intrinsics[5] = d.y * weight;
-        by_intrinsics[7] = weight;
-
-        // Below this radius upstream takes the distortion to be the identity.
-        let central = r2 < 1e-21;
-        if self.distorted && !central {
-            let by_distortion = &mut *jacobians[1];
-            let mut power = r2;
-            for column in 0..3 {
-                by_distortion[column] = focal.x * p.x * power * weight;
-                by_distortion[3 + column] = focal.y * p.y * power * weight;
-                power *= r2;
+        let seen = self
+            .projector
+            .differentiate(scale, principal, distortion, x);
+        store(seen.pixel);
+        let by_scale = self.weight * seen.by_scale;
+        for i in 0..2 {
+            for j in 0..2 {
+                by_intrinsics[i * 4 + j] = by_scale[(i, j)];
+                by_intrinsics[i * 4 + 2 + j] = self.weight[(i, j)];
             }
         }
+        // Zero for a camera without distortion, whose block is a placeholder.
+        let width = distortion.len();
+        for (j, column) in seen.by_distortion.iter().take(width).enumerate() {
+            let column = self.weight * column;
+            by_distortion[j] = column.x;
+            by_distortion[width + j] = column.y;
+        }
 
-        let slope = 2.0 * k[0] + 4.0 * k[1] * r2 + 6.0 * k[2] * r2 * r2;
-        let by_p = if central {
-            nalgebra::Matrix2::identity()
-        } else {
-            nalgebra::Matrix2::new(
-                factor + p.x * slope * p.x,
-                p.x * slope * p.y,
-                p.y * slope * p.x,
-                factor + p.y * slope * p.y,
-            )
-        };
-        let p_by_x = Matrix2x3::new(
-            inverse,
-            0.0,
-            -x.x * inverse * inverse,
-            0.0,
-            inverse,
-            -x.y * inverse * inverse,
-        );
-        let scaling = nalgebra::Matrix2::new(focal.x * weight, 0.0, 0.0, focal.y * weight);
-        let by_x = scaling * by_p * p_by_x;
-
+        let by_x = self.weight * seen.by_point;
         let exact = turn.x == 0.0 && turn.y == 0.0 && turn.z == 0.0;
         let (rotation, by_turn) = if exact {
             // The first order formula `rotate` uses there.
@@ -311,33 +299,42 @@ impl CostFunction for Reprojection {
         };
         let by_point = by_x * rotation;
         let by_rotation = by_x * by_turn;
-        let [.., by_pose, by_offset] = jacobians else {
-            return;
-        };
         for i in 0..2 {
             for j in 0..3 {
                 by_pose[i * 6 + j] = by_rotation[(i, j)];
                 by_pose[i * 6 + 3 + j] = -by_point[(i, j)];
-                by_offset[i * 3 + j] = by_point[(i, j)];
+                by_position[i * 3 + j] = by_point[(i, j)];
             }
         }
     }
 }
 
-/// Whether the adjuster knows how this camera projects.
-pub fn supports(intrinsic: &Intrinsic) -> Result<(), Error> {
-    if intrinsic.projection != Projection::Pinhole {
-        return Err(Error::Unsupported("cameras other than pinhole"));
-    }
-    if intrinsic.undistortion.is_some() {
-        return Err(Error::Unsupported("undistortion models"));
-    }
-    match &intrinsic.distortion {
-        Some(distortion) if distortion.kind != DistortionKind::RadialK3 => {
-            Err(Error::Unsupported("distortion models other than radialk3"))
-        }
-        _ => Ok(()),
-    }
+/// The residual of one observation of a point given in the camera's frame, and its derivatives
+/// by the intrinsics, the distortion (a zero column for a camera without) and the point, row
+/// after row. For `baseline/compare_derivatives.py`.
+pub fn observation_derivatives(
+    intrinsic: &Intrinsic,
+    observed: Vector2<f64>,
+    scale: f64,
+    point: Vector3<f64>,
+) -> (Vector2<f64>, [Vec<f64>; 3]) {
+    let cost = Reprojection::new(intrinsic, observed, scale);
+    let (own, distortion) = camera_values(intrinsic);
+    let mut residual = [0.0; 2];
+    let mut found = [
+        vec![0.0; 8],
+        vec![0.0; 2 * distortion.len()],
+        vec![0.0; 12],
+        vec![0.0; 6],
+    ];
+    let mut jacobians: Vec<&mut [f64]> = found.iter_mut().map(Vec::as_mut_slice).collect();
+    cost.evaluate(
+        &[&own, &distortion, &[0.0; 6], point.as_slice()],
+        &mut residual,
+        Some(&mut jacobians),
+    );
+    let [by_own, by_distortion, _, by_point] = found;
+    (Vector2::from(residual), [by_own, by_distortion, by_point])
 }
 
 /// The intrinsics block of a camera and its distortion block, which holds a zero if it has
@@ -456,7 +453,6 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
         if state == State::Ignored {
             continue;
         }
-        supports(intrinsic)?;
         let block = problem.add_block(&camera_values(intrinsic).0);
         let refined = !intrinsic.locked && state == State::Refined;
         if refined {
@@ -674,7 +670,6 @@ pub fn refine_pose(
     observed: &[Vector2<f64>],
     options: &BundleOptions,
 ) -> Result<Option<Pose>, Error> {
-    supports(intrinsic)?;
     let mut problem = Problem::default();
     let (scale_and_offset, distortion) = camera_values(intrinsic);
     let own = problem.add_block(&scale_and_offset);
@@ -699,7 +694,12 @@ pub fn refine_pose(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
+    use av_camera::{CameraModel, DistortionKind, UndistortionKind};
+    use av_features::DescriberType;
+    use av_sfmdata::{CameraPose, ImageInfo, Landmark, Observation, View};
+    use rayon::prelude::*;
+
     use super::*;
 
     /// The derivative of `f` at `x` by central differences, a row for each of its values.
@@ -720,37 +720,239 @@ mod tests {
         out
     }
 
-    fn close(a: &[f64], b: &[f64]) {
+    fn close(a: &[f64], b: &[f64], what: &str) {
         for (i, (a, b)) in a.iter().zip(b).enumerate() {
-            assert!((a - b).abs() < 1e-5 * a.abs().max(1.0), "{i}: {a} and {b}");
+            assert!(
+                (a - b).abs() < 1e-5 * a.abs().max(1.0),
+                "{what}, {i}: {a} and {b}"
+            );
         }
+    }
+
+    /// A camera of every model with every distortion and undistortion it can have.
+    pub(crate) fn cameras() -> Vec<Intrinsic> {
+        use CameraModel::{Equidistant, Equirectangular, Pinhole};
+        use DistortionKind::{Brown, Fisheye, Fisheye1, RadialK1, RadialK3, RadialK3Pt};
+        use UndistortionKind::{Anamorphic4, ClassicLd, Radial4};
+        let distortions = [
+            (None, vec![]),
+            (Some(RadialK1), vec![-0.1]),
+            (Some(RadialK3), vec![-0.1, 0.02, -0.003]),
+            (Some(RadialK3Pt), vec![-0.1, 0.02, -0.003]),
+            (Some(Brown), vec![-0.1, 0.02, -0.003, 0.001, -0.002]),
+            (Some(Fisheye), vec![0.02, -0.01, 0.003, -0.001]),
+            (Some(Fisheye1), vec![0.8]),
+        ];
+        let undistortions = [
+            (None, vec![]),
+            (Some(UndistortionKind::RadialK3), vec![-0.1, 0.02, -0.003]),
+            (
+                Some(Anamorphic4),
+                vec![
+                    0.03, -0.02, 0.01, 0.015, -0.008, 0.006, 0.004, -0.003, 0.002, 0.001, 0.2,
+                    1.02, 0.98,
+                ],
+            ),
+            (Some(ClassicLd), vec![0.05, 1.1, 0.01, -0.02, 0.004]),
+            (
+                Some(Radial4),
+                vec![0.05, 0.004, -0.003, -0.01, 0.002, 0.001, 0.3, 0.02],
+            ),
+        ];
+        let mut cameras = Vec::new();
+        for model in [Pinhole, Equidistant, Equirectangular] {
+            for (distortion, params) in &distortions {
+                for (undistortion, terms) in &undistortions {
+                    let mut camera = Intrinsic::new(model, *distortion, *undistortion, 4000, 3000);
+                    if (camera.distortion.is_none() && distortion.is_some())
+                        || (camera.undistortion.is_none() && undistortion.is_some())
+                    {
+                        continue;
+                    }
+                    let focal = if model == Equirectangular {
+                        640.0
+                    } else {
+                        2300.0
+                    };
+                    camera.scale = Vector2::new(focal, focal);
+                    camera.offset = Vector2::new(-12.0, 4.0);
+                    if let Some(d) = &mut camera.distortion {
+                        d.params.clone_from(params);
+                    }
+                    if let Some(u) = &mut camera.undistortion {
+                        u.params.clone_from(terms);
+                    }
+                    cameras.push(camera);
+                }
+            }
+        }
+        assert_eq!(cameras.len(), 7 * 5 + 7 + 1);
+        cameras
+    }
+
+    pub(crate) fn name(camera: &Intrinsic) -> String {
+        format!(
+            "{:?} {:?} {:?}",
+            camera.model(),
+            camera.distortion.as_ref().map(|d| d.kind),
+            camera.undistortion.as_ref().map(|u| u.kind)
+        )
     }
 
     #[test]
     fn the_reprojection_derivatives_are_those_of_its_residual() {
-        let cost = Reprojection {
-            observed: Vector2::new(2000.0, 1500.0),
-            scale: 3.0,
-            half_size: Vector2::new(2016.0, 1512.0),
-            distorted: true,
-        };
-        let parameters: [&[f64]; 4] = [
-            &[3300.0, 3310.0, -12.0, 4.0],
-            &[0.08, -0.27, 0.32],
-            &[0.3, -0.7, 0.2, 0.1, -0.4, 0.3],
-            &[0.6, -0.2, 2.5],
-        ];
-        let mut found: Vec<Vec<f64>> = parameters.iter().map(|p| vec![0.0; 2 * p.len()]).collect();
-        let mut jacobians: Vec<&mut [f64]> = found.iter_mut().map(Vec::as_mut_slice).collect();
-        cost.evaluate(&parameters, &mut [0.0; 2], Some(&mut jacobians));
-        for block in 0..4 {
-            let expected = numeric(parameters[block], 2, |x, out| {
-                let mut moved = parameters;
-                moved[block] = x;
-                cost.evaluate(&moved, out, None);
-            });
-            close(&expected, &found[block]);
+        for camera in cameras() {
+            let cost = Reprojection::new(&camera, Vector2::new(2300.0, 1700.0), 3.0);
+            let (own, distortion) = camera_values(&camera);
+            let parameters: [&[f64]; 4] = [
+                &own,
+                &distortion,
+                &[0.3, -0.7, 0.2, 0.1, -0.4, 0.3],
+                &[0.6, -0.2, 2.5],
+            ];
+            let mut found: Vec<Vec<f64>> =
+                parameters.iter().map(|p| vec![0.0; 2 * p.len()]).collect();
+            let mut jacobians: Vec<&mut [f64]> = found.iter_mut().map(Vec::as_mut_slice).collect();
+            cost.evaluate(&parameters, &mut [0.0; 2], Some(&mut jacobians));
+            for block in 0..4 {
+                let expected = numeric(parameters[block], 2, |x, out| {
+                    let mut moved = parameters;
+                    moved[block] = x;
+                    cost.evaluate(&moved, out, None);
+                });
+                close(&expected, &found[block], &name(&camera));
+            }
         }
+    }
+
+    /// Cameras around points, which a wide camera has on all sides.
+    pub(crate) fn scene(camera: &Intrinsic) -> SfmData {
+        let wide = camera.model() == CameraModel::Equirectangular;
+        let mut data = SfmData::default();
+        data.intrinsics.insert(1, camera.clone());
+        for i in 0..8u32 {
+            let t = f64::from(i);
+            let center = if wide {
+                Vector3::new((1.7 * t).sin(), 0.4 * (2.3 * t).cos(), (0.9 * t).cos())
+            } else {
+                Vector3::new(0.5 * t - 1.75, (1.3 * t).sin(), -0.3 * (0.8 * t).cos())
+            };
+            let turn = Vector3::new(0.05 * t.sin(), -center.x * 0.12, 0.1 * t.cos());
+            let pose = Pose {
+                rotation: rotation_exp(&turn),
+                center,
+            };
+            data.poses.insert(
+                i,
+                CameraPose {
+                    pose,
+                    locked: false,
+                    rotation_only: false,
+                    removable: true,
+                    uncertainty: [0.0; 6],
+                },
+            );
+            data.views.insert(
+                i,
+                View {
+                    id: i,
+                    intrinsic: Some(1),
+                    pose: Some(i),
+                    rig: None,
+                    frame: None,
+                    image_group: None,
+                    resection: None,
+                    independent_pose: true,
+                    image: ImageInfo::default(),
+                    ancestors: Vec::new(),
+                },
+            );
+        }
+        for k in 0..150u32 {
+            let t = f64::from(k);
+            let position = if wide {
+                let (a, b) = (2.4 * t, 0.9 * (1.1 * t).sin());
+                Vector3::new(a.cos() * b.cos(), b.sin(), a.sin() * b.cos()) * (5.0 + t.sin())
+            } else {
+                Vector3::new(
+                    3.0 * (0.7 * t).sin(),
+                    2.0 * (1.9 * t).cos(),
+                    7.0 + 1.5 * (0.4 * t).sin(),
+                )
+            };
+            let mut landmark = Landmark {
+                describer: DescriberType::Sift,
+                parallax_robust: false,
+                locked: false,
+                reference_view: None,
+                color: [0; 3],
+                position,
+                observations: BTreeMap::new(),
+            };
+            for i in 0..8u32 {
+                let seen = camera.project(data.poses[&i].pose.to_camera(position));
+                let inside = seen.x > 50.0 && seen.x < 3950.0 && seen.y > 50.0 && seen.y < 2950.0;
+                if inside {
+                    let observation = Observation {
+                        position: seen,
+                        scale: 1.0,
+                        ..Observation::default()
+                    };
+                    landmark.observations.insert(i, observation);
+                }
+            }
+            if landmark.observations.len() > 2 {
+                data.landmarks.insert(k, landmark);
+            }
+        }
+        assert!(
+            data.landmarks.len() > 100,
+            "{}: {}",
+            name(camera),
+            data.landmarks.len()
+        );
+        data
+    }
+
+    #[test]
+    fn a_disturbed_scene_is_put_right_with_every_camera() {
+        cameras().into_par_iter().for_each(|camera| {
+            let mut data = scene(&camera);
+            for (i, pose) in data.poses.iter_mut() {
+                let t = f64::from(*i);
+                pose.pose.center += Vector3::new(t.sin(), (2.0 * t).cos(), (3.0 * t).sin()) * 0.01;
+                pose.pose.rotation *=
+                    rotation_exp(&(Vector3::new(t.cos(), t.sin(), -t.cos()) * 0.003));
+            }
+            for (k, landmark) in data.landmarks.iter_mut() {
+                let t = f64::from(*k);
+                landmark.position += Vector3::new((5.0 * t).sin(), (3.0 * t).cos(), t.sin()) * 0.01;
+            }
+            let intrinsic = data.intrinsics.get_mut(&1).unwrap();
+            // A 360 degree camera's image size says what its scale is.
+            if camera.model() == CameraModel::Equirectangular {
+                intrinsic.locked = true;
+            } else {
+                intrinsic.scale *= 1.01;
+                intrinsic.offset += Vector2::new(5.0, -3.0);
+            }
+            if let Some(d) = &mut intrinsic.distortion {
+                d.params.iter_mut().for_each(|k| *k *= 0.9);
+            }
+            let options = BundleOptions {
+                max_iterations: 200,
+                ..BundleOptions::default()
+            };
+            let summary = adjust(&mut data, &options, &States::default()).unwrap();
+            let error = (2.0 * summary.final_cost / summary.residuals as f64).sqrt();
+            assert!(
+                summary.initial_cost > 1e3 && error < 1e-2,
+                "{}: from {} to {} pixels",
+                name(&camera),
+                summary.initial_cost,
+                error
+            );
+        });
     }
 
     #[test]
@@ -760,7 +962,7 @@ mod tests {
             let mut found = [0.0; 36];
             PoseFrame.plus_jacobian(&x, &mut found);
             let expected = numeric(&[0.0; 6], 6, |delta, out| PoseFrame.plus(&x, delta, out));
-            close(&expected, &found);
+            close(&expected, &found, "pose");
         }
     }
 

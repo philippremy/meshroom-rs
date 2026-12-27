@@ -98,7 +98,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only pinhole cameras with `radialk3` or no distortion, so `sfmExpanding` refuses fisheye, 360° and other distortion models | Each needs its derivatives written | `av-sfm/src/bundle.rs` |
+| Cameras other than pinhole with `radialk3` are not compared with upstream over a whole adjustment or reconstruction: their residuals and derivatives equal upstream's, and the rest is tested on made-up scenes | No test images | `av-sfm/src/bundle.rs`, `baseline/compare_derivatives.py` |
 | Surveys, constraints and rotation priors are refused | Not ported | `av-sfm/src/bundle.rs` |
 | The reduced system of the cameras is solved dense, on one thread: fine for hundreds of cameras, not for thousands | Not needed yet | `av-solver/src/schur.rs` |
 | The linear step is three times slower than upstream's on one thread | Not optimised yet; most of its time is in assembling the cameras' system | `av-solver/src/schur.rs` |

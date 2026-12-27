@@ -435,3 +435,99 @@ impl Expansion<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use av_camera::{CameraModel, DistortionKind, UndistortionKind};
+    use av_matching::tracks::{Observation, StoredTrack, per_view};
+
+    use super::*;
+    use crate::bundle::tests::{cameras as every_camera, name, scene};
+
+    #[test]
+    fn a_scene_grows_from_two_views_with_all_kinds_of_cameras() {
+        // One for each way of projecting. All of `every_camera` pass, but take 40 s.
+        let kinds = [
+            (CameraModel::Pinhole, Some(DistortionKind::Brown), None),
+            (CameraModel::Pinhole, Some(DistortionKind::Fisheye), None),
+            (
+                CameraModel::Pinhole,
+                None,
+                Some(UndistortionKind::Anamorphic4),
+            ),
+            (
+                CameraModel::Equidistant,
+                Some(DistortionKind::RadialK3Pt),
+                None,
+            ),
+            (CameraModel::Equirectangular, None, None),
+        ];
+        let mut chosen = every_camera();
+        chosen.retain(|camera| {
+            let distortion = camera.distortion.as_ref().map(|d| d.kind);
+            let undistortion = camera.undistortion.as_ref().map(|u| u.kind);
+            kinds.contains(&(camera.model(), distortion, undistortion))
+        });
+        assert_eq!(chosen.len(), kinds.len());
+        chosen.into_par_iter().for_each(|camera| {
+            let mut sfm = scene(&camera);
+            let expected = sfm.landmarks.len();
+            for view in sfm.views.values_mut() {
+                view.image.width = 4000;
+                view.image.height = 3000;
+            }
+            let all: StoredTracks = std::mem::take(&mut sfm.landmarks)
+                .into_iter()
+                .map(|(id, landmark)| {
+                    let observations = landmark
+                        .observations
+                        .iter()
+                        .map(|(&view, o)| {
+                            let seen = Observation {
+                                feature: id,
+                                coords: o.position.into(),
+                                scale: 1.0,
+                                depth: -1.0,
+                            };
+                            (view, seen)
+                        })
+                        .collect();
+                    let track = StoredTrack {
+                        describer: landmark.describer,
+                        observations,
+                    };
+                    (id as usize, track)
+                })
+                .collect();
+            let truth = std::mem::take(&mut sfm.poses);
+            sfm.poses
+                .extend(truth.into_iter().filter(|(id, _)| [2, 5].contains(id)));
+
+            let mut options = Options::default();
+            options.resection.iterations = 512;
+            let per_view = per_view(&all);
+            let tracks = Tracks {
+                all: &all,
+                per_view: &per_view,
+            };
+            expand(&mut sfm, &tracks, &options).unwrap();
+
+            let what = name(&camera);
+            assert_eq!(sfm.poses.len(), 8, "{what}");
+            assert!(
+                sfm.landmarks.len() * 20 >= expected * 19,
+                "{what}: {} of {expected} landmarks",
+                sfm.landmarks.len()
+            );
+            let cameras = cameras(&sfm);
+            for landmark in sfm.landmarks.values() {
+                for (view, o) in &landmark.observations {
+                    let camera = &cameras[view];
+                    let seen = camera.pose.to_camera(landmark.position);
+                    let error = (camera.intrinsic.project(seen) - o.position).norm();
+                    assert!(error < 0.05, "{what}: {error} pixels");
+                }
+            }
+        });
+    }
+}

@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use av_camera::Projection;
 use av_core::IndexT;
 use av_sfmdata::SfmData;
 use nalgebra::Vector3;
@@ -27,7 +28,12 @@ pub fn remove_far_observations(sfm: &mut SfmData, max_error: f64, min_length: us
             if o.scale > 0.0 {
                 error /= o.scale;
             }
-            let keep = !(point.z < 0.0 || error.norm() > max_error);
+            // Cameras other than pinhole see behind their image plane.
+            let behind = match camera.intrinsic.projection {
+                Projection::Pinhole => point.z < 0.0,
+                _ => camera.intrinsic.back_project(o.position).dot(&point) < 0.0,
+            };
+            let keep = !(behind || error.norm() > max_error);
             removed += usize::from(!keep);
             keep
         });
