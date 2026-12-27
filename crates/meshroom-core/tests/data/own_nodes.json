@@ -1,0 +1,24 @@
+{
+    "environment": {
+        "ALICEVISION_SENSOR_DB": "/data/sensors.db",
+        "ALICEVISION_VOCTREE": "/data/tree",
+        "ALICEVISION_LENS_PROFILE_INFO": "",
+        "ALICEVISION_COLOR_PROFILE_DB": "/data/colors",
+        "ALICEVISION_COLORCHARTDETECTION_MODEL_FOLDER": "/data/charts",
+        "ALICEVISION_SPHERE_DETECTION_MODEL": "/data/spheres.onnx"
+    },
+    "nodes": {
+        "CopyFiles_1": {
+            "uid": "83263cbc0ef016d0c37ce307c4d9b9d13306e106",
+            "command": null
+        },
+        "CopyFiles_2": {
+            "uid": "7a2cfeac0204bfbc6cd904a315bf567f31d23a4a",
+            "command": null
+        },
+        "CopyFiles_3": {
+            "uid": "83263cbc0ef016d0c37ce307c4d9b9d13306e106",
+            "command": null
+        }
+    }
+}

@@ -1,4 +1,4 @@
-//! Node descriptions: the files in `nodes`, written from AliceVision's Python by
+//! Node descriptions: the files in `nodes`, written from upstream's Python by
 //! `baseline/meshroom.sh export`.
 
 use std::{collections::BTreeMap, sync::OnceLock};
@@ -265,7 +265,7 @@ impl Registry {
     }
 }
 
-/// AliceVision's nodes.
+/// AliceVision's nodes, and those of Meshroom's own that are ported.
 pub fn builtin() -> &'static Registry {
     static FILES: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/nodes.rs"));
     static REGISTRY: OnceLock<Registry> = OnceLock::new();
@@ -286,7 +286,7 @@ mod tests {
 
     #[test]
     fn all_builtin_nodes_load() {
-        assert_eq!(builtin().iter().count(), 112);
+        assert_eq!(builtin().iter().count(), 113);
         assert_eq!(internal_inputs().len(), 6);
     }
 }

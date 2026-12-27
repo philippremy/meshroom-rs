@@ -158,7 +158,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Nodes of another major version than here are reported, not opened | Upstream's compatibility mode is not ported | `meshroom-core/src/evaluate.rs` |
 | Dynamic outputs have no value, and computing writes no values file for them | They are read from what a computation wrote | `meshroom-core` |
 | Nodes of third-party plugins are unknown; their project data is kept | Out of scope by decision | `meshroom-core` |
-| Meshroom's own node types (`Backdrop`, `CopyFiles`, `InputFile`, among others) are unknown too, as are those of other plugins (`ImageSegmentationSam3`, `MoGe`); AliceVision's pipelines use both | Only AliceVision's descriptions were exported | `meshroom-core/nodes` |
+| Meshroom's own node types but `CopyFiles` (`Backdrop`, `InputFile`, among others) are unknown too, as are those of other plugins (`ImageSegmentationSam3`, `MoGe`); AliceVision's pipelines use both | Only AliceVision's descriptions and those in the export's `OWN` list were exported | `meshroom-core/nodes` |
 | A node linked to one of an unknown type gets no id, command line or attributes in the node editor | Its values depend on what that node gives | `meshroom-core/src/evaluate.rs` |
 
 ## depthMapEstimation, depthMapFiltering

@@ -381,6 +381,8 @@ Found while building upstream's backend as the reference and porting it.
 | A number of brackets set by the user on an HDR node (`userNbBrackets`) is ignored when it is valid, and used only when it is not a multiple of the number of images | The `update` of the `LdrToHdr` nodes tests for error messages where it means their absence | Fixed: a number set by the user is used, so such nodes get another ID than upstream's |
 | Detecting the brackets of an HDR node fails on images whose metadata has an aperture but no f-number | `findMetadata` gives the text of the value, which is halved as a number | Fixed: the aperture is read as a number |
 | The home page can show a project's status from another cache folder than the one the project uses when opened, when its header names only one of `absoluteCacheDir` and `relativeCacheDir` | `projectInfo.cacheDirectory` takes either alone; `Graph._deserializeCacheDir` needs both | Fixed: the home page reads the folder that opening uses |
+| `CopyFiles` leaves out inputs that do not exist without a word, and so files whose path has `[` in it | Every input is read as a pattern by `glob`, which finds nothing | Fixed: a path that exists is taken as it is, and an input nothing is found for is a warning in the log |
+| `CopyFiles` keeps only the last of several input files with the same name | All are copied to the same place | Fixed: it fails, naming both |
 
 ## Not ported yet
 

@@ -4,13 +4,14 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     io::Write,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
 };
 
 use av_camera::{CameraModel, FocalAxis, Projection};
 use av_core::IndexT;
 use av_sfmdata::{CameraPose, Parts, SfmData, SubPoseStatus};
 use nalgebra::Vector2;
+use regex::Regex;
 use serde_json::{Map, Value, json};
 
 use crate::{
@@ -210,30 +211,33 @@ fn observations(geometry: &Attribute) -> Map<String, Value> {
     out
 }
 
-/// The node types that are Python code upstream and are computed here.
-const PORTED: [&str; 4] = [
-    "SfMChecking",
-    "SfMFilter",
-    "SfMPoseFlattening",
-    "SfMRigApplying",
-];
+type Process = fn(&Node, &mut Log) -> Result<(), String>;
+
+/// What computes a node type that is Python code upstream, if it is ported.
+fn process(node_type: &str) -> Option<Process> {
+    Some(match node_type {
+        "CopyFiles" => copy_files,
+        "ExtractMetadata" => |node, log| extract_metadata(node, log, "exiftool"),
+        "IntrinsicsEditing" => intrinsics_editing,
+        "SfMChecking" => sfm_checking,
+        "SfMFilter" => sfm_filter,
+        "SfMPoseFlattening" => sfm_pose_flattening,
+        "SfMRigApplying" => sfm_rig_applying,
+        _ => return None,
+    })
+}
 
 /// Whether a node that is Python code upstream can be computed here.
 pub fn ported(node: &Node) -> bool {
-    PORTED.contains(&node.desc.name.as_str())
+    process(&node.desc.name).is_some()
 }
 
 /// Computes a chunk of a node that is Python code upstream, telling its log.
 pub fn run(node: &Node, _chunk: usize, log: &mut dyn Write) -> Result<(), String> {
     let mut log = Log(log);
-    let result = match node.desc.name.as_str() {
-        "ExtractMetadata" => extract_metadata(node, &mut log, "exiftool"),
-        "IntrinsicsEditing" => intrinsics_editing(node, &mut log),
-        "SfMChecking" => sfm_checking(node, &mut log),
-        "SfMFilter" => sfm_filter(node, &mut log),
-        "SfMPoseFlattening" => sfm_pose_flattening(node, &mut log),
-        "SfMRigApplying" => sfm_rig_applying(node, &mut log),
-        other => Err(format!("{other} is not ported yet")),
+    let result = match process(&node.desc.name) {
+        Some(process) => process(node, &mut log),
+        None => Err(format!("{} is not ported yet", node.desc.name)),
     };
     if let Err(error) = &result {
         log.line("error", error);
@@ -278,6 +282,200 @@ fn save(data: &SfmData, file: &Path) -> Result<(), String> {
         std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
     }
     av_sfmdata::save(data, file, Parts::ALL).map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// Copies files, and what folders contain, into a folder.
+fn copy_files(node: &Node, log: &mut Log) -> Result<(), String> {
+    let inputs: Vec<String> = match find(&node.inputs, "inputFiles").map(Attribute::value) {
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_owned))
+            .collect(),
+        _ => Vec::new(),
+    };
+    if inputs.is_empty() {
+        log.line("warning", "No file to copy.");
+        return Ok(());
+    }
+    let Ok(output) = path(node, "output") else {
+        log.line("warning", "No output folder is given: nothing is copied.");
+        return Ok(());
+    };
+    // Where each file or folder goes, in the order of the inputs.
+    let mut copies: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for input in inputs.iter().filter(|i| !i.is_empty()) {
+        let found = matching(input);
+        if found.is_empty() {
+            log.line("warning", &format!("Nothing found at {input}."));
+        }
+        for from in found {
+            if copies.iter().any(|(other, _)| *other == from) {
+                continue;
+            }
+            let to = match from.file_name() {
+                Some(name) if !from.is_dir() => output.join(name),
+                _ => output.clone(),
+            };
+            if !from.is_dir()
+                && let Some((other, _)) = copies.iter().find(|(_, t)| *t == to)
+            {
+                return Err(format!(
+                    "{} and {} would both be copied to {}.",
+                    other.display(),
+                    from.display(),
+                    to.display()
+                ));
+            }
+            copies.push((from, to));
+        }
+    }
+    if copies.is_empty() {
+        return Err("Input files listed, but nothing to copy.".into());
+    }
+    std::fs::create_dir_all(&output).map_err(|e| format!("{}: {e}", output.display()))?;
+    let real_output =
+        std::fs::canonicalize(&output).map_err(|e| format!("{}: {e}", output.display()))?;
+    for (from, to) in &copies {
+        if from.is_dir() {
+            // It would copy its own copies.
+            if std::fs::canonicalize(from).is_ok_and(|f| real_output.starts_with(f)) {
+                return Err(format!(
+                    "Cannot copy the folder {} into itself ({}).",
+                    from.display(),
+                    to.display()
+                ));
+            }
+            log.info(&format!(
+                "Copying folder {} into {}",
+                from.display(),
+                to.display()
+            ));
+            copy_folder(from, to)?;
+        } else {
+            log.info(&format!(
+                "Copying file {} to {}",
+                from.display(),
+                to.display()
+            ));
+            copy_file(from, to)?;
+        }
+    }
+    Ok(())
+}
+
+fn copy_file(from: &Path, to: &Path) -> Result<(), String> {
+    // Copying a file onto itself would empty it.
+    if let (Ok(a), Ok(b)) = (std::fs::canonicalize(from), std::fs::canonicalize(to))
+        && a == b
+    {
+        return Err(format!(
+            "{} is already in the output folder.",
+            from.display()
+        ));
+    }
+    std::fs::copy(from, to)
+        .map(|_| ())
+        .map_err(|e| format!("{} to {}: {e}", from.display(), to.display()))
+}
+
+/// Copies what a folder contains into another, which may have files already.
+fn copy_folder(from: &Path, to: &Path) -> Result<(), String> {
+    let failed = |path: &Path, e: std::io::Error| format!("{}: {e}", path.display());
+    std::fs::create_dir_all(to).map_err(|e| failed(to, e))?;
+    for entry in std::fs::read_dir(from).map_err(|e| failed(from, e))? {
+        let entry = entry.map_err(|e| failed(from, e))?;
+        let (source, target) = (entry.path(), to.join(entry.file_name()));
+        if source.is_dir() {
+            copy_folder(&source, &target)?;
+        } else {
+            copy_file(&source, &target)?;
+        }
+    }
+    Ok(())
+}
+
+/// The files and folders a path with `*`, `?` and `[...]` stands for, sorted;
+/// one that exists as it is written stands for itself.
+fn matching(pattern: &str) -> Vec<PathBuf> {
+    let whole = Path::new(pattern);
+    if whole.exists() {
+        return vec![whole.into()];
+    }
+    let mut found = vec![PathBuf::new()];
+    for part in whole.components() {
+        let text = part.as_os_str().to_string_lossy();
+        let name = match part {
+            Component::Normal(_) if text.contains(['*', '?', '[']) => wildcard(&text),
+            _ => None,
+        };
+        found = match name {
+            None => found.iter().map(|f| f.join(part)).collect(),
+            Some(name) => found
+                .iter()
+                .flat_map(|folder| {
+                    let listed = match folder.as_os_str().is_empty() {
+                        true => Path::new("."),
+                        false => folder,
+                    };
+                    let mut names: Vec<_> = std::fs::read_dir(listed)
+                        .into_iter()
+                        .flatten()
+                        .flatten()
+                        .map(|entry| entry.file_name())
+                        .filter(|n| {
+                            let n = n.to_string_lossy();
+                            // Hidden files are only meant when asked for.
+                            (text.starts_with('.') || !n.starts_with('.')) && name.is_match(&n)
+                        })
+                        .collect();
+                    names.sort();
+                    names.into_iter().map(|n| folder.join(n))
+                })
+                .collect(),
+        };
+    }
+    found.retain(|f| f.exists());
+    found
+}
+
+/// A file name with wildcards, as Python's `fnmatch` reads it.
+fn wildcard(name: &str) -> Option<Regex> {
+    let mut out = String::from("(?s)^");
+    let mut rest = name;
+    while let Some(c) = rest.chars().next() {
+        rest = &rest[c.len_utf8()..];
+        // A `]` right after the opening is one of the characters.
+        let class = (c == '[')
+            .then(|| {
+                let skip = rest.chars().take_while(|c| *c == '!').take(1).count();
+                let skip = skip + usize::from(rest[skip..].starts_with(']'));
+                rest[skip..].find(']').map(|end| skip + end)
+            })
+            .flatten();
+        match (c, class) {
+            ('*', _) => out.push_str(".*"),
+            ('?', _) => out.push('.'),
+            (_, Some(end)) => {
+                let (not, set) = match rest[..end].strip_prefix('!') {
+                    Some(set) => ("^", set),
+                    None => ("", &rest[..end]),
+                };
+                out.push('[');
+                out.push_str(not);
+                for c in set.chars() {
+                    if !c.is_alphanumeric() && c != '-' {
+                        out.push('\\');
+                    }
+                    out.push(c);
+                }
+                out.push(']');
+                rest = &rest[end + 1..];
+            }
+            _ => out.push_str(&regex::escape(c.encode_utf8(&mut [0; 4]))),
+        }
+    }
+    out.push('$');
+    Regex::new(&out).ok()
 }
 
 /// Fails when too few of the views have a pose and an intrinsic; else
@@ -1097,5 +1295,102 @@ mod tests {
         assert_eq!(metadata["ExifTool:Args"], "-a two words /i/3.jpg");
         assert!(!metadata.contains_key("ExifTool:ExifTool Version Number"));
         assert!(log.contains("[info] Metadata extraction end"));
+    }
+
+    /// Runs `CopyFiles` on these inputs.
+    fn copy(dir: &Path, inputs: &[&str], output: &Path) -> (Result<(), String>, String) {
+        let inputs: Vec<PathBuf> = inputs.iter().map(|i| dir.join(i)).collect();
+        let project = crate::Project::parse(
+            &json!({"header": {}, "graph": {"CopyFiles_1": {"nodeType": "CopyFiles",
+                "inputs": {"inputFiles": inputs, "output": output}}}})
+            .to_string(),
+        )
+        .unwrap();
+        let context = crate::Context {
+            cache_dir: dir.join("cache").to_str().unwrap().into(),
+            ..crate::Context::default()
+        };
+        let (_, node) = crate::evaluate(&project, crate::builtin(), &context).remove(0);
+        let node = node.unwrap();
+        assert!(ported(&node));
+        let mut log = Vec::new();
+        let result = run(&node, 0, &mut log);
+        (result, String::from_utf8(log).unwrap())
+    }
+
+    #[test]
+    fn files_copied() {
+        let dir = folder("copy");
+        std::fs::create_dir_all(dir.join("in/sub")).unwrap();
+        for name in [
+            "in/mesh.obj",
+            "in/t_1001.exr",
+            "in/t_1002.exr",
+            "in/t.mtl",
+            "in/sub/a",
+        ] {
+            std::fs::write(dir.join(name), name).unwrap();
+        }
+        let read = |path: &str| std::fs::read_to_string(dir.join(path)).unwrap();
+        let list = |path: &str| {
+            let mut names: Vec<_> = std::fs::read_dir(dir.join(path))
+                .unwrap()
+                .map(|e| e.unwrap().file_name().into_string().unwrap())
+                .collect();
+            names.sort();
+            names
+        };
+
+        // Files and patterns, into a folder that is made; what is missing is told.
+        let out = dir.join("new/out");
+        let (result, log) = copy(&dir, &["in/mesh.obj", "in/t_*.exr", "in/none"], &out);
+        assert_eq!(result, Ok(()), "{log}");
+        assert_eq!(list("new/out"), ["mesh.obj", "t_1001.exr", "t_1002.exr"]);
+        assert_eq!(read("new/out/t_1002.exr"), "in/t_1002.exr");
+        assert!(log.contains("[warning] Nothing found at"), "{log}");
+
+        // What a folder contains, over what is there.
+        std::fs::write(dir.join("in/mesh.obj"), "changed").unwrap();
+        assert_eq!(copy(&dir, &["in"], &out).0, Ok(()));
+        assert_eq!(
+            list("new/out"),
+            ["mesh.obj", "sub", "t.mtl", "t_1001.exr", "t_1002.exr"]
+        );
+        assert_eq!(read("new/out/mesh.obj"), "changed");
+        assert_eq!(read("new/out/sub/a"), "in/sub/a");
+
+        // Nothing is lost by copying onto itself, into itself or over another input.
+        assert!(copy(&dir, &["in/mesh.obj"], &dir.join("in")).0.is_err());
+        assert_eq!(read("in/mesh.obj"), "changed");
+        assert!(copy(&dir, &["in"], &dir.join("in/sub/deep")).0.is_err());
+        let (result, _) = copy(&dir, &["in/mesh.obj", "new/out/mesh.obj"], &dir.join("two"));
+        assert!(result.unwrap_err().contains("would both be copied"));
+
+        assert!(copy(&dir, &["in/none"], &out).0.is_err());
+        assert_eq!(copy(&dir, &[], &out).0, Ok(()));
+        assert_eq!(copy(&dir, &["in"], Path::new("")).0, Ok(()));
+    }
+
+    #[test]
+    fn wildcards() {
+        let matches = |pattern: &str, name: &str| wildcard(pattern).unwrap().is_match(name);
+        assert!(matches("t_*.exr", "t_1001.exr"));
+        assert!(!matches("t_*.exr", "t_1001xexr"));
+        assert!(matches("a?c", "a\u{e9}c") && !matches("a?c", "ac"));
+        assert!(matches("[a-c]1", "b1") && !matches("[!a-c]1", "b1"));
+        assert!(matches("[]x]1", "]1") && matches("[!]]1", "x1"));
+        assert!(matches("a[b", "a[b"));
+    }
+
+    /// Every node that is Python code is computed here, but for those named.
+    #[test]
+    fn python_nodes_ported() {
+        let missing: Vec<&str> = crate::builtin()
+            .iter()
+            .filter(|t| t.mr_node_type == crate::desc::MrNodeType::Node)
+            .filter(|t| process(&t.name).is_none())
+            .map(|t| t.name.as_str())
+            .collect();
+        assert_eq!(missing, ["SketchfabUpload"]);
     }
 }

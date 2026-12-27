@@ -1,4 +1,4 @@
-"""Writes AliceVision's node descriptions as the JSON files of `meshroom-core`.
+"""Writes the descriptions of AliceVision's nodes, and of Meshroom's own that are ported, as the JSON files of `meshroom-core`.
 
     baseline/meshroom.sh export crates/meshroom-core/nodes
 
@@ -46,6 +46,9 @@ MANUAL = {
         " else ('{nodeCacheFolder}/*' + " + _CHECKED + ")))",
     ("ImageProcessing", "outputImages"): _IMAGES,
 }
+
+# Meshroom's own nodes that are ported too; the others are Python code only.
+OWN = {"CopyFiles"}
 
 _sources = {}
 
@@ -250,8 +253,9 @@ class Exporter:
     def node(self, cls):
         out = {"name": self.name, "version": nodeVersion(cls)}
         out["category"] = cls.category
-        if cls.__doc__:
-            out["documentation"] = inspect.cleandoc(cls.__doc__)
+        documentation = getattr(cls, "documentation", "") or cls.__doc__
+        if documentation:
+            out["documentation"] = inspect.cleandoc(documentation)
         if issubclass(cls, desc.AVCommandLineNode):
             out["kind"] = "aliceVision"
         elif issubclass(cls, desc.CommandLineNode):
@@ -279,7 +283,7 @@ class Exporter:
                                       "staticNbBlocks": parallel.staticNbBlocks}
         methods = set()
         for base in cls.__mro__:
-            if base.__module__.startswith("meshroom."):
+            if base.__module__.startswith("meshroom.core."):
                 break
             methods.update(k for k, v in vars(base).items()
                            if (inspect.isfunction(v) or isinstance(v, (classmethod, staticmethod)))
@@ -311,8 +315,7 @@ def main(directory):
     incomplete = []
     for name, provider in sorted(providers.items()):
         cls = provider.nodeDescClass
-        # Meshroom's own nodes are Python code; only AliceVision's are ported.
-        if "share/meshroom" not in inspect.getfile(cls).replace(os.sep, "/"):
+        if name not in OWN and "share/meshroom" not in inspect.getfile(cls).replace(os.sep, "/"):
             continue
         out = Exporter(name).node(cls)
         if "unsupported" in out:

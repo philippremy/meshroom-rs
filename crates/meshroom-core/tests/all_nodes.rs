@@ -68,6 +68,18 @@ fn same_ids_and_commands_as_upstream() {
     );
 }
 
+/// Meshroom's own nodes that are ported, recorded the same way.
+#[test]
+fn same_ids_for_meshrooms_own_nodes() {
+    let project = Project::parse(include_str!("data/own_nodes.mg")).unwrap();
+    let expected: Value = serde_json::from_str(include_str!("data/own_nodes.json")).unwrap();
+    let evaluation = evaluate(&project, builtin(), &Context::default());
+    assert_eq!(evaluation.len(), 3);
+    for (name, node) in evaluation {
+        assert_eq!(node.unwrap().uid, expected["nodes"][&name]["uid"], "{name}");
+    }
+}
+
 /// A project from a template stores no outputs: every one is then worked out
 /// from the descriptions, and has to come to what upstream stored.
 #[test]

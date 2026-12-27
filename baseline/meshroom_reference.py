@@ -5,6 +5,7 @@ what it computes, for the tests of `meshroom-core`.
 
 Each type appears three times: as added, with every value changed, and with its
 inputs linked. No value names a file of this machine, so the results hold anywhere.
+Meshroom's own nodes that are ported go to files of their own (`own_nodes`).
 """
 
 import inspect
@@ -15,6 +16,7 @@ import sys
 import tempfile
 
 import meshroom.core
+from meshroom_export_nodes import OWN
 from meshroom.core import desc, initNodes, pluginManager
 from meshroom.core.graph import Graph
 from meshroom.core.node import CompatibilityNode
@@ -162,6 +164,11 @@ def main(directory):
     initNodes()
     types = sorted(name for name, provider in pluginManager.getNodeDescProviders().items()
                    if "share/meshroom" in inspect.getfile(provider.nodeDescClass))
+    record(directory, "all_nodes", types)
+    record(directory, "own_nodes", sorted(OWN))
+
+
+def record(directory, base, types):
     # The LDR to HDR nodes' `update` hooks count the brackets with C++ bindings,
     # which the baseline does not build; the tests leave these nodes out.
     for name in types:
@@ -226,7 +233,7 @@ def main(directory):
             nodes[node.name] = {"uid": node._uid, "command": command(node)}
     expected = {"environment": ENVIRONMENT, "nodes": nodes}
     os.makedirs(directory, exist_ok=True)
-    for file_name, content in (("all_nodes.mg", project), ("all_nodes.json", expected)):
+    for file_name, content in ((f"{base}.mg", project), (f"{base}.json", expected)):
         with open(os.path.join(directory, file_name), "w", encoding="utf-8") as file:
             # As Meshroom saves: no trailing newline.
             json.dump(content, file, indent=4)
