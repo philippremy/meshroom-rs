@@ -6,7 +6,7 @@ use image::DynamicImage;
 
 use crate::linear::{read_stored, stored_space};
 use crate::pixels::{Alpha, decode, is_exr};
-use crate::{ColorConfig, Error, is_raw, metadata};
+use crate::{ColorConfig, Error, is_raw, metadata, raw};
 
 /// An image of red, green, blue and alpha, row by row from the top.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,7 +22,14 @@ pub struct RgbaImage {
 /// opaque alpha added where the file has none. Orientation and color profiles are not applied.
 pub fn read_linear_rgba(path: &Path, colors: &ColorConfig) -> Result<RgbaImage, Error> {
     if is_raw(path) {
-        return Err(Error::Raw(path.to_owned()));
+        let image = raw::develop(path)?;
+        return Ok(RgbaImage {
+            width: image.width,
+            height: image.height,
+            pixels: (image.pixels.iter())
+                .map(|&[r, g, b]| [r, g, b, 1.0])
+                .collect(),
+        });
     }
     let (width, height, mut pixels, has_alpha, space) = if is_exr(path)? {
         let stored = read_stored(path)?;

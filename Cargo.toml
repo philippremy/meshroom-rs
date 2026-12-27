@@ -18,7 +18,8 @@ av-depthmap = { path = "crates/av-depthmap", default-features = false }
 av-features = { path = "crates/av-features" }
 av-gpu = { path = "crates/av-gpu" }
 av-hdr = { path = "crates/av-hdr" }
-av-image = { path = "crates/av-image" }
+# Its default feature, `lgpl`, is chosen by the executables.
+av-image = { path = "crates/av-image", default-features = false }
 av-ingest = { path = "crates/av-ingest" }
 av-matching = { path = "crates/av-matching" }
 av-mesh = { path = "crates/av-mesh" }
@@ -69,6 +70,8 @@ gltf-json = "1.4"
 fbxcel = { version = "0.9", features = ["writer", "tree"] }
 fbxcel-dom = "0.0.10"
 rayon = "1.12"
+# LGPL-2.1, so only with the feature `lgpl` of av-image.
+rawler = "0.8"
 serde = { version = "1", features = ["derive"] }
 regex = "1"
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
@@ -82,6 +85,10 @@ tracing-subscriber = "0.3"
 # certificates are chosen in code (meshroom-core/src/downloads.rs).
 ureq = { version = "3.6", default-features = false, features = ["native-tls-no-default"] }
 xxhash-rust = { version = "0.8", features = ["xxh64"] }
+
+# Its X-Trans demosaicing counts on indices that wrap around, which a debug build would stop at.
+[profile.dev.package.rawler]
+overflow-checks = false
 
 [profile.release]
 strip = true

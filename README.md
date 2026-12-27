@@ -23,6 +23,15 @@ The project aims to be compatible with upstream Meshroom and AliceVision where i
 
 Check [docs/upstream-quirks.md](docs/upstream-quirks.md) for upstream behavior which the port likely will not match.
 
+## Camera RAW and licences
+
+The project is under the MPL-2.0. Camera RAW files are read with [rawler](https://github.com/dnglab/dnglab), which is under the LGPL-2.1. It is behind the Cargo feature `lgpl`, which is on by default. To build without any LGPL code, and without support for RAW files:
+
+```sh
+cargo build --release -p alicevision --no-default-features
+cargo build --release -p meshroom --no-default-features
+```
+
 ## Performance
 
 The project is targeted to be at least as fast and memory-efficient as upstream. In many cases, especially due to fearless concurrency and Rust's memory safety, the port will perform better than upstream.

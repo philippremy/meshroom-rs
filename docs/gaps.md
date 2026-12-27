@@ -6,7 +6,12 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Camera RAW is refused | Needs its own decoder (`rawler` or LibRaw), undecided | `av-image` |
+| Camera RAW needs the feature `lgpl` (on by default); without it RAW files are refused | `rawler` is under the LGPL-2.1 | `av-image/src/raw.rs` |
+| RAW images are developed by `rawler`, not LibRaw: the image is what the camera's own pictures show, up to 56 pixels narrower and 30 lower than upstream's, and 0 to 18 % brighter by camera, as `rawler` knows a lower saturation level. A project started with upstream on RAW files must recompute `CameraInit` | See "Camera RAW" in `design.md` | `av-image/src/raw.rs` |
+| RAW from sensors with diagonal rows (Fujifilm Super CCD) and from cameras `rawler` does not know is refused; mirrored orientations are not mirrored back, as upstream does | Rare | `av-image/src/raw.rs` |
+| A damaged RAW file, or one of a kind `rawler` did not foresee, can end the program instead of giving an error | `rawler` panics in places, and release builds abort on a panic | `rawler` |
+| Of a RAW file's metadata only the usual EXIF and GPS fields are read, not `raw:*` and maker notes | Nothing uses them so far | `av-image/src/raw.rs` |
+| RAW is compared with LibRaw on nine files (Canon CR2 and CR3, Nikon, Sony, Fujifilm X-Trans, Panasonic, Olympus, DJI and Apple DNG), not with upstream itself, nor in a whole reconstruction | No RAW photo set here | `baseline/compare_raw.py` |
 | BMP, TGA, HDR, PNM, PSD, GIF, JPEG 2000 and others are left out with a warning | Only common photo formats have a reader | `av-image` |
 | WebP metadata is untested (its pixels are compared) | No test file with metadata was made | `baseline/compare_camera_init.py` |
 | XMP is not read: serial numbers or lens names that only XMP has are lost | `kamadak-exif` reads EXIF only | `av-image/src/metadata.rs` |
@@ -26,7 +31,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Gap | Why | Where |
 | --- | --- | --- |
 | `--lensCorrectionProfileInfo` is refused when it holds `.lcp` profiles; a path without any, such as Meshroom's `${ALICEVISION_LENS_PROFILE_INFO}` when unset, is taken as none, as upstream does | Profile (XML) reader and interpolation not ported | `av-image` |
-| DNG color profiles (`--colorProfileDatabase`) do nothing | They apply to RAW only | `av-image`, with RAW |
+| DNG color profiles (`--colorProfileDatabase`, `--rawColorInterpretation DCPLinearProcessing` or `DCPMetadata`) are not supported: RAW images then fail, or with `--errorOnMissingColorProfile 0` get the camera's white balance | Not ported | `programs/camera_init.rs` |
 | The sensor database and the color configuration (`config.ocio` and its tables) are only in Meshroom's packages: programs run from a build need `ALICEVISION_SENSOR_DB` and, for EXR, `ALICEVISION_OCIO` (or `ALICEVISION_ROOT`) | A build does not install data | `tools/bundler` |
 
 ## featureExtraction
@@ -143,7 +148,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | No text viewer: opening a node whose only outputs are text, such as `TracksBuilding`'s `tracksFile.json`, shows nothing | Not built yet | `meshroom/src/app.rs` |
 | Shapes are only shown: they cannot be placed, moved or selected, the node editor has no shape editor to hide them, and survey points are not picked in 3D | Not built yet | `meshroom/src/shapes.rs` |
 | Over a node's output images, features and shapes are not turned by an Exif orientation | Only the gallery's images have their metadata read | `meshroom/src/app.rs` |
-| The 2D viewer shows no histogram, waveform or vector scope, no HDR, lens-distortion, panorama, fisheye-circle, Phong or colour-checker view, and cannot compare images; shows camera RAW files not at all | Not built yet; most need QtAliceVision's readers ported; RAW is not read by the port | `meshroom/src/viewer2d.rs` |
+| The 2D viewer shows no histogram, waveform or vector scope, no HDR, lens-distortion, panorama, fisheye-circle, Phong or colour-checker view, and cannot compare images | Not built yet; most need QtAliceVision's readers ported | `meshroom/src/viewer2d.rs` |
 | The image metadata shows GPS as coordinates and a link to OpenStreetMap, not upstream's embedded map; only the gallery's own images have metadata | A map needs a tile crate and network access, not yet discussed; node outputs' headers are not read | `meshroom/src/viewer2d.rs` |
 | The sequence player plays the gallery's images only, not a node's sequence outputs, and has no fetch, cache settings or sync options | Not built yet | `meshroom/src/viewer2d.rs` |
 | The gallery has no list layout, search, view IDs, context menu, intrinsics table or SfMTransform centre badge, and cannot add or remove images | Not built yet | `meshroom/src/gallery.rs` |
@@ -200,7 +205,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Gap | Why | Where |
 | --- | --- | --- |
 | Only `--outputFileType exr` is written (jpg, png, tif fail with "not ported yet") | Meshroom's graph uses EXR | `programs/export_images.rs` |
-| RAW photos and the image orientation or colour profile are not applied, as upstream | No RAW decoder yet (see decoding) | `av-image/src/rgba.rs` |
+| The image orientation and colour profile are not applied, as upstream | | `av-image/src/rgba.rs` |
 | `colorInteropID` is not in the written files | See the quirk: it is wrong for linear data | `av-image/src/write.rs` |
 | The options other than the defaults, the scale target, `--exportFullROD` and `--evCorrection` are untested against upstream: masks, naming modes other than `viewid`, range chunks, `--storageDataType` float and auto | Time | `programs/export_images.rs` |
 

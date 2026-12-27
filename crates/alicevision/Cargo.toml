@@ -9,7 +9,9 @@ publish = false
 # The GPU runtimes of the depth map programs, see av-depthmap: Vulkan on Linux and Windows and
 # Metal on macOS are always there; these add `vulkan` on macOS and the vendors' `cuda` and `rocm`.
 [features]
-default = []
+default = ["lgpl"]
+# Dependencies under the LGPL-2.1: rawler, for camera RAW files. Off, those are refused.
+lgpl = ["av-image/lgpl"]
 cuda = ["av-depthmap/cuda"]
 rocm = ["av-depthmap/rocm"]
 vulkan = ["av-depthmap/vulkan"]

@@ -294,6 +294,7 @@ fn initialize(matches: &ArgMatches) -> anyhow::Result<()> {
     let mut data = input(matches, &ids)?;
     views::detect_rigs_and_frames(&mut data)?;
     views::group_poses(&mut data);
+    interpret_raw(matches, &mut data)?;
     let results = intrinsics::assign(&mut data, &options, &database);
 
     let kept = data.views.len() - results.len();
@@ -348,6 +349,41 @@ fn initialize(matches: &ArgMatches) -> anyhow::Result<()> {
         data.views.len(),
         data.intrinsics.len()
     );
+    Ok(())
+}
+
+/// Notes in the metadata of camera RAW images how their colors are read, as upstream does for
+/// the programs that ask. That is always `LibRawWhiteBalancing`: upstream too notes another
+/// only for images that a color profile (DCP) was found for, and those are not supported yet.
+fn interpret_raw(matches: &ArgMatches, data: &mut SfmData) -> anyhow::Result<()> {
+    let asked = value(matches, "rawColorInterpretation");
+    let profile = match asked.to_ascii_lowercase().as_str() {
+        "" | "none" | "librawnowhitebalancing" | "librawwhitebalancing" | "auto" => false,
+        "dcplinearprocessing" | "dcpmetadata" => true,
+        _ => bail!("unknown RAW color interpretation '{asked}'"),
+    };
+    let mut found = false;
+    for view in data.views.values_mut() {
+        if av_image::is_raw(Path::new(&view.image.path)) {
+            found = true;
+            view.image.metadata.insert(
+                "AliceVision:rawColorInterpretation".to_owned(),
+                "librawwhitebalancing".to_owned(),
+            );
+        }
+    }
+    if found && !asked.eq_ignore_ascii_case("LibRawWhiteBalancing") {
+        ensure!(
+            !profile || matches.get_one::<bool>("errorOnMissingColorProfile") != Some(&true),
+            "color profiles (DCP) are not supported yet, so --rawColorInterpretation {asked} \
+             cannot be used; --errorOnMissingColorProfile 0 reads the images with the camera's \
+             white balance instead"
+        );
+        tracing::warn!(
+            "--rawColorInterpretation {asked} is not supported: RAW images are read with the \
+             camera's white balance (LibRawWhiteBalancing)"
+        );
+    }
     Ok(())
 }
 

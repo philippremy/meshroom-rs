@@ -58,7 +58,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | OpenImageIO, for pixels | `image` (JPEG, PNG, TIFF, WebP; pure Rust), bit-exact with the baseline on photos: `baseline/compare_decode.py`, to be rerun after upgrading it. EXR through `exr`. |
 | OpenColorIO | `ocio`, pinned: a two months old Rust port, matching the baseline to the last bit for sRGB and linear. `opencolorio-rs` does not build on macOS. |
 | OpenImageIO, for metadata | `kamadak-exif` for EXIF, `exr` for EXR headers; the JFIF and PNG resolution fields are read by hand |
-| Camera RAW | later, with its own decoder; `cameraInit` refuses RAW files until then |
+| LibRaw | `rawler` (LGPL-2.1), behind the feature `lgpl`, which is on by default: see [Camera RAW](#camera-raw) |
 | Expat, for lens correction profiles | later; `cameraInit` refuses `--lensCorrectionProfileInfo` until then |
 | `std::hash`, for IDs | `xxhash-rust` (XXH64) |
 | Boost.Log | `tracing` with `tracing-subscriber` |
@@ -92,7 +92,6 @@ The rest of this section lists candidates.
 | --- | --- | --- |
 | Geogram (3D Delaunay) | C++ shim, or a Rust crate such as `axiolid-tetrahedralize` (two months old) | A different tetrahedralisation gives a different mesh. |
 | Clp / Osi | `highs`, `clarabel`, `good_lp` | Another solver can return another optimum. |
-| LibRaw | bind its C API, or `rawler` | Raw development differs a lot between decoders. |
 
 ### To revisit
 
@@ -214,6 +213,20 @@ Upstream's `incrementalSfM` reads the port's match files, in one file or one for
 | the port | 8451 | 8532 |
 
 The duplicate filter matters here. Dropping only matches identical in both points, as the port first did, leaves one point matched to two places, and 2% of the landmarks were lost to the contradictory tracks.
+
+## Camera RAW
+
+`av-image/src/raw.rs` develops RAW files as upstream's default, `LibRawWhiteBalancing`: black and white levels, the camera's white balance with the smallest gain 1 and what exceeds the sensor clipped, demosaicing, then the camera's matrix to linear sRGB; not turned.
+
+**Licence.** `rawler` is under the LGPL-2.1, the rest under the MPL-2.0. Everything under the LGPL has to be behind the feature `lgpl` of `av-image`, passed on by `alicevision` and `meshroom`, all on by default. `cargo build -p alicevision --no-default-features` leaves it out (name the package: a build of the whole workspace turns on `av-image`'s own default), and RAW files are then refused. The packages include the licence's text.
+
+**`rawler`'s parts, not its pipeline.** Its `RawDevelop` balances after demosaicing, interpolates X-Trans linearly and stops the program on sensors it does not know. The port uses its decoders, matrices and demosaicers (PPG for Bayer, Markesteijn for X-Trans, where upstream has AHD and Markesteijn) and does the rest itself.
+
+`baseline/compare_raw.py` compares it with LibRaw 0.22 set as upstream sets it, on nine files from [raw.pixls.us](https://raw.pixls.us) (Apple M4 Pro):
+
+- The three colours agree with LibRaw's to within 0.7 % of each other. The brightness is the same on four files and 1 to 18 % higher on five.
+- As sRGB, with that brightness in it, the median difference is 0.0001 to 0.01 (0.024 on the file 18 % brighter). What else differs is the demosaicing of details one pixel wide.
+- Developing takes 0.07 to 0.54 s against LibRaw's 0.21 to 7.6 s; reading size and metadata 3 to 65 ms.
 
 ## Sixth port
 

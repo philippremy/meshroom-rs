@@ -8,7 +8,7 @@ use std::{
 };
 
 use eframe::egui::{self, ColorImage, TextureHandle, TextureOptions};
-use image::{DynamicImage, ImageDecoder, ImageReader};
+use image::{DynamicImage, ImageDecoder, ImageReader, metadata::Orientation};
 
 /// Side of the thumbnails, in pixels.
 pub const THUMBNAIL: u32 = 256;
@@ -190,7 +190,7 @@ fn dim(picture: &mut ColorImage) {
 /// and the size of the whole image.
 pub fn decode(path: &Path, side: u32) -> Result<(ColorImage, [usize; 2]), String> {
     if av_image::is_raw(path) {
-        return Err("camera RAW images are not shown yet".into());
+        return raw(path, side);
     }
     let extension = path
         .extension()
@@ -211,6 +211,43 @@ pub fn decode(path: &Path, side: u32) -> Result<(ColorImage, [usize; 2]), String
     let size = [image.width() as usize, image.height() as usize];
     if image.width().max(image.height()) > side {
         image = image.thumbnail(side, side);
+    }
+    let pixels = image.into_rgba8();
+    let shown = [pixels.width() as usize, pixels.height() as usize];
+    Ok((ColorImage::from_rgba_unmultiplied(shown, &pixels), size))
+}
+
+/// A camera RAW image; a thumbnail is of the picture the camera stored in it, which is
+/// quicker to read.
+fn raw(path: &Path, side: u32) -> Result<(ColorImage, [usize; 2]), String> {
+    let spec = av_image::read_spec(path).map_err(|e| e.to_string())?;
+    let stored = match side <= THUMBNAIL {
+        true => av_image::read_raw_preview(path).map_err(|e| e.to_string())?,
+        false => None,
+    };
+    let image = match stored {
+        Some(image) => image,
+        None => {
+            let colors = av_image::ColorConfig::from_environment().map_err(|e| e.to_string())?;
+            av_image::read_rgb(path, &colors).map_err(|e| e.to_string())?
+        }
+    };
+    let (width, height) = (image.width as u32, image.height as u32);
+    let mut image = image::RgbImage::from_raw(width, height, image.pixels.into_flattened())
+        .map(DynamicImage::ImageRgb8)
+        .ok_or("an image of another size than it says")?;
+    if width.max(height) > side {
+        image = image.thumbnail(side, side);
+    }
+    let mut size = [spec.width as usize, spec.height as usize];
+    let orientation = (spec.metadata.get("Orientation"))
+        .and_then(|o| o.parse().ok())
+        .and_then(Orientation::from_exif);
+    if let Some(orientation) = orientation {
+        image.apply_orientation(orientation);
+        if orientation.to_exif() >= 5 {
+            size.reverse();
+        }
     }
     let pixels = image.into_rgba8();
     let shown = [pixels.width() as usize, pixels.height() as usize];
@@ -264,7 +301,7 @@ mod tests {
         assert_eq!(size, [400, 100]);
         assert_eq!(picture.resolution(), [64, 16]);
         assert!(decode(&dir.join("missing.jpg"), 64).is_err());
-        assert!(decode(&dir.join("a.CR2"), 64).unwrap_err().contains("RAW"));
+        assert!(decode(&dir.join("missing.CR2"), 64).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -8,6 +8,7 @@ mod linear;
 mod map;
 mod metadata;
 mod pixels;
+mod raw;
 mod remap;
 mod resize;
 mod rgba;
@@ -25,6 +26,7 @@ pub use metadata::{
     ImageSpec, is_image, is_raw, is_unread_image, read as read_spec, read_exr_doubles,
 };
 pub use pixels::{GrayImage, Mask, RgbImage, read_gray, read_mask, read_rgb};
+pub use raw::read_raw_preview;
 pub use remap::{contains, remap, remap_by, sample_linear};
 pub use resize::{Filter, Taps, downscale, downscale_with, resize_with};
 pub use rgba::{RgbaImage, read_linear_rgba};
@@ -70,8 +72,8 @@ pub enum Error {
     NoColorConfig(PathBuf),
     #[error("cannot convert the colors of '{path}': {source}")]
     Color { path: PathBuf, source: ocio::Error },
-    #[error("cannot read the image '{0}': camera RAW files are not supported yet")]
-    Raw(PathBuf),
+    #[error("cannot read the camera RAW file '{path}': {message}")]
+    Raw { path: PathBuf, message: String },
     #[error("cannot read the image '{path}': its colors are {space}, not linear")]
     NotLinear { path: PathBuf, space: String },
     #[error("cannot read the image '{0}': its format is not supported")]

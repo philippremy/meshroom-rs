@@ -8,6 +8,8 @@ Copied unchanged from [AliceVision](https://github.com/alicevision/AliceVision) 
 | `templates/` | `meshroom/*.mgt` |
 | `licenses/` | `COPYING.md`, `LICENSE-MPL2.md`, `LICENSE-MIT-libmv.md` |
 
+`licenses/LICENSE-LGPL-2.1-rawler.txt` is that of [rawler](https://github.com/dnglab/dnglab), which reads camera RAW files and is linked into both executables (the Cargo feature `lgpl`).
+
 Update the templates together with the node descriptions in `crates/meshroom-core/nodes`: they hold node versions, which have to match.
 
 The camera database has a repository of its own, [sensordb](https://github.com/alicevision/sensordb): the bundler downloads it from a pinned commit and checks its SHA-256 (`../src/main.rs`). The vocabulary tree is not bundled: Meshroom downloads it when a node needs it.

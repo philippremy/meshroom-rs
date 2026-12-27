@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 
 [features]
+default = ["lgpl"]
+# Dependencies under the LGPL-2.1: rawler, for camera RAW files. Off, those are not shown.
+lgpl = ["av-image/lgpl"]
 # For checking the interface: saves screenshots, see `src/capture.rs`.
 screenshot = []
 

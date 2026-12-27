@@ -6,7 +6,7 @@ use std::path::Path;
 
 use image::{DynamicImage, ImageFormat, ImageReader};
 
-use crate::{ColorConfig, Error, is_raw, linear};
+use crate::{ColorConfig, Error, is_raw, linear, raw};
 
 /// Upstream's weights of red, green and blue (Rec. 709).
 const WEIGHTS: [f32; 3] = [0.2126, 0.7152, 0.0722];
@@ -37,7 +37,14 @@ pub(crate) enum Alpha {
 /// Reads an image as gray values. `colors` is only needed for linear images.
 pub fn read_gray(path: &Path, colors: &ColorConfig) -> Result<GrayImage, Error> {
     if is_raw(path) {
-        return Err(Error::Raw(path.to_owned()));
+        let image = raw::develop(path)?;
+        return Ok(GrayImage {
+            width: image.width,
+            height: image.height,
+            pixels: (image.pixels.iter())
+                .map(|p| weigh(p.map(to_srgb)))
+                .collect(),
+        });
     }
     if is_exr(path)? {
         return linear::read_gray(path, colors);
@@ -57,7 +64,14 @@ pub struct RgbImage {
 /// Reads an image as 8-bit colors; gray is repeated. `colors` is only needed for linear images.
 pub fn read_rgb(path: &Path, colors: &ColorConfig) -> Result<RgbImage, Error> {
     if is_raw(path) {
-        return Err(Error::Raw(path.to_owned()));
+        let image = raw::develop(path)?;
+        return Ok(RgbImage {
+            width: image.width,
+            height: image.height,
+            pixels: (image.pixels.iter())
+                .map(|p| p.map(|v| byte(to_srgb(v))))
+                .collect(),
+        });
     }
     if is_exr(path)? {
         return linear::read_rgb(path, colors);
@@ -120,7 +134,7 @@ pub struct Mask {
 /// so that very dark pixels count as black.
 pub fn read_mask(path: &Path, colors: &ColorConfig) -> Result<Mask, Error> {
     if is_raw(path) {
-        return Err(Error::Raw(path.to_owned()));
+        return Err(Error::Unsupported(path.to_owned()));
     }
     // Whether an 8-bit value of a linear gray rounds to more than zero.
     let visible = |linear: f32| linear * 255.0 + 0.5 >= 1.0;
@@ -172,6 +186,15 @@ pub(crate) fn to_linear(v: f32) -> f32 {
         v / 12.92
     } else {
         ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// The sRGB transfer function.
+pub(crate) fn to_srgb(v: f32) -> f32 {
+    if v <= 0.003_130_8 {
+        v * 12.92
+    } else {
+        1.055 * v.powf(1.0 / 2.4) - 0.055
     }
 }
 

@@ -153,7 +153,7 @@ fn name_of(field: &Field) -> Option<String> {
 }
 
 /// A rational is rounded to single precision before it is written out.
-fn ratio(numerator: f64, denominator: f64) -> String {
+pub(crate) fn ratio(numerator: f64, denominator: f64) -> String {
     general(f64::from((numerator / denominator) as f32))
 }
 

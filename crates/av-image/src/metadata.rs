@@ -5,8 +5,8 @@
 //! resolution of JPEG, PNG and TIFF files, and the attributes of EXR files. Not read are XMP,
 //! IPTC, maker notes, colour profiles and text comments.
 
-mod exif_tags;
-mod format;
+pub(crate) mod exif_tags;
+pub(crate) mod format;
 
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -17,7 +17,7 @@ use exr::meta::MetaData;
 use exr::meta::attribute::AttributeValue;
 use imagesize::ImageType;
 
-use crate::Error;
+use crate::{Error, raw};
 use format::{general, list};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -28,7 +28,7 @@ pub struct ImageSpec {
     pub metadata: BTreeMap<String, String>,
 }
 
-/// Extensions of camera RAW files, which are not read yet.
+/// Extensions of camera RAW files.
 const RAW_EXTENSIONS: &[&str] = &[
     "3fr", "ari", "arw", "bay", "bmq", "cap", "cine", "cr2", "cr3", "crw", "cs1", "dc2", "dcr",
     "dng", "dsc", "erf", "fff", "iiq", "k25", "kdc", "mdc", "mef", "mos", "mrw", "nef", "nrw",
@@ -69,7 +69,7 @@ pub fn is_unread_image(path: &Path) -> bool {
 pub fn read(path: &Path) -> Result<ImageSpec, Error> {
     // Many RAW formats look like TIFF, with a thumbnail as the first image.
     if is_raw(path) {
-        return Err(Error::Raw(path.to_owned()));
+        return raw::spec(path);
     }
     let io_error = |source: io::Error| Error::io(path, source);
     let mut file = BufReader::new(File::open(path).map_err(io_error)?);
