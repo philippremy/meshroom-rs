@@ -8,6 +8,7 @@ use av_core::{IndexT, UNDEFINED_INDEX};
 use nalgebra::{Vector2, Vector3};
 use openusd::gf::{self, f16};
 use openusd::sdf::{self, AbstractData, Variability};
+use openusd::tf::Token;
 use openusd::vt::Value;
 
 use super::{LOCKED, PARALLAX_ROBUST, pose_matrix, rotation_matrix};
@@ -36,6 +37,33 @@ fn define<'a>(
     let path = path.into();
     sdf::PrimSpecMut::new(data, path.as_str(), sdf::Specifier::Def, type_name)?;
     Ok(Prim { data, path })
+}
+
+/// Defines many prims under one that has none yet. `define` looks through all of the parent's
+/// children for each new one, which takes minutes for the tens of thousands of constraints of a
+/// panorama. So each is made in a layer of its own, and the parent is told of all at once.
+fn define_all<T>(
+    data: &mut sdf::Data,
+    parent: &str,
+    items: impl IntoIterator<Item = (String, T)>,
+    mut author: impl FnMut(&mut sdf::Data, String, T) -> Authored,
+) -> Authored {
+    let parent = sdf::Path::new(parent).map_err(sdf::AuthoringError::from)?;
+    let mut names = Vec::new();
+    for (path, item) in items {
+        let mut layer = sdf::Data::new();
+        author(&mut layer, path.clone(), item)?;
+        let path = sdf::Path::new(&path).map_err(sdf::AuthoringError::from)?;
+        for (at, spec) in layer.iter().filter(|(at, _)| at.has_prefix(&path)) {
+            *data.create_spec(at.clone(), spec.ty) = spec.clone();
+        }
+        names.extend(path.name().map(Token::from));
+    }
+    if !names.is_empty() {
+        let children = sdf::ChildrenKey::PrimChildren.as_str();
+        data.set_field(&parent, children, Value::TokenVec(names));
+    }
+    Ok(())
 }
 
 impl Prim<'_> {
@@ -362,9 +390,11 @@ fn cameras(stage: &mut sdf::Data, data: &SfmData) -> Authored {
 }
 
 fn constraints(stage: &mut sdf::Data, data: &SfmData) -> Authored {
-    for (id, constraint) in (0u32..).zip(&data.constraints_2d) {
-        let path = child("/SfM/Constraints2D", "constraint2D", id);
-        let mut prim = define(stage, path, "AvConstraint2D")?;
+    let scope = "/SfM/Constraints2D";
+    let all = (0u32..).zip(&data.constraints_2d);
+    let all = all.map(|(id, constraint)| (child(scope, "constraint2D", id), constraint));
+    define_all(stage, scope, all, |layer, path, constraint| {
+        let mut prim = define(layer, path, "AvConstraint2D")?;
         prim.uchar("av:descType", constraint.describer.code())?;
         prim.uint("av:viewFirst", constraint.first_view)?;
         prim.uint("av:viewSecond", constraint.second_view)?;
@@ -380,30 +410,33 @@ fn constraints(stage: &mut sdf::Data, data: &SfmData) -> Authored {
             prim.set(&format!("{prefix}Depth"), "half", depth)
         };
         observation("av:observationFirst", &constraint.first)?;
-        observation("av:observationSecond", &constraint.second)?;
-    }
-    for (&id, point) in &data.constraint_points {
-        let path = child("/SfM/ConstraintPoints", "constraintPoint", id);
-        let mut prim = define(stage, path, "AvConstraintPoint")?;
+        observation("av:observationSecond", &constraint.second)
+    })?;
+    let scope = "/SfM/ConstraintPoints";
+    let all = data.constraint_points.iter();
+    let all = all.map(|(id, point)| (child(scope, "constraintPoint", *id), (id, point)));
+    define_all(stage, scope, all, |layer, path, (&id, point)| {
+        let mut prim = define(layer, path, "AvConstraintPoint")?;
         prim.uint("av:id", id)?;
         prim.uint("av:landmarkId", point.landmark)?;
         prim.float3("av:normal", point.normal)?;
-        prim.float3("av:point", point.position)?;
-    }
-    Ok(())
+        prim.float3("av:point", point.position)
+    })
 }
 
 fn surveys(stage: &mut sdf::Data, data: &SfmData) -> Authored {
     for (&view, points) in &data.survey_points {
         let path = child("/SfM/SurveyPoints", "surveyGroup", view);
         define(stage, path.as_str(), "AvSurveyPointGroup")?.uint("av:id", view)?;
-        for (id, point) in (0u32..).zip(points) {
-            let mut prim = define(stage, child(&path, "surveyPoint", id), "AvSurveyPoint")?;
+        let all = (0u32..).zip(points);
+        let all = all.map(|(id, point)| (child(&path, "surveyPoint", id), (id, point)));
+        define_all(stage, &path, all, |layer, path, (id, point)| {
+            let mut prim = define(layer, path, "AvSurveyPoint")?;
             prim.uint("av:id", id)?;
             prim.float3("av:point3d", point.position)?;
             prim.float2("av:survey", point.observed)?;
-            prim.float2("av:residual", point.residual)?;
-        }
+            prim.float2("av:residual", point.residual)
+        })?;
     }
     Ok(())
 }
