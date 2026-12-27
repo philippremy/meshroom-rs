@@ -1,11 +1,16 @@
+mod animation;
 pub mod camera_init;
 pub mod convert_sfm_format;
 pub mod depth_map_estimation;
 pub mod depth_map_filtering;
+pub mod export_alembic;
+pub mod export_animated_camera;
 pub mod export_images;
+pub mod export_meshroom_maya;
 pub mod feature_extraction;
 pub mod feature_matching;
 pub mod image_matching;
+pub mod import_alembic;
 pub mod intrinsics_transforming;
 pub mod mesh_filtering;
 pub mod meshing;

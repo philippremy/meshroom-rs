@@ -1,0 +1,142 @@
+{
+ "name": "SfMPoseInjecting",
+ "version": "1.0",
+ "category": "SfMData/Edit",
+ "documentation": "Inject external camera pose data from a JSON or Alembic file into an SfMData scene.\n\nThis node reads pre-computed camera poses (position and orientation) from an external\nfile and assigns them to the corresponding views in the SfMData, matching views by frame\nnumber with an optional offset. The injected poses can be locked to prevent them from\nbeing modified by subsequent bundle adjustment steps. This is useful when poses have\nbeen obtained from an IMU, GPS, or another tracking system and should be used as\nconstraints or initial values for the reconstruction.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_sfmPoseInjecting {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "posesFilename",
+   "label": "Poses",
+   "description": "Input file containing the poses (Json or ABC).",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "FloatParam",
+   "name": "framerate",
+   "label": "Frame rate",
+   "description": "Alembic frame rate to compute frame id from time",
+   "enabledExpr": "lower(extension(posesFilename)) == '.abc'",
+   "value": 24.0,
+   "range": [
+    10.0,
+    50.0,
+    1.0
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "rotationFormat",
+   "label": "Rotation Format",
+   "description": "Defines the rotation format for the input poses:\n - EulerZXY: Euler rotation in degrees (Y*X*Z)",
+   "enabledExpr": "lower(extension(posesFilename)) == '.json'",
+   "value": "EulerZXY",
+   "values": [
+    "EulerZXY"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "offset",
+   "label": "Frame number offset",
+   "description": "Offset to use on the reference file frame number to match the input frame number.",
+   "value": 0
+  },
+  {
+   "type": "BoolParam",
+   "name": "lockPoses",
+   "label": "Lock Injected Poses",
+   "description": "Do we lock the pose parameters for future refinement ?",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfM file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmData.usda"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "posesFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "framerate": {
+    "type": "FloatParam",
+    "value": 24.0
+   },
+   "rotationFormat": {
+    "type": "ChoiceParam",
+    "value": "EulerZXY",
+    "values": [
+     "EulerZXY"
+    ]
+   },
+   "offset": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "lockPoses": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.usda"
+   }
+  }
+ }
+}

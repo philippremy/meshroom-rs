@@ -1,0 +1,241 @@
+{
+ "name": "ConvertSfMFormat",
+ "version": "2.0",
+ "category": "Import & Export/SfMData",
+ "documentation": "Convert an SfM scene from one file format to another.\n\nSupported output formats include Alembic (ABC), SfMData (SFM/JSON), and others.\nThe node can also be used to remove specific parts of the scene, such as filtering out\nall 3D landmarks or removing 2D feature observations, which is useful for reducing file size\nor preparing data for tools that only need camera poses and intrinsics.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_convertSfMFormat {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "fileExt",
+   "label": "SfM File Format",
+   "description": "Output SfM file format.",
+   "commandLineGroup": "",
+   "value": "usda",
+   "values": [
+    "abc",
+    "usda",
+    "sfm",
+    "json",
+    "ply",
+    "baf"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "describerTypes",
+   "label": "Describer Types",
+   "description": "Describer types to keep.",
+   "exposed": true,
+   "value": [
+    "dspsift"
+   ],
+   "values": [
+    "sift",
+    "sift_float",
+    "sift_upright",
+    "dspsift",
+    "akaze",
+    "akaze_liop",
+    "akaze_mldb",
+    "cctag3",
+    "cctag4",
+    "sift_ocv",
+    "akaze_ocv",
+    "tag16h5",
+    "survey",
+    "roma",
+    "unknown"
+   ],
+   "exclusive": false,
+   "joinChar": ","
+  },
+  {
+   "type": "ListAttribute",
+   "name": "imageWhiteList",
+   "label": "Image White List",
+   "description": "Image white list (UIDs or image paths).",
+   "elementDesc": {
+    "type": "File",
+    "name": "imageId",
+    "label": "Image ID",
+    "description": "UID or path of an image to add to the white list.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "BoolParam",
+   "name": "views",
+   "label": "Views",
+   "description": "Export views.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "intrinsics",
+   "label": "Intrinsics",
+   "description": "Export intrinsics.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "extrinsics",
+   "label": "Extrinsics",
+   "description": "Export extrinsics.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "structure",
+   "label": "Structure",
+   "description": "Export structure.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "observations",
+   "label": "Observations",
+   "description": "Export observations.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "surveys",
+   "label": "Surveys",
+   "description": "Export surveys.",
+   "value": true
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Output",
+   "description": "Path to the output SfMData file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfm.{fileExtValue}"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "fileExt": {
+    "type": "ChoiceParam",
+    "value": "usda",
+    "values": [
+     "abc",
+     "usda",
+     "sfm",
+     "json",
+     "ply",
+     "baf"
+    ]
+   },
+   "describerTypes": {
+    "type": "ChoiceParam",
+    "value": [
+     "dspsift"
+    ],
+    "values": [
+     "sift",
+     "sift_float",
+     "sift_upright",
+     "dspsift",
+     "akaze",
+     "akaze_liop",
+     "akaze_mldb",
+     "cctag3",
+     "cctag4",
+     "sift_ocv",
+     "akaze_ocv",
+     "tag16h5",
+     "survey",
+     "roma",
+     "unknown"
+    ],
+    "exclusive": false
+   },
+   "imageWhiteList": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "views": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "intrinsics": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "extrinsics": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "structure": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "observations": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "surveys": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfm.{fileExtValue}"
+   }
+  }
+ }
+}

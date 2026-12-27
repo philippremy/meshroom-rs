@@ -4,7 +4,7 @@
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 
-DATA="$ROOT/tmp/datasets/monstree"
+DATA="$TMP/datasets/monstree"
 if [ ! -d "$DATA" ]; then
     git clone https://github.com/alicevision/dataset_monstree.git "$DATA"
 fi

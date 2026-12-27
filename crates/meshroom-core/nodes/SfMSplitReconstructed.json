@@ -1,0 +1,85 @@
+{
+ "name": "SfMSplitReconstructed",
+ "version": "1.0",
+ "category": "SfMData/Select & Merge",
+ "documentation": "Split an SfMData scene into two separate files based on reconstruction status.\n\nThis node separates the views in the input SfMData into two groups:\n - **Reconstructed**: Views for which a camera pose has been successfully estimated.\n - **Non-reconstructed**: Views that could not be localized during SfM.\n\nThe two resulting SfMData files can then be processed independently, for example to\nfocus further processing on only the reconstructed cameras or to attempt localizing\nthe remaining views using a different strategy.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_sfmSplitReconstructed {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "reconstructedOutput",
+   "label": "Reconstructed SfMData File",
+   "description": "SfMData file containing the reconstructed cameras.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmReconstructed.usda"
+  },
+  {
+   "type": "File",
+   "name": "notReconstructedOutput",
+   "label": "Not Reconstructed SfMData File",
+   "description": "SfMData file containing the non-reconstructed cameras.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmNonReconstructed.usda"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "reconstructedOutput": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmReconstructed.usda"
+   },
+   "notReconstructedOutput": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmNonReconstructed.usda"
+   }
+  }
+ }
+}

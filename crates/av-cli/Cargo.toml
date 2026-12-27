@@ -7,6 +7,8 @@ license.workspace = true
 publish = false
 
 [dependencies]
+av-core.workspace = true
+av-telemetry.workspace = true
 clap.workspace = true
 sysinfo.workspace = true
 tracing.workspace = true

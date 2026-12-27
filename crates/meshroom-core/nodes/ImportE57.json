@@ -1,0 +1,130 @@
+{
+ "name": "ImportE57",
+ "version": "1.0",
+ "category": "Import & Export/Geometry",
+ "documentation": "Import one or more E57 point cloud files and generate an SfMData scene.\n\nE57 is a standard file format for storing 3D point cloud data captured by\nterrestrial laser scanners and other range imaging devices. This node reads E57 files,\nextracts the embedded scanner positions and point data, and creates a corresponding\nSfMData file. The imported scene can then be processed by the LiDAR meshing pipeline\nto produce a 3D mesh from the scanner measurements.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_importE57 {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "ListAttribute",
+   "name": "input",
+   "label": "Input Files",
+   "description": "Set of E57 files in the same reference frame.",
+   "elementDesc": {
+    "type": "File",
+    "name": "inputFile",
+    "label": "E57 File",
+    "description": "Path to an E57 file.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "FloatParam",
+   "name": "maxDensity",
+   "label": "Points Density",
+   "description": "Ensure each point has no neighbour closer than maxDensity meters.",
+   "value": 0.01,
+   "range": [
+    0.0,
+    0.2,
+    0.001
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "minIntensity",
+   "label": "Laser Intensity Lower Limit",
+   "description": "Ensure no point has an intensity lower than this value.",
+   "value": 0.03,
+   "range": [
+    0.0,
+    1.0,
+    0.01
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "maxPointsPerBlock",
+   "label": "Points Limit",
+   "description": "Limit the number of points per computation region (For memory usage, 0 means no limit).",
+   "value": 5000000,
+   "range": [
+    0,
+    10000000,
+    100000
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Output",
+   "description": "Path to the output JSON file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/inputset.json"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "maxDensity": {
+    "type": "FloatParam",
+    "value": 0.01
+   },
+   "minIntensity": {
+    "type": "FloatParam",
+    "value": 0.03
+   },
+   "maxPointsPerBlock": {
+    "type": "IntParam",
+    "value": 5000000
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/inputset.json"
+   }
+  }
+ }
+}

@@ -1,0 +1,392 @@
+{
+ "name": "PanoramaEstimation",
+ "version": "1.1",
+ "category": "Panorama",
+ "documentation": "Estimate relative camera rotations between all image pairs for panorama stitching.\n\nThis node analyses feature matches across image pairs and estimates the rotation\nbetween each pair of cameras. It assumes that all cameras rotate around a common\nnodal point (no translation), which is the typical capture model for panoramic photography.\nThe result is an SfMData containing the estimated rotation for each view.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_panoramaEstimation {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ListAttribute",
+   "name": "featuresFolders",
+   "label": "Features Folders",
+   "description": "Folder(s) containing the extracted features.",
+   "exposed": true,
+   "elementDesc": {
+    "type": "File",
+    "name": "featuresFolder",
+    "label": "Features Folder",
+    "description": "Folder containing some extracted features.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ListAttribute",
+   "name": "matchesFolders",
+   "label": "Matches Folders",
+   "description": "Folder(s) in which computed matches are stored.",
+   "elementDesc": {
+    "type": "File",
+    "name": "matchesFolder",
+    "label": "Matches Folder",
+    "description": "Folder containing some matches.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "describerTypes",
+   "label": "Describer Types",
+   "description": "Describer types used to describe an image.",
+   "exposed": true,
+   "value": [
+    "sift"
+   ],
+   "values": [
+    "sift",
+    "sift_float",
+    "sift_upright",
+    "dspsift",
+    "akaze",
+    "akaze_liop",
+    "akaze_mldb",
+    "cctag3",
+    "cctag4",
+    "sift_ocv",
+    "akaze_ocv",
+    "tag16h5",
+    "survey",
+    "roma",
+    "unknown"
+   ],
+   "exclusive": false,
+   "joinChar": ","
+  },
+  {
+   "type": "FloatParam",
+   "name": "offsetLongitude",
+   "label": "Longitude Offset",
+   "description": "Offset to the panorama longitude (in degrees).",
+   "value": 0.0,
+   "range": [
+    -180.0,
+    180.0,
+    1.0
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "offsetLatitude",
+   "label": "Latitude Offset",
+   "description": "Offset to the panorama latitude (in degrees).",
+   "value": 0.0,
+   "range": [
+    -90.0,
+    90.0,
+    1.0
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "rotationAveraging",
+   "label": "Rotation Averaging Method",
+   "description": "Method for rotation averaging :\n - L1 minimization\n - L2 minimization",
+   "advanced": true,
+   "value": "L2_minimization",
+   "values": [
+    "L1_minimization",
+    "L2_minimization"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "relativeRotation",
+   "label": "Relative Rotation Method",
+   "description": "Method for relative rotation :\n - from essential matrix\n - from homography matrix\n - from rotation matrix",
+   "advanced": true,
+   "value": "rotation_matrix",
+   "values": [
+    "essential_matrix",
+    "homography_matrix",
+    "rotation_matrix"
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "rotationAveragingWeighting",
+   "label": "Rotation Averaging Weighting",
+   "description": "Rotation averaging weighting based on the number of feature matches.",
+   "advanced": true,
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "filterMatches",
+   "label": "Filter Matches",
+   "description": "Filter the matches.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "refine",
+   "label": "Refine",
+   "description": "Refine camera relative poses, points and optionally internal camera parameters.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "lockAllIntrinsics",
+   "label": "Lock All Intrinsics",
+   "description": "Force to keep all the intrinsics parameters of the cameras (focal length, \nprincipal point, distortion if any) constant during the reconstruction.\nThis may be helpful if the input cameras are already fully calibrated.",
+   "value": false
+  },
+  {
+   "type": "FloatParam",
+   "name": "maxAngleToPrior",
+   "label": "Max Angle To Priors (deg.)",
+   "description": "Maximum angle allowed regarding the input prior (in degrees) before refinement.",
+   "advanced": true,
+   "value": 20.0,
+   "range": [
+    0.0,
+    360.0,
+    1.0
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "maxAngleToPriorRefined",
+   "label": "Max Refined Angle To Priors (deg.)",
+   "description": "Maximum angle allowed regarding the input prior (in degrees) after refinement.",
+   "advanced": true,
+   "value": 2.0,
+   "range": [
+    0.0,
+    360.0,
+    1.0
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "maxAngularError",
+   "label": "Max Angular Error (deg.)",
+   "description": "Maximum angular error in global rotation averging (in degrees).",
+   "advanced": true,
+   "value": 100.0,
+   "range": [
+    0.0,
+    360.0,
+    1.0
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "intermediateRefineWithFocal",
+   "label": "Intermediate Refine: Focal",
+   "description": "Intermediate refine with rotation and focal length only.",
+   "advanced": true,
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "intermediateRefineWithFocalDist",
+   "label": "Intermediate Refine: Focal And Distortion",
+   "description": "Intermediate refine with rotation, focal length and distortion.",
+   "advanced": true,
+   "value": false
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfM File",
+   "description": "Path to the output SfM file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/panorama.usda"
+  },
+  {
+   "type": "File",
+   "name": "outputViewsAndPoses",
+   "label": "Views And Poses",
+   "description": "Path to the output SfMData file with cameras (views and poses).",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/cameras.sfm"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "featuresFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "matchesFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "describerTypes": {
+    "type": "ChoiceParam",
+    "value": [
+     "sift"
+    ],
+    "values": [
+     "sift",
+     "sift_float",
+     "sift_upright",
+     "dspsift",
+     "akaze",
+     "akaze_liop",
+     "akaze_mldb",
+     "cctag3",
+     "cctag4",
+     "sift_ocv",
+     "akaze_ocv",
+     "tag16h5",
+     "survey",
+     "roma",
+     "unknown"
+    ],
+    "exclusive": false
+   },
+   "offsetLongitude": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "offsetLatitude": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "rotationAveraging": {
+    "type": "ChoiceParam",
+    "value": "L2_minimization",
+    "values": [
+     "L1_minimization",
+     "L2_minimization"
+    ]
+   },
+   "relativeRotation": {
+    "type": "ChoiceParam",
+    "value": "rotation_matrix",
+    "values": [
+     "essential_matrix",
+     "homography_matrix",
+     "rotation_matrix"
+    ]
+   },
+   "rotationAveragingWeighting": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "filterMatches": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "refine": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "lockAllIntrinsics": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "maxAngleToPrior": {
+    "type": "FloatParam",
+    "value": 20.0
+   },
+   "maxAngleToPriorRefined": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "maxAngularError": {
+    "type": "FloatParam",
+    "value": 100.0
+   },
+   "intermediateRefineWithFocal": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "intermediateRefineWithFocalDist": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/panorama.usda"
+   },
+   "outputViewsAndPoses": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/cameras.sfm"
+   }
+  }
+ }
+}

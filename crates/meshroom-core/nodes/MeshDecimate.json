@@ -1,0 +1,149 @@
+{
+ "name": "MeshDecimate",
+ "version": "1.0",
+ "category": "Mesh/Post-Processing",
+ "documentation": "Reduce the polygon count of a 3D mesh while preserving its overall shape.\n\nHigh-resolution meshes produced by multi-view reconstruction can contain millions of\ntriangles, which may be prohibitively large for real-time rendering or downstream\nprocessing. This node applies a simplification algorithm to reduce the number of faces\nby a configurable factor, or to a target face count, while minimising the geometric\nerror introduced by the simplification.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_meshDecimate {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Mesh",
+   "description": "Input mesh in the OBJ format.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "FloatParam",
+   "name": "simplificationFactor",
+   "label": "Simplification Factor",
+   "description": "Simplification factor for the decimation.",
+   "value": 0.5,
+   "range": [
+    0.0,
+    1.0,
+    0.01
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "nbVertices",
+   "label": "Fixed Number of Vertices",
+   "description": "Fixed number of output vertices.",
+   "value": 0,
+   "range": [
+    0,
+    1000000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "minVertices",
+   "label": "Min Vertices",
+   "description": "Minimum number of output vertices.",
+   "value": 0,
+   "range": [
+    0,
+    1000000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "maxVertices",
+   "label": "Max Vertices",
+   "description": "Maximum number of output vertices.",
+   "value": 0,
+   "range": [
+    0,
+    1000000,
+    1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "flipNormals",
+   "label": "Flip Normals",
+   "description": "Option to flip face normals.\nIt can be needed as it depends on the vertices order in triangles\nand the convention changes from one software to another.",
+   "advanced": true,
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Mesh",
+   "description": "Output mesh in the OBJ file format.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/mesh.obj"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "simplificationFactor": {
+    "type": "FloatParam",
+    "value": 0.5
+   },
+   "nbVertices": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "minVertices": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "maxVertices": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "flipNormals": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/mesh.obj"
+   }
+  }
+ }
+}

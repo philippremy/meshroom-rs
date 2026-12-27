@@ -1,0 +1,218 @@
+{
+ "name": "PrepareDenseScene",
+ "version": "3.1",
+ "category": "Depth & Normals/Multi-View Stereo",
+ "documentation": "This node export undistorted images so the depth map and texturing can be computed on Pinhole images without distortion.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_prepareDenseScene {allParams}",
+ "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
+ "size": {
+  "dynamic": "input"
+ },
+ "parallelization": {
+  "blockSize": 40,
+  "staticNbBlocks": 0
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ListAttribute",
+   "name": "imagesFolders",
+   "label": "Images Folders",
+   "description": "Use images from specific folder(s). Filename should be the same or the image UID.",
+   "exposed": true,
+   "elementDesc": {
+    "type": "File",
+    "name": "imagesFolder",
+    "label": "Images Folder",
+    "description": "",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ListAttribute",
+   "name": "masksFolders",
+   "label": "Masks Folders",
+   "description": "Use masks from specific folder(s). Filename should be the same or the image UID.",
+   "exposed": true,
+   "elementDesc": {
+    "type": "File",
+    "name": "masksFolder",
+    "label": "Masks Folder",
+    "description": "",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "maskExtension",
+   "label": "Mask Extension",
+   "description": "File extension for the masks to use.",
+   "value": "png",
+   "values": [
+    "exr",
+    "jpg",
+    "png"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "outputFileType",
+   "label": "Output File Type",
+   "description": "Output file type for the undistorted images.",
+   "advanced": true,
+   "value": "exr",
+   "values": [
+    "jpg",
+    "png",
+    "tif",
+    "exr"
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "saveMetadata",
+   "label": "Save Metadata",
+   "description": "Save projections and intrinsics information in images metadata (only for .exr images).",
+   "advanced": true,
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "saveMatricesTxtFiles",
+   "label": "Save Matrices Text Files",
+   "description": "Save projections and intrinsics information in text files.",
+   "advanced": true,
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "evCorrection",
+   "label": "Correct Images Exposure",
+   "description": "Apply a correction on images' exposure value.",
+   "advanced": true,
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Images Folder",
+   "description": "Output folder.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "undistorted",
+   "label": "Undistorted Images",
+   "description": "List of undistorted images.",
+   "advanced": true,
+   "semantic": "image",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/<VIEW_ID>.{outputFileTypeValue}"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "imagesFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "masksFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "maskExtension": {
+    "type": "ChoiceParam",
+    "value": "png",
+    "values": [
+     "exr",
+     "jpg",
+     "png"
+    ]
+   },
+   "outputFileType": {
+    "type": "ChoiceParam",
+    "value": "exr",
+    "values": [
+     "jpg",
+     "png",
+     "tif",
+     "exr"
+    ]
+   },
+   "saveMetadata": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "saveMatricesTxtFiles": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "evCorrection": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "undistorted": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>.{outputFileTypeValue}"
+   }
+  }
+ }
+}

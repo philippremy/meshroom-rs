@@ -1,0 +1,20 @@
+[
+ [
+  "duplicate",
+  [
+   "FeatureMatching_1"
+  ]
+ ],
+ [
+  "duplicate_from",
+  [
+   "Meshing_1"
+  ]
+ ],
+ [
+  "remove_from",
+  [
+   "Texturing_1"
+  ]
+ ]
+]

@@ -1,0 +1,208 @@
+{
+ "name": "SfMAlignment",
+ "version": "2.2",
+ "category": "SfMData/Edit",
+ "documentation": "This node allows to change the coordinate system of one SfM scene to align it on another one.\n\nThe alignment can be based on:\n * from_cameras_viewid: Align cameras in both SfM on the specified viewId\n * from_cameras_poseid: Align cameras in both SfM on the specified poseId\n * from_cameras_filepath: Align cameras with a filepath matching, using 'fileMatchingPattern'\n * from_cameras_metadata: Align cameras with matching metadata, using 'metadataMatchingList'\n * from_markers: Align from markers with the same Id",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_sfmAlignment {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input",
+   "description": "Input SfMData file .",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "reference",
+   "label": "Reference",
+   "description": "Path to the scene used as the reference coordinate system.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "method",
+   "label": "Alignment Method",
+   "description": "Alignment method:\n - from_cameras_viewid: Align cameras with same view ID.\n - from_cameras_poseid: Align cameras with same pose ID.\n - from_cameras_filepath: Align cameras with a filepath matching, using 'fileMatchingPattern'.\n - from_cameras_metadata: Align cameras with matching metadata, using 'metadataMatchingList'.\n - from_single_camera_viewid: Align cameras using a single view. Only work if the reference has exactly one shared reconstructed view.\n - from_markers: Align from markers with the same ID.\n - from_landmarks: Align from matched features.\n",
+   "value": "from_cameras_viewid",
+   "values": [
+    "from_cameras_viewid",
+    "from_cameras_poseid",
+    "from_cameras_filepath",
+    "from_cameras_metadata",
+    "from_single_camera_viewid",
+    "from_markers",
+    "from_landmarks"
+   ]
+  },
+  {
+   "type": "StringParam",
+   "name": "fileMatchingPattern",
+   "label": "File Matching Pattern",
+   "description": "Matching regular expression for the 'from_cameras_filepath' method.\nYou should capture specific parts of the filepath with parentheses to define matching elements.\nSome examples of patterns:\n - Match the filename without extension (default value): \".*\\/(.*?)\\.\\w{3}\"\n - Match the filename suffix after '_': \".*\\/.*(_.*?\\.\\w{3})\"\n - Match the filename prefix before '_': \".*\\/(.*?)_.*\\.\\w{3}\"",
+   "value": ".*\\/(.*?)\\.\\w{3}"
+  },
+  {
+   "type": "ListAttribute",
+   "name": "metadataMatchingList",
+   "label": "Metadata Matching List",
+   "description": "List of metadata that should match to create the correspondences.\nIf the list is empty, the default value will be used: ['Make', 'Model', 'Exif:BodySerialNumber', 'Exif:LensSerialNumber'].",
+   "elementDesc": {
+    "type": "File",
+    "name": "metadataMatching",
+    "label": "Metadata",
+    "description": "",
+    "exposed": true,
+    "value": "Metadata that should match to create the correspondences."
+   }
+  },
+  {
+   "type": "BoolParam",
+   "name": "applyScale",
+   "label": "Scale",
+   "description": "Apply scale transformation.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "applyRotation",
+   "label": "Rotation",
+   "description": "Apply rotation transformation.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "applyTranslation",
+   "label": "Translation",
+   "description": "Apply translation transformation.",
+   "value": true
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData File",
+   "description": "Output SfMData file.",
+   "exposed": true,
+   "valueExpr": "('{nodeCacheFolder}/' + (withoutExtension(name(input)) or 'sfmData')) + '.usda'"
+  },
+  {
+   "type": "File",
+   "name": "outputViewsAndPoses",
+   "label": "Poses",
+   "description": "Path to the output SfMData file with cameras (views and poses).",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/cameras.sfm"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "reference": {
+    "type": "File",
+    "value": ""
+   },
+   "method": {
+    "type": "ChoiceParam",
+    "value": "from_cameras_viewid",
+    "values": [
+     "from_cameras_viewid",
+     "from_cameras_poseid",
+     "from_cameras_filepath",
+     "from_cameras_metadata",
+     "from_single_camera_viewid",
+     "from_markers",
+     "from_landmarks"
+    ]
+   },
+   "fileMatchingPattern": {
+    "type": "StringParam",
+    "value": ".*\\/(.*?)\\.\\w{3}"
+   },
+   "metadataMatchingList": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": "Metadata that should match to create the correspondences."
+    }
+   },
+   "applyScale": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "applyRotation": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "applyTranslation": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.usda"
+   },
+   "outputViewsAndPoses": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/cameras.sfm"
+   }
+  }
+ }
+}

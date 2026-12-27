@@ -477,6 +477,26 @@ impl ImageInfo {
 mod tests {
     use super::*;
 
+    #[test]
+    fn exposures() {
+        let at = |shutter, f_number, iso| {
+            ExposureSetting {
+                shutter,
+                f_number,
+                iso,
+            }
+            .exposure(100.0, 1.0)
+        };
+        // ISO 400 is the light of ISO 100 at twice the f-number.
+        assert_eq!(at(1.0, 2.0, 400.0), at(1.0, 4.0, 100.0));
+        assert_eq!(at(0.01, 4.0, 100.0), 0.01 / 16.0);
+        assert_eq!(at(-1.0, -1.0, 100.0), -1.0);
+        // No f-number: the reference one.
+        assert_eq!(at(0.5, -1.0, 0.0), 0.5);
+        // No shutter speed: 1/200 s.
+        assert_eq!(at(-1.0, 1.0, 0.0), 1.0 / 200.0);
+    }
+
     fn image(metadata: &[(&str, &str)]) -> ImageInfo {
         ImageInfo {
             path: "/photos/IMG_1.JPG".to_owned(),

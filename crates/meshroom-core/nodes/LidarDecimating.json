@@ -1,0 +1,106 @@
+{
+ "name": "LidarDecimating",
+ "version": "1.0",
+ "category": "Mesh/LiDAR",
+ "documentation": "Decimate and simplify meshes reconstructed from LiDAR point cloud data.\n\nLiDAR-based reconstruction can produce extremely dense meshes with far more triangles\nthan are needed for downstream use. This node applies a decimation algorithm to reduce\nthe number of faces while preserving the overall shape and important geometric features.\nIt processes multiple input meshes in parallel using a range-based parallelization scheme.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_lidarDecimating {allParams}",
+ "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeFullSize}",
+ "size": {
+  "jsonList": "input"
+ },
+ "parallelization": {
+  "blockSize": 1,
+  "staticNbBlocks": 0
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input JSON",
+   "description": "Input JSON file with description of inputs.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "FloatParam",
+   "name": "errorLimit",
+   "label": "Error Limit",
+   "description": "Maximal distance (in meters) allowed.",
+   "value": 0.001,
+   "range": [
+    0.0,
+    1.0,
+    0.001
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Sub-Meshes Directory",
+   "description": "Output directory for sub-meshes.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "outputJson",
+   "label": "Scene Description",
+   "description": "Output scene description.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/scene.json"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "errorLimit": {
+    "type": "FloatParam",
+    "value": 0.001
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "outputJson": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/scene.json"
+   }
+  }
+ }
+}

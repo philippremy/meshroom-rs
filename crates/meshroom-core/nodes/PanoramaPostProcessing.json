@@ -1,0 +1,294 @@
+{
+ "name": "PanoramaPostProcessing",
+ "version": "2.0",
+ "category": "Panorama",
+ "documentation": "Apply post-processing operations to a completed panoramic image.\n\nAfter the panorama has been assembled and merged, this node performs final finishing\nsteps such as tone mapping, exposure correction, and conversion to standard output\nformats (e.g., JPEG, PNG, or LDR EXR). It can also apply an output color space\ntransform to match the target display or delivery specification.",
+ "kind": "commandLine",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_panoramaPostProcessing {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "inputPanorama",
+   "label": "Input Panorama",
+   "description": "Input panorama image.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "BoolParam",
+   "name": "fillHoles",
+   "label": "Fill Holes Algorithm",
+   "description": "Fill the non attributed pixels with push pull algorithm if set.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "exportLevels",
+   "label": "Export Downscaled Levels",
+   "description": "Export downscaled panorama levels.",
+   "value": false
+  },
+  {
+   "type": "IntParam",
+   "name": "lastLevelMaxSize",
+   "label": "Last Level Max Size",
+   "description": "Maximum width of smallest downscaled panorama level.",
+   "value": 3840,
+   "range": [
+    1,
+    100000
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "previewSize",
+   "label": "Panorama Preview Width",
+   "description": "The width (in pixels) of the output panorama preview.",
+   "value": 1000,
+   "range": [
+    0,
+    5000,
+    100
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "outputColorSpace",
+   "label": "Output Color Space",
+   "description": "The color space of the output image.",
+   "value": "Linear",
+   "values": [
+    "AUTO",
+    "sRGB",
+    "rec709",
+    "Linear",
+    "ACES2065-1",
+    "ACEScg",
+    "Linear ARRI Wide Gamut 3",
+    "ARRI LogC3 (EI800)",
+    "Linear ARRI Wide Gamut 4",
+    "ARRI LogC4",
+    "Linear BMD WideGamut Gen5",
+    "BMDFilm WideGamut Gen5",
+    "CanonLog2 CinemaGamut D55",
+    "CanonLog3 CinemaGamut D55",
+    "Linear CinemaGamut D55",
+    "Linear V-Gamut",
+    "V-Log V-Gamut",
+    "Linear REDWideGamutRGB",
+    "Log3G10 REDWideGamutRGB",
+    "Linear Venice S-Gamut3.Cine",
+    "S-Log3 Venice S-Gamut3.Cine",
+    "no_conversion"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "compressionMethod",
+   "label": "Compression Method",
+   "description": "Compression method for output EXR image.",
+   "value": "auto",
+   "values": [
+    "none",
+    "auto",
+    "rle",
+    "zip",
+    "zips",
+    "piz",
+    "pxr24",
+    "b44",
+    "b44a",
+    "dwaa",
+    "dwab"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "compressionLevel",
+   "label": "Compression Level",
+   "description": "Level of compression for the output EXR image. The range depends on method used.\nFor zip/zips methods, values must be between 1 and 9.\nA value of 0 will be ignored, default value for the selected method will be used.",
+   "enabledExpr": "compressionMethod in ['dwaa', 'dwab', 'zip', 'zips']",
+   "value": 0,
+   "range": [
+    0,
+    500,
+    1
+   ]
+  },
+  {
+   "type": "StringParam",
+   "name": "panoramaName",
+   "label": "Output Panorama Name",
+   "description": "Name of the output panorama.",
+   "advanced": true,
+   "commandLineGroup": null,
+   "invalidate": false,
+   "value": "panorama.exr"
+  },
+  {
+   "type": "StringParam",
+   "name": "previewName",
+   "label": "Panorama Preview Name",
+   "description": "Name of the preview of the output panorama.",
+   "advanced": true,
+   "commandLineGroup": null,
+   "invalidate": false,
+   "value": "panoramaPreview.jpg"
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "outputPanoramaPreview",
+   "label": "Output Panorama Preview",
+   "description": "Preview of the generated panorama in JPG format.",
+   "semantic": "image",
+   "exposed": true,
+   "valueExpr": "'{nodeCacheFolder}/' + previewName"
+  },
+  {
+   "type": "File",
+   "name": "outputPanorama",
+   "label": "Output Panorama",
+   "description": "Generated panorama in EXR format.",
+   "semantic": "image",
+   "exposed": true,
+   "valueExpr": "'{nodeCacheFolder}/' + panoramaName"
+  },
+  {
+   "type": "File",
+   "name": "downscaledPanoramaLevels",
+   "label": "Downscaled Panorama Levels",
+   "description": "Downscaled versions of the generated panorama.",
+   "exposed": true,
+   "commandLineGroup": "",
+   "valueExpr": "('{nodeCacheFolder}/' + withoutExtension(panoramaName)) + '_level_*.exr'"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputPanorama": {
+    "type": "File",
+    "value": ""
+   },
+   "fillHoles": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "exportLevels": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "lastLevelMaxSize": {
+    "type": "IntParam",
+    "value": 3840
+   },
+   "previewSize": {
+    "type": "IntParam",
+    "value": 1000
+   },
+   "outputColorSpace": {
+    "type": "ChoiceParam",
+    "value": "Linear",
+    "values": [
+     "AUTO",
+     "sRGB",
+     "rec709",
+     "Linear",
+     "ACES2065-1",
+     "ACEScg",
+     "Linear ARRI Wide Gamut 3",
+     "ARRI LogC3 (EI800)",
+     "Linear ARRI Wide Gamut 4",
+     "ARRI LogC4",
+     "Linear BMD WideGamut Gen5",
+     "BMDFilm WideGamut Gen5",
+     "CanonLog2 CinemaGamut D55",
+     "CanonLog3 CinemaGamut D55",
+     "Linear CinemaGamut D55",
+     "Linear V-Gamut",
+     "V-Log V-Gamut",
+     "Linear REDWideGamutRGB",
+     "Log3G10 REDWideGamutRGB",
+     "Linear Venice S-Gamut3.Cine",
+     "S-Log3 Venice S-Gamut3.Cine",
+     "no_conversion"
+    ]
+   },
+   "compressionMethod": {
+    "type": "ChoiceParam",
+    "value": "auto",
+    "values": [
+     "none",
+     "auto",
+     "rle",
+     "zip",
+     "zips",
+     "piz",
+     "pxr24",
+     "b44",
+     "b44a",
+     "dwaa",
+     "dwab"
+    ]
+   },
+   "compressionLevel": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "panoramaName": {
+    "type": "StringParam",
+    "value": "panorama.exr"
+   },
+   "previewName": {
+    "type": "StringParam",
+    "value": "panoramaPreview.jpg"
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputPanoramaPreview": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/panoramaPreview.jpg"
+   },
+   "outputPanorama": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/panorama.exr"
+   },
+   "downscaledPanoramaLevels": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/panorama_level_*.exr"
+   }
+  }
+ }
+}

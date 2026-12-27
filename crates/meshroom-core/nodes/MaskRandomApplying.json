@@ -1,0 +1,114 @@
+{
+ "name": "MaskRandomApplying",
+ "version": "1.1",
+ "category": "Masks/Operations",
+ "documentation": "Replace masked-out pixels in images with random noise.\n\nFor each image, pixels whose corresponding mask value is zero (i.e., the background) are\noverwritten with random values. This can be used as a data augmentation technique or to\nprevent deep learning models from learning spurious correlations from background content,\nensuring that only the foreground object influences the network predictions.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_maskRandomApplying {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfmData",
+   "description": "Input SfmData with the list of views to process",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "masks",
+   "label": "Input Masks",
+   "description": "Input Masks assumed to have same names than input images",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "outputSfmData",
+   "label": "Output",
+   "description": "Path to the output sfmData.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmData.usda"
+  },
+  {
+   "type": "File",
+   "name": "outputDirectory",
+   "label": "Output Images Directory",
+   "description": "Path to the directory with modified images.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "masks": {
+    "type": "File",
+    "value": ""
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputSfmData": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.usda"
+   },
+   "outputDirectory": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   }
+  }
+ }
+}

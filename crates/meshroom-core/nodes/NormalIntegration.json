@@ -1,0 +1,104 @@
+{
+ "name": "NormalIntegration",
+ "version": "1.0",
+ "category": "Photometric Stereo",
+ "documentation": "Reconstruct a depth map by integrating a surface normal map.\n\nGiven a per-pixel normal map (as produced by the PhotometricStereo pipeline), this node\nintegrates the normals to recover the underlying surface depth. Normal integration solves\na Poisson-like equation to find the depth field whose gradients best match the input normals.\nThe result is a depth map that can be used for high-frequency surface detail recovery.\n\nNote: This node is currently under active development and may produce incomplete results.",
+ "kind": "commandLine",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_normalIntegration {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "inputPath",
+   "label": "Normal Maps Folder",
+   "description": "Path to the folder containing the normal maps and the masks.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "sfmDataFile",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "IntParam",
+   "name": "downscale",
+   "label": "Downscale Factor",
+   "description": "Downscale factor for faster results.",
+   "advanced": true,
+   "value": 1,
+   "range": [
+    1,
+    10,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "depthMap",
+   "label": "Depth Map Camera",
+   "description": "Generated depth in the camera coordinate system.",
+   "semantic": "image",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/<POSE_ID>_depthMap.exr"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputPath": {
+    "type": "File",
+    "value": ""
+   },
+   "sfmDataFile": {
+    "type": "File",
+    "value": ""
+   },
+   "downscale": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "depthMap": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<POSE_ID>_depthMap.exr"
+   }
+  }
+ }
+}

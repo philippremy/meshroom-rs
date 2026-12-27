@@ -1,0 +1,226 @@
+{
+ "name": "SfMTemporalFiltering",
+ "version": "1.1",
+ "category": "Sparse Reconstruction/Structure from Motion",
+ "documentation": "This node takes the result of SfM and fine-tune the camera poses so that the camera path is temporally smooth.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_sfmTempFiltering {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "BoolParam",
+   "name": "filterPosition",
+   "label": "Filter Positions",
+   "description": "Whether to filter camera positions.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "filterRotation",
+   "label": "Filter Rotations",
+   "description": "Whether to filter camera orientations.",
+   "value": true
+  },
+  {
+   "type": "IntParam",
+   "name": "iterationCount",
+   "label": "Iteration Count",
+   "description": "Number of filter iterations.",
+   "advanced": true,
+   "value": 100,
+   "range": [
+    0,
+    1000,
+    10
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "scaleFactor",
+   "label": "Scale Factor",
+   "description": "Scale factor to increase the filter range.",
+   "advanced": true,
+   "value": 3,
+   "range": [
+    1,
+    20,
+    1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "limitReprojError",
+   "label": "Limit Reprojection Error",
+   "description": "Reduces the number of filter iterations to limit reprojection error.",
+   "advanced": true,
+   "commandLineGroup": null,
+   "value": false
+  },
+  {
+   "type": "FloatParam",
+   "name": "maxErrorIncreasePos",
+   "label": "Position Reproj Error Ratio",
+   "description": "The maximum reprojection error increase ratio for the camera positions.",
+   "advanced": true,
+   "enabledExpr": "limitReprojError",
+   "value": 0.1,
+   "range": [
+    0.0,
+    1.0,
+    0.02
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "maxErrorIncreaseRot",
+   "label": "Rotation Reproj Error Ratio",
+   "description": "The maximum reprojection error increase ratio for the camera orientations.",
+   "advanced": true,
+   "enabledExpr": "limitReprojError",
+   "value": 0.1,
+   "range": [
+    0.0,
+    1.0,
+    0.02
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "minIterationCount",
+   "label": "Minimum Iteration Count",
+   "description": "The minimum number of filter iterations to apply at the smallest scales.",
+   "advanced": true,
+   "enabledExpr": "limitReprojError",
+   "value": 50,
+   "range": [
+    0,
+    1000,
+    10
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "minScaleFactor",
+   "label": "Minimum Scale Factor",
+   "description": "The minimum scale to apply the filter with the minimum iteration count.",
+   "advanced": true,
+   "enabledExpr": "limitReprojError",
+   "value": 3,
+   "range": [
+    1,
+    20,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfMData file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmFiltered.usda"
+  },
+  {
+   "type": "File",
+   "name": "outputViewsAndPoses",
+   "label": "Views And Poses",
+   "description": "Path to the output SfMData file with cameras (views and poses).",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/cameras.sfm"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "filterPosition": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "filterRotation": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "iterationCount": {
+    "type": "IntParam",
+    "value": 100
+   },
+   "scaleFactor": {
+    "type": "IntParam",
+    "value": 3
+   },
+   "limitReprojError": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "maxErrorIncreasePos": {
+    "type": "FloatParam",
+    "value": 0.1
+   },
+   "maxErrorIncreaseRot": {
+    "type": "FloatParam",
+    "value": 0.1
+   },
+   "minIterationCount": {
+    "type": "IntParam",
+    "value": 50
+   },
+   "minScaleFactor": {
+    "type": "IntParam",
+    "value": 3
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmFiltered.usda"
+   },
+   "outputViewsAndPoses": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/cameras.sfm"
+   }
+  }
+ }
+}

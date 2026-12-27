@@ -25,7 +25,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| `--lensCorrectionProfileInfo` is refused | Profile (XML) reader and interpolation not ported; usually unset | `av-image` |
+| `--lensCorrectionProfileInfo` is refused when it holds `.lcp` profiles; a path without any, such as Meshroom's `${ALICEVISION_LENS_PROFILE_INFO}` when unset, is taken as none, as upstream does | Profile (XML) reader and interpolation not ported | `av-image` |
 | DNG color profiles (`--colorProfileDatabase`) do nothing | They apply to RAW only | `av-image`, with RAW |
 | The sensor database is not shipped | Upstream downloads it at build time; packaging is undecided | packaging |
 | The color configuration (`config.ocio` and its tables) is not shipped; EXR needs it in `ALICEVISION_ROOT` or `ALICEVISION_OCIO` | Packaging is undecided | packaging |
@@ -44,7 +44,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| The vocabulary tree (`vlfeat_K80L3.SIFT.tree`, 266 MB) is not shipped: the methods that use it need `--tree`, which Meshroom takes from `ALICEVISION_VOCTREE` | Upstream downloads it at build time; packaging is undecided | packaging |
+| The vocabulary tree (`vlfeat_K80L3.SIFT.tree`, 266 MB) is not in the repository: the methods that use it need `--tree`, which Meshroom takes from `ALICEVISION_VOCTREE`, downloading the tree when a node needs it | Upstream downloads it at build time | `meshroom-core/src/downloads.rs` |
 | No `Frustum` method, nor `FrustumOrVocabularyTree` on scenes with all poses known | Upstream tests whether two view cones meet with a linear programming solver, not yet chosen | `av-matching` |
 
 ## featureMatching
@@ -103,16 +103,63 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| No Alembic (`.abc`); Meshroom's photogrammetry template does not need it | C++ only: to be compiled from source with a small bridge | `av-sfmdata` |
+| Alembic (`.abc`) is pure Rust and Ogawa only: HDF5 archives and wide-string properties are refused, and object hashes are written as zeros (no reader checks them) | HDF5 is a C library; nothing Meshroom produces uses the rest | `av-alembic`, `av-sfmdata/src/abc/` |
+| `exportAnimatedCamera` writes only `--undistortedImageType` jpg, png and exr (not tif and the other types), and skips cameras that are not pinhole-like with a warning | Upstream casts every camera to `Pinhole` unchecked | `programs/export_animated_camera.rs` |
+| `exportMeshroomMaya`'s proxies and thumbnails are checked against upstream only on the six Monstree views: the JPEG files differ by the encoder (mean 0.013 on the proxies) | The resampling is upstream's, the JPEG encoder is not | `programs/export_meshroom_maya.rs` |
 
 ## All programs
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing` and `convertSfMFormat` exist | Work in progress | `crates/alicevision` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering` and `texturing` exist | Work in progress | `crates/alicevision` |
 | `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmColorizing` and `imageMatching`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
+
+## Meshroom
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Computing runs on this machine only: no render-farm submitters, and no `meshroom_compute` or `meshroom_batch` command line | Not built yet | `meshroom-core/src/compute.rs` |
+| Stop stops the whole computation: a single node cannot be stopped while the others go on, nor a computation run by another program | Not built yet | `meshroom/src/app.rs` |
+| The project cannot be edited while it computes; upstream locks only the nodes being computed | Simpler; the computation works on a copy of the project | `meshroom/src/app.rs` |
+| Only `featureExtraction` reports progress; the other programs report their resource use and log but no steps, and Meshroom shows no progress for them | Added program by program, at sensible steps and ranges | `crates/alicevision/src/programs` |
+| The Task Manager can stop the computation and open a node's folder, but has not upstream's Restart Task, Skip Task, Pause, Resume, Interrupt and Restart All Error Tasks | The port computes one queue on its own; no pausing or skipping in it yet | `meshroom/src/tasks.rs` |
+| No view of the reported progress besides the percentage and step in the toolbar, and the Log tab still reads the log file, not the records the programs send | The view is to be discussed | `meshroom/src/app.rs` |
+| The statistics have no GPU memory total (CubeCL does not say), no GPU temperature, and no GPU at all for programs sampled from outside (upstream's, plugins'); the statistics tab does not draw the process's own curves | CubeCL reports no device memory size; a program's GPUs are known only inside it | `av-telemetry`, `av-depthmap/src/backend.rs` |
+| GPU utilization was read only on an Apple M4 Pro (Metal); NVML, AMD's and Intel's files and Windows' counters are CubeCL's and untested here | No such hardware here | `av-depthmap/src/backend.rs` |
+| The sampling interval is not kept between sessions, and Stop still kills the program: the channel has no command to stop it cleanly | Meshroom keeps no settings yet; a clean stop needs points in each program to stop at | `meshroom/src/app.rs`, `av-telemetry/src/protocol.rs` |
+| The camera response chart was only tested on a file written by hand: `LdrToHdrCalibration` is not ported, and no project here has one computed by upstream | No HDR dataset computed yet | `meshroom/src/response.rs` |
+| `--maxMemory` and `--maxCores` are not given to programs from a Linux cgroup's limits | Upstream reads cgroup files; not ported | `meshroom-core/src/evaluate.rs` |
+| The graph editor has no cut, copy and paste, alignment, colour menu, backdrops, auto-layout, search, Alt-click to select the following nodes, Ctrl+Alt line to cut edges, or Delete Data; groups and list items are not expanded as pins | Not built yet | `meshroom/src/graph.rs` |
+| No Save As Template, Open Template or Import Project | Saving a template, its information dialog and importing a project are not built yet | `meshroom/src/app.rs` |
+| Importing images: the folder they came from is not remembered between sessions (upstream's recent imported folders); images dropped on the graph editor make a `CameraInit` below the graph, not at the pointer; no Rebuild Intrinsics or Remove All Images; while images are imported, nothing else can be imported; drops tested only through the screenshot switch, not with a real drag | Not built yet | `meshroom/src/app.rs`, `meshroom/src/importing.rs` |
+| Packages only for macOS (`Meshroom.app`, for one architecture, no DMG or notarisation) and Windows (an x86-64 NSIS installer, unsigned); none for Linux. The camera database, colour configuration and templates are taken from an upstream installation (`--install`) | Linux later; the data is upstream's, not in this repository | `tools/bundler` |
+| Downloads cannot be resumed: a stopped or broken download starts again; only the vocabulary tree can be downloaded (upstream's ML models are not ported) | Not built yet | `meshroom-core/src/downloads.rs` |
+| Keyable (animated) values and shapes are not edited in the node editor | Not built yet | `meshroom/src/inspector.rs` |
+| No status or files tabs, and the statistics tab has no summary of all chunks (time, cumulated time). Charts have no "ALL" box to hide and show every line at once: the legend hides them one by one | Not built yet | `meshroom` |
+| The home page has no plugin manager, no news of a newer release, no sponsors' logos and no recent templates; its logo is drawn still, not animated | Plugins are out of scope; the release check needs network access, not yet discussed; the logos are upstream's to show; the animation is a GIF, which needs another decoder | `meshroom/src/home.rs` |
+| On Windows the recent projects are not shared with upstream: they are kept in `%APPDATA%\AliceVision\Meshroom.ini`, in Qt's INI format | Upstream's `QSettings` uses the registry there: not read | `meshroom/src/recent.rs` |
+| The 3D viewer shows SfMData only (`.sfm`, `.json`, `.usda`, `.usdc`, `.ply`): no meshes, Alembic or textures, no depth maps | `av-mesh` reads the meshes, but only their positions and triangles (no texture coordinates, normals, materials or colours), and the viewer has no pipeline for triangles nor more than one file at a time; Alembic is not read by the port yet | `meshroom/src/scene.rs`, `meshroom/src/view3d.rs`, `av-mesh/src/formats` |
+| Shapes are only shown: they cannot be placed, moved or selected, the node editor has no shape editor to hide them, and survey points are not picked in 3D | Not built yet | `meshroom/src/shapes.rs` |
+| Over a node's output images, features and shapes are not turned by an Exif orientation | Only the gallery's images have their metadata read | `meshroom/src/app.rs` |
+| The 2D viewer shows no histogram, waveform or vector scope, no HDR, lens-distortion, panorama, fisheye-circle, Phong or colour-checker view, and cannot compare images; shows camera RAW files not at all | Not built yet; most need QtAliceVision's readers ported; RAW is not read by the port | `meshroom/src/viewer2d.rs` |
+| The image metadata shows GPS as coordinates and a link to OpenStreetMap, not upstream's embedded map; only the gallery's own images have metadata | A map needs a tile crate and network access, not yet discussed; node outputs' headers are not read | `meshroom/src/viewer2d.rs` |
+| The sequence player plays the gallery's images only, not a node's sequence outputs, and has no fetch, cache settings or sync options | Not built yet | `meshroom/src/viewer2d.rs` |
+| The gallery has no list layout, search, view IDs, context menu, intrinsics table or SfMTransform centre badge, and cannot add or remove images | Not built yet | `meshroom/src/gallery.rs` |
+| Thumbnails are made from the whole decoded image and kept in memory only; upstream keeps them on disk | Decoding JPEG at a reduced size needs another decoder | `meshroom/src/images.rs` |
+| Images whose files change are only read again on F5 | Files are not watched | `meshroom` |
+| System fonts were only seen on macOS; the Windows code was type-checked, the Linux one not built | No Windows or Linux machine here | `meshroom/src/fonts.rs` |
+| File dialogs are not children of the window: an overlay keeps the window from being used meanwhile. On Linux they need an XDG desktop portal; without one, none opens | `rfd` runs on a thread of its own, which cannot hold the window's handle; GTK is left out | `meshroom/src/dialogs.rs` |
+| `--import`, `--importRecursive`, `--save`, `--new`, `--latest`, `--output`, `--submitLabel` and `--env-help` are refused | Not built yet | `meshroom/src/cli.rs` |
+| A node being computed by another program is not followed: press F5 | Not built yet | `meshroom` |
+| `SketchfabUpload`, which is Python code upstream, cannot run: a computation that needs it is refused | Uploading needs network access, not yet discussed | `meshroom-core/src/process.rs` |
+| `SfMFilter`'s `match()` takes the `regex` crate's syntax, which lacks Python's look-around and back-references | The `regex` crate in place of Python's `re` | `meshroom-core/src/filter.rs` |
+| Nodes of another major version than here are reported, not opened | Upstream's compatibility mode is not ported | `meshroom-core/src/evaluate.rs` |
+| Dynamic outputs have no value, and computing writes no values file for them | They are read from what a computation wrote | `meshroom-core` |
+| Nodes of third-party plugins are unknown; their project data is kept | Out of scope by decision | `meshroom-core` |
+| Meshroom's own node types (`Backdrop`, `CopyFiles`, `InputFile`, among others) are unknown too, as are those of other plugins (`ImageSegmentationSam3`, `MoGe`); AliceVision's pipelines use both | Only AliceVision's descriptions were exported | `meshroom-core/nodes` |
+| A node linked to one of an unknown type gets no id, command line or attributes in the node editor | Its values depend on what that node gives | `meshroom-core/src/evaluate.rs` |
 
 ## depthMapEstimation, depthMapFiltering
 
@@ -125,7 +172,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | The pyramid's first level is not blurred and downscaled, as upstream does when the scales of semi-global matching and refinement are both above 1 | Not on by default | `pyramid.rs` |
 | Depth map images must be linear EXR, as `prepareDenseScene` writes them | No other format or color space is converted to linear | `av-image/src/linear.rs` |
 | Half-precision math is matched to upstream's CPU build for the pyramid; the similarity volume still differs in 2 % of values | Unexplained | `similarity.rs` |
-| Vulkan has run only through KosmicKrisp on an Apple M4 Pro (macOS, `--features vulkan`), where it finds depth maps of the same quality as Metal's, but not the same values (see `design.md`). On Linux and Windows no backend has run, and CUDA and ROCm compile at best: nothing is compared there | No such hardware here | `av-depthmap/src/backend.rs` |
+| Vulkan has run only through KosmicKrisp on an Apple M4 Pro (macOS, `--features vulkan`), where it finds depth maps of the same quality as Metal's, but not the same values (see `design.md`). On Windows the Vulkan device of an NVIDIA GTX 960 is created (a user's log), but the depth map run has not been seen to finish; on Linux no backend has run, and CUDA and ROCm compile at best: nothing is compared there | No such hardware here | `av-depthmap/src/backend.rs` |
 | CUDA and ROCm (`--features cuda,rocm`) cannot be cross-compiled, so a default build has Vulkan only on Linux and Windows (`cargo check` passes for x86_64 and aarch64 Linux and for Windows). A build with them has not been tried either | CubeCL's CUDA and HIP runtimes link an LLVM that its build script downloads for the machine doing the building | `av-depthmap/Cargo.toml`, `av-gpu` |
 | Vulkan on macOS is opt-in: building needs the Vulkan SDK (`VULKAN_SDK`), running needs the loader found (`DYLD_FALLBACK_LIBRARY_PATH=/usr/local/lib`) | `cubecl-wgpu`'s build script wants the SDK on macOS; Metal is the default there | `av-depthmap/Cargo.toml` |
 | Several GPUs and runtimes at once (`--backend rocm vulkan:Arc`, `--nbGPUs`, default all) are used, each card once, but only a one-GPU machine has run it: three workers sharing one device gave the same output as one, and the Metal/KosmicKrisp pair was told apart by name. Untested: PCI addresses, LUIDs, which devices Vulkan, CUDA and ROCm list, and a card reached by two runtimes with keys | No multi-GPU hardware here | `av-depthmap/src/gpu.rs`, `programs/mod.rs` (`on_gpus`) |
@@ -137,7 +184,6 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Gap | Why | Where |
 | --- | --- | --- |
 | `--depthMapsFolder` with no bounding box and no landmarks, or `--estimateSpaceFromSfM false` without `--boundingBox`, fails: `divideSpaceFromDepthMaps` is not ported | Rarely used; needs the depth maps' extent | `programs/meshing.rs` |
-| `.abc` outputs fail. The raw dense cloud is saved as `densePointCloud_raw.<extension of --output>`, not `.abc` | Alembic is deferred | `programs/meshing.rs` |
 | `--exportDebugTetrahedralization` is ignored; `--partitioning auto` fails as upstream's; smoothing (`meshEnergyOpt`) is off and has no option, as upstream | Not on by default | `programs/meshing.rs` |
 | The Delaunay triangulation (`axiolid-tetrahedralize`) uses one thread: 100 000 points take 0.4 s, 1 million 4 s. The six views of Monstree take 0.1 s | Parallel code would mean vendoring the crate | `av-mesh/src/tetra.rs` |
 | The mesh has no colours | Upstream's meshing has none either (see quirks) | `av-mesh/src/clean.rs` |
@@ -171,7 +217,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | --- | --- | --- |
 | `--unwrapMethod LSCM` and `ABF` are both done by `uvunwrap` (least-squares conformal flattening, charts cut by its own rules, packed into pages), so the UVs differ from Geogram's and ABF has no angle-based flattening of its own; `--visibilityRemappingMethod MeshItself` is not ported | Geogram is C++; `uvunwrap` was the better of two pure-Rust candidates (0.45 s, 66 % fill, L2 stretch 1.000 on Monstree, against foil's 2.5 s, 59 %, 1.008). It brings a second `faer` (0.22) into the build | `av-mesh/src/unwrap.rs`, `programs/texturing.rs` |
 | Input meshes with texture coordinates are refused (OBJ + MTL, glTF, GLB, FBX, STL and PLY are written) | Meshroom's graph uses OBJ and a mesh without UVs | `av-mesh/src/textured.rs` |
-| Normal, height and displacement maps, `--normalsFolder`, `--inputRefMesh` are refused | Not in the Meshroom template | `programs/texturing.rs` |
+| Normal, height and displacement maps are refused; `--normalsFolder` and `--inputRefMesh`, which upstream reads only for them, are ignored (Meshroom passes them empty) | Not in the Meshroom template | `programs/texturing.rs` |
 | Textures are written as exr, png or jpg, not tif | Time | `av-mesh/src/texturing.rs` |
 | `--visibilityRemappingMethod Push` and `PullPush` give other charts than upstream's where a reference point lies on a mesh point (95 charts against 93 on Monstree) | Upstream's nearest triangle on a tie is the one Geogram's tree meets first | `av-mesh/src/visibility.rs`, `av-mesh/src/bvh.rs` |
 | About 7 % of the texture values differ from upstream's in the Pull run (mean 3e-5, 4 000 of 200 million by more than 0.1); six triangles of a 74 000 have their texture coordinates moved by a chart's height | Upstream accumulates from several threads, so its own sums depend on the order; the six triangles are not understood | `av-mesh/src/texturing.rs`, `av-mesh/src/uvatlas.rs` |

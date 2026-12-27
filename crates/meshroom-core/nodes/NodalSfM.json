@@ -1,0 +1,206 @@
+{
+ "name": "NodalSfM",
+ "version": "2.2",
+ "category": "Sparse Reconstruction/Structure from Motion",
+ "documentation": "Perform Structure-from-Motion for scenes captured with a camera undergoing pure rotation.\n\nUnlike standard SfM pipelines that require translation between views to triangulate 3D\npoints, this node is designed for panoramic capture setups where the camera rotates around\na single nodal point (no parallax). It estimates the relative rotation between each pair\nof images and recovers the global camera orientations. The output is an SfMData with\ncalibrated rotations but no translational component, suitable for panorama stitching.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_nodalSfM {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "tracksFilename",
+   "label": "Tracks File",
+   "description": "Input tracks file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "pairs",
+   "label": "Pairs File",
+   "description": "Information on pairs.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "FloatParam",
+   "name": "maxReprojectionError",
+   "label": "Max Reprojection Error",
+   "description": "Maximum reprojection error (pixels) to accept a track as a landmark observation.",
+   "value": 4.0,
+   "range": [
+    0.1,
+    20.0,
+    0.1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "minInliers",
+   "label": "Min Inliers",
+   "description": "Minimum number of AC-RANSAC inliers required to localize a view.",
+   "value": 35,
+   "range": [
+    5,
+    1000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "maxRansacIterations",
+   "label": "Max RANSAC Iterations",
+   "description": "Maximum number of AC-RANSAC iterations for rotation estimation.",
+   "value": 1024,
+   "range": [
+    100,
+    10000,
+    100
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "outlierThreshold",
+   "label": "Outlier Threshold",
+   "description": "Pixel residual threshold for outlier removal after bundle adjustment.",
+   "value": 2.0,
+   "range": [
+    0.1,
+    20.0,
+    0.1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "minObservations",
+   "label": "Min Observations",
+   "description": "Minimum number of observations required to keep a landmark after outlier removal.",
+   "value": 2,
+   "range": [
+    1,
+    10,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfMData file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfm.usda"
+  },
+  {
+   "type": "File",
+   "name": "outputViewsAndPoses",
+   "label": "Views And Poses",
+   "description": "Path to the output SfMData file with cameras (views and poses).",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/cameras.sfm"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "tracksFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "pairs": {
+    "type": "File",
+    "value": ""
+   },
+   "maxReprojectionError": {
+    "type": "FloatParam",
+    "value": 4.0
+   },
+   "minInliers": {
+    "type": "IntParam",
+    "value": 35
+   },
+   "maxRansacIterations": {
+    "type": "IntParam",
+    "value": 1024
+   },
+   "outlierThreshold": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "minObservations": {
+    "type": "IntParam",
+    "value": 2
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfm.usda"
+   },
+   "outputViewsAndPoses": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/cameras.sfm"
+   }
+  }
+ }
+}

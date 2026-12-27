@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 
 use av_camera::{FisheyeCircle, Projection};
+use av_core::progress::Progress;
 use av_features::sift::Describer;
 use av_features::vlfeat::Buffers;
 use av_features::{PointFeature, Regions};
@@ -90,14 +91,16 @@ fn files(output: &Path, view: &View, describer: &Describer) -> (PathBuf, PathBuf
 }
 
 /// Runs the jobs, `images` at a time. Each image is itself processed by the threads of
-/// rayon's pool. The first failure stops the extraction.
+/// rayon's pool. The first failure stops the extraction. `progress` counts the jobs.
 pub fn run(
     data: &SfmData,
     jobs: &[Job],
     settings: &Settings,
     colors: &ColorConfig,
     images: usize,
+    progress: &Progress,
 ) -> Result<(), Error> {
+    progress.set_total(jobs.len() as u64);
     let next = AtomicUsize::new(0);
     let failed = AtomicBool::new(false);
     let failure = Mutex::new(None);
@@ -115,6 +118,7 @@ pub fn run(
                             failure.get_or_insert(error);
                         }
                     }
+                    progress.add(1);
                 }
             });
         }

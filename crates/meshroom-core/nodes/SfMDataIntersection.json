@@ -1,0 +1,96 @@
+{
+ "name": "SfMDataIntersection",
+ "version": "1.0",
+ "category": "SfMData/Select & Merge",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_sfmDataIntersection {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input SfMData",
+   "description": "Main SfMData file providing all views, poses, intrinsics and landmarks.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "inputA",
+   "label": "Input SfMData A",
+   "description": "SfMData file whose view IDs define camera group A.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "inputB",
+   "label": "Input SfMData B",
+   "description": "SfMData file whose view IDs define camera group B.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfMData file containing only intersection landmarks.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmData.usda"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "inputA": {
+    "type": "File",
+    "value": ""
+   },
+   "inputB": {
+    "type": "File",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.usda"
+   }
+  }
+ }
+}

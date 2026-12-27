@@ -1,0 +1,118 @@
+{
+ "name": "MaskProcessing",
+ "version": "1.0",
+ "category": "Masks/Operations",
+ "documentation": "Perform Boolean and morphological operations on sets of binary masks.\n\nGiven multiple directories of binary masks (where corresponding masks share the same filename),\nthis node can combine them using logical operations (AND, OR, XOR). This is useful for combining\nmasks produced by different segmentations.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_maskProcessing {allParams}",
+ "size": {
+  "largestLinked": "inputs"
+ },
+ "inputs": [
+  {
+   "type": "ListAttribute",
+   "name": "inputs",
+   "label": "Input Directories",
+   "description": "A set of directories containing masks with the same names.\nAny entry (except the first one) may be an image path. In this case, this mask will be used as an operand for each entry of the first directory.",
+   "exposed": true,
+   "elementDesc": {
+    "type": "File",
+    "name": "input",
+    "label": "Input Directory",
+    "description": "A directory with a set of mask.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "operator",
+   "label": "Operator",
+   "description": "Operator: Binary operator\nOR: applies binary OR between all the masks\nAND: applies binary AND between all the masks\nNOT: applies binary NOT to the first mask in the list\n",
+   "value": "and",
+   "values": [
+    "or",
+    "and",
+    "not"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Output",
+   "description": "Path to the output directory.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "masks",
+   "label": "Masks",
+   "description": "Processed segmentation masks.",
+   "semantic": "imageList",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/*.exr"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputs": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "operator": {
+    "type": "ChoiceParam",
+    "value": "and",
+    "values": [
+     "or",
+     "and",
+     "not"
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "masks": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/*.exr"
+   }
+  }
+ }
+}

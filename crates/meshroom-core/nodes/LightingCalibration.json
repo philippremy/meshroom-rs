@@ -1,0 +1,142 @@
+{
+ "name": "LightingCalibration",
+ "version": "1.0",
+ "category": "Photometric Stereo",
+ "documentation": "Evaluate the lighting in a scene using spheres placed in the scene.\nCan also be used to calibrate a lighting dome (RTI type).",
+ "kind": "commandLine",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_lightingCalibration {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "inputPath",
+   "label": "Input SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "inputDetection",
+   "label": "Sphere Detection File",
+   "description": "Input JSON file containing sphere centers and radiuses.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "BoolParam",
+   "name": "saveAsModel",
+   "label": "Save As Model",
+   "description": "Check if this calibration file will be used with other datasets.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "ellipticEstimation",
+   "label": "Use elliptic estimation",
+   "description": "Consider the right projection of the sphere. Fit the circle tool on the small axe of the ellipse.",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "method",
+   "label": "Calibration Method",
+   "description": "Method used for light calibration.\nUse 'brightestPoint' for shiny spheres and 'whiteSphere' for white matte spheres.\nSpherical Harmonic lighting can be estimated using 'SH' method.",
+   "value": "brightestPoint",
+   "values": [
+    "brightestPoint",
+    "whiteSphere",
+    "SH"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "outputFile",
+   "label": "Light File",
+   "description": "Light information will be written here.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/lights.json"
+  },
+  {
+   "type": "File",
+   "name": "lightingEstimationVisualization",
+   "label": "Estimated Lighting Visualization",
+   "description": "Estimated Lighting Visualization.",
+   "semantic": "image",
+   "exposed": true,
+   "commandLineGroup": null,
+   "value": "{nodeCacheFolder}/<FILESTEM>_{methodValue}.png"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputPath": {
+    "type": "File",
+    "value": ""
+   },
+   "inputDetection": {
+    "type": "File",
+    "value": ""
+   },
+   "saveAsModel": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "ellipticEstimation": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "method": {
+    "type": "ChoiceParam",
+    "value": "brightestPoint",
+    "values": [
+     "brightestPoint",
+     "whiteSphere",
+     "SH"
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputFile": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/lights.json"
+   },
+   "lightingEstimationVisualization": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<FILESTEM>_{methodValue}.png"
+   }
+  }
+ }
+}

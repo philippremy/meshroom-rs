@@ -1,0 +1,85 @@
+{
+ "name": "SfMLandmarksRemapping",
+ "version": "1.0",
+ "category": "SfMData/Inspect & Fix",
+ "documentation": "Synchronize landmark identifiers in an SfMData scene with their corresponding track identifiers.\n\nIn AliceVision, each 3D landmark is created from a feature track and should share the same\nidentifier as that track. However, after certain operations on the tracks (e.g., merging or\nfiltering), the track IDs may have changed while the landmark IDs in the SfMData remain\noutdated. This node updates each landmark's ID to match its associated track ID, restoring\nthe expected correspondence that many downstream nodes rely on.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_sfmLandmarksRemapping {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "tracksFilename",
+   "label": "Tracks File",
+   "description": "Tracks file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfMData file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmData.sfm"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "tracksFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.sfm"
+   }
+  }
+ }
+}

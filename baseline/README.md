@@ -21,6 +21,8 @@ baseline/reference_chain.sh          # then Meshroom's chain of programs, as far
 | Logs | `tmp/baseline/logs` |
 | Reference outputs | `tmp/baseline/reference/<set>` |
 
+`meshroom.sh` runs upstream Meshroom on this build (see [docs/meshroom.md](../docs/meshroom.md)).
+
 `baseline/build_sycl.sh metal|omp|omp-float` also builds `depthMapEstimation` and `depthMapFiltering` with the SYCL backend: on the GPU, on the CPU as upstream wrote it, or on the CPU with the kernels in `float`. The CPU builds need `brew install adaptivecpp` and are slow: one Monstree view at the default settings had not finished after 12 minutes, but `--downscale 8 --maxTCams 1` takes under half a minute. Compare against the CPU build. Metal's depth maps were wrong until patch `0007`; with it, they are as good as the CPU's against the SfM points, though not identical to them.
 
 With `ALICEVISION_SGM_DUMP=<folder>`, `depthMapEstimation` writes the inputs and results of the similarity volume and its optimisation there, for `av-depthmap`'s `compare_volume` example, and prints their times.
@@ -94,3 +96,5 @@ python3 -I baseline/compare_chain.py             # Meshroom's chain, upstream on
 ```
 
 The VLFeat port and the decoded gray values are bit-exact against this build; elsewhere exact equality should not be assumed: AppleClang fuses `a*b+c` into one instruction on arm64 and Rust doesn't, upstream tunes for the build machine's CPU, and OpenMP and randomised estimators can change the order of operations. Tolerances still have to be agreed.
+
+For `meshroom-core`, `meshroom.sh export crates/meshroom-core/nodes` writes the node descriptions and `meshroom.sh reference crates/meshroom-core/tests/data` what upstream computes for them.

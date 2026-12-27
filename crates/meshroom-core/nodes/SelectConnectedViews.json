@@ -1,0 +1,123 @@
+{
+ "name": "SelectConnectedViews",
+ "version": "1.0",
+ "category": "Depth & Normals/Multi-View Stereo",
+ "documentation": "Select the set of neighbouring cameras for each view based on SfM landmark visibility.\n\nFor each input view, this node identifies the best neighbouring cameras to use for\nmulti-view stereo depth map estimation. Neighbours are selected based on the number of\nshared landmarks, the viewing angle between cameras, and a configurable maximum count.\nThe output is a text file listing the selected neighbouring view indices, which is used\nby the DepthMap node to determine which images to process together.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_selectConnectedViews {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "IntParam",
+   "name": "maxTCams",
+   "label": "Max Nb Neighbour Cameras",
+   "description": "Maximum number of neighbour cameras per image.",
+   "value": 10,
+   "range": [
+    1,
+    20,
+    1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "minViewAngle",
+   "label": "Min View Angle",
+   "description": "Minimum angle between two views (select the neighbouring cameras, select depth planes from epipolar segment point).",
+   "advanced": true,
+   "value": 2.0,
+   "range": [
+    0.0,
+    10.0,
+    0.1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "maxViewAngle",
+   "label": "Max View Angle",
+   "description": "Maximum angle between two views (select the neighbouring cameras, select depth planes from epipolar segment point).",
+   "advanced": true,
+   "value": 70.0,
+   "range": [
+    10.0,
+    120.0,
+    1.0
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Connected Views",
+   "description": "List of connected views in a text file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/connectedViews.txt"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "maxTCams": {
+    "type": "IntParam",
+    "value": 10
+   },
+   "minViewAngle": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "maxViewAngle": {
+    "type": "FloatParam",
+    "value": 70.0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/connectedViews.txt"
+   }
+  }
+ }
+}

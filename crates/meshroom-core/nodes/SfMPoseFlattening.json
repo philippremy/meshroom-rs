@@ -1,0 +1,75 @@
+{
+ "name": "SfMPoseFlattening",
+ "version": "1.0",
+ "category": "Calibration/Rig",
+ "documentation": "Convert a rig-based SfMData into a flat set of independent camera poses.\n\nIf the input SfMData describes a multi-camera rig (where multiple views share a single\nrig pose), this node transforms the representation so that each view has its own\nindependent absolute pose. The world-space position and orientation of each camera\nare preserved numerically; only the rig hierarchy is removed. This is useful for\npassing rig reconstructions to nodes that do not support rig structures.",
+ "kind": "python",
+ "mrNodeType": "NODE",
+ "size": {
+  "dynamic": "input"
+ },
+ "pythonMethods": [
+  "processChunk"
+ ],
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfM File",
+   "description": "Path to the output SfM file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmData.usda"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.usda"
+   }
+  }
+ }
+}

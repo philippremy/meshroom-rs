@@ -332,7 +332,9 @@ fn texture(arguments: &ArgMatches) -> anyhow::Result<()> {
     ]
     .into_iter()
     .any(|name| text(arguments, name) != "none");
-    if maps || arguments.get_one::<String>("normalsFolder").is_some() {
+    // `--normalsFolder` is used only for those maps, as upstream: Meshroom
+    // passes it empty by default.
+    if maps {
         bail!("height, normal and displacement maps are not ported yet");
     }
 

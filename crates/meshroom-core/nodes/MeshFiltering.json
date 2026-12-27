@@ -1,0 +1,252 @@
+{
+ "name": "MeshFiltering",
+ "version": "3.0",
+ "category": "Mesh/Meshing",
+ "documentation": "This node applies a Laplacian filtering to remove local defects from the raw Meshing cut.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_meshFiltering {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "inputMesh",
+   "label": "Mesh",
+   "description": "Input mesh file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "outputMeshFileType",
+   "label": "Mesh Type",
+   "description": "File type for the output mesh.",
+   "commandLineGroup": "",
+   "value": "obj",
+   "values": [
+    "gltf",
+    "obj",
+    "fbx",
+    "stl"
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "keepLargestMeshOnly",
+   "label": "Keep Only The Largest Mesh",
+   "description": "Keep only the largest connected triangles group.",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "smoothingSubset",
+   "label": "Smoothing Subset",
+   "description": "Subset for smoothing (all, surface_boundaries, surface_inner_part).",
+   "advanced": true,
+   "value": "all",
+   "values": [
+    "all",
+    "surface_boundaries",
+    "surface_inner_part"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "smoothingBoundariesNeighbours",
+   "label": "Smoothing Boundaries Neighbours",
+   "description": "Neighbours of the boundaries to consider.",
+   "advanced": true,
+   "value": 0,
+   "range": [
+    0,
+    20,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "smoothingIterations",
+   "label": "Smoothing Iterations",
+   "description": "Number of smoothing iterations.",
+   "value": 5,
+   "range": [
+    0,
+    50,
+    1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "smoothingLambda",
+   "label": "Smoothing Lambda",
+   "description": "Smoothing size.",
+   "advanced": true,
+   "value": 1.0,
+   "range": [
+    0.0,
+    10.0,
+    0.1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "filteringSubset",
+   "label": "Filtering Subset",
+   "description": "Subset for filtering (all, surface_boundaries, surface_inner_part).",
+   "advanced": true,
+   "value": "all",
+   "values": [
+    "all",
+    "surface_boundaries",
+    "surface_inner_part"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "filteringIterations",
+   "label": "Filtering Iterations",
+   "description": "Number of filtering iterations.",
+   "advanced": true,
+   "value": 1,
+   "range": [
+    0,
+    20,
+    1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "filterLargeTrianglesFactor",
+   "label": "Filter Large Triangles Factor",
+   "description": "Remove all large triangles.\nWe consider a triangle as large if one edge is bigger than N times the average edge length.\n0 disables the filtering.",
+   "value": 60.0,
+   "range": [
+    0.0,
+    100.0,
+    0.1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "filterTrianglesRatio",
+   "label": "Filter Triangles Ratio",
+   "description": "Remove all triangles by ratio (largest edge /smallest edge).\n0 disables the filtering.",
+   "advanced": true,
+   "value": 0.0,
+   "range": [
+    1.0,
+    50.0,
+    0.1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "outputMesh",
+   "label": "Mesh",
+   "description": "Output mesh file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/mesh.{outputMeshFileTypeValue}"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputMesh": {
+    "type": "File",
+    "value": ""
+   },
+   "outputMeshFileType": {
+    "type": "ChoiceParam",
+    "value": "obj",
+    "values": [
+     "gltf",
+     "obj",
+     "fbx",
+     "stl"
+    ]
+   },
+   "keepLargestMeshOnly": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "smoothingSubset": {
+    "type": "ChoiceParam",
+    "value": "all",
+    "values": [
+     "all",
+     "surface_boundaries",
+     "surface_inner_part"
+    ]
+   },
+   "smoothingBoundariesNeighbours": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "smoothingIterations": {
+    "type": "IntParam",
+    "value": 5
+   },
+   "smoothingLambda": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "filteringSubset": {
+    "type": "ChoiceParam",
+    "value": "all",
+    "values": [
+     "all",
+     "surface_boundaries",
+     "surface_inner_part"
+    ]
+   },
+   "filteringIterations": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "filterLargeTrianglesFactor": {
+    "type": "FloatParam",
+    "value": 60.0
+   },
+   "filterTrianglesRatio": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "outputMesh": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/mesh.{outputMeshFileTypeValue}"
+   }
+  }
+ }
+}

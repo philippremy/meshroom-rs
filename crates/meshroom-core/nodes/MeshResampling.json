@@ -1,0 +1,164 @@
+{
+ "name": "MeshResampling",
+ "version": "1.0",
+ "category": "Mesh/Post-Processing",
+ "documentation": "This node allows to recompute the mesh surface with a new topology and uniform density.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_meshResampling {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input Mesh",
+   "description": "Input mesh in the OBJ file format.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "FloatParam",
+   "name": "simplificationFactor",
+   "label": "Simplification Factor",
+   "description": "Simplification factor for the resampling.",
+   "value": 0.5,
+   "range": [
+    0.0,
+    1.0,
+    0.01
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "nbVertices",
+   "label": "Fixed Number Of Vertices",
+   "description": "Fixed number of output vertices.",
+   "value": 0,
+   "range": [
+    0,
+    1000000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "minVertices",
+   "label": "Min Vertices",
+   "description": "Minimum number of output vertices.",
+   "value": 0,
+   "range": [
+    0,
+    1000000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "maxVertices",
+   "label": "Max Vertices",
+   "description": "Maximum number of output vertices.",
+   "value": 0,
+   "range": [
+    0,
+    1000000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "nbLloydIter",
+   "label": "Number Of Pre-Smoothing Iteration",
+   "description": "Number of iterations for Lloyd pre-smoothing.",
+   "value": 40,
+   "range": [
+    0,
+    100,
+    1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "flipNormals",
+   "label": "Flip Normals",
+   "description": "Option to flip face normals.\nIt can be needed as it depends on the vertices order in triangles and the convention changes from one software to another.",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Mesh",
+   "description": "Output mesh in the OBJ file format.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/mesh.obj"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "simplificationFactor": {
+    "type": "FloatParam",
+    "value": 0.5
+   },
+   "nbVertices": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "minVertices": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "maxVertices": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "nbLloydIter": {
+    "type": "IntParam",
+    "value": 40
+   },
+   "flipNormals": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/mesh.obj"
+   }
+  }
+ }
+}

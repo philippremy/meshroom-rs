@@ -1,0 +1,803 @@
+{
+ "name": "Texturing",
+ "version": "6.0",
+ "category": "Mesh/Texturing",
+ "documentation": "This node computes the texturing on the mesh.\n\nIf the mesh has no associated UV, it automatically computes UV maps.\n\nFor each triangle, it uses the visibility information associated to each vertex to retrieve the texture candidates.\nIt select the best cameras based on the resolution covering the triangle. Finally it averages the pixel values using multiple bands in the frequency domain.\nMany cameras are contributing to the low frequencies and only the best ones contributes to the high frequencies.\n\n## Online\n[https://alicevision.org/#photogrammetry/texturing](https://alicevision.org/#photogrammetry/texturing)",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_texturing {allParams}",
+ "size": {
+  "static": 1
+ },
+ "pythonMethods": [
+  "upgradeAttributeValues"
+ ],
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Dense SfMData",
+   "description": "SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "imagesFolder",
+   "label": "Images Folder",
+   "description": "Use images from a specific folder instead of those specified in the SfMData file.\nFilename should be the image UID.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "normalsFolder",
+   "label": "Normals Folder",
+   "description": "Use normal maps from a specific folder to texture the mesh.\nFilename should be : uid_normalMap.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "inputMesh",
+   "label": "Mesh",
+   "description": "Optional input mesh to texture. By default, it will texture the result of the reconstruction.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "inputRefMesh",
+   "label": "Ref Mesh",
+   "description": "Optional input mesh to compute height maps and normal maps.\nIf not provided, no additional map with geometric information will be generated.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "textureSide",
+   "label": "Texture Side",
+   "description": "Output texture size.",
+   "value": 8192,
+   "values": [
+    1024,
+    2048,
+    4096,
+    8192,
+    16384
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "downscale",
+   "label": "Texture Downscale",
+   "description": "Texture downscale factor.",
+   "value": 2,
+   "values": [
+    1,
+    2,
+    4,
+    8
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "outputMeshFileType",
+   "label": "Mesh File Type",
+   "description": "File type for the mesh output.",
+   "value": "obj",
+   "values": [
+    "obj",
+    "gltf",
+    "fbx",
+    "stl"
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "colorMapping",
+   "label": "Color Mapping",
+   "description": "Color map parameters.",
+   "enabledExpr": "imagesFolder != ''",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "enable",
+     "label": "Enable",
+     "description": "Generate textures if set to true.",
+     "commandLineGroup": null,
+     "invalidate": false,
+     "value": true
+    },
+    {
+     "type": "ChoiceParam",
+     "name": "colorMappingFileType",
+     "label": "File Type",
+     "description": "Texture file type.",
+     "enabledExpr": "colorMapping.enable",
+     "value": "exr",
+     "values": [
+      "exr",
+      "png",
+      "tiff",
+      "jpg"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "bumpMapping",
+   "label": "Bump Mapping",
+   "description": "Bump mapping parameters.",
+   "enabledExpr": "inputRefMesh != ''",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "enable",
+     "label": "Enable",
+     "description": "Generate normal / bump maps if set to true.",
+     "commandLineGroup": null,
+     "invalidate": false,
+     "value": true
+    },
+    {
+     "type": "ChoiceParam",
+     "name": "bumpType",
+     "label": "Bump Type",
+     "description": "Export normal map or height map.",
+     "enabledExpr": "bumpMapping.enable",
+     "value": "Normal",
+     "values": [
+      "Height",
+      "Normal"
+     ]
+    },
+    {
+     "type": "ChoiceParam",
+     "name": "normalFileType",
+     "label": "File Type",
+     "description": "File type for the normal map texture.",
+     "enabledExpr": "bumpMapping.enable and (bumpMapping.bumpType == 'Normal')",
+     "value": "exr",
+     "values": [
+      "exr",
+      "png",
+      "tiff",
+      "jpg"
+     ]
+    },
+    {
+     "type": "ChoiceParam",
+     "name": "heightFileType",
+     "label": "File Type",
+     "description": "File type for the height map texture.",
+     "enabledExpr": "bumpMapping.enable and (bumpMapping.bumpType == 'Height')",
+     "value": "exr",
+     "values": [
+      "exr"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "displacementMapping",
+   "label": "Displacement Mapping",
+   "description": "Displacement mapping parameters.",
+   "enabledExpr": "inputRefMesh != ''",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "enable",
+     "label": "Enable",
+     "description": "Generate height maps for displacement.",
+     "commandLineGroup": null,
+     "invalidate": false,
+     "value": true
+    },
+    {
+     "type": "ChoiceParam",
+     "name": "displacementMappingFileType",
+     "label": "File Type",
+     "description": "File type for the height map texture.",
+     "enabledExpr": "displacementMapping.enable",
+     "value": "exr",
+     "values": [
+      "exr"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "unwrapMethod",
+   "label": "Unwrap Method",
+   "description": "Method to unwrap input mesh if it does not have UV coordinates.\n - Basic (> 600k faces) fast and simple. Can generate multiple atlases.\n - LSCM (<= 600k faces): optimize space. Generates one atlas.\n - ABF (<= 300k faces): optimize space and stretch. Generates one atlas.",
+   "value": "Basic",
+   "values": [
+    "Basic",
+    "LSCM",
+    "ABF"
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "useUDIM",
+   "label": "Use UDIM",
+   "description": "Use UDIM UV mapping.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "fillHoles",
+   "label": "Fill Holes",
+   "description": "Fill texture holes with plausible values.",
+   "value": false
+  },
+  {
+   "type": "IntParam",
+   "name": "padding",
+   "label": "Padding",
+   "description": "Texture edge padding size in pixels.",
+   "advanced": true,
+   "value": 5,
+   "range": [
+    0,
+    20,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "multiBandDownscale",
+   "label": "Multi Band Downscale",
+   "description": "Width of frequency bands for multiband blending.",
+   "advanced": true,
+   "value": 4,
+   "range": [
+    0,
+    8,
+    2
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "multiBandNbContrib",
+   "label": "Multi-Band Contributions",
+   "description": "Number of contributions per frequency band for multi-band blending (each frequency band also contributes to lower bands).",
+   "advanced": true,
+   "items": [
+    {
+     "type": "IntParam",
+     "name": "high",
+     "label": "High Freq",
+     "description": "High frequency band.",
+     "value": 1
+    },
+    {
+     "type": "IntParam",
+     "name": "midHigh",
+     "label": "Mid-High Freq",
+     "description": "Mid-high frequency band.",
+     "value": 5
+    },
+    {
+     "type": "IntParam",
+     "name": "midLow",
+     "label": "Mid-Low Freq",
+     "description": "Mid-low frequency band.",
+     "value": 10
+    },
+    {
+     "type": "IntParam",
+     "name": "low",
+     "label": "Low Freq",
+     "description": "Low frequency band",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "useScore",
+   "label": "Use Score",
+   "description": "Use triangles scores (ie. reprojection area) for multi-band blending.",
+   "advanced": true,
+   "value": true
+  },
+  {
+   "type": "FloatParam",
+   "name": "bestScoreThreshold",
+   "label": "Best Score Threshold",
+   "description": "Setting this parameter to 0.0 disables filtering based on threshold to relative best score.",
+   "advanced": true,
+   "value": 0.1,
+   "range": [
+    0.0,
+    1.0,
+    0.01
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "angleHardThreshold",
+   "label": "Angle Hard Threshold",
+   "description": "Setting this parameter to 0.0 disables angle hard threshold filtering.",
+   "advanced": true,
+   "value": 90.0,
+   "range": [
+    0.0,
+    180.0,
+    0.01
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "workingColorSpace",
+   "label": "Working Color Space",
+   "description": "Color space for the texturing internal computation (does not impact the output file color space).",
+   "advanced": true,
+   "value": "sRGB",
+   "values": [
+    "AUTO",
+    "sRGB",
+    "rec709",
+    "Linear",
+    "ACES2065-1",
+    "ACEScg",
+    "Linear ARRI Wide Gamut 3",
+    "ARRI LogC3 (EI800)",
+    "Linear ARRI Wide Gamut 4",
+    "ARRI LogC4",
+    "Linear BMD WideGamut Gen5",
+    "BMDFilm WideGamut Gen5",
+    "CanonLog2 CinemaGamut D55",
+    "CanonLog3 CinemaGamut D55",
+    "Linear CinemaGamut D55",
+    "Linear V-Gamut",
+    "V-Log V-Gamut",
+    "Linear REDWideGamutRGB",
+    "Log3G10 REDWideGamutRGB",
+    "Linear Venice S-Gamut3.Cine",
+    "S-Log3 Venice S-Gamut3.Cine",
+    "no_conversion"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "outputColorSpace",
+   "label": "Output Color Space",
+   "description": "Color space for the output texture files.",
+   "value": "AUTO",
+   "values": [
+    "AUTO",
+    "sRGB",
+    "rec709",
+    "Linear",
+    "ACES2065-1",
+    "ACEScg",
+    "Linear ARRI Wide Gamut 3",
+    "ARRI LogC3 (EI800)",
+    "Linear ARRI Wide Gamut 4",
+    "ARRI LogC4",
+    "Linear BMD WideGamut Gen5",
+    "BMDFilm WideGamut Gen5",
+    "CanonLog2 CinemaGamut D55",
+    "CanonLog3 CinemaGamut D55",
+    "Linear CinemaGamut D55",
+    "Linear V-Gamut",
+    "V-Log V-Gamut",
+    "Linear REDWideGamutRGB",
+    "Log3G10 REDWideGamutRGB",
+    "Linear Venice S-Gamut3.Cine",
+    "S-Log3 Venice S-Gamut3.Cine",
+    "no_conversion"
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "correctEV",
+   "label": "Correct Exposure",
+   "description": "Uniformize images exposure values.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "forceVisibleByAllVertices",
+   "label": "Force Visible By All Vertices",
+   "description": "Triangle visibility is based on the union of vertices visibility.",
+   "advanced": true,
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "flipNormals",
+   "label": "Flip Normals",
+   "description": "Option to flip face normals.\nIt can be needed as it depends on the vertices order in triangles and the convention changes from one software to another.",
+   "advanced": true,
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "visibilityRemappingMethod",
+   "label": "Visibility Remapping Method",
+   "description": "Method to remap visibilities from the reconstruction to the input mesh (Pull, Push, PullPush, MeshItself).",
+   "advanced": true,
+   "value": "PullPush",
+   "values": [
+    "Pull",
+    "Push",
+    "PullPush",
+    "MeshItself"
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "subdivisionTargetRatio",
+   "label": "Subdivision Target Ratio",
+   "description": "Percentage of the density of the reconstruction as the target for the subdivision:\n - 0: disable subdivision.\n - 0.5: half density of the reconstruction.\n - 1: full density of the reconstruction).",
+   "advanced": true,
+   "value": 0.8,
+   "range": [
+    0.0,
+    1.0,
+    0.001
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Folder",
+   "description": "Folder for output mesh: OBJ, material and texture files.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "outputMesh",
+   "label": "Mesh",
+   "description": "Output mesh file.",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/texturedMesh.{outputMeshFileTypeValue}"
+  },
+  {
+   "type": "File",
+   "name": "outputMaterial",
+   "label": "Material",
+   "description": "Output material file.",
+   "exposed": true,
+   "enabledExpr": "outputMeshFileType == 'obj'",
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/texturedMesh.mtl"
+  },
+  {
+   "type": "File",
+   "name": "outputTextures",
+   "label": "Textures",
+   "description": "Output texture files.",
+   "exposed": true,
+   "commandLineGroup": "",
+   "valueExpr": "('{nodeCacheFolder}/texture_*.' + colorMapping.colorMappingFileType) if colorMapping.enable else ''"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "imagesFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "normalsFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "inputMesh": {
+    "type": "File",
+    "value": ""
+   },
+   "inputRefMesh": {
+    "type": "File",
+    "value": ""
+   },
+   "textureSide": {
+    "type": "ChoiceParam",
+    "value": 8192,
+    "values": [
+     1024,
+     2048,
+     4096,
+     8192,
+     16384
+    ]
+   },
+   "downscale": {
+    "type": "ChoiceParam",
+    "value": 2,
+    "values": [
+     1,
+     2,
+     4,
+     8
+    ]
+   },
+   "outputMeshFileType": {
+    "type": "ChoiceParam",
+    "value": "obj",
+    "values": [
+     "obj",
+     "gltf",
+     "fbx",
+     "stl"
+    ]
+   },
+   "colorMapping": {
+    "type": "GroupAttribute",
+    "name": "colorMapping",
+    "items": {
+     "enable": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "colorMappingFileType": {
+      "type": "ChoiceParam",
+      "value": "exr",
+      "values": [
+       "exr",
+       "png",
+       "tiff",
+       "jpg"
+      ]
+     }
+    }
+   },
+   "bumpMapping": {
+    "type": "GroupAttribute",
+    "name": "bumpMapping",
+    "items": {
+     "enable": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "bumpType": {
+      "type": "ChoiceParam",
+      "value": "Normal",
+      "values": [
+       "Height",
+       "Normal"
+      ]
+     },
+     "normalFileType": {
+      "type": "ChoiceParam",
+      "value": "exr",
+      "values": [
+       "exr",
+       "png",
+       "tiff",
+       "jpg"
+      ]
+     },
+     "heightFileType": {
+      "type": "ChoiceParam",
+      "value": "exr",
+      "values": [
+       "exr"
+      ]
+     }
+    }
+   },
+   "displacementMapping": {
+    "type": "GroupAttribute",
+    "name": "displacementMapping",
+    "items": {
+     "enable": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "displacementMappingFileType": {
+      "type": "ChoiceParam",
+      "value": "exr",
+      "values": [
+       "exr"
+      ]
+     }
+    }
+   },
+   "unwrapMethod": {
+    "type": "ChoiceParam",
+    "value": "Basic",
+    "values": [
+     "Basic",
+     "LSCM",
+     "ABF"
+    ]
+   },
+   "useUDIM": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "fillHoles": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "padding": {
+    "type": "IntParam",
+    "value": 5
+   },
+   "multiBandDownscale": {
+    "type": "IntParam",
+    "value": 4
+   },
+   "multiBandNbContrib": {
+    "type": "GroupAttribute",
+    "name": "multiBandNbContrib",
+    "items": {
+     "high": {
+      "type": "IntParam",
+      "value": 1
+     },
+     "midHigh": {
+      "type": "IntParam",
+      "value": 5
+     },
+     "midLow": {
+      "type": "IntParam",
+      "value": 10
+     },
+     "low": {
+      "type": "IntParam",
+      "value": 0
+     }
+    }
+   },
+   "useScore": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "bestScoreThreshold": {
+    "type": "FloatParam",
+    "value": 0.1
+   },
+   "angleHardThreshold": {
+    "type": "FloatParam",
+    "value": 90.0
+   },
+   "workingColorSpace": {
+    "type": "ChoiceParam",
+    "value": "sRGB",
+    "values": [
+     "AUTO",
+     "sRGB",
+     "rec709",
+     "Linear",
+     "ACES2065-1",
+     "ACEScg",
+     "Linear ARRI Wide Gamut 3",
+     "ARRI LogC3 (EI800)",
+     "Linear ARRI Wide Gamut 4",
+     "ARRI LogC4",
+     "Linear BMD WideGamut Gen5",
+     "BMDFilm WideGamut Gen5",
+     "CanonLog2 CinemaGamut D55",
+     "CanonLog3 CinemaGamut D55",
+     "Linear CinemaGamut D55",
+     "Linear V-Gamut",
+     "V-Log V-Gamut",
+     "Linear REDWideGamutRGB",
+     "Log3G10 REDWideGamutRGB",
+     "Linear Venice S-Gamut3.Cine",
+     "S-Log3 Venice S-Gamut3.Cine",
+     "no_conversion"
+    ]
+   },
+   "outputColorSpace": {
+    "type": "ChoiceParam",
+    "value": "AUTO",
+    "values": [
+     "AUTO",
+     "sRGB",
+     "rec709",
+     "Linear",
+     "ACES2065-1",
+     "ACEScg",
+     "Linear ARRI Wide Gamut 3",
+     "ARRI LogC3 (EI800)",
+     "Linear ARRI Wide Gamut 4",
+     "ARRI LogC4",
+     "Linear BMD WideGamut Gen5",
+     "BMDFilm WideGamut Gen5",
+     "CanonLog2 CinemaGamut D55",
+     "CanonLog3 CinemaGamut D55",
+     "Linear CinemaGamut D55",
+     "Linear V-Gamut",
+     "V-Log V-Gamut",
+     "Linear REDWideGamutRGB",
+     "Log3G10 REDWideGamutRGB",
+     "Linear Venice S-Gamut3.Cine",
+     "S-Log3 Venice S-Gamut3.Cine",
+     "no_conversion"
+    ]
+   },
+   "correctEV": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "forceVisibleByAllVertices": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "flipNormals": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "visibilityRemappingMethod": {
+    "type": "ChoiceParam",
+    "value": "PullPush",
+    "values": [
+     "Pull",
+     "Push",
+     "PullPush",
+     "MeshItself"
+    ]
+   },
+   "subdivisionTargetRatio": {
+    "type": "FloatParam",
+    "value": 0.8
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "outputMesh": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/texturedMesh.{outputMeshFileTypeValue}"
+   },
+   "outputMaterial": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/texturedMesh.mtl"
+   },
+   "outputTextures": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/texture_*.exr"
+   }
+  }
+ }
+}

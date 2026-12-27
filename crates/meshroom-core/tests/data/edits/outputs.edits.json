@@ -1,0 +1,20 @@
+[
+ [
+  "connect",
+  "SfMBootStrapping_1.output",
+  "SfMTransform_1.input"
+ ],
+ [
+  "set",
+  "Texturing_1.colorMapping.colorMappingFileType",
+  "png"
+ ],
+ [
+  "add",
+  "SfMTransform",
+  [
+   800,
+   300
+  ]
+ ]
+]

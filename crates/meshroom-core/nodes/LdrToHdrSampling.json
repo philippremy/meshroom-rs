@@ -1,0 +1,329 @@
+{
+ "name": "LdrToHdrSampling",
+ "version": "4.1",
+ "category": "HDR",
+ "documentation": "Sample representative pixels from a bracketed LDR exposure sequence for HDR calibration.\n\nThis node analyses the input images and selects a set of pixel samples distributed\nacross the image, covering a range of intensity values. These samples are later used\nby LdrToHdrCalibration to estimate the camera response function. Consistent sampling\nacross the bracketed frames is essential for an accurate CRF estimation.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_LdrToHdrSampling {allParams}",
+ "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
+ "size": {
+  "dividedViews": [
+   "input",
+   "nbBrackets"
+  ]
+ },
+ "parallelization": {
+  "blockSize": 2,
+  "staticNbBlocks": 0
+ },
+ "pythonMethods": [
+  "getExposure",
+  "processChunk",
+  "update"
+ ],
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "IntParam",
+   "name": "userNbBrackets",
+   "label": "Number Of Brackets",
+   "description": "Number of exposure brackets per HDR image (0 for automatic detection).",
+   "exposed": true,
+   "commandLineGroup": "user",
+   "invalidate": false,
+   "value": 0,
+   "validators": [
+    "ImageCountShouldBeAMultipleOfBracketNumber"
+   ],
+   "range": [
+    0,
+    15,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "nbBrackets",
+   "label": "Automatic Nb Brackets",
+   "description": "Number of exposure brackets used per HDR image.\nIt is detected automatically from input Viewpoints metadata if 'userNbBrackets'\nis 0, else it is equal to 'userNbBrackets'.",
+   "commandLineGroup": "bracketsParams",
+   "value": 0,
+   "range": [
+    0,
+    15,
+    1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "byPass",
+   "label": "Bypass",
+   "description": "Bypass HDR creation and use the medium bracket as the source for the next steps.",
+   "exposed": true,
+   "enabledExpr": "nbBrackets != 1",
+   "value": false
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "calibrationMethod",
+   "label": "Calibration Method",
+   "description": "Method used for camera calibration:\n - Auto: If RAW images are detected, the 'Linear' calibration method will be used. Otherwise, the 'Debevec'  calibration method will be used.\n - Linear: Disables the calibration and assumes a linear Camera Response Function. If images are encoded in a known colorspace (like sRGB for JPEG), they will be automatically converted to linear.\n - Debevec: Standard method for HDR calibration.\n - Grossberg: Based on a learned database of cameras, allows to reduce the Camera Response Function to a few parameters while keeping all the precision.\n - Laguerre: Simple but robust method estimating the minimal number of parameters.",
+   "exposed": true,
+   "enabledExpr": "enabled(byPass) and (not byPass)",
+   "value": "auto",
+   "values": [
+    "auto",
+    "linear",
+    "debevec",
+    "grossberg",
+    "laguerre"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "channelQuantizationPower",
+   "label": "Channel Quantization Power",
+   "description": "Quantization level like 8 bits or 10 bits.",
+   "advanced": true,
+   "exposed": true,
+   "enabledExpr": "enabled(byPass) and (not byPass)",
+   "value": 10,
+   "range": [
+    8,
+    14,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "workingColorSpace",
+   "label": "Working Color Space",
+   "description": "Color space in which the data are processed.\nIf 'auto' is selected, the working color space will be 'Linear' if RAW images are detected; otherwise, it will be set to 'sRGB'.",
+   "exposed": true,
+   "enabledExpr": "enabled(byPass) and (not byPass)",
+   "value": "AUTO",
+   "values": [
+    "AUTO",
+    "sRGB",
+    "rec709",
+    "Linear",
+    "ACES2065-1",
+    "ACEScg",
+    "Linear ARRI Wide Gamut 3",
+    "ARRI LogC3 (EI800)",
+    "Linear ARRI Wide Gamut 4",
+    "ARRI LogC4",
+    "Linear BMD WideGamut Gen5",
+    "BMDFilm WideGamut Gen5",
+    "CanonLog2 CinemaGamut D55",
+    "CanonLog3 CinemaGamut D55",
+    "Linear CinemaGamut D55",
+    "Linear V-Gamut",
+    "V-Log V-Gamut",
+    "Linear REDWideGamutRGB",
+    "Log3G10 REDWideGamutRGB",
+    "Linear Venice S-Gamut3.Cine",
+    "S-Log3 Venice S-Gamut3.Cine",
+    "no_conversion"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "blockSize",
+   "label": "Block Size",
+   "description": "Size of the image tile to extract a sample.",
+   "advanced": true,
+   "enabledExpr": "enabled(byPass) and (not byPass)",
+   "value": 256,
+   "range": [
+    8,
+    1024,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "radius",
+   "label": "Patch Radius",
+   "description": "Radius of the patch used to analyze the sample statistics.",
+   "advanced": true,
+   "enabledExpr": "enabled(byPass) and (not byPass)",
+   "value": 5,
+   "range": [
+    0,
+    10,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "maxCountSample",
+   "label": "Max Number Of Samples",
+   "description": "Maximum number of samples per image group.",
+   "advanced": true,
+   "enabledExpr": "enabled(byPass) and (not byPass)",
+   "value": 200,
+   "range": [
+    10,
+    1000,
+    10
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "debug",
+   "label": "Export Debug Files",
+   "description": "Export debug files to analyze the sampling strategy.",
+   "enabledExpr": "enabled(byPass) and (not byPass)",
+   "invalidate": false,
+   "value": false
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Folder",
+   "description": "Output path for the samples.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "userNbBrackets": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "nbBrackets": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "byPass": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "calibrationMethod": {
+    "type": "ChoiceParam",
+    "value": "auto",
+    "values": [
+     "auto",
+     "linear",
+     "debevec",
+     "grossberg",
+     "laguerre"
+    ]
+   },
+   "channelQuantizationPower": {
+    "type": "IntParam",
+    "value": 10
+   },
+   "workingColorSpace": {
+    "type": "ChoiceParam",
+    "value": "AUTO",
+    "values": [
+     "AUTO",
+     "sRGB",
+     "rec709",
+     "Linear",
+     "ACES2065-1",
+     "ACEScg",
+     "Linear ARRI Wide Gamut 3",
+     "ARRI LogC3 (EI800)",
+     "Linear ARRI Wide Gamut 4",
+     "ARRI LogC4",
+     "Linear BMD WideGamut Gen5",
+     "BMDFilm WideGamut Gen5",
+     "CanonLog2 CinemaGamut D55",
+     "CanonLog3 CinemaGamut D55",
+     "Linear CinemaGamut D55",
+     "Linear V-Gamut",
+     "V-Log V-Gamut",
+     "Linear REDWideGamutRGB",
+     "Log3G10 REDWideGamutRGB",
+     "Linear Venice S-Gamut3.Cine",
+     "S-Log3 Venice S-Gamut3.Cine",
+     "no_conversion"
+    ]
+   },
+   "blockSize": {
+    "type": "IntParam",
+    "value": 256
+   },
+   "radius": {
+    "type": "IntParam",
+    "value": 5
+   },
+   "maxCountSample": {
+    "type": "IntParam",
+    "value": 200
+   },
+   "debug": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   }
+  }
+ }
+}

@@ -1,0 +1,73 @@
+{
+ "name": "PanoramaPrepareImages",
+ "version": "1.1",
+ "category": "Panorama",
+ "documentation": "Prepare images for the Panorama pipeline by ensuring that all image orientations are consistent.\n\nEXIF orientation tags or inconsistent camera orientations can cause issues in panorama\nstitching. This node reads the orientation metadata from each view and applies the necessary\nrotations so that all images are stored with a canonical upright orientation. It also\nupdates the SfMData accordingly to ensure that subsequent nodes process images correctly.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_panoramaPrepareImages {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input",
+   "description": "SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Output SfMData file.",
+   "exposed": true,
+   "valueExpr": "'{nodeCacheFolder}/' + name(input)"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/"
+   }
+  }
+ }
+}

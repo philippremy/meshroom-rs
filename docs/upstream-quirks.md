@@ -313,6 +313,19 @@ Found while building upstream's backend as the reference and porting it.
 - **A material named `DefaultMaterial`.** Upstream's `Mesh::save` leaves Assimp's default name, and its own `Mesh::load` then crashes reading such a glTF or GLB back. The port names the default material `material`.
 - **Node transforms.** A glTF or FBX file's nodes may move, rotate or scale their meshes. Upstream ignores that when it reads, and so does the port.
 
+### Alembic and animated cameras
+
+- **`mvg_sensorSizeMm` loses precision.** The exporter writes it from `float` locals, so a width of 4.89 becomes 4.8899998664855957. Fixed: the port writes the double.
+- **View ancestors are lost on a round trip.** The exporter writes `mvg_ancestorsParams`, the importer reads `mvg_ancestorImagesParams`. Fixed: the port reads both.
+- **Landmark ids are lost on import** (renumbered from 0). Fixed: the port writes the real ids to `.pointIds` and keeps them when they are unique; files without it are renumbered as upstream does.
+- **Colours are truncated** (`color * 255`) when read. Fixed: rounded.
+- **The first focal length is computed from the sensor's width** on import, not its larger side. Fixed: the larger side, as everywhere else.
+- **`exportAnimatedCamera` and `exportAlembic` cast every camera to `Pinhole` unchecked**, which is undefined behaviour for an equidistant camera. Fixed: such a camera is skipped with a warning.
+- **`convertSfMFormat` never passes the ancestors flag**, so a conversion to `.abc` drops ancestors and view ancestors. Kept (the port's `save` has the flag; the program does not set it).
+- **Object hashes are zeros** in the archives the port writes; no reader checks them.
+- **`_ai_AlembicVersion` says `alicevision-rs (Ogawa)`**, not Alembic's own version text.
+- **`CameraPose ==` ignores `removable`**, so a scene and its abc round trip compare equal where only that flag differs. Kept.
+
 ### BAF (written by upstream, read by nothing)
 
 - **Precision.** Upstream writes six significant digits. The port writes every number in full.
@@ -328,9 +341,46 @@ Found while building upstream's backend as the reference and porting it.
 - **Two images with one number.** Upstream silently gives one view both. The port fails.
 - **Long numbers.** A view ID is the first number in the image's name. One that does not fit 32 bits is cut off upstream; the port fails.
 
+### HDR brackets
+
+- **A run of exposures at the end of a longer one is never found.** When grouping brackets, `extractIndex` looks for a group's exposures inside a longer run but stops one start short, so the last place is not tried and those images are dropped. The port tries every start.
+
 ### SfM JSON (`.sfm`)
 
 - **Uninitialised landmark type.** Upstream fails on such a landmark, which it can get from a `.ply` or `.usd` input, because it has no name for the type. The port writes `unknown`.
+
+## Meshroom
+
+| What happens | Cause | Kept or fixed |
+| --- | --- | --- |
+| A node's cache folder name depends on how Python writes its values (`1e-05`, `True`, `['a']`) | It is the SHA-1 of `str()` | Kept: projects share caches |
+| A node linked to a disabled output is given the output's unfilled template, which it fills with its own folder, and an ID made from the path the output had while enabled | A disabled output is not updated, neither on editing nor on opening a project | Fixed: the output is empty, so such a node gets another ID than upstream's |
+| With `{` or `}` in a name that an output path is made from (`panoramaName`), the path is not filled in, and linked nodes see the path from before the name was changed | The name is read as part of the template, and the failure leaves old values | Partly: the template stays unfilled as upstream, the old values are not kept |
+| Opening a project with a number linked into a list (`mmFocals`, `nbViewsPerLine`) turns the node into a "compatibility node" and can empty the value | The link is checked against the list's element type as if it were a value | Fixed: the link works |
+| A `-0.0` typed where the default is `0.0` makes a "UID conflict" when the project is opened again | A value equal to the current one is not assigned, and `-0.0 == 0.0` | Fixed: the saved value is used, so the ID stays |
+| Project and template files can hold `NaN` and `Infinity`, which are not JSON | Python's `json` writes them; a shipped template has `NaN` in its shapes | Kept: read, and written back as they are |
+| The output images path of `ImageProcessing` keeps naming the old cache folder after a project has moved | It is made from another output's filled-in path, and a stored output is used as it is | Kept for now: fixing it changes the ID of anything linked to that output |
+| An output path made from an expression keeps its old value in a project opened again, though the values it is made from change | A loaded output keeps the template stored in the file, which only a new node computes again | Kept: saved files are upstream's, and cache folders stay |
+| The node descriptions a project file stores can differ between files with the same node types, as values of a description that are computed (`SfMTransform`'s) are written as the last node of each type has them | They are evaluated on a node rather than on the type | Kept: saved files are upstream's |
+| The gallery's camera tooltip can show the lens as the camera: "Model: iPhone 7 back camera 3.99mm f/1.8" | `IntrinsicsIndicator.qml` takes the first metadata key that ends with the name, so "Make" finds `Exif:LensMake` and "Model" `Exif:LensModel` when they come first | Fixed: the key itself, then `Exif:`, then another namespace |
+| `SfMBootStrapping` is never the reconstruction shown in 3D | Upstream's list of such nodes spells it `SfMBootstraping` | Fixed |
+| The 3D viewer opens on SfMTransform's points, which have no colours, though the photogrammetry template colours them next with `SfMColorizing` | `SfMColorizing` is not in upstream's list of nodes whose result is shown first (`activeNodeCategories["sfm"]`) | Fixed: it is, so the coloured points are shown |
+| With several describer types, the features overlay marks features as landmarks and joins them into tracks with the landmarks and tracks of every type: each type's feature numbers index the others' features | QtAliceVision's `FeaturesViewer::updateReconstruction` never compares the describer types | Fixed: each type's own |
+| A track through a view missing from the SfMData is placed after the last frame | Its frame is `UndefinedIndexT`, the largest index | Fixed: such views are left out of the track's path |
+| After a node fails, the nodes left to compute that do not depend on it stay submitted, and computing them again is refused as a conflict until their status is cleared | The task manager clears only the nodes after the one that failed | Fixed: all those left go back to not computed |
+| `SfMChecking` on a scene without views fails with a Python `ZeroDivisionError` | It divides by the number of views | Fixed: it fails saying the scene has no views |
+| The scenes `SfMFilter` writes lose the images the views were derived from (`ancestors`) | `SfMData`'s copy constructor leaves `_ancestors` out | Fixed: they are kept |
+| `ExtractMetadata` fails or reads another file for images whose path has a space or a character a shell treats specially | It runs ExifTool through a shell with the path unquoted | Fixed: ExifTool is run without a shell; its arguments are split as a shell would |
+| `ExtractMetadata` with `insertInSfm` leaves out the first tag ExifTool lists, and crashes on a line without `:` | It skips the first line, meant for ExifTool's version, whatever the arguments made it | Fixed: the version line is skipped by its name, lines without `:` are ignored |
+| The undo entry of an import is named after all the images of the `CameraInit` ("Add 40 Images" for 2 added to 38) | `onIntrinsicsAvailable` counts the views it sets | Fixed: named after the images added |
+| In the SfM statistics, every bin of a histogram but the first is drawn to the right of where it starts, the last at the histogram's end: the reprojection errors of `[0, 0.2)` are drawn from 0, those of `[3.8, 4]` at 4 | `Histogram::GetXbinsValue` spaces `n` bins over `n - 1` intervals | Fixed: each bin at its start |
+| The SfM statistics of a view whose landmarks are seen by views without a pose would throw | `computeResidualsHistogram` and `computeResidualsPerView` ask every observing view for its pose | Fixed: such observations are left out |
+| Without the total memory in a statistics file, the RAM chart is titled with its highest reading, a percentage, as GB ("RAM Max Peak: 67.7GB") | `StatViewer.qml` takes the peak of `ramUsage` for the total | Fixed: "RAM Max Peak: 67.7%" |
+| The statistics charts of a long computation leave out readings, and their CPU average is of other readings than the cores' | `StatViewer.qml` thins a curve to 500 points by stepping its index by the step twice, and averages with the first core's step | Fixed: every reading is drawn |
+| The help of `meshroom` says `PROJECT` can be a folder of images, and such a folder is refused | Only a file is accepted | Kept |
+| A number of brackets set by the user on an HDR node (`userNbBrackets`) is ignored when it is valid, and used only when it is not a multiple of the number of images | The `update` of the `LdrToHdr` nodes tests for error messages where it means their absence | Fixed: a number set by the user is used, so such nodes get another ID than upstream's |
+| Detecting the brackets of an HDR node fails on images whose metadata has an aperture but no f-number | `findMetadata` gives the text of the value, which is halved as a number | Fixed: the aperture is read as a number |
+| The home page can show a project's status from another cache folder than the one the project uses when opened, when its header names only one of `absoluteCacheDir` and `relativeCacheDir` | `projectInfo.cacheDirectory` takes either alone; `Graph._deserializeCacheDir` needs both | Fixed: the home page reads the folder that opening uses |
 
 ## Not ported yet
 

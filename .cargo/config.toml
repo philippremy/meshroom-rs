@@ -1,3 +1,8 @@
 # Keep build output with all other temporary files.
 [build]
 target-dir = "tmp/target"
+
+# Meshroom's application bundle and installers, from the repository's root:
+# `cargo bundler --help` (tools/bundler).
+[alias]
+bundler = "run --quiet --manifest-path tools/bundler/Cargo.toml --"

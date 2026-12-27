@@ -1,0 +1,89 @@
+{
+ "name": "GeometricFilterFromPoses",
+ "version": "1.0",
+ "category": "Sparse Reconstruction/Geometric Filtering",
+ "documentation": "Build geometric filters from known camera poses.\n\nFor each pair of views with a known pose and intrinsic, a fundamental matrix is computed from the cameras.\nThe generated filters can be used by GeometricFilterApplying to discard matches whose epipolar distance\nis above the user defined threshold.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_geometricFilterFromPoses {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file with known poses and intrinsics.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "FloatParam",
+   "name": "threshold",
+   "label": "Epipolar Threshold",
+   "description": "Maximum epipolar distance (in pixels) for a match to be considered as an inlier.",
+   "value": 4.0,
+   "range": [
+    0.1,
+    50.0,
+    0.1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Filters Folder",
+   "description": "Path to a folder in which the computed filters are stored.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "threshold": {
+    "type": "FloatParam",
+    "value": 4.0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   }
+  }
+ }
+}

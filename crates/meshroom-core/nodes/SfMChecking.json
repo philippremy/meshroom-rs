@@ -1,0 +1,91 @@
+{
+ "name": "SfMChecking",
+ "version": "1.0",
+ "category": "SfMData/Inspect & Fix",
+ "documentation": "Validate an SfM scene against configurable quality constraints.\n\nThis node inspects the input SfMData and verifies that it meets minimum quality\nrequirements, such as a minimum percentage of reconstructed views. If the scene\ndoes not satisfy the specified constraints, the node raises an error, which causes\nthe pipeline to stop. This is useful as a quality gate to prevent poor reconstructions\nfrom propagating into computationally expensive downstream steps.",
+ "kind": "python",
+ "mrNodeType": "NODE",
+ "size": {
+  "dynamic": "input"
+ },
+ "pythonMethods": [
+  "processChunk"
+ ],
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "FloatParam",
+   "name": "poseCompletion",
+   "label": "Completion Percentage",
+   "description": "Minimal percent of the views reconstructed.",
+   "value": 80.0,
+   "range": [
+    0.0,
+    100.0,
+    1.0
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfM File",
+   "description": "Path to the output SfM file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmData.usda"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "poseCompletion": {
+    "type": "FloatParam",
+    "value": 80.0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.usda"
+   }
+  }
+ }
+}

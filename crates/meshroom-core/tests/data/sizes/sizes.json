@@ -1,0 +1,50 @@
+{
+ "LdrToHdrMerge": {
+  "node": "LdrToHdrMerge_1",
+  "size": 7
+ },
+ "LidarMeshing": {
+  "node": "LidarMeshing_1",
+  "size": 3
+ },
+ "LidarDecimating": {
+  "node": "LidarDecimating_1",
+  "size": 1
+ },
+ "SfMMerge": {
+  "node": "SfMMerge_1",
+  "size": 7
+ },
+ "MaskProcessing": {
+  "node": "MaskProcessing_1",
+  "size": 5
+ },
+ "Split360Images": {
+  "node": "Split360Images_1",
+  "size": 20
+ },
+ "Split360Images_dual": {
+  "node": "Split360Images_2",
+  "size": 4
+ },
+ "Keyframes_smart": {
+  "node": "KeyframeSelection_1",
+  "size": 4
+ },
+ "Keyframes_regular": {
+  "node": "KeyframeSelection_2",
+  "size": 3
+ },
+ "Keyframes_regular_unlinked": {
+  "node": "KeyframeSelection_3",
+  "size": 3
+ },
+ "Keyframes_none": {
+  "node": "KeyframeSelection_4",
+  "size": 4
+ },
+ "Keyframes_smart_unlinked": {
+  "node": "KeyframeSelection_5",
+  "size": 4
+ }
+}

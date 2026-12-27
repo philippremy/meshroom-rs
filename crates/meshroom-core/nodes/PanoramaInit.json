@@ -1,0 +1,320 @@
+{
+ "name": "PanoramaInit",
+ "version": "2.1",
+ "category": "Panorama",
+ "documentation": "This node allows to setup the Panorama:\n\n1/ Enables the initialization the cameras from known position in an XML file (provided by\n[\"Roundshot VR Drive\"](https://www.roundshot.com/xml_1/internet/fr/application/d394/d395/f396.cfm) ).\n\n2/ Enables to setup Full Fisheye Optics (to use an Equirectangular camera model).\n\n3/ To automatically detects the Fisheye Circle (radius + center) in input images or manually adjust it.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_panoramaInit {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "initializeCameras",
+   "label": "Initialize Cameras",
+   "description": "Initialize cameras.",
+   "value": "No",
+   "values": [
+    "No",
+    "File",
+    "Horizontal",
+    "Horizontal+Zenith",
+    "Zenith+Horizontal",
+    "Spherical"
+   ]
+  },
+  {
+   "type": "File",
+   "name": "config",
+   "label": "XML Config",
+   "description": "XML data file.",
+   "exposed": true,
+   "enabledExpr": "initializeCameras == 'File'",
+   "value": ""
+  },
+  {
+   "type": "BoolParam",
+   "name": "yawCW",
+   "label": "Yaw CW",
+   "description": "If selected, the yaw rotation will be clockwise. Otherwise, it will be counter-clockwise.",
+   "enabledExpr": "('Horizontal' in initializeCameras) or (initializeCameras == 'Spherical')",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "buildContactSheet",
+   "label": "Build Contact Sheet",
+   "description": "Build the contact sheet for the panorama if an XML data file is provided.\nThe contact sheet consists in a preview of the panorama using the input images.",
+   "enabledExpr": "enabled(config) and (config != '')",
+   "value": true
+  },
+  {
+   "type": "ListAttribute",
+   "name": "nbViewsPerLine",
+   "label": "Spherical: Nb Views Per Line",
+   "description": "Number of views per line in Spherical acquisition.\nAssumes angles from [-90,+90deg] for pitch and [-180,+180deg] for yaw.\nUse -1 to estimate the number of images automatically.",
+   "enabledExpr": "initializeCameras == 'Spherical'",
+   "elementDesc": {
+    "type": "IntParam",
+    "name": "nbViews",
+    "label": "Number of Views",
+    "description": "Number of views for a line.",
+    "value": -1,
+    "range": [
+     -1,
+     20,
+     1
+    ]
+   },
+   "joinChar": ","
+  },
+  {
+   "type": "BoolParam",
+   "name": "useFisheye",
+   "label": "Full Fisheye",
+   "description": "Set this option to declare a full fisheye panorama setup.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "estimateFisheyeCircle",
+   "label": "Estimate Fisheye Circle",
+   "description": "Automatically estimate the fisheye circle center and radius instead of using user values.",
+   "enabledExpr": "useFisheye",
+   "value": true
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "fisheyeCenterOffset",
+   "label": "Fisheye Center",
+   "description": "Center of the fisheye circle (XY offset to the center in pixels).",
+   "enabledExpr": "useFisheye and (not estimateFisheyeCircle)",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "FloatParam",
+     "name": "fisheyeCenterOffset_x",
+     "label": "x",
+     "description": "X offset in pixels.",
+     "value": 0.0,
+     "range": [
+      -1000.0,
+      10000.0,
+      1.0
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "fisheyeCenterOffset_y",
+     "label": "y",
+     "description": "Y offset in pixels.",
+     "value": 0.0,
+     "range": [
+      -1000.0,
+      10000.0,
+      1.0
+     ]
+    }
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "fisheyeRadius",
+   "label": "Fisheye Radius",
+   "description": "Fisheye visibillity circle radius (in % of image's shortest side).",
+   "enabledExpr": "useFisheye and (not estimateFisheyeCircle)",
+   "value": 96.0,
+   "range": [
+    0.0,
+    150.0,
+    0.01
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "inputAngle",
+   "label": "Input Angle Offset",
+   "description": "Add a rotation to the input XML given poses (CCW).",
+   "value": "None",
+   "values": [
+    "None",
+    "rotate90",
+    "rotate180",
+    "rotate270"
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "debugFisheyeCircleEstimation",
+   "label": "Debug Fisheye Circle Detection",
+   "description": "Debug fisheye circle detection.",
+   "advanced": true,
+   "enabledExpr": "useFisheye",
+   "value": false
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 1,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "contactSheet",
+   "label": "Contact Sheet",
+   "description": "Contact sheet path.",
+   "semantic": "image",
+   "exposed": true,
+   "enabledExpr": "enabled(buildContactSheet)",
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/contactSheetImage.jpg"
+  },
+  {
+   "type": "File",
+   "name": "outSfMData",
+   "label": "SfMData File",
+   "description": "Path to the output SfMData file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmData.sfm"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "initializeCameras": {
+    "type": "ChoiceParam",
+    "value": "No",
+    "values": [
+     "No",
+     "File",
+     "Horizontal",
+     "Horizontal+Zenith",
+     "Zenith+Horizontal",
+     "Spherical"
+    ]
+   },
+   "config": {
+    "type": "File",
+    "value": ""
+   },
+   "yawCW": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "buildContactSheet": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "nbViewsPerLine": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "IntParam",
+     "value": -1
+    }
+   },
+   "useFisheye": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "estimateFisheyeCircle": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "fisheyeCenterOffset": {
+    "type": "GroupAttribute",
+    "name": "fisheyeCenterOffset",
+    "items": {
+     "fisheyeCenterOffset_x": {
+      "type": "FloatParam",
+      "value": 0.0
+     },
+     "fisheyeCenterOffset_y": {
+      "type": "FloatParam",
+      "value": 0.0
+     }
+    }
+   },
+   "fisheyeRadius": {
+    "type": "FloatParam",
+    "value": 96.0
+   },
+   "inputAngle": {
+    "type": "ChoiceParam",
+    "value": "None",
+    "values": [
+     "None",
+     "rotate90",
+     "rotate180",
+     "rotate270"
+    ]
+   },
+   "debugFisheyeCircleEstimation": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "contactSheet": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/contactSheetImage.jpg"
+   },
+   "outSfMData": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.sfm"
+   }
+  }
+ }
+}

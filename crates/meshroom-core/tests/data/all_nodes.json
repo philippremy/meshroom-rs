@@ -1,0 +1,1356 @@
+{
+    "environment": {
+        "ALICEVISION_SENSOR_DB": "/data/sensors.db",
+        "ALICEVISION_VOCTREE": "/data/tree",
+        "ALICEVISION_LENS_PROFILE_INFO": "",
+        "ALICEVISION_COLOR_PROFILE_DB": "/data/colors",
+        "ALICEVISION_COLORCHARTDETECTION_MODEL_FOLDER": "/data/charts",
+        "ALICEVISION_SPHERE_DETECTION_MODEL": "/data/spheres.onnx"
+    },
+    "nodes": {
+        "AddPoseNoise_1": {
+            "uid": "8f48e7de3f6af9df1422e5c0fc3e935b19440bc5",
+            "command": "aliceVision_addPoseNoise  --input \"\" --positionNoise 0.0 --rotationNoise 0.0 --randomSeed 5489 --verboseLevel \"info\" --output \"/AddPoseNoise/8f48e7de3f6af9df1422e5c0fc3e935b19440bc5/sfmFiltered.usda\" --outputViewsAndPoses \"/AddPoseNoise/8f48e7de3f6af9df1422e5c0fc3e935b19440bc5/cameras.sfm\""
+        },
+        "ApplyCalibration_1": {
+            "uid": "3c28511869aa3a5afa59d5bb576c7d39d2039322",
+            "command": "aliceVision_applyCalibration  --input \"\" --calibration \"\" --useJson False --verboseLevel \"info\" --output \"/ApplyCalibration/3c28511869aa3a5afa59d5bb576c7d39d2039322/sfmData.sfm\""
+        },
+        "CameraInit_1": {
+            "uid": "feabf329f5e341de57b202ba4373ead84fcb6bc3",
+            "command": "aliceVision_cameraInit  --sensorDatabase \"/data/sensors.db\" --lensCorrectionProfileInfo \"\" --lensCorrectionProfileSearchIgnoreCameraModel True --defaultFieldOfView 45.0 --groupCameraFallback \"folder\" --rawColorInterpretation \"DCPLinearProcessing\" --colorProfileDatabase \"/data/colors\" --errorOnMissingColorProfile True --viewIdMethod \"metadata\" --isSequence False --verboseLevel \"info\" --output \"/CameraInit/feabf329f5e341de57b202ba4373ead84fcb6bc3/cameraInit.sfm\" --allowSingleView 1"
+        },
+        "CheckerboardCalibration_1": {
+            "uid": "a196064dc49d5eeefe92c93e5942919490d32dbb",
+            "command": "aliceVision_checkerboardCalibration  --input \"\" --checkerboards \"\" --squareSize 10.0 --randomSeed 5489 --verboseLevel \"info\" --output \"/CheckerboardCalibration/a196064dc49d5eeefe92c93e5942919490d32dbb/sfmData.sfm\""
+        },
+        "CheckerboardDetection_1": {
+            "uid": "fd8ddb2fdee3c057953c6267ed4fb0d296216b5f",
+            "command": "aliceVision_checkerboardDetection  --input \"\" --useNestedGrids False --doubleSize False --ignorePixelAspectRatio False --useAllSeeds False --maxLevels 2 --minConsensus 5 --exportDebugImages False --verboseLevel \"info\" --output \"/CheckerboardDetection/fd8ddb2fdee3c057953c6267ed4fb0d296216b5f\""
+        },
+        "ColorCheckerCorrection_1": {
+            "uid": "5e85ffb1a25b8c2d802599071854cc943bed20c8",
+            "command": "aliceVision_colorCheckerCorrection  --inputData \"\" --input \"\" --correctionMethod \"luminance\" --useBestColorCheckerOnly True --keepImageName True --extension \"exr\" --storageDataType \"float\" --verboseLevel \"info\" --output \"/ColorCheckerCorrection/5e85ffb1a25b8c2d802599071854cc943bed20c8\""
+        },
+        "ColorCheckerDetection_1": {
+            "uid": "291cb57f6db7e74d984eee427c0a8f5ec3f07133",
+            "command": "aliceVision_colorCheckerDetection  --input \"\" --ccType \"mcc24\" --modelFolder \"/data/charts\" --maxCount 1 --debug False --processAllImages True --verboseLevel \"info\" --outputData \"/ColorCheckerDetection/291cb57f6db7e74d984eee427c0a8f5ec3f07133/ccheckers.json\""
+        },
+        "ConvertDistortion_1": {
+            "uid": "3658bea636e640923ba7a148a6409da4ffcd35c2",
+            "command": "aliceVision_convertDistortion  --input \"\" --from \"distortion\" --to \"undistortion\" --verboseLevel \"info\" --output \"/ConvertDistortion/3658bea636e640923ba7a148a6409da4ffcd35c2/sfm.usda\""
+        },
+        "ConvertMesh_1": {
+            "uid": "857d7be13a2108aee7722986e23f21cd7cb7e19a",
+            "command": "aliceVision_convertMesh  --inputMesh \"\" --flipNormals False --copyTextures True --verboseLevel \"info\" --output \"/ConvertMesh/857d7be13a2108aee7722986e23f21cd7cb7e19a/mesh.obj\""
+        },
+        "ConvertSfMFormat_1": {
+            "uid": "8c702f51404b5b00831a595d28d936f72c0e2eba",
+            "command": "aliceVision_convertSfMFormat  --input \"\" --describerTypes \"dspsift\" --views True --intrinsics True --extrinsics True --structure True --observations True --surveys True --verboseLevel \"info\" --output \"/ConvertSfMFormat/8c702f51404b5b00831a595d28d936f72c0e2eba/sfm.usda\""
+        },
+        "DepthMapFilter_1": {
+            "uid": "1e9f535d14e6b724a787985a50c698c23cac96e8",
+            "command": "aliceVision_depthMapFiltering  --input \"\" --depthMapsFolder \"\" --minViewAngle 2.0 --maxViewAngle 70.0 --nNearestCams 10 --minNumOfConsistentCams 3 --minNumOfConsistentCamsWithLowSimilarity 4 --pixToleranceFactor 2.0 --pixSizeBall 0 --pixSizeBallWithLowSimilarity 0 --computeNormalMaps False --verboseLevel \"info\" --output \"/DepthMapFilter/1e9f535d14e6b724a787985a50c698c23cac96e8\""
+        },
+        "DepthMapRendering_1": {
+            "uid": "1ba88bd106dd739cc579ebfa7ae76a28a5008b7f",
+            "command": "aliceVision_depthMapRendering  --input \"\" --mesh \"\" --verboseLevel \"info\" --output \"/DepthMapRendering/1ba88bd106dd739cc579ebfa7ae76a28a5008b7f\""
+        },
+        "DepthMapTracksInjecting_1": {
+            "uid": "2e36c740e702982823993bc08304b17337f854de",
+            "command": "aliceVision_depthmapTracksInjecting  --input \"\" --tracksFilename \"\" --depthSource \"\" --verboseLevel \"info\" --output \"/DepthMapTracksInjecting/2e36c740e702982823993bc08304b17337f854de/tracks.json\""
+        },
+        "DepthMap_1": {
+            "uid": "559d1f983de56447bd25095d9ffacadbbdac7712",
+            "command": "aliceVision_depthMapEstimation  --input \"\" --imagesFolder \"\" --downscale \"2\" --minViewAngle 2.0 --maxViewAngle 70.0 --tileBufferWidth 1024 --tileBufferHeight 1024 --tilePadding 64 --autoAdjustSmallImage True --chooseTCamsPerTile True --maxTCams 10 --sgmScale 2 --sgmStepXY 2 --sgmStepZ -1 --sgmMaxTCamsPerTile 4 --sgmWSH 4 --sgmUseSfmSeeds True --sgmSeedsRangeInflate 0.2 --sgmDepthThicknessInflate 0.0 --sgmMaxSimilarity 1.0 --sgmGammaC 5.5 --sgmGammaP 8.0 --sgmP1 10.0 --sgmP2Weighting 100.0 --sgmMaxDepths 1500 --sgmDepthListPerTile True --sgmUseConsistentScale False --refineEnabled True --refineScale 1 --refineStepXY 1 --refineMaxTCamsPerTile 4 --refineSubsampling 10 --refineHalfNbDepths 15 --refineWSH 3 --refineSigma 15.0 --refineGammaC 15.5 --refineGammaP 8.0 --refineInterpolateMiddleDepth False --refineUseConsistentScale False --colorOptimizationEnabled True --colorOptimizationNbIterations 100 --sgmUseCustomPatchPattern False --refineUseCustomPatchPattern False --exportIntermediateDepthSimMaps False --exportIntermediateNormalMaps False --exportIntermediateVolumes False --exportIntermediateCrossVolumes False --exportIntermediateTopographicCutVolumes False --exportIntermediateVolume9pCsv False --exportTilePattern False --nbGPUs 0 --verboseLevel \"info\" --output \"/DepthMap/559d1f983de56447bd25095d9ffacadbbdac7712\""
+        },
+        "DistortionCalibration_1": {
+            "uid": "1961fbb27ce297d66b281ee77e6e160c74a220e7",
+            "command": "aliceVision_distortionCalibration  --input \"\" --checkerboards \"\" --undistortionModelName \"3deanamorphic4\" --bestOnly False --handleSqueeze True --isDesqueezed False --forcedPixelAspectRatio 0.0 --verboseLevel \"info\" --output \"/DistortionCalibration/1961fbb27ce297d66b281ee77e6e160c74a220e7/sfmData.sfm\""
+        },
+        "ExportAlembic_1": {
+            "uid": "7536901a6a85a37fa3c6a0f521f5c4da68f0dd9f",
+            "command": "aliceVision_exportAlembic  --input \"\" --frameRate 24.0 --exportLandmarks False --verboseLevel \"info\" --output \"/ExportAlembic/7536901a6a85a37fa3c6a0f521f5c4da68f0dd9f/animated.abc\""
+        },
+        "ExportAnimatedCamera_1": {
+            "uid": "3a3a68684fad8ab249fdcaba084ab97b7af649cb",
+            "command": "aliceVision_exportAnimatedCamera  --input \"\" --sfmDataFilter \"\" --viewFilter \"\" --exportSTMaps True --exportUndistortedImages False --correctPrincipalPoint False --frameRate 24.0 --verboseLevel \"info\" --output \"/ExportAnimatedCamera/3a3a68684fad8ab249fdcaba084ab97b7af649cb\""
+        },
+        "ExportColmap_1": {
+            "uid": "221049c710e6c76177e05c9d97582d07425fc655",
+            "command": "aliceVision_exportColmap  --input \"\" --copyImages False --verboseLevel \"info\" --output \"/ExportColmap/221049c710e6c76177e05c9d97582d07425fc655\""
+        },
+        "ExportColoredPointCloud_1": {
+            "uid": "8e3d7615e8ec03ba9d22fd798ceeea626696589a",
+            "command": "aliceVision_exportColoredPointCloud  --input \"\" --verboseLevel \"info\" --output \"/ExportColoredPointCloud/8e3d7615e8ec03ba9d22fd798ceeea626696589a/pointCloud.usda\""
+        },
+        "ExportDistortion_1": {
+            "uid": "55c22b358a09e55fb064013d765da25285b9891e",
+            "command": "aliceVision_exportDistortion  --input \"\" --exportNukeNode True --exportAnimatedNukeNode False --exportLensGridsUndistorted True --exportSTMaps True --verboseLevel \"info\" --output \"/ExportDistortion/55c22b358a09e55fb064013d765da25285b9891e\""
+        },
+        "ExportImages_1": {
+            "uid": "7ef0cc3d96cc2f8dbcd9096d3d9e51eed509e9f9",
+            "command": "aliceVision_exportImages  --input \"\" --target \"\" --outputFileType \"exr\" --evCorrection False --exportFullROD False --namingMode \"viewid\" --maskExtension \"png\" --storageDataType \"halfFinite\" --verboseLevel \"info\" --output \"/ExportImages/7ef0cc3d96cc2f8dbcd9096d3d9e51eed509e9f9\" --outputSfMData \"/ExportImages/7ef0cc3d96cc2f8dbcd9096d3d9e51eed509e9f9/sfm.usda\""
+        },
+        "ExportMatches_1": {
+            "uid": "6e27ebe69fad25d1996c983bea5dcad459c4557b",
+            "command": "aliceVision_exportMatches  --input \"\" --describerTypes \"dspsift\" --filterA \"\" --filterB \"\" --randomSeed 1 --verboseLevel \"info\" --output \"/ExportMatches/6e27ebe69fad25d1996c983bea5dcad459c4557b\""
+        },
+        "ExportMeshUSD_1": {
+            "uid": "02094cb411b113567bcafd51f9413357c280b50c",
+            "command": "aliceVision_exportMeshUSD  --input \"\" --fileType \"usda\" --verboseLevel \"info\" --output \"/ExportMeshUSD/02094cb411b113567bcafd51f9413357c280b50c/output.usda\""
+        },
+        "ExportUSD_1": {
+            "uid": "9151d61ac603b0ae1b62d070925e3755337ef5a3",
+            "command": "aliceVision_exportUSD  --input \"\" --frameRate 24.0 --verboseLevel \"info\" --output \"/ExportUSD/9151d61ac603b0ae1b62d070925e3755337ef5a3/animated.usda\""
+        },
+        "ExtractMetadata_1": {
+            "uid": "589cd9223e8adc022d77002cdfd6a88287cfe115",
+            "command": null
+        },
+        "FeatureExtraction_1": {
+            "uid": "bf0776bb9f8cd80064bcac5b133606aeba8f9ce9",
+            "command": "aliceVision_featureExtraction  --input \"\" --masksFolder \"\" --maskExtension \"png\" --maskInvert False --describerTypes \"dspsift\" --describerPreset \"normal\" --describerQuality \"normal\" --contrastFiltering \"GridSort\" --gridFiltering True --workingColorSpace \"sRGB\" --forceCpuExtraction True --maxThreads 0 --verboseLevel \"info\" --output \"/FeatureExtraction/bf0776bb9f8cd80064bcac5b133606aeba8f9ce9\""
+        },
+        "FeatureMatching_1": {
+            "uid": "ff1ac55e53f7866dca059c6ca67cc464b0cd9652",
+            "command": "aliceVision_featureMatching  --input \"\" --imagePairsList \"\" --describerTypes \"dspsift\" --photometricMatchingMethod \"ANN_L2\" --geometricEstimator \"acransac\" --geometricFilterType \"fundamental_matrix\" --distanceRatio 0.8 --maxIteration 50000 --geometricError 0.0 --knownPosesGeometricErrorMax 5.0 --minRequired2DMotion -1.0 --maxMatches 0 --savePutativeMatches False --crossMatching False --guidedMatching False --matchFromKnownCameraPoses False --exportDebugFiles False --randomSeed 5489 --verboseLevel \"info\" --output \"/FeatureMatching/ff1ac55e53f7866dca059c6ca67cc464b0cd9652\""
+        },
+        "FeatureRepeatability_1": {
+            "uid": "355357e82f71d58077c8af79c7dfc4d18aa6331c",
+            "command": "aliceVision_samples_repeatabilityDataset  --input \"\" --describerTypes \"sift\" --describerPreset \"normal\" --describerQuality \"normal\" --contrastFiltering \"Static\" --gridFiltering True --forceCpuExtraction True --verboseLevel \"info\" --output \"/FeatureRepeatability/355357e82f71d58077c8af79c7dfc4d18aa6331c\""
+        },
+        "GeometricFilterApplying_1": {
+            "uid": "21567b94fe6f5b7f3a201df242ba26409ec040e6",
+            "command": "aliceVision_geometricFilterApplying  --input \"\" --filters \"\" --describerTypes \"dspsift\" --maxMatches 0 --randomSeed 5489 --verboseLevel \"info\" --output \"/GeometricFilterApplying/21567b94fe6f5b7f3a201df242ba26409ec040e6\""
+        },
+        "GeometricFilterEstimating_1": {
+            "uid": "e09f269aff474fa58e42d1e5d91add2c580ee397",
+            "command": "aliceVision_geometricFilterEstimating  --input \"\" --describerTypes \"dspsift\" --maxIteration 50000 --geometricError 0.0 --minMatches 0 --maxMatches 0 --randomSeed 5489 --verboseLevel \"info\" --output \"/GeometricFilterEstimating/e09f269aff474fa58e42d1e5d91add2c580ee397\""
+        },
+        "GeometricFilterFromPoses_1": {
+            "uid": "b4df8902fb3a8dcb06668f1ebd9116fb580b7fce",
+            "command": "aliceVision_geometricFilterFromPoses  --input \"\" --threshold 4.0 --verboseLevel \"info\" --output \"/GeometricFilterFromPoses/b4df8902fb3a8dcb06668f1ebd9116fb580b7fce\""
+        },
+        "GlobalPositionEstimating_1": {
+            "uid": "77bda368a9c0f78cadc6588bb86863baba34c867",
+            "command": "aliceVision_globalPositionEstimating  --input \"\" --tracksFilename \"\" --randomSeed 5489 --verboseLevel \"info\" --output \"/GlobalPositionEstimating/77bda368a9c0f78cadc6588bb86863baba34c867/sfm.usda\""
+        },
+        "GlobalRotationEstimating_1": {
+            "uid": "2292a933fa4eeb7429141d07a0f765b0f6a52644",
+            "command": "aliceVision_globalRotationEstimating  --input \"\" --tracksFilename \"\" --pairs \"\" --rotationAveragingMethod \"L2_minimization\" --angularTolerance 5.0 --verboseLevel \"info\" --output \"/GlobalRotationEstimating/2292a933fa4eeb7429141d07a0f765b0f6a52644/sfm.usda\""
+        },
+        "GlobalSfM_1": {
+            "uid": "3f17519e8e33e868732ac31f326f5fb651b945b4",
+            "command": "aliceVision_globalSfM  --input \"\" --describerTypes \"dspsift\" --rotationAveraging \"L2_minimization\" --translationAveraging \"L1_soft_minimization\" --lockAllIntrinsics False --randomSeed 5489 --verboseLevel \"info\" --output \"/GlobalSfM/3f17519e8e33e868732ac31f326f5fb651b945b4/sfm.usda\" --outputViewsAndPoses \"/GlobalSfM/3f17519e8e33e868732ac31f326f5fb651b945b4/cameras.sfm\" --extraInfoFolder \"/GlobalSfM/3f17519e8e33e868732ac31f326f5fb651b945b4\""
+        },
+        "ImageMasking_1": {
+            "uid": "b000a82dc7170a00c1ad6c733fb1963a27e93325",
+            "command": "aliceVision_imageMasking  --input \"\" --algorithm \"HSV\" --hsvHue 0.33 --hsvHueRange 0.1 --hsvMinSaturation 0.3 --hsvMaxSaturation 1.0 --hsvMinValue 0.3 --hsvMaxValue 1.0 --invert True --growRadius 0 --shrinkRadius 0 --depthMapFolder \"\" --depthMapExp \"\" --verboseLevel \"info\" --output \"/ImageMasking/b000a82dc7170a00c1ad6c733fb1963a27e93325\""
+        },
+        "ImageMatchingMultiSfM_1": {
+            "uid": "18c9ab5def2cc17b1697a1bc7fa238a82d04c289",
+            "command": "aliceVision_imageMatching  --input \"\" --inputB \"\" --method \"SequentialAndVocabularyTree\" --tree \"/data/tree\" --weights \"\" --matchingMode \"a/a+a/b\" --removeDuplicates True --minNbImages 200 --maxDescriptors 500 --nbMatches 40 --nbNeighbors 5 --verboseLevel \"info\" --output \"/ImageMatchingMultiSfM/18c9ab5def2cc17b1697a1bc7fa238a82d04c289/imageMatches.txt\" --outputCombinedSfM \"/ImageMatchingMultiSfM/18c9ab5def2cc17b1697a1bc7fa238a82d04c289/combineSfM.sfm\""
+        },
+        "ImageMatching_1": {
+            "uid": "14331d52aadceaad454ecb678c3d5a915fe16c4d",
+            "command": "aliceVision_imageMatching  --input \"\" --method \"SequentialAndVocabularyTree\" --tree \"/data/tree\" --weights \"\" --minNbImages 200 --maxDescriptors 500 --nbMatches 40 --nbNeighbors 5 --verboseLevel \"info\" --output \"/ImageMatching/14331d52aadceaad454ecb678c3d5a915fe16c4d/imageMatches.txt\""
+        },
+        "ImageProcessing_1": {
+            "uid": "35a477d8012bd6072dd5d06ffaf1edacd52bfac8",
+            "command": "aliceVision_imageProcessing  --input \"\" --extension \"\" --reconstructedViewsOnly False --keepImageFilename False --channelSelection \"all\" --forcedPixelAspectRatio 0.0 --reorient False --fixNonFinite False --exposureCompensation False --rawAutoBright False --rawExposureAdjust 0.0 --lensCorrection \"False:False:False:False\" --scaleFactor 1.0 --maxWidth 0 --maxHeight 0 --contrast 1.0 --medianFilter 0 --fillHoles False --sharpenFilter \"False:3:1.0:0.0\" --bilateralFilter \"False:0:0.0:0.0\" --claheFilter \"False:4.0:8\" --noiseFilter \"False:uniform:0.0:1.0:True\" --nlmFilter \"False:5.0:10.0:7:21\" --parFilter \"False:False\" --outputFormat \"rgba\" --inputColorSpace \"AUTO\" --outputColorSpace \"AUTO\" --workingColorSpace \"Linear\" --rawColorInterpretation \"DCPLinearProcessing\" --applyDcpMetadata False --colorProfileDatabase \"/data/colors\" --errorOnMissingColorProfile True --useDCPColorMatrixOnly True --doWBAfterDemosaicing False --demosaicingAlgo \"AHD\" --highlightMode \"0\" --correlatedColorTemperature -1.0 --lensCorrectionProfileInfo \"\" --lensCorrectionProfileSearchIgnoreCameraModel True --storageDataType \"float\" --exrCompressionMethod \"auto\" --jpegCompress True --jpegQuality 90 --verboseLevel \"info\" --output \"/ImageProcessing/35a477d8012bd6072dd5d06ffaf1edacd52bfac8\""
+        },
+        "ImportAlembic_1": {
+            "uid": "751c892fbe2e0845f85a33ea71d10319f74e6794",
+            "command": "aliceVision_importAlembic  --input \"\" --framerate 24.0 --imageWidth 1920 --verboseLevel \"info\" --output \"/ImportAlembic/751c892fbe2e0845f85a33ea71d10319f74e6794/importedAbc.usda\""
+        },
+        "ImportE57_1": {
+            "uid": "bc104be131ddd01b3bcb46785424c86c8190263c",
+            "command": "aliceVision_importE57  --maxDensity 0.01 --minIntensity 0.03 --maxPointsPerBlock 5000000 --verboseLevel \"info\" --output \"/ImportE57/bc104be131ddd01b3bcb46785424c86c8190263c/inputset.json\""
+        },
+        "InputCalibration_1": {
+            "uid": "9788c0bb44b88d333c210192d2c62c875f25aff1",
+            "command": null
+        },
+        "IntrinsicsEditing_1": {
+            "uid": "80b1832cae883c37101215e945a43a339eb23227",
+            "command": null
+        },
+        "IntrinsicsTransforming_1": {
+            "uid": "81a04f8de5cd44faf7e289b8283cd099b4a2e670",
+            "command": "aliceVision_intrinsicsTransforming  --input \"\" --inputTracks \"\" --type \"pinhole\" --fakeFov 90.0 --scaleFactor 1.0 --correctPrincipalPoint False --verboseLevel \"info\" --output \"/IntrinsicsTransforming/81a04f8de5cd44faf7e289b8283cd099b4a2e670/sfmData.usda\" --outputTracks \"/IntrinsicsTransforming/81a04f8de5cd44faf7e289b8283cd099b4a2e670/tracksFile.json\""
+        },
+        "KeyframeSelection_1": {
+            "uid": "26898e61e46a533ba9da1a68c2e1497de224db8b",
+            "command": "aliceVision_keyframeSelection  --sensorDbPath \"/data/sensors.db\" --useSmartSelection True --pxDisplacement 10.0 --minNbOutFrames 40 --maxNbOutFrames 2000 --rescaledWidthSharpness 720 --rescaledWidthFlow 720 --sharpnessWindowSize 200 --flowCellSize 90 --minBlockSize 10 --outputExtension \"none\" --randomSeed -1 --exportScores False --exportFlowVisualisation False --flowVisualisationOnly False --skipSharpnessComputation False --skipSelection False --verboseLevel \"info\" --outputFolder \"/KeyframeSelection/26898e61e46a533ba9da1a68c2e1497de224db8b\" --outputSfMDataKeyframes \"/KeyframeSelection/26898e61e46a533ba9da1a68c2e1497de224db8b/keyframes.sfm\" --outputSfMDataFrames \"/KeyframeSelection/26898e61e46a533ba9da1a68c2e1497de224db8b/frames.sfm\""
+        },
+        "LdrToHdrCalibration_1": {
+            "uid": "ff7b02b22201872940a0f1f57cd06447c4dc724a",
+            "command": "aliceVision_LdrToHdrCalibration  --input \"\" --samples \"\" --byPass False --calibrationMethod \"auto\" --calibrationWeight \"default\" --channelQuantizationPower 10 --maxTotalPoints 1000000 --randomSeed 5489 --verboseLevel \"info\" --response \"/LdrToHdrCalibration/ff7b02b22201872940a0f1f57cd06447c4dc724a/response_<INTRINSIC_ID>.csv\" --luminanceStatistics \"/LdrToHdrCalibration/ff7b02b22201872940a0f1f57cd06447c4dc724a/luminanceStatistics_<INTRINSIC_ID>.txt\""
+        },
+        "LdrToHdrMerge_1": {
+            "uid": "7914d14d9c8ca458a72e7dc1efc6686fc19477a2",
+            "command": "aliceVision_LdrToHdrMerge  --input \"\" --response \"\" --luminanceStatistics \"\" --meanTargetedLumaForMerging 0.4 --minSignificantValue 0.05 --maxSignificantValue 0.995 --computeLightMasks False --byPass False --keepSourceImageName False --fusionWeight \"gaussian\" --channelQuantizationPower 10 --workingColorSpace \"AUTO\" --storageDataType \"float\" --verboseLevel \"info\" --outSfMData \"/LdrToHdrMerge/7914d14d9c8ca458a72e7dc1efc6686fc19477a2/sfmData.sfm\""
+        },
+        "LdrToHdrSampling_1": {
+            "uid": "02f730d2614524b7c2015cc91913c0536810f88d",
+            "command": "aliceVision_LdrToHdrSampling  --input \"\" --byPass False --calibrationMethod \"auto\" --channelQuantizationPower 10 --workingColorSpace \"AUTO\" --blockSize 256 --radius 5 --maxCountSample 200 --debug False --randomSeed 5489 --verboseLevel \"info\" --output \"/LdrToHdrSampling/02f730d2614524b7c2015cc91913c0536810f88d\""
+        },
+        "LidarDecimating_1": {
+            "uid": "e79205c4faa6711b4cd494323e418819fcf5f213",
+            "command": "aliceVision_lidarDecimating  --input \"\" --errorLimit 0.001 --verboseLevel \"info\" --output \"/LidarDecimating/e79205c4faa6711b4cd494323e418819fcf5f213\" --outputJson \"/LidarDecimating/e79205c4faa6711b4cd494323e418819fcf5f213/scene.json\""
+        },
+        "LidarMerging_1": {
+            "uid": "8bb88cd6ad662997f38759ed2b753cfcc72e61e2",
+            "command": "aliceVision_lidarMerging  --input \"\" --verboseLevel \"info\" --output \"/LidarMerging/8bb88cd6ad662997f38759ed2b753cfcc72e61e2/output.obj\""
+        },
+        "LidarMeshing_1": {
+            "uid": "e37217022376632bed190b56526c326c461e7b32",
+            "command": "aliceVision_lidarMeshing  --input \"\" --randomSeed -1 --verboseLevel \"info\" --output \"/LidarMeshing/e37217022376632bed190b56526c326c461e7b32\" --outputJson \"/LidarMeshing/e37217022376632bed190b56526c326c461e7b32/scene.json\""
+        },
+        "LightingCalibration_1": {
+            "uid": "99f284eb57eccc9d718b88a61b9e9113d99cc470",
+            "command": "aliceVision_lightingCalibration  --inputPath \"\" --inputDetection \"\" --saveAsModel False --ellipticEstimation False --method \"brightestPoint\" --verboseLevel \"info\" --outputFile \"/LightingCalibration/99f284eb57eccc9d718b88a61b9e9113d99cc470/lights.json\""
+        },
+        "LightingEstimation_1": {
+            "uid": "cd84542fe650bfb66779cc1179dba4291ef3b3fc",
+            "command": "aliceVision_lightingEstimation  --input \"\" --depthMapsFilterFolder \"\" --imagesFolder \"\" --lightingEstimationMode \"global\" --lightingColor \"RGB\" --albedoEstimationName \"constant\" --albedoEstimationFilterSize 3 --verboseLevel \"info\" --output \"/LightingEstimation/cd84542fe650bfb66779cc1179dba4291ef3b3fc\""
+        },
+        "ListImages_1": {
+            "uid": "80e1712a34b82f66a48975084bf611f69c9873ea",
+            "command": "aliceVision_listImages  --isSequence False --verboseLevel \"info\" --output \"/ListImages/80e1712a34b82f66a48975084bf611f69c9873ea/sfmData.sfm\""
+        },
+        "MaskEroding_1": {
+            "uid": "3c588a638508e2413493d418231d9a5561b0ccb5",
+            "command": "aliceVision_maskEroding  --input \"\" --radius 5 --verboseLevel \"info\" --output \"/MaskEroding/3c588a638508e2413493d418231d9a5561b0ccb5\""
+        },
+        "MaskProcessing_1": {
+            "uid": "9c36d2f8550b8b1e1467c633c13511baecc1e25b",
+            "command": "aliceVision_maskProcessing  --operator \"and\" --verboseLevel \"info\" --output \"/MaskProcessing/9c36d2f8550b8b1e1467c633c13511baecc1e25b\""
+        },
+        "MaskRandomApplying_1": {
+            "uid": "02ce0e6a0d12c88da2ea579c61f4adc9b99fa123",
+            "command": "aliceVision_maskRandomApplying  --input \"\" --masks \"\" --randomSeed 5489 --verboseLevel \"info\" --outputSfmData \"/MaskRandomApplying/02ce0e6a0d12c88da2ea579c61f4adc9b99fa123/sfmData.usda\" --outputDirectory \"/MaskRandomApplying/02ce0e6a0d12c88da2ea579c61f4adc9b99fa123\""
+        },
+        "MergeMeshes_1": {
+            "uid": "53f02d3b968531500c771aaa19fdfc2a7ab90510",
+            "command": "aliceVision_mergeMeshes  --inputFirstMesh \"\" --inputSecondMesh \"\" --mergeOperation \"boolean_union\" --preProcess True --postProcess True --verboseLevel \"info\" --output \"/MergeMeshes/53f02d3b968531500c771aaa19fdfc2a7ab90510/mesh.stl\""
+        },
+        "MeshDecimate_1": {
+            "uid": "b0e63a066e59ac4abb7ecce3d257d8247a977819",
+            "command": "aliceVision_meshDecimate  --input \"\" --simplificationFactor 0.5 --nbVertices 0 --minVertices 0 --maxVertices 0 --flipNormals False --verboseLevel \"info\" --output \"/MeshDecimate/b0e63a066e59ac4abb7ecce3d257d8247a977819/mesh.obj\""
+        },
+        "MeshDenoising_1": {
+            "uid": "77c2631d3e9e417a7053e68bd0004e9f08475d8d",
+            "command": "aliceVision_meshDenoising  --input \"\" --denoisingIterations 5 --meshUpdateClosenessWeight 0.001 --lambda 2.0 --eta 1.5 --mu 1.5 --nu 0.3 --meshUpdateMethod \"0\" --verboseLevel \"info\" --output \"/MeshDenoising/77c2631d3e9e417a7053e68bd0004e9f08475d8d/mesh.obj\""
+        },
+        "MeshFiltering_1": {
+            "uid": "a685b0226c90c6f957fd628fe9c534d738d72740",
+            "command": "aliceVision_meshFiltering  --inputMesh \"\" --keepLargestMeshOnly False --smoothingSubset \"all\" --smoothingBoundariesNeighbours 0 --smoothingIterations 5 --smoothingLambda 1.0 --filteringSubset \"all\" --filteringIterations 1 --filterLargeTrianglesFactor 60.0 --filterTrianglesRatio 0.0 --verboseLevel \"info\" --outputMesh \"/MeshFiltering/a685b0226c90c6f957fd628fe9c534d738d72740/mesh.obj\""
+        },
+        "MeshMasking_1": {
+            "uid": "9a65c509c3c0f94e5966b21f9ed7e37a744702b6",
+            "command": "aliceVision_meshMasking  --input \"\" --inputMesh \"\" --maskExtension \"png\" --threshold 1 --smoothBoundary False --invert False --undistortMasks False --usePointsVisibilities False --verboseLevel \"info\" --outputMesh \"/MeshMasking/9a65c509c3c0f94e5966b21f9ed7e37a744702b6/mesh.obj\""
+        },
+        "MeshRemoveUnseenFaces_1": {
+            "uid": "7f241cd1ea3a56c052011148d5614c584f313658",
+            "command": "aliceVision_meshRemoveUnseenFaces  --input \"\" --inputMesh \"\" --minObservations 1 --minVertices 3 --verboseLevel \"info\" --outputMesh \"/MeshRemoveUnseenFaces/7f241cd1ea3a56c052011148d5614c584f313658/mesh.obj\""
+        },
+        "MeshResampling_1": {
+            "uid": "8597df25bbc43e76f24bae75cbb82b59b004922f",
+            "command": "aliceVision_meshResampling  --input \"\" --simplificationFactor 0.5 --nbVertices 0 --minVertices 0 --maxVertices 0 --nbLloydIter 40 --flipNormals False --verboseLevel \"info\" --output \"/MeshResampling/8597df25bbc43e76f24bae75cbb82b59b004922f/mesh.obj\""
+        },
+        "MeshResection_1": {
+            "uid": "b3018777c34c99b4f41ab292e05de6e875e87dd7",
+            "command": "aliceVision_meshResection  --input \"\" --verboseLevel \"info\" --json \"/MeshResection/b3018777c34c99b4f41ab292e05de6e875e87dd7/output.json\" --output \"/MeshResection/b3018777c34c99b4f41ab292e05de6e875e87dd7/output.usda\""
+        },
+        "Meshing_1": {
+            "uid": "6faa11968ef2f6de03ec08489505e2f6eecf284f",
+            "command": "aliceVision_meshing  --input \"\" --depthMapsFolder \"\" --estimateSpaceFromSfM True --estimateSpaceMinObservations 3 --estimateSpaceMinObservationAngle 10.0 --maxInputPoints 50000000 --maxPoints 5000000 --maxPointsPerVoxel 1000000 --minStep 2 --partitioning \"singleBlock\" --repartition \"multiResolution\" --angleFactor 15.0 --simFactor 15.0 --minVis 2 --pixSizeMarginInitCoef 2.0 --pixSizeMarginFinalCoef 4.0 --voteMarginFactor 4.0 --contributeMarginFactor 2.0 --simGaussianSizeInit 10.0 --simGaussianSize 10.0 --minAngleThreshold 1.0 --refineFuse True --helperPointsGridSize 10 --nPixelSizeBehind 4.0 --fullWeight 1.0 --voteFilteringForWeaklySupportedSurfaces True --addLandmarksToTheDensePointCloud False --invertTetrahedronBasedOnNeighborsNbIterations 10 --minSolidAngleRatio 0.2 --nbSolidAngleFilteringIterations 2 --colorizeOutput False --maxNbConnectedHelperPoints 50 --saveRawDensePointCloud False --exportDebugTetrahedralization False --seed 0 --verboseLevel \"info\" --outputMesh \"/Meshing/6faa11968ef2f6de03ec08489505e2f6eecf284f/mesh.obj\" --output \"/Meshing/6faa11968ef2f6de03ec08489505e2f6eecf284f/densePointCloud.usda\""
+        },
+        "NodalSfM_1": {
+            "uid": "98f89398f455df1cd0e59b30b8be1fb2ff046584",
+            "command": "aliceVision_nodalSfM  --input \"\" --tracksFilename \"\" --pairs \"\" --maxReprojectionError 4.0 --minInliers 35 --maxRansacIterations 1024 --outlierThreshold 2.0 --minObservations 2 --randomSeed 5489 --verboseLevel \"info\" --output \"/NodalSfM/98f89398f455df1cd0e59b30b8be1fb2ff046584/sfm.usda\" --outputViewsAndPoses \"/NodalSfM/98f89398f455df1cd0e59b30b8be1fb2ff046584/cameras.sfm\""
+        },
+        "NormalIntegration_1": {
+            "uid": "5a9d545ca841e387a0a17534777a574e55c0f322",
+            "command": "aliceVision_normalIntegration  --inputPath \"\" --sfmDataFile \"\" --downscale 1 --verboseLevel \"info\""
+        },
+        "NormalMapRendering_1": {
+            "uid": "fc5bdb6bebc33b4ab686c1c7f81e556b309f5df1",
+            "command": "aliceVision_normalMapRendering  --input \"\" --mesh \"\" --verboseLevel \"info\" --output \"/NormalMapRendering/fc5bdb6bebc33b4ab686c1c7f81e556b309f5df1\""
+        },
+        "PanoramaCompositing_1": {
+            "uid": "2857d7b4585de69787d961ebd86ba5978e7b1c32",
+            "command": "aliceVision_panoramaCompositing  --input \"\" --warpingFolder \"\" --labels \"\" --compositerType \"multiband\" --forceMinPyramidLevels 0 --maxThreads 4 --useTiling True --storageDataType \"float\" --overlayType \"none\" --verboseLevel \"info\" --output \"/PanoramaCompositing/2857d7b4585de69787d961ebd86ba5978e7b1c32\""
+        },
+        "PanoramaEstimation_1": {
+            "uid": "9f87b4a8742e3787412b6f665ca92983f7e6e99e",
+            "command": "aliceVision_panoramaEstimation  --input \"\" --describerTypes \"sift\" --offsetLongitude 0.0 --offsetLatitude 0.0 --rotationAveraging \"L2_minimization\" --relativeRotation \"rotation_matrix\" --rotationAveragingWeighting True --filterMatches False --refine True --lockAllIntrinsics False --maxAngleToPrior 20.0 --maxAngleToPriorRefined 2.0 --maxAngularError 100.0 --intermediateRefineWithFocal False --intermediateRefineWithFocalDist False --randomSeed 5489 --verboseLevel \"info\" --output \"/PanoramaEstimation/9f87b4a8742e3787412b6f665ca92983f7e6e99e/panorama.usda\" --outputViewsAndPoses \"/PanoramaEstimation/9f87b4a8742e3787412b6f665ca92983f7e6e99e/cameras.sfm\""
+        },
+        "PanoramaInit_1": {
+            "uid": "3c70e4eb5b817711938f417b58f713df5a6958e0",
+            "command": "aliceVision_panoramaInit  --input \"\" --initializeCameras \"No\" --useFisheye False --inputAngle \"None\" --randomSeed 1 --verboseLevel \"info\" --outSfMData \"/PanoramaInit/3c70e4eb5b817711938f417b58f713df5a6958e0/sfmData.sfm\""
+        },
+        "PanoramaMerging_1": {
+            "uid": "e1a1422e8660c122fd97329ce638dd1c86917f85",
+            "command": "aliceVision_panoramaMerging  --input \"\" --compositingFolder \"\" --useTiling True --storageDataType \"float\" --verboseLevel \"info\" --outputPanorama \"/PanoramaMerging/e1a1422e8660c122fd97329ce638dd1c86917f85/panorama.exr\""
+        },
+        "PanoramaPostProcessing_1": {
+            "uid": "0d57245353840fd29b4bf807f7e2f5246d23d473",
+            "command": "aliceVision_panoramaPostProcessing  --inputPanorama \"\" --fillHoles False --exportLevels False --lastLevelMaxSize 3840 --previewSize 1000 --outputColorSpace \"Linear\" --compressionMethod \"auto\" --verboseLevel \"info\" --outputPanoramaPreview \"/PanoramaPostProcessing/0d57245353840fd29b4bf807f7e2f5246d23d473/panoramaPreview.jpg\" --outputPanorama \"/PanoramaPostProcessing/0d57245353840fd29b4bf807f7e2f5246d23d473/panorama.exr\""
+        },
+        "PanoramaPrepareImages_1": {
+            "uid": "640db0d1086d508503f5f14fa343b11b5b8b6bbd",
+            "command": "aliceVision_panoramaPrepareImages  --input \"\" --verboseLevel \"info\" --output \"/PanoramaPrepareImages/640db0d1086d508503f5f14fa343b11b5b8b6bbd\""
+        },
+        "PanoramaRefining_1": {
+            "uid": "a6f6f97129865c02d1da1a46edafabe10970d7fc",
+            "command": "aliceVision_panoramaRefining  --input \"\" --pairs \"\" --tracksFilename \"\" --intermediateRefineWithFocal False --intermediateRefineWithFocalDist False --verboseLevel \"info\" --output \"/PanoramaRefining/a6f6f97129865c02d1da1a46edafabe10970d7fc/panorama.usda\" --outputViewsAndPoses \"/PanoramaRefining/a6f6f97129865c02d1da1a46edafabe10970d7fc/cameras.sfm\""
+        },
+        "PanoramaRigging_1": {
+            "uid": "a97d6ffe5f8b09c83fc1ea0bf717ca52ddafdace",
+            "command": "aliceVision_panoramaRigging  --input \"\" --rigDescription \"\" --verboseLevel \"info\" --output \"/PanoramaRigging/a97d6ffe5f8b09c83fc1ea0bf717ca52ddafdace/panorama.usda\" --outputViewsAndPoses \"/PanoramaRigging/a97d6ffe5f8b09c83fc1ea0bf717ca52ddafdace/cameras.sfm\""
+        },
+        "PanoramaSeams_1": {
+            "uid": "fd31e496be0bb3efd66072ed1b71219908a0cc78",
+            "command": "aliceVision_panoramaSeams  --input \"\" --warpingFolder \"\" --maxWidth 5000 --useGraphCut True --verboseLevel \"info\" --output \"/PanoramaSeams/fd31e496be0bb3efd66072ed1b71219908a0cc78/labels.exr\" --outputSfm \"/PanoramaSeams/fd31e496be0bb3efd66072ed1b71219908a0cc78/panorama.sfm\""
+        },
+        "PanoramaWarping_1": {
+            "uid": "a7ffff678019ec1722c54744831b26725eb4933f",
+            "command": "aliceVision_panoramaWarping  --input \"\" --percentUpscale 50 --maxPanoramaWidth 70000 --workingColorSpace \"Linear\" --storageDataType \"float\" --verboseLevel \"info\" --output \"/PanoramaWarping/a7ffff678019ec1722c54744831b26725eb4933f\""
+        },
+        "PhotometricStereo_1": {
+            "uid": "2fc3e625fa7316b872f11d776f396934c011483d",
+            "command": "aliceVision_photometricStereo  --inputPath \"\" --pathToJSONLightFile \"defaultJSON.txt\" --maskPath \"\" --SHOrder \"0\" --removeAmbient False --isRobust False --downscale 1 --verboseLevel \"info\" --outputPath \"/PhotometricStereo/2fc3e625fa7316b872f11d776f396934c011483d\""
+        },
+        "PrepareDenseScene_1": {
+            "uid": "f0b4fb5552a51de831900e94d8901278c5bca7e4",
+            "command": "aliceVision_prepareDenseScene  --input \"\" --maskExtension \"png\" --outputFileType \"exr\" --saveMetadata True --saveMatricesTxtFiles False --evCorrection False --verboseLevel \"info\" --output \"/PrepareDenseScene/f0b4fb5552a51de831900e94d8901278c5bca7e4\""
+        },
+        "RelativePoseEstimating_1": {
+            "uid": "73a5bd794d06833eeab03d9bf27068275db9b88c",
+            "command": "aliceVision_relativePoseEstimating  --input \"\" --tracksFilename \"\" --enforcePureRotation False --countIterations 1024 --minInliers 35 --distanceThreshold 4.0 --imagePairsList \"\" --randomSeed 5489 --verboseLevel \"info\" --output \"/RelativePoseEstimating/73a5bd794d06833eeab03d9bf27068275db9b88c\""
+        },
+        "SampleScene_1": {
+            "uid": "daf680cfd49c2b30661b7965025865b2c6952c9a",
+            "command": "aliceVision_generateSampleScene  --scene \"sphere\" --randomSeed 1 --output \"/SampleScene/daf680cfd49c2b30661b7965025865b2c6952c9a/sampleScene.sfm\""
+        },
+        "SelectConnectedViews_1": {
+            "uid": "36bb6dded9fb67b0343fa2425e9618582300158d",
+            "command": "aliceVision_selectConnectedViews  --input \"\" --maxTCams 10 --minViewAngle 2.0 --maxViewAngle 70.0 --verboseLevel \"info\" --output \"/SelectConnectedViews/36bb6dded9fb67b0343fa2425e9618582300158d/connectedViews.txt\""
+        },
+        "SfMAlignment_1": {
+            "uid": "5003c191ca9bd5eecd5b10dcb7ccfaf2d1f091ab",
+            "command": "aliceVision_sfmAlignment  --input \"\" --reference \"\" --method \"from_cameras_viewid\" --fileMatchingPattern \".*\\/(.*?)\\.\\w{3}\" --applyScale True --applyRotation True --applyTranslation True --randomSeed 5489 --verboseLevel \"info\" --output \"/SfMAlignment/5003c191ca9bd5eecd5b10dcb7ccfaf2d1f091ab/sfmData.usda\" --outputViewsAndPoses \"/SfMAlignment/5003c191ca9bd5eecd5b10dcb7ccfaf2d1f091ab/cameras.sfm\""
+        },
+        "SfMBootStrapping_1": {
+            "uid": "00d776061058a32f1d633bee6c88a7252d5c22fe",
+            "command": "aliceVision_sfmBootstrapping  --input \"\" --method \"classic\" --tracksFilename \"\" --pairs \"\" --minAngleSoftInitialPair 5.0 --minAngleHardInitialPair 1.0 --maxAngleInitialPair 40.0 --initialPairA \"\" --initialPairB \"\" --randomSeed 5489 --verboseLevel \"info\" --output \"/SfMBootStrapping/00d776061058a32f1d633bee6c88a7252d5c22fe/bootstrap.usda\" --outputViewsAndPoses \"/SfMBootStrapping/00d776061058a32f1d633bee6c88a7252d5c22fe/cameras.sfm\""
+        },
+        "SfMChecking_1": {
+            "uid": "6e9e39fd841dd4da0ce608910d4e29e0fc2d7ea3",
+            "command": null
+        },
+        "SfMColorizing_1": {
+            "uid": "ced5abd9fb55a0435a6a409508bb21ac555b32ef",
+            "command": "aliceVision_sfmColorizing  --input \"\" --verboseLevel \"info\" --output \"/SfMColorizing/ced5abd9fb55a0435a6a409508bb21ac555b32ef/sfmData.usda\""
+        },
+        "SfMDataIntersection_1": {
+            "uid": "72bd69df172bfa3942bc4e327fc6b51a99c8b833",
+            "command": "aliceVision_sfmDataIntersection  --input \"\" --inputA \"\" --inputB \"\" --verboseLevel \"info\" --output \"/SfMDataIntersection/72bd69df172bfa3942bc4e327fc6b51a99c8b833/sfmData.usda\""
+        },
+        "SfMDistances_1": {
+            "uid": "1c626acfbfc567bf76c6eb4a150f9d1d2738d5ad",
+            "command": "aliceVision_sfmDistances  --input \"\" --objectType \"landmarks\" --landmarksDescriberTypes \"cctag3\" --A \"\" --B \"\" --verboseLevel \"info\""
+        },
+        "SfMExpanding_1": {
+            "uid": "9bba15f77a249adeb7473dfa9f0ee55ef0123ba7",
+            "command": "aliceVision_sfmExpanding  --input \"\" --tracksFilename \"\" --meshFilename \"\" --localizerEstimatorMaxIterations 50000 --localizerEstimatorError 0.0 --enableDepthPrior True --ignoreMultiviewOnPrior False --lockScenePreviouslyReconstructed False --useLocalBA True --useTemporalConstraint False --localBAGraphDistance 1 --nbFirstUnstableCameras 30 --maxImagesPerGroup 30 --bundleAdjustmentMaxOutliers 50 --weakResectionSize 100 --minNumberOfObservationsForTriangulation 2 --minAngleForTriangulation 3.0 --minAngleForLandmark 2.0 --maxReprojectionError 4.0 --maxTriangulationError 8.0 --maxIterationCount 50 --lockAllIntrinsics False --enableStructureRefinement True --enableObservationsWeighting False --lossParameter 16.0 --minNbCamerasToRefinePrincipalPoint 3 --useRigConstraint True --rigMinNbCamerasForCalibration 20 --randomSeed 5489 --verboseLevel \"info\" --output \"/SfMExpanding/9bba15f77a249adeb7473dfa9f0ee55ef0123ba7/sfmExpanded.usda\" --outputViewsAndPoses \"/SfMExpanding/9bba15f77a249adeb7473dfa9f0ee55ef0123ba7/cameras.sfm\""
+        },
+        "SfMFilter_1": {
+            "uid": "553f1111d81451534e609cfd066b5cf715c8a2e1",
+            "command": null
+        },
+        "SfMLandmarksRemapping_1": {
+            "uid": "3864dd6c99037ddd5be48fd2866e6241eda7d76a",
+            "command": "aliceVision_sfmLandmarksRemapping  --input \"\" --tracksFilename \"\" --verboseLevel \"info\" --output \"/SfMLandmarksRemapping/3864dd6c99037ddd5be48fd2866e6241eda7d76a/sfmData.sfm\""
+        },
+        "SfMMerge_1": {
+            "uid": "5133668b2af7d5d98961da2db5711602796a1206",
+            "command": "aliceVision_sfmMerge  --method \"simple_copy\" --ignoreDuplicates False --describerTypes \"dspsift\" --randomSeed 5489 --verboseLevel \"info\" --output \"/SfMMerge/5133668b2af7d5d98961da2db5711602796a1206/sfmData.usda\""
+        },
+        "SfMPoseFlattening_1": {
+            "uid": "55b8bb5bd409be55743c6c48f5c1ef98e339ebd8",
+            "command": null
+        },
+        "SfMPoseInjecting_1": {
+            "uid": "15da5174505d12094437f1d19a9c60692a6ce28b",
+            "command": "aliceVision_sfmPoseInjecting  --input \"\" --posesFilename \"\" --offset 0 --lockPoses False --verboseLevel \"info\" --output \"/SfMPoseInjecting/15da5174505d12094437f1d19a9c60692a6ce28b/sfmData.usda\""
+        },
+        "SfMRigApplying_1": {
+            "uid": "67ffcf6b26b3274254b53fee44c4e9c618434818",
+            "command": null
+        },
+        "SfMSplitReconstructed_1": {
+            "uid": "445c157632d24c492efb4b587c2c69c14b1cac76",
+            "command": "aliceVision_sfmSplitReconstructed  --input \"\" --verboseLevel \"info\" --reconstructedOutput \"/SfMSplitReconstructed/445c157632d24c492efb4b587c2c69c14b1cac76/sfmReconstructed.usda\" --notReconstructedOutput \"/SfMSplitReconstructed/445c157632d24c492efb4b587c2c69c14b1cac76/sfmNonReconstructed.usda\""
+        },
+        "SfMSurveyInjecting_1": {
+            "uid": "b67fb1f332b2fc7b77a6a61cfad307e6a07325c1",
+            "command": "aliceVision_sfmSurveyInjecting  --input \"\" --surveyFilename \"\" --offset -1 --verboseLevel \"info\" --output \"/SfMSurveyInjecting/b67fb1f332b2fc7b77a6a61cfad307e6a07325c1/sfmData.usda\""
+        },
+        "SfMTemporalFiltering_1": {
+            "uid": "795628d1be977a9b75f498105c91f4f53ed95bd3",
+            "command": "aliceVision_sfmTempFiltering  --input \"\" --filterPosition True --filterRotation True --iterationCount 100 --scaleFactor 3 --verboseLevel \"info\" --output \"/SfMTemporalFiltering/795628d1be977a9b75f498105c91f4f53ed95bd3/sfmFiltered.usda\" --outputViewsAndPoses \"/SfMTemporalFiltering/795628d1be977a9b75f498105c91f4f53ed95bd3/cameras.sfm\""
+        },
+        "SfMToRig_1": {
+            "uid": "cf531cdf713eb98bf0f6d595f013ecca10d73a74",
+            "command": "aliceVision_sfmToRig  --input \"\" --verboseLevel \"info\" --output \"/SfMToRig/cf531cdf713eb98bf0f6d595f013ecca10d73a74/sfmData.sfm\""
+        },
+        "SfMTransfer_1": {
+            "uid": "ecffc8165e37575ba482c3edf146fb00208708dd",
+            "command": "aliceVision_sfmTransfer  --input \"\" --reference \"\" --method \"from_viewid\" --fileMatchingPattern \".*\\/(.*?)\\.\\w{3}\" --transferPoses True --transferIntrinsics True --transferLandmarks True --transferSurveyPoints True --verboseLevel \"info\" --output \"/SfMTransfer/ecffc8165e37575ba482c3edf146fb00208708dd/sfmData.usda\" --outputViewsAndPoses \"/SfMTransfer/ecffc8165e37575ba482c3edf146fb00208708dd/cameras.sfm\""
+        },
+        "SfMTransform_1": {
+            "uid": "5bbd87db8347b01e4ac3d0096f84bdd281e2eae7",
+            "command": "aliceVision_sfmTransform  --input \"\" --method \"auto\" --landmarksDescriberTypes \"sift,dspsift,akaze\" --scale 1.0 --applyScale True --applyRotation True --applyTranslation True --randomSeed 5489 --verboseLevel \"info\" --output \"/SfMTransform/5bbd87db8347b01e4ac3d0096f84bdd281e2eae7/sfmData.usda\" --outputViewsAndPoses \"/SfMTransform/5bbd87db8347b01e4ac3d0096f84bdd281e2eae7/cameras.sfm\""
+        },
+        "SfMTriangulating_1": {
+            "uid": "dd1a5ed3315fea320c5a004b3b721c9345e6b8af",
+            "command": "aliceVision_sfmTriangulating  --input \"\" --tracksFilename \"\" --minNumberOfObservationsForTriangulation 2 --minAngleForTriangulation 3.0 --maxTriangulationError 8.0 --randomSeed 5489 --verboseLevel \"info\" --output \"/SfMTriangulating/dd1a5ed3315fea320c5a004b3b721c9345e6b8af/sfm.usda\""
+        },
+        "SfMTriangulation_1": {
+            "uid": "501b5cd0ebfaa6aa95ae451d49a4d03be055c5c8",
+            "command": "aliceVision_sfmTriangulation  --input \"\" --describerTypes \"dspsift\" --maxNumberOfMatches 0 --minNumberOfMatches 0 --minNumberOfObservationsForTriangulation 2 --minAngleForTriangulation 3.0 --minAngleForLandmark 2.0 --useRigConstraint True --rigMinNbCamerasForCalibration 20 --computeStructureColor True --interFileExtension \".usda\" --randomSeed 5489 --verboseLevel \"info\" --output \"/SfMTriangulation/501b5cd0ebfaa6aa95ae451d49a4d03be055c5c8/sfm.usda\" --extraInfoFolder \"/SfMTriangulation/501b5cd0ebfaa6aa95ae451d49a4d03be055c5c8\""
+        },
+        "SketchfabUpload_1": {
+            "uid": "a910e2e0fdd5b65595fd0d3a8a4ba8336f9c8ec5",
+            "command": null
+        },
+        "SphereDetection_1": {
+            "uid": "e05ebaf2a692d53a9b322c11fe6cf735670d03c3",
+            "command": "aliceVision_sphereDetection  --input \"\" --modelPath \"/data/spheres.onnx\" --autoDetect False --x {} --y {} --radius {} --fillMissingSpheres False --verboseLevel \"info\" --output \"/SphereDetection/e05ebaf2a692d53a9b322c11fe6cf735670d03c3/detection.json\""
+        },
+        "Split360Images_1": {
+            "uid": "b5b178779be706702f7b79ae4d08234ddb58aac7",
+            "command": "aliceVision_split360Images  --input \"\" --splitMode \"equirectangular\" --equirectangularNbSplits 2 --equirectangularSplitResolution 1200 --equirectangularPreviewMode False --fov 110.0 --extension \"\" --verboseLevel \"info\" --output \"/Split360Images/b5b178779be706702f7b79ae4d08234ddb58aac7\" --outSfMData \"/Split360Images/b5b178779be706702f7b79ae4d08234ddb58aac7/rig.sfm\""
+        },
+        "StructureFromMotion_1": {
+            "uid": "1134d07ac7727c47acb207a6be5460acc0ccab68",
+            "command": "aliceVision_incrementalSfM  --input \"\" --describerTypes \"dspsift\" --localizerEstimator \"acransac\" --observationConstraint \"Scale\" --localizerEstimatorMaxIterations 50000 --localizerEstimatorError 0.0 --lockScenePreviouslyReconstructed False --useLocalBA True --localBAGraphDistance 1 --nbFirstUnstableCameras 30 --maxImagesPerGroup 30 --bundleAdjustmentMaxOutliers 50 --maxNumberOfMatches 0 --minNumberOfMatches 0 --minInputTrackLength 2 --minNumberOfObservationsForTriangulation 2 --minAngleForTriangulation 3.0 --minAngleForLandmark 2.0 --maxReprojectionError 4.0 --minAngleInitialPair 5.0 --maxAngleInitialPair 40.0 --useOnlyMatchesFromInputFolder False --useRigConstraint True --rigMinNbCamerasForCalibration 20 --lockAllIntrinsics False --minNbCamerasToRefinePrincipalPoint 3 --filterTrackForks False --computeStructureColor True --useAutoTransform True --initialPairA \"\" --initialPairB \"\" --interFileExtension \".usda\" --logIntermediateSteps False --randomSeed 5489 --verboseLevel \"info\" --output \"/StructureFromMotion/1134d07ac7727c47acb207a6be5460acc0ccab68/sfm.usda\" --outputViewsAndPoses \"/StructureFromMotion/1134d07ac7727c47acb207a6be5460acc0ccab68/cameras.sfm\" --extraInfoFolder \"/StructureFromMotion/1134d07ac7727c47acb207a6be5460acc0ccab68\""
+        },
+        "Texturing_1": {
+            "uid": "a1974c3ac4795dbb385f2e763b7885515cb8aa27",
+            "command": "aliceVision_texturing  --input \"\" --imagesFolder \"\" --normalsFolder \"\" --inputMesh \"\" --inputRefMesh \"\" --textureSide \"8192\" --downscale \"2\" --outputMeshFileType \"obj\" --unwrapMethod \"Basic\" --useUDIM True --fillHoles False --padding 5 --multiBandDownscale 4 --multiBandNbContrib 1 5 10 0 --useScore True --bestScoreThreshold 0.1 --angleHardThreshold 90.0 --workingColorSpace \"sRGB\" --outputColorSpace \"AUTO\" --correctEV True --forceVisibleByAllVertices False --flipNormals False --visibilityRemappingMethod \"PullPush\" --subdivisionTargetRatio 0.8 --verboseLevel \"info\" --output \"/Texturing/a1974c3ac4795dbb385f2e763b7885515cb8aa27\""
+        },
+        "TracksBuilding_1": {
+            "uid": "7222ce1b98dd48f8af876fc3219167c29a592601",
+            "command": "aliceVision_tracksBuilding  --input \"\" --describerTypes \"dspsift\" --minInputTrackLength 2 --useOnlyMatchesFromInputFolder False --filterTrackForks False --verboseLevel \"info\" --output \"/TracksBuilding/7222ce1b98dd48f8af876fc3219167c29a592601/tracksFile.json\""
+        },
+        "TracksMerging_1": {
+            "uid": "1b417d7c1526119940c54425c6f010cbdfa882a4",
+            "command": "aliceVision_tracksMerging  --verboseLevel \"info\" --output \"/TracksMerging/1b417d7c1526119940c54425c6f010cbdfa882a4/tracks.json\""
+        },
+        "TracksSimulating_1": {
+            "uid": "973c443583a775d2f8e0309041a755677d58ed74",
+            "command": "aliceVision_tracksSimulating  --input \"\" --sigmaNoise 0.0 --outlierRatio 0.0 --outlierEpipolarRatio 0.0 --randomNoiseVariancePerView False --randomSeed 5489 --verboseLevel \"info\" --output \"/TracksSimulating/973c443583a775d2f8e0309041a755677d58ed74/tracksFile.json\""
+        },
+        "AddPoseNoise_2": {
+            "uid": "6d05c4de1dfd6fa84546627ac5ceec0914c3d090",
+            "command": "aliceVision_addPoseNoise  --input \"rel/\u00e91.json\" --positionNoise 2.5 --rotationNoise 1e+16 --randomSeed 8 --verboseLevel \"trace\" --output \"/AddPoseNoise/6d05c4de1dfd6fa84546627ac5ceec0914c3d090/sfmFiltered.usda\" --outputViewsAndPoses \"/AddPoseNoise/6d05c4de1dfd6fa84546627ac5ceec0914c3d090/cameras.sfm\""
+        },
+        "ApplyCalibration_2": {
+            "uid": "1af381bf1d59458d0068adb33f0d205328e6e243",
+            "command": "aliceVision_applyCalibration  --input \"rel/\u00e91.json\" --calibration \"\" --useJson True --verboseLevel \"debug\" --output \"/ApplyCalibration/1af381bf1d59458d0068adb33f0d205328e6e243/sfmData.sfm\""
+        },
+        "CameraInit_2": {
+            "uid": "5f45e278c1044b5b6ee4e9217afe12e3e001c2a9",
+            "command": "aliceVision_cameraInit  --sensorDatabase \"/data/x59\" --lensCorrectionProfileInfo \"/data/a b/d60.sfm\" --lensCorrectionProfileSearchIgnoreCameraModel False --defaultFieldOfView 62.5 --groupCameraFallback \"global\" --rawColorInterpretation \"DCPMetadata\" --colorProfileDatabase \"rel/\u00e965.json\" --errorOnMissingColorProfile False --viewIdMethod \"filename\" --viewIdRegex \"x y 68\" --isSequence True --verboseLevel \"debug\" --output \"/CameraInit/5f45e278c1044b5b6ee4e9217afe12e3e001c2a9/cameraInit.sfm\" --allowSingleView 1"
+        },
+        "CheckerboardCalibration_2": {
+            "uid": "b0aca06fe9029cf2b6ea18bb3f9519fc0d915006",
+            "command": "aliceVision_checkerboardCalibration  --input \"rel/\u00e91.json\" --checkerboards \"\" --squareSize 1e+16 --randomSeed 8 --verboseLevel \"trace\" --output \"/CheckerboardCalibration/b0aca06fe9029cf2b6ea18bb3f9519fc0d915006/sfmData.sfm\""
+        },
+        "CheckerboardDetection_2": {
+            "uid": "7da4edb7679eef2e14837909048388844ced4554",
+            "command": "aliceVision_checkerboardDetection  --input \"rel/\u00e91.json\" --useNestedGrids True --doubleSize True --ignorePixelAspectRatio True --useAllSeeds True --maxLevels 22 --minConsensus 29 --exportDebugImages True --verboseLevel \"info\" --output \"/CheckerboardDetection/7da4edb7679eef2e14837909048388844ced4554\""
+        },
+        "ColorCheckerCorrection_2": {
+            "uid": "e9e5948874ff463c864b74912aaac9a03e3bb0a9",
+            "command": "aliceVision_colorCheckerCorrection  --inputData \"rel/\u00e91.json\" --input \"\" --correctionMethod \"bypass\" --useBestColorCheckerOnly False --keepImageName False --extension \"exr\" --storageDataType \"auto\" --verboseLevel \"warning\" --output \"/ColorCheckerCorrection/e9e5948874ff463c864b74912aaac9a03e3bb0a9\""
+        },
+        "ColorCheckerDetection_2": {
+            "uid": "1016792755a29960ee130096a58f9e2dcf0449e1",
+            "command": "aliceVision_colorCheckerDetection  --input \"rel/\u00e91.json\" --ccType \"Vinyl18\" --modelFolder \"/data/x3\" --maxCount 8 --debug True --processAllImages False --filter \"/data/x7\" --verboseLevel \"warning\" --outputData \"/ColorCheckerDetection/1016792755a29960ee130096a58f9e2dcf0449e1/ccheckers.json\""
+        },
+        "ConvertDistortion_2": {
+            "uid": "063bc27732d84532eae6a3a7c1ece4a30056b73a",
+            "command": "aliceVision_convertDistortion  --input \"rel/\u00e91.json\" --from \"distortion\" --to \"undistortion\" --verboseLevel \"debug\" --output \"/ConvertDistortion/063bc27732d84532eae6a3a7c1ece4a30056b73a/sfm.usda\""
+        },
+        "ConvertMesh_2": {
+            "uid": "8e91b69dd0f921daaf1251be160ff0895d79e2bb",
+            "command": "aliceVision_convertMesh  --inputMesh \"rel/\u00e91.json\" --flipNormals True --copyTextures False --verboseLevel \"trace\" --output \"/ConvertMesh/8e91b69dd0f921daaf1251be160ff0895d79e2bb/mesh.gltf\""
+        },
+        "ConvertSfMFormat_2": {
+            "uid": "09bc0bbc91757941d173b4237384fff61061a928",
+            "command": "aliceVision_convertSfMFormat  --input \"rel/\u00e91.json\" --imageWhiteList \"/data/a b/d4.sfm\" \"rel/\u00e95.json\" --views False --intrinsics False --extrinsics False --structure False --observations False --surveys False --verboseLevel \"fatal\" --output \"/ConvertSfMFormat/09bc0bbc91757941d173b4237384fff61061a928/sfm.sfm\""
+        },
+        "DepthMapFilter_2": {
+            "uid": "9c147a65f3001eeb3acf8e74da22c9769d333b80",
+            "command": "aliceVision_depthMapFiltering  --input \"rel/\u00e91.json\" --depthMapsFolder \"\" --minViewAngle 1e+16 --maxViewAngle 4.5 --nNearestCams 15 --minNumOfConsistentCams 22 --minNumOfConsistentCamsWithLowSimilarity 29 --pixToleranceFactor 8.5 --pixSizeBall 43 --pixSizeBallWithLowSimilarity 50 --computeNormalMaps True --verboseLevel \"fatal\" --output \"/DepthMapFilter/9c147a65f3001eeb3acf8e74da22c9769d333b80\""
+        },
+        "DepthMapRendering_2": {
+            "uid": "31e823ff5c4070e3eec04dcc93ca3f76654346a4",
+            "command": "aliceVision_depthMapRendering  --input \"rel/\u00e91.json\" --mesh \"\" --verboseLevel \"info\" --output \"/DepthMapRendering/31e823ff5c4070e3eec04dcc93ca3f76654346a4\""
+        },
+        "DepthMapTracksInjecting_2": {
+            "uid": "fb4b25637964f45901b619d51fff9efcada54b24",
+            "command": "aliceVision_depthmapTracksInjecting  --input \"rel/\u00e91.json\" --tracksFilename \"\" --depthSource \"/data/x3\" --verboseLevel \"debug\" --output \"/DepthMapTracksInjecting/fb4b25637964f45901b619d51fff9efcada54b24/tracks.json\""
+        },
+        "DepthMap_2": {
+            "uid": "5882a154afd837058877277ee13ec8f2764d9d43",
+            "command": "aliceVision_depthMapEstimation  --input \"rel/\u00e91.json\" --imagesFolder \"\" --downscale \"8\" --minViewAngle 4.5 --maxViewAngle -1.5 --tileBufferWidth 22 --tileBufferHeight 29 --tilePadding 36 --autoAdjustSmallImage False --chooseTCamsPerTile False --maxTCams 57 --sgmScale 64 --sgmStepXY 71 --sgmStepZ 78 --sgmMaxTCamsPerTile 85 --sgmWSH 92 --sgmUseSfmSeeds False --sgmSeedsRangeInflate 18.5 --sgmDepthThicknessInflate 0.30000000000000004 --sgmMaxSimilarity 20.5 --sgmGammaC 123456.789 --sgmGammaP 22.5 --sgmP1 2.5e-07 --sgmP2Weighting 24.5 --sgmMaxDepths 155 --sgmDepthListPerTile False --sgmUseConsistentScale True --refineEnabled False --colorOptimizationEnabled False --sgmUseCustomPatchPattern True --refineUseCustomPatchPattern True --customPatchPatternGroupSubpartsPerLevel True --exportIntermediateDepthSimMaps True --exportIntermediateNormalMaps True --exportIntermediateVolumes True --exportIntermediateCrossVolumes True --exportIntermediateTopographicCutVolumes True --exportIntermediateVolume9pCsv True --exportTilePattern True --nbGPUs 344 --verboseLevel \"trace\" --output \"/DepthMap/5882a154afd837058877277ee13ec8f2764d9d43\""
+        },
+        "DistortionCalibration_2": {
+            "uid": "0408efc812789466a80e942a2b6b5aeb21c8ea6c",
+            "command": "aliceVision_distortionCalibration  --input \"rel/\u00e91.json\" --checkerboards \"\" --undistortionModelName \"3deanamorphic4\" --bestOnly True --handleSqueeze False --isDesqueezed True --forcedPixelAspectRatio 0.30000000000000004 --verboseLevel \"warning\" --output \"/DistortionCalibration/0408efc812789466a80e942a2b6b5aeb21c8ea6c/sfmData.sfm\""
+        },
+        "ExportAlembic_2": {
+            "uid": "8d7492ee3eec974036da1ff13fd507d9746f10c9",
+            "command": "aliceVision_exportAlembic  --input \"rel/\u00e91.json\" --frameRate 2.5 --exportLandmarks True --verboseLevel \"debug\" --output \"/ExportAlembic/8d7492ee3eec974036da1ff13fd507d9746f10c9/animated.abc\""
+        },
+        "ExportAnimatedCamera_2": {
+            "uid": "6cf83b79a278a48c2056a3813526a23a1b9c3dce",
+            "command": "aliceVision_exportAnimatedCamera  --input \"rel/\u00e91.json\" --sfmDataFilter \"\" --viewFilter \"/data/x3\" --exportSTMaps False --exportUndistortedImages True --undistortedImageType \"tif\" --correctPrincipalPoint True --frameRate 123456.789 --verboseLevel \"debug\" --output \"/ExportAnimatedCamera/6cf83b79a278a48c2056a3813526a23a1b9c3dce\""
+        },
+        "ExportColmap_2": {
+            "uid": "e50da21a532ddc8074444454b0c4f5ba908c7d99",
+            "command": "aliceVision_exportColmap  --input \"rel/\u00e91.json\" --copyImages True --verboseLevel \"info\" --output \"/ExportColmap/e50da21a532ddc8074444454b0c4f5ba908c7d99\""
+        },
+        "ExportColoredPointCloud_2": {
+            "uid": "4ff72134e81113cb5e398bfcee1de49d7077b9c4",
+            "command": "aliceVision_exportColoredPointCloud  --input \"rel/\u00e91.json\" --verboseLevel \"warning\" --output \"/ExportColoredPointCloud/4ff72134e81113cb5e398bfcee1de49d7077b9c4/pointCloud.usda\""
+        },
+        "ExportDistortion_2": {
+            "uid": "3ea1940ab9832523d7f117f6b8a286ada9ed86f6",
+            "command": "aliceVision_exportDistortion  --input \"rel/\u00e91.json\" --exportNukeNode False --exportAnimatedNukeNode True --exportLensGridsUndistorted False --exportSTMaps False --verboseLevel \"fatal\" --output \"/ExportDistortion/3ea1940ab9832523d7f117f6b8a286ada9ed86f6\""
+        },
+        "ExportImages_2": {
+            "uid": "be26d78e1f762478765663c77bcb64b7f9ca93a4",
+            "command": "aliceVision_exportImages  --input \"rel/\u00e91.json\" --target \"\" --masksFolders \"/data/x3\" \"/data/a b/d4.sfm\" --outputFileType \"png\" --evCorrection True --namingMode \"keep\" --maskExtension \"exr\" --verboseLevel \"trace\" --output \"/ExportImages/be26d78e1f762478765663c77bcb64b7f9ca93a4\" --outputSfMData \"/ExportImages/be26d78e1f762478765663c77bcb64b7f9ca93a4/sfm.usda\""
+        },
+        "ExportMatches_2": {
+            "uid": "5e154643516f56f03c266d39579879fd6133fe7c",
+            "command": "aliceVision_exportMatches  --input \"rel/\u00e91.json\" --describerTypes \"sift_upright,dspsift\" --featuresFolders \"/data/x3\" \"/data/a b/d4.sfm\" --matchesFolders \"rel/\u00e95.json\" \"\" --filterA \"/data/x7\" --filterB \"/data/a b/d8.sfm\" --randomSeed 43 --verboseLevel \"debug\" --output \"/ExportMatches/5e154643516f56f03c266d39579879fd6133fe7c\""
+        },
+        "ExportMeshUSD_2": {
+            "uid": "23362c029afedf8733d4a972f3f79c896567b3c0",
+            "command": "aliceVision_exportMeshUSD  --input \"rel/\u00e91.json\" --fileType \"usdz\" --verboseLevel \"info\" --output \"/ExportMeshUSD/23362c029afedf8733d4a972f3f79c896567b3c0/output.usdz\""
+        },
+        "ExportUSD_2": {
+            "uid": "61cad6c048c2b17b20c46641aaae40ebd1e483d2",
+            "command": "aliceVision_exportUSD  --input \"rel/\u00e91.json\" --frameRate 2.5 --verboseLevel \"info\" --output \"/ExportUSD/61cad6c048c2b17b20c46641aaae40ebd1e483d2/animated.usda\""
+        },
+        "ExtractMetadata_2": {
+            "uid": "1ba1df38b7ab02f4ea79fc54696368b6e74ae23d",
+            "command": null
+        },
+        "FeatureExtraction_2": {
+            "uid": "8d4743ba53324de2f39d5e30babb777912f93000",
+            "command": "aliceVision_featureExtraction  --input \"rel/\u00e91.json\" --masksFolder \"\" --maskExtension \"png\" --maskInvert True --describerTypes \"akaze_liop,akaze_mldb\" --describerPreset \"low\" --describerQuality \"high\" --contrastFiltering \"AdaptiveToMedianVariance\" --relativePeakThreshold 10.5 --gridFiltering False --workingColorSpace \"CanonLog2 CinemaGamut D55\" --forceCpuExtraction False --maxThreads 78 --verboseLevel \"info\" --output \"/FeatureExtraction/8d4743ba53324de2f39d5e30babb777912f93000\""
+        },
+        "FeatureMatching_2": {
+            "uid": "46cbc127437e4fa436dbb781ced32a0212b2a01e",
+            "command": "aliceVision_featureMatching  --input \"rel/\u00e91.json\" --featuresFolders \"\" \"/data/x3\" --imagePairsList \"/data/a b/d4.sfm\" --describerTypes \"akaze_liop,akaze_mldb\" --photometricMatchingMethod \"ANN_L2\" --geometricEstimator \"loransac\" --geometricFilterType \"essential_matrix\" --distanceRatio 123456.789 --maxIteration 50 --geometricError 2.5e-07 --knownPosesGeometricErrorMax 12.5 --minRequired2DMotion 1e-05 --maxMatches 78 --savePutativeMatches True --crossMatching True --guidedMatching True --matchFromKnownCameraPoses True --exportDebugFiles True --randomSeed 120 --verboseLevel \"info\" --output \"/FeatureMatching/46cbc127437e4fa436dbb781ced32a0212b2a01e\""
+        },
+        "FeatureRepeatability_2": {
+            "uid": "6582cf109ea60f0c5e52dcbee22df96572f36d27",
+            "command": "aliceVision_samples_repeatabilityDataset  --input \"rel/\u00e91.json\" --describerTypes \"sift_upright,dspsift\" --describerPreset \"high\" --describerQuality \"ultra\" --contrastFiltering \"GridSortScaleSteps\" --gridFiltering False --forceCpuExtraction False --verboseLevel \"trace\" --output \"/FeatureRepeatability/6582cf109ea60f0c5e52dcbee22df96572f36d27\""
+        },
+        "GeometricFilterApplying_2": {
+            "uid": "b73c13acc3c707efd86e6aacd65f8de6fdef0f73",
+            "command": "aliceVision_geometricFilterApplying  --input \"rel/\u00e91.json\" --featuresFolders \"\" \"/data/x3\" --matchesFolders \"/data/a b/d4.sfm\" \"rel/\u00e95.json\" --filters \"\" --describerTypes \"cctag3\" --maxMatches 36 --randomSeed 43 --verboseLevel \"debug\" --output \"/GeometricFilterApplying/b73c13acc3c707efd86e6aacd65f8de6fdef0f73\""
+        },
+        "GeometricFilterEstimating_2": {
+            "uid": "7a24e12fd6b4cf3c433c2b7d81ecd91d2d2afb57",
+            "command": "aliceVision_geometricFilterEstimating  --input \"rel/\u00e91.json\" --featuresFolders \"\" \"/data/x3\" --matchesFolders \"/data/a b/d4.sfm\" \"rel/\u00e95.json\" --maxIteration 29 --geometricError 8.5 --minMatches 43 --maxMatches 50 --randomSeed 57 --verboseLevel \"fatal\" --output \"/GeometricFilterEstimating/7a24e12fd6b4cf3c433c2b7d81ecd91d2d2afb57\""
+        },
+        "GeometricFilterFromPoses_2": {
+            "uid": "c8ff0910d863ee960ccf8a5620c46b673b8325bc",
+            "command": "aliceVision_geometricFilterFromPoses  --input \"rel/\u00e91.json\" --threshold 2.5 --verboseLevel \"info\" --output \"/GeometricFilterFromPoses/c8ff0910d863ee960ccf8a5620c46b673b8325bc\""
+        },
+        "GlobalPositionEstimating_2": {
+            "uid": "2c9fe59bba7fd58b0cb8a46c661112964ce56c14",
+            "command": "aliceVision_globalPositionEstimating  --input \"rel/\u00e91.json\" --tracksFilename \"\" --randomSeed 1 --verboseLevel \"debug\" --output \"/GlobalPositionEstimating/2c9fe59bba7fd58b0cb8a46c661112964ce56c14/sfm.usda\""
+        },
+        "GlobalRotationEstimating_2": {
+            "uid": "de92d3e47ff74d0b2cab6f4f6545d998f684cfff",
+            "command": "aliceVision_globalRotationEstimating  --input \"rel/\u00e91.json\" --tracksFilename \"\" --pairs \"/data/x3\" --rotationAveragingMethod \"L1_minimization\" --angularTolerance -1.5 --verboseLevel \"fatal\" --output \"/GlobalRotationEstimating/de92d3e47ff74d0b2cab6f4f6545d998f684cfff/sfm.usda\""
+        },
+        "GlobalSfM_2": {
+            "uid": "5178db02b3d8ea26bcdfd0dd686537fdef138015",
+            "command": "aliceVision_globalSfM  --input \"rel/\u00e91.json\" --featuresFolders \"\" \"/data/x3\" --matchesFolders \"/data/a b/d4.sfm\" \"rel/\u00e95.json\" --rotationAveraging \"L2_minimization\" --translationAveraging \"L1_soft_minimization\" --lockAllIntrinsics True --randomSeed 50 --verboseLevel \"trace\" --output \"/GlobalSfM/5178db02b3d8ea26bcdfd0dd686537fdef138015/sfm.usda\" --outputViewsAndPoses \"/GlobalSfM/5178db02b3d8ea26bcdfd0dd686537fdef138015/cameras.sfm\" --extraInfoFolder \"/GlobalSfM/5178db02b3d8ea26bcdfd0dd686537fdef138015\""
+        },
+        "ImageMasking_2": {
+            "uid": "d8ded3377b6264f425242775e672c42fea4c07b1",
+            "command": "aliceVision_imageMasking  --input \"rel/\u00e91.json\" --algorithm \"HSV\" --hsvHue 1e+16 --hsvHueRange 4.5 --hsvMinSaturation -1.5 --hsvMaxSaturation 6.5 --hsvMinValue 0.30000000000000004 --hsvMaxValue 8.5 --invert False --growRadius 50 --shrinkRadius 57 --depthMapFolder \"/data/a b/d12.sfm\" --depthMapExp \"it's \"13\"\" --verboseLevel \"warning\" --output \"/ImageMasking/d8ded3377b6264f425242775e672c42fea4c07b1\""
+        },
+        "ImageMatchingMultiSfM_2": {
+            "uid": "4e393ffd88aa28c5326221ae9cfb8e11c7b82f0b",
+            "command": "aliceVision_imageMatching  --input \"rel/\u00e91.json\" --inputB \"\" --featuresFolders \"/data/x3\" \"/data/a b/d4.sfm\" --method \"VocabularyTree\" --tree \"\" --weights \"/data/x7\" --matchingMode \"a/b\" --removeDuplicates False --minNbImages 50 --maxDescriptors 57 --nbMatches 64 --verboseLevel \"info\" --output \"/ImageMatchingMultiSfM/4e393ffd88aa28c5326221ae9cfb8e11c7b82f0b/imageMatches.txt\" --outputCombinedSfM \"/ImageMatchingMultiSfM/4e393ffd88aa28c5326221ae9cfb8e11c7b82f0b/combineSfM.sfm\""
+        },
+        "ImageMatching_2": {
+            "uid": "4d8d2cb7ef8b53d7c7529cf70e13c07f94b23cf2",
+            "command": "aliceVision_imageMatching  --input \"rel/\u00e91.json\" --featuresFolders \"\" \"/data/x3\" --method \"Frustum\" --verboseLevel \"trace\" --output \"/ImageMatching/4d8d2cb7ef8b53d7c7529cf70e13c07f94b23cf2/imageMatches.txt\""
+        },
+        "ImageProcessing_2": {
+            "uid": "a075851b946c6bd1a4b004f64d48b475ef69ab5e",
+            "command": "aliceVision_imageProcessing  --input \"rel/\u00e91.json\" --metadataFolders \"\" \"/data/x3\" --extension \"png\" --reconstructedViewsOnly True --keepImageFilename True --channelSelection \"all\" --forcedPixelAspectRatio 123456.789 --reorient True --fixNonFinite True --exposureCompensation True --rawAutoBright True --rawExposureAdjust 14.5 --lensCorrection \"True:True:True:True\" --scaleFactor 0.30000000000000004 --maxWidth 120 --maxHeight 127 --contrast 22.5 --medianFilter 141 --fillHoles True --sharpenFilter \"True:162:1e+16:28.5\" --bilateralFilter \"True:190:0.30000000000000004:32.5\" --claheFilter \"True:34.5:225\" --noiseFilter \"True:gaussian:38.5:1e+16:False\" --nlmFilter \"True:42.5:0.30000000000000004:288:295\" --parFilter \"True:True\" --outputFormat \"rgba\" --inputColorSpace \"ACEScg\" --outputColorSpace \"Linear ARRI Wide Gamut 3\" --rawColorInterpretation \"DCPMetadata\" --applyDcpMetadata True --colorProfileDatabase \"\" --errorOnMissingColorProfile False --useDCPColorMatrixOnly False --doWBAfterDemosaicing True --demosaicingAlgo \"PPG\" --highlightMode \"9\" --correlatedColorTemperature 60.5 --lensCorrectionProfileInfo \"rel/\u00e961.json\" --lensCorrectionProfileSearchIgnoreCameraModel False --storageDataType \"auto\" --exrCompressionMethod \"dwaa\" --exrCompressionLevel 435 --jpegCompress False --verboseLevel \"warning\" --output \"rel/\u00e95.json\""
+        },
+        "ImportAlembic_2": {
+            "uid": "0750fc46bdd5672c1f81e96b9d9c800eaf8b5eee",
+            "command": "aliceVision_importAlembic  --input \"rel/\u00e91.json\" --framerate 2.5 --imageWidth 1 --verboseLevel \"debug\" --output \"/ImportAlembic/0750fc46bdd5672c1f81e96b9d9c800eaf8b5eee/importedAbc.usda\""
+        },
+        "ImportE57_2": {
+            "uid": "8ad0cef535729d9f6085c20642bbb50a24d6b809",
+            "command": "aliceVision_importE57  --input \"rel/\u00e91.json\" \"\" --maxDensity 1e+16 --minIntensity 4.5 --maxPointsPerBlock 15 --verboseLevel \"fatal\" --output \"/ImportE57/8ad0cef535729d9f6085c20642bbb50a24d6b809/inputset.json\""
+        },
+        "InputCalibration_2": {
+            "uid": "d7f980ecdc437ef943f77b8de1a72ea8f64e8f82",
+            "command": null
+        },
+        "IntrinsicsEditing_2": {
+            "uid": "a7390e4440c9db6c26c4fb7801406b8ffebc2334",
+            "command": null
+        },
+        "IntrinsicsTransforming_2": {
+            "uid": "c369cad3af126a684814c39f69e1faf47328622b",
+            "command": "aliceVision_intrinsicsTransforming  --input \"rel/\u00e91.json\" --inputTracks \"\" --type \"pinhole\" --fakeFov 4.5 --scaleFactor -1.5 --correctPrincipalPoint True --verboseLevel \"error\" --output \"/IntrinsicsTransforming/c369cad3af126a684814c39f69e1faf47328622b/sfmData.usda\" --outputTracks \"/IntrinsicsTransforming/c369cad3af126a684814c39f69e1faf47328622b/tracksFile.json\""
+        },
+        "KeyframeSelection_2": {
+            "uid": "4fbbf76bca7ac8d8b8b320668769c2c66ba86b4a",
+            "command": "aliceVision_keyframeSelection  --inputPaths \"rel/\u00e91.json\" \"\" --brands \"/data/x3\" \"/data/a b/d4.sfm\" --models \"rel/\u00e95.json\" \"\" --mmFocals 0.30000000000000004 8.5 --sensorDbPath \"rel/\u00e99.json\" --useSmartSelection False --minFrameStep 71 --maxFrameStep 78 --maxNbOutFrames 85 --renameKeyframes True --outputExtension \"exr\" --storageDataType \"halfFinite\" --randomSeed 169 --verboseLevel \"trace\" --outputFolder \"/KeyframeSelection/4fbbf76bca7ac8d8b8b320668769c2c66ba86b4a\" --outputSfMDataKeyframes \"/KeyframeSelection/4fbbf76bca7ac8d8b8b320668769c2c66ba86b4a/keyframes.sfm\" --outputSfMDataFrames \"/KeyframeSelection/4fbbf76bca7ac8d8b8b320668769c2c66ba86b4a/frames.sfm\""
+        },
+        "LdrToHdrCalibration_2": {
+            "uid": "f069762d82a5c56cc15e862b3b558fbf20108c9f",
+            "command": "aliceVision_LdrToHdrCalibration  --input \"rel/\u00e91.json\" --samples \"\" --byPass True --randomSeed 57 --verboseLevel \"fatal\" --response \"/LdrToHdrCalibration/f069762d82a5c56cc15e862b3b558fbf20108c9f/response_<INTRINSIC_ID>.csv\" --luminanceStatistics \"/LdrToHdrCalibration/f069762d82a5c56cc15e862b3b558fbf20108c9f/luminanceStatistics_<INTRINSIC_ID>.txt\""
+        },
+        "LdrToHdrMerge_2": {
+            "uid": "617e9b3e034a56266dfb794fb5f813a134f418dc",
+            "command": "aliceVision_LdrToHdrMerge  --input \"rel/\u00e91.json\" --response \"\" --luminanceStatistics \"/data/x3\" --offsetRefBracketIndex 29 --minSignificantValue 123456.789 --maxSignificantValue 10.5 --computeLightMasks True --byPass True --keepSourceImageName True --storageDataType \"float\" --verboseLevel \"info\" --outSfMData \"/LdrToHdrMerge/617e9b3e034a56266dfb794fb5f813a134f418dc/sfmData.sfm\""
+        },
+        "LdrToHdrSampling_2": {
+            "uid": "e79de179ce59806c2f3eb012b6e01e2e8ab103b2",
+            "command": "aliceVision_LdrToHdrSampling  --input \"rel/\u00e91.json\" --randomSeed 64 --verboseLevel \"error\" --output \"/LdrToHdrSampling/e79de179ce59806c2f3eb012b6e01e2e8ab103b2\""
+        },
+        "LidarDecimating_2": {
+            "uid": "a64804cb806314afb04ee545ebf71ed41bb81962",
+            "command": "aliceVision_lidarDecimating  --input \"rel/\u00e91.json\" --errorLimit 2.5 --verboseLevel \"info\" --output \"/LidarDecimating/a64804cb806314afb04ee545ebf71ed41bb81962\" --outputJson \"/LidarDecimating/a64804cb806314afb04ee545ebf71ed41bb81962/scene.json\""
+        },
+        "LidarMerging_2": {
+            "uid": "ad825e869ba4e4f364189ad8ba6a7f5f3f4ee812",
+            "command": "aliceVision_lidarMerging  --input \"rel/\u00e91.json\" --verboseLevel \"warning\" --output \"/LidarMerging/ad825e869ba4e4f364189ad8ba6a7f5f3f4ee812/output.obj\""
+        },
+        "LidarMeshing_2": {
+            "uid": "2adbd9f9f9baa8ad98718ec6ac010df795a7f1ef",
+            "command": "aliceVision_lidarMeshing  --input \"rel/\u00e91.json\" --boundingBox \"1e+16,4.5,-1.5,6.5,0.30000000000000004,8.5,123456.789,10.5,2.5e-07\" --randomSeed 64 --verboseLevel \"error\" --output \"/LidarMeshing/2adbd9f9f9baa8ad98718ec6ac010df795a7f1ef\" --outputJson \"/LidarMeshing/2adbd9f9f9baa8ad98718ec6ac010df795a7f1ef/scene.json\""
+        },
+        "LightingCalibration_2": {
+            "uid": "ff4f9e17eeb496a52317bb69d4aed56a36a76d2e",
+            "command": "aliceVision_lightingCalibration  --inputPath \"rel/\u00e91.json\" --inputDetection \"\" --saveAsModel True --ellipticEstimation True --method \"SH\" --verboseLevel \"fatal\" --outputFile \"/LightingCalibration/ff4f9e17eeb496a52317bb69d4aed56a36a76d2e/lights.json\""
+        },
+        "LightingEstimation_2": {
+            "uid": "008769583b1dee4801874160e4937f5022651efa",
+            "command": "aliceVision_lightingEstimation  --input \"rel/\u00e91.json\" --depthMapsFilterFolder \"\" --imagesFolder \"/data/x3\" --lightingEstimationMode \"global\" --lightingColor \"Luminance\" --albedoEstimationName \"median_filter\" --albedoEstimationFilterSize 29 --verboseLevel \"warning\" --output \"/LightingEstimation/008769583b1dee4801874160e4937f5022651efa\""
+        },
+        "ListImages_2": {
+            "uid": "ed6d54eea0cd301d7c08fbbdd4a994a0b6e29997",
+            "command": "aliceVision_listImages  --input \"rel/\u00e91.json\" \"\" --isSequence True --verboseLevel \"debug\" --output \"/ListImages/ed6d54eea0cd301d7c08fbbdd4a994a0b6e29997/sfmData.sfm\""
+        },
+        "MaskEroding_2": {
+            "uid": "4f67fd4007f5ea485663f744088ea0ee1f401f46",
+            "command": "aliceVision_maskEroding  --input \"rel/\u00e91.json\" --radius -6 --verboseLevel \"info\" --output \"/MaskEroding/4f67fd4007f5ea485663f744088ea0ee1f401f46\""
+        },
+        "MaskProcessing_2": {
+            "uid": "932998c39cfc72e905a3afa1b1c69ce5e8b3fdd0",
+            "command": "aliceVision_maskProcessing  --inputs \"rel/\u00e91.json\" \"\" --operator \"or\" --verboseLevel \"debug\" --output \"/MaskProcessing/932998c39cfc72e905a3afa1b1c69ce5e8b3fdd0\""
+        },
+        "MaskRandomApplying_2": {
+            "uid": "0599295ba75c09a784975b2dde0072cd97e1aa67",
+            "command": "aliceVision_maskRandomApplying  --input \"rel/\u00e91.json\" --masks \"\" --randomSeed 1 --verboseLevel \"debug\" --outputSfmData \"/MaskRandomApplying/0599295ba75c09a784975b2dde0072cd97e1aa67/sfmData.usda\" --outputDirectory \"/MaskRandomApplying/0599295ba75c09a784975b2dde0072cd97e1aa67\""
+        },
+        "MergeMeshes_2": {
+            "uid": "1df8490050c84aa34875d7f6bf2042e80bb955d7",
+            "command": "aliceVision_mergeMeshes  --inputFirstMesh \"rel/\u00e91.json\" --inputSecondMesh \"\" --mergeOperation \"boolean_union\" --preProcess False --postProcess False --verboseLevel \"fatal\" --output \"/MergeMeshes/1df8490050c84aa34875d7f6bf2042e80bb955d7/mesh.stl\""
+        },
+        "MeshDecimate_2": {
+            "uid": "86aff74527035f60614b0b8f70dcef1b3ad83d78",
+            "command": "aliceVision_meshDecimate  --input \"rel/\u00e91.json\" --simplificationFactor 2.5 --nbVertices 1 --minVertices 8 --maxVertices 15 --flipNormals True --verboseLevel \"error\" --output \"/MeshDecimate/86aff74527035f60614b0b8f70dcef1b3ad83d78/mesh.obj\""
+        },
+        "MeshDenoising_2": {
+            "uid": "de7d5338fb0edb69ed0452b66c1d8566fc7f2852",
+            "command": "aliceVision_meshDenoising  --input \"rel/\u00e91.json\" --denoisingIterations -6 --meshUpdateClosenessWeight 1e+16 --lambda 4.5 --eta -1.5 --mu 6.5 --nu 0.30000000000000004 --meshUpdateMethod \"0\" --verboseLevel \"info\" --output \"/MeshDenoising/de7d5338fb0edb69ed0452b66c1d8566fc7f2852/mesh.obj\""
+        },
+        "MeshFiltering_2": {
+            "uid": "8e7bd7c81591473b9ff5246e07cbfac89980cd88",
+            "command": "aliceVision_meshFiltering  --inputMesh \"rel/\u00e91.json\" --keepLargestMeshOnly True --smoothingSubset \"surface_boundaries\" --smoothingBoundariesNeighbours 15 --smoothingIterations 22 --smoothingLambda 0.30000000000000004 --filteringSubset \"surface_inner_part\" --filteringIterations 43 --filterLargeTrianglesFactor 10.5 --filterTrianglesRatio 2.5e-07 --verboseLevel \"fatal\" --outputMesh \"/MeshFiltering/8e7bd7c81591473b9ff5246e07cbfac89980cd88/mesh.fbx\""
+        },
+        "MeshMasking_2": {
+            "uid": "d974c38fcfed8e09008f9cefa637921d97346732",
+            "command": "aliceVision_meshMasking  --input \"rel/\u00e91.json\" --inputMesh \"\" --masksFolders \"/data/a b/d4.sfm\" \"rel/\u00e95.json\" --maskExtension \"exr\" --threshold 29 --smoothBoundary True --invert True --undistortMasks True --usePointsVisibilities True --verboseLevel \"fatal\" --outputMesh \"/MeshMasking/d974c38fcfed8e09008f9cefa637921d97346732/mesh.stl\""
+        },
+        "MeshRemoveUnseenFaces_2": {
+            "uid": "1480abfade1854cd90de43c2398a2f0f6b357f60",
+            "command": "aliceVision_meshRemoveUnseenFaces  --input \"rel/\u00e91.json\" --inputMesh \"\" --minObservations 8 --minVertices 15 --verboseLevel \"fatal\" --outputMesh \"/MeshRemoveUnseenFaces/1480abfade1854cd90de43c2398a2f0f6b357f60/mesh.stl\""
+        },
+        "MeshResampling_2": {
+            "uid": "7d69ed3c4720bdc712f0094b15d3f9faac3ffe7f",
+            "command": "aliceVision_meshResampling  --input \"rel/\u00e91.json\" --simplificationFactor 2.5 --nbVertices 1 --minVertices 8 --maxVertices 15 --nbLloydIter 22 --flipNormals True --verboseLevel \"warning\" --output \"/MeshResampling/7d69ed3c4720bdc712f0094b15d3f9faac3ffe7f/mesh.obj\""
+        },
+        "MeshResection_2": {
+            "uid": "95b40deffaa82b6f6dc97504a4bba6c70c73179f",
+            "command": "aliceVision_meshResection  --input \"rel/\u00e91.json\" --verboseLevel \"error\" --json \"/MeshResection/95b40deffaa82b6f6dc97504a4bba6c70c73179f/output.json\" --output \"/MeshResection/95b40deffaa82b6f6dc97504a4bba6c70c73179f/output.usda\""
+        },
+        "Meshing_2": {
+            "uid": "3c8f6706b8c53ad2249919d54f7731d35006a585",
+            "command": "aliceVision_meshing  --input \"rel/\u00e91.json\" --depthMapsFolder \"\" --boundingBox \"-1.5,6.5,0.30000000000000004,8.5,123456.789,10.5,2.5e-07,12.5,1e-05\" --estimateSpaceFromSfM False --maxInputPoints 99 --maxPoints 106 --maxPointsPerVoxel 113 --minStep 120 --partitioning \"auto\" --repartition \"multiResolution\" --angleFactor 2.5e-07 --simFactor 24.5 --minVis 155 --pixSizeMarginInitCoef 26.5 --pixSizeMarginFinalCoef 1e+16 --voteMarginFactor 28.5 --contributeMarginFactor -1.5 --simGaussianSizeInit 30.5 --simGaussianSize 0.30000000000000004 --minAngleThreshold 32.5 --refineFuse False --helperPointsGridSize 218 --densifyNbFront 232 --densifyNbBack 239 --densifyScale 38.5 --nPixelSizeBehind 1e+16 --fullWeight 40.5 --voteFilteringForWeaklySupportedSurfaces False --addLandmarksToTheDensePointCloud True --invertTetrahedronBasedOnNeighborsNbIterations 281 --minSolidAngleRatio 44.5 --nbSolidAngleFilteringIterations 295 --colorizeOutput True --maskHelperPointsWeight 48.5 --maskBorderSize 323 --maxNbConnectedHelperPoints 330 --saveRawDensePointCloud True --exportDebugTetrahedralization True --seed 351 --verboseLevel \"fatal\" --outputMesh \"/Meshing/3c8f6706b8c53ad2249919d54f7731d35006a585/mesh.stl\" --output \"/Meshing/3c8f6706b8c53ad2249919d54f7731d35006a585/densePointCloud.usda\""
+        },
+        "NodalSfM_2": {
+            "uid": "a459508bc9213d33f040ab4843bb679b4fe4a743",
+            "command": "aliceVision_nodalSfM  --input \"rel/\u00e91.json\" --tracksFilename \"\" --pairs \"/data/x3\" --maxReprojectionError 4.5 --minInliers 15 --maxRansacIterations 22 --outlierThreshold 0.30000000000000004 --minObservations 36 --randomSeed 43 --verboseLevel \"debug\" --output \"/NodalSfM/a459508bc9213d33f040ab4843bb679b4fe4a743/sfm.usda\" --outputViewsAndPoses \"/NodalSfM/a459508bc9213d33f040ab4843bb679b4fe4a743/cameras.sfm\""
+        },
+        "NormalIntegration_2": {
+            "uid": "32df6c8205dfea13c1c0be4820f47290785338b6",
+            "command": "aliceVision_normalIntegration  --inputPath \"rel/\u00e91.json\" --sfmDataFile \"\" --downscale 1 --verboseLevel \"debug\""
+        },
+        "NormalMapRendering_2": {
+            "uid": "f3100d38740307aab3dbce4a3a75aad992eb10bc",
+            "command": "aliceVision_normalMapRendering  --input \"rel/\u00e91.json\" --mesh \"\" --verboseLevel \"info\" --output \"/NormalMapRendering/f3100d38740307aab3dbce4a3a75aad992eb10bc\""
+        },
+        "PanoramaCompositing_2": {
+            "uid": "20b430033aa5334baefbefd90e5a8c7db551361c",
+            "command": "aliceVision_panoramaCompositing  --input \"rel/\u00e91.json\" --warpingFolder \"\" --labels \"/data/x3\" --compositerType \"alpha\" --maxThreads 22 --useTiling False --storageDataType \"float\" --overlayType \"borders\" --verboseLevel \"debug\" --output \"/PanoramaCompositing/20b430033aa5334baefbefd90e5a8c7db551361c\""
+        },
+        "PanoramaEstimation_2": {
+            "uid": "63b6600b6a1259bf2b30dc321c9414ebfad7803d",
+            "command": "aliceVision_panoramaEstimation  --input \"rel/\u00e91.json\" --featuresFolders \"\" \"/data/x3\" --matchesFolders \"/data/a b/d4.sfm\" \"rel/\u00e95.json\" --offsetLongitude 0.30000000000000004 --offsetLatitude 8.5 --rotationAveraging \"L2_minimization\" --relativeRotation \"homography_matrix\" --rotationAveragingWeighting False --filterMatches True --refine False --lockAllIntrinsics True --maxAngleToPrior 1e+16 --maxAngleToPriorRefined 16.5 --maxAngularError -1.5 --intermediateRefineWithFocal True --intermediateRefineWithFocalDist True --randomSeed 120 --verboseLevel \"info\" --output \"/PanoramaEstimation/63b6600b6a1259bf2b30dc321c9414ebfad7803d/panorama.usda\" --outputViewsAndPoses \"/PanoramaEstimation/63b6600b6a1259bf2b30dc321c9414ebfad7803d/cameras.sfm\""
+        },
+        "PanoramaInit_2": {
+            "uid": "2c77b59b034f5c3946a4945f8e4d68cffd21f619",
+            "command": "aliceVision_panoramaInit  --input \"rel/\u00e91.json\" --initializeCameras \"Horizontal\" --yawCW False --useFisheye True --estimateFisheyeCircle False --fisheyeCenterOffset_x 10.5 --fisheyeCenterOffset_y 2.5e-07 --fisheyeRadius 12.5 --inputAngle \"rotate90\" --debugFisheyeCircleEstimation True --randomSeed 85 --verboseLevel \"debug\" --outSfMData \"/PanoramaInit/2c77b59b034f5c3946a4945f8e4d68cffd21f619/sfmData.sfm\""
+        },
+        "PanoramaMerging_2": {
+            "uid": "4b5b38da61a2bc239f84e7824f64a7733c7a5ef5",
+            "command": "aliceVision_panoramaMerging  --input \"rel/\u00e91.json\" --compositingFolder \"\" --useTiling False --storageDataType \"half\" --verboseLevel \"fatal\" --outputPanorama \"/PanoramaMerging/4b5b38da61a2bc239f84e7824f64a7733c7a5ef5/panorama.exr\""
+        },
+        "PanoramaPostProcessing_2": {
+            "uid": "f937487bb0eaba85a3ee91f0858e3ad94486e631",
+            "command": "aliceVision_panoramaPostProcessing  --inputPanorama \"rel/\u00e91.json\" --fillHoles True --exportLevels True --lastLevelMaxSize 8 --previewSize 15 --outputColorSpace \"Linear ARRI Wide Gamut 3\" --compressionMethod \"b44\" --verboseLevel \"trace\" --outputPanoramaPreview \"/PanoramaPostProcessing/f937487bb0eaba85a3ee91f0858e3ad94486e631/\u00e9\n10\" --outputPanorama \"/PanoramaPostProcessing/f937487bb0eaba85a3ee91f0858e3ad94486e631/it's \"9\"\""
+        },
+        "PanoramaPrepareImages_2": {
+            "uid": "62205b817dc49e346ccb94c817e546e4bb64e7f1",
+            "command": "aliceVision_panoramaPrepareImages  --input \"rel/\u00e91.json\" --verboseLevel \"warning\" --output \"/PanoramaPrepareImages/62205b817dc49e346ccb94c817e546e4bb64e7f1/\u00e91.json\""
+        },
+        "PanoramaRefining_2": {
+            "uid": "548612cb70eff43f78dc0397df7944ca252621de",
+            "command": "aliceVision_panoramaRefining  --input \"rel/\u00e91.json\" --pairs \"\" --tracksFilename \"/data/x3\" --intermediateRefineWithFocal True --intermediateRefineWithFocalDist True --verboseLevel \"fatal\" --output \"/PanoramaRefining/548612cb70eff43f78dc0397df7944ca252621de/panorama.usda\" --outputViewsAndPoses \"/PanoramaRefining/548612cb70eff43f78dc0397df7944ca252621de/cameras.sfm\""
+        },
+        "PanoramaRigging_2": {
+            "uid": "bc99735e0e4928f441523d4ffee815cf21f1dcd1",
+            "command": "aliceVision_panoramaRigging  --input \"rel/\u00e91.json\" --rigDescription \"\" --verboseLevel \"info\" --output \"/PanoramaRigging/bc99735e0e4928f441523d4ffee815cf21f1dcd1/panorama.usda\" --outputViewsAndPoses \"/PanoramaRigging/bc99735e0e4928f441523d4ffee815cf21f1dcd1/cameras.sfm\""
+        },
+        "PanoramaSeams_2": {
+            "uid": "ab64fe5e1d1f292c879e3b26eff3c19d1792452c",
+            "command": "aliceVision_panoramaSeams  --input \"rel/\u00e91.json\" --warpingFolder \"\" --maxWidth 1 --useGraphCut False --verboseLevel \"trace\" --output \"/PanoramaSeams/ab64fe5e1d1f292c879e3b26eff3c19d1792452c/labels.exr\" --outputSfm \"/PanoramaSeams/ab64fe5e1d1f292c879e3b26eff3c19d1792452c/panorama.sfm\""
+        },
+        "PanoramaWarping_2": {
+            "uid": "9afa7ab04ddcbb0b89de545ff6f288ccd2684680",
+            "command": "aliceVision_panoramaWarping  --input \"rel/\u00e91.json\" --panoramaWidth 1 --workingColorSpace \"Linear ARRI Wide Gamut 3\" --storageDataType \"auto\" --verboseLevel \"warning\" --output \"/PanoramaWarping/9afa7ab04ddcbb0b89de545ff6f288ccd2684680\""
+        },
+        "PhotometricStereo_2": {
+            "uid": "476137977989ae133909d4b68d4b5fea58d89a3b",
+            "command": "aliceVision_photometricStereo  --inputPath \"rel/\u00e91.json\" --pathToJSONLightFile \"\" --maskPath \"/data/x3\" --SHOrder \"1\" --removeAmbient True --isRobust True --downscale 29 --verboseLevel \"warning\" --outputPath \"/PhotometricStereo/476137977989ae133909d4b68d4b5fea58d89a3b\""
+        },
+        "PrepareDenseScene_2": {
+            "uid": "0101a11eb4b23a8e07e41707782340d3339eff84",
+            "command": "aliceVision_prepareDenseScene  --input \"rel/\u00e91.json\" --imagesFolders \"\" \"/data/x3\" --masksFolders \"/data/a b/d4.sfm\" \"rel/\u00e95.json\" --maskExtension \"exr\" --outputFileType \"exr\" --saveMetadata False --saveMatricesTxtFiles True --evCorrection True --verboseLevel \"trace\" --output \"/PrepareDenseScene/0101a11eb4b23a8e07e41707782340d3339eff84\""
+        },
+        "RelativePoseEstimating_2": {
+            "uid": "c3527bd3a65571c99f5c361e597c5b6a2ad4695a",
+            "command": "aliceVision_relativePoseEstimating  --input \"rel/\u00e91.json\" --tracksFilename \"\" --enforcePureRotation True --countIterations 8 --minInliers 15 --distanceThreshold 6.5 --imagePairsList \"/data/x7\" --randomSeed 36 --verboseLevel \"info\" --output \"/RelativePoseEstimating/c3527bd3a65571c99f5c361e597c5b6a2ad4695a\""
+        },
+        "SampleScene_2": {
+            "uid": "bfa4909ca047b44461cd38cee17702d5d13bd040",
+            "command": "aliceVision_generateSampleScene  --scene \"sphere\" --randomSeed -6 --output \"/SampleScene/bfa4909ca047b44461cd38cee17702d5d13bd040/sampleScene.sfm\""
+        },
+        "SelectConnectedViews_2": {
+            "uid": "bad3d5ae15fa7de92dbf701fa215619671a272cb",
+            "command": "aliceVision_selectConnectedViews  --input \"rel/\u00e91.json\" --maxTCams -6 --minViewAngle 1e+16 --maxViewAngle 4.5 --verboseLevel \"trace\" --output \"/SelectConnectedViews/bad3d5ae15fa7de92dbf701fa215619671a272cb/connectedViews.txt\""
+        },
+        "SfMAlignment_2": {
+            "uid": "934d2e1c1dc564f61b3bf6396321efe7c7d1f6c3",
+            "command": "aliceVision_sfmAlignment  --input \"rel/\u00e91.json\" --reference \"\" --method \"from_cameras_metadata\" --fileMatchingPattern \"x y 4\" --metadataMatchingList \"rel/\u00e95.json\" \"\" --applyScale False --applyRotation False --applyTranslation False --randomSeed 50 --verboseLevel \"trace\" --output \"/SfMAlignment/934d2e1c1dc564f61b3bf6396321efe7c7d1f6c3/\u00e91.usda\" --outputViewsAndPoses \"/SfMAlignment/934d2e1c1dc564f61b3bf6396321efe7c7d1f6c3/cameras.sfm\""
+        },
+        "SfMBootStrapping_2": {
+            "uid": "a7da3246e7a2af3f0e0cbdc1042eab15b43fca9c",
+            "command": "aliceVision_sfmBootstrapping  --input \"rel/\u00e91.json\" --method \"mesh_single\" --tracksFilename \"/data/x3\" --meshFilename \"/data/a b/d4.sfm\" --pairs \"rel/\u00e95.json\" --minAngleSoftInitialPair 6.5 --minAngleHardInitialPair 0.30000000000000004 --maxAngleInitialPair 8.5 --initialPairA \"rel/\u00e99.json\" --initialPairB \"\" --randomSeed 57 --verboseLevel \"fatal\" --output \"/SfMBootStrapping/a7da3246e7a2af3f0e0cbdc1042eab15b43fca9c/bootstrap.usda\" --outputViewsAndPoses \"/SfMBootStrapping/a7da3246e7a2af3f0e0cbdc1042eab15b43fca9c/cameras.sfm\""
+        },
+        "SfMChecking_2": {
+            "uid": "03f2045964813a308c9941a7417b213fdcdbab59",
+            "command": null
+        },
+        "SfMColorizing_2": {
+            "uid": "34f435e98c2e0322624f5722f70634f36ce86c44",
+            "command": "aliceVision_sfmColorizing  --input \"rel/\u00e91.json\" --verboseLevel \"warning\" --output \"/SfMColorizing/34f435e98c2e0322624f5722f70634f36ce86c44/sfmData.usda\""
+        },
+        "SfMDataIntersection_2": {
+            "uid": "20b55c6169f9438d2d4b2af79d571324054db2ce",
+            "command": "aliceVision_sfmDataIntersection  --input \"rel/\u00e91.json\" --inputA \"\" --inputB \"/data/x3\" --verboseLevel \"debug\" --output \"/SfMDataIntersection/20b55c6169f9438d2d4b2af79d571324054db2ce/sfmData.usda\""
+        },
+        "SfMDistances_2": {
+            "uid": "24f12d8e1486060d5d8316077cccda6f4cf9aefc",
+            "command": "aliceVision_sfmDistances  --input \"rel/\u00e91.json\" --objectType \"landmarks\" --A \"x y 4\" --B \"it's \"5\"\" --verboseLevel \"fatal\""
+        },
+        "SfMExpanding_2": {
+            "uid": "fd82a87cd1a262e2cdac7803232b840647653728",
+            "command": "aliceVision_sfmExpanding  --input \"rel/\u00e91.json\" --tracksFilename \"\" --meshFilename \"/data/x3\" --localizerEstimatorMaxIterations 8 --localizerEstimatorError -1.5 --enableDepthPrior False --ignoreMultiviewOnPrior True --lockScenePreviouslyReconstructed True --useLocalBA False --useTemporalConstraint True --tscPositionWeight 2.5e-07 --tscOrientationWeight 12.5 --tscC0positionWeight 1e-05 --tscC1positionWeight 14.5 --tscC2positionWeight 1e+16 --tscC0orientationWeight 16.5 --tscC1orientationWeight -1.5 --tscC2orientationWeight 18.5 --tscLand2ViewsRegWeight 0.30000000000000004 --tscTrajLengthRegWeight 20.5 --localBAGraphDistance 127 --nbFirstUnstableCameras 134 --maxImagesPerGroup 141 --bundleAdjustmentMaxOutliers 148 --weakResectionSize 155 --minNumberOfObservationsForTriangulation 162 --minAngleForTriangulation 1e+16 --minAngleForLandmark 28.5 --maxReprojectionError -1.5 --maxTriangulationError 30.5 --maxIterationCount 197 --lockAllIntrinsics True --enableStructureRefinement False --enableObservationsWeighting True --lossParameter 2.5e-07 --minNbCamerasToRefinePrincipalPoint 232 --useRigConstraint False --rigMinNbCamerasForCalibration 246 --randomSeed 253 --verboseLevel \"debug\" --output \"/SfMExpanding/fd82a87cd1a262e2cdac7803232b840647653728/sfmExpanded.usda\" --outputViewsAndPoses \"/SfMExpanding/fd82a87cd1a262e2cdac7803232b840647653728/cameras.sfm\""
+        },
+        "SfMFilter_2": {
+            "uid": "3f72e93fb93382cb8b6807494823c3716d2fa53a",
+            "command": null
+        },
+        "SfMLandmarksRemapping_2": {
+            "uid": "cc5afc051e323cd3417cf2c2d7dc2746ec1d7c42",
+            "command": "aliceVision_sfmLandmarksRemapping  --input \"rel/\u00e91.json\" --tracksFilename \"\" --verboseLevel \"info\" --output \"/SfMLandmarksRemapping/cc5afc051e323cd3417cf2c2d7dc2746ec1d7c42/sfmData.sfm\""
+        },
+        "SfMMerge_2": {
+            "uid": "9bb8ec8b06f156fe10a82f8fc0457ba5e273856f",
+            "command": "aliceVision_sfmMerge  --inputs \"rel/\u00e91.json\" \"\" --method \"from_landmarks\" --matchesFolders \"rel/\u00e95.json\" \"\" --describerTypes \"cctag3\" --randomSeed 43 --verboseLevel \"debug\" --output \"/SfMMerge/9bb8ec8b06f156fe10a82f8fc0457ba5e273856f/sfmData.abc\""
+        },
+        "SfMPoseFlattening_2": {
+            "uid": "8afdedb2b0ef19cc75fadaf7446f10f057b7d1fd",
+            "command": null
+        },
+        "SfMPoseInjecting_2": {
+            "uid": "e373a5a1b9fe5ca2f8849e12ecc369d088eb0b0d",
+            "command": "aliceVision_sfmPoseInjecting  --input \"rel/\u00e91.json\" --posesFilename \"\" --offset 15 --lockPoses True --verboseLevel \"error\" --output \"/SfMPoseInjecting/e373a5a1b9fe5ca2f8849e12ecc369d088eb0b0d/sfmData.usda\""
+        },
+        "SfMRigApplying_2": {
+            "uid": "b2e3550a2e4b6bce057c642366ef36c4c7ee7257",
+            "command": null
+        },
+        "SfMSplitReconstructed_2": {
+            "uid": "48e98db696dd82ad59d79cc0d61e391522056d1b",
+            "command": "aliceVision_sfmSplitReconstructed  --input \"rel/\u00e91.json\" --verboseLevel \"warning\" --reconstructedOutput \"/SfMSplitReconstructed/48e98db696dd82ad59d79cc0d61e391522056d1b/sfmReconstructed.usda\" --notReconstructedOutput \"/SfMSplitReconstructed/48e98db696dd82ad59d79cc0d61e391522056d1b/sfmNonReconstructed.usda\""
+        },
+        "SfMSurveyInjecting_2": {
+            "uid": "52c2cd31add6d0384626ae57bb5a9a8e7d67a96b",
+            "command": "aliceVision_sfmSurveyInjecting  --input \"rel/\u00e91.json\" --surveyFilename \"\" --offset 1 --verboseLevel \"debug\" --output \"/SfMSurveyInjecting/52c2cd31add6d0384626ae57bb5a9a8e7d67a96b/sfmData.usda\""
+        },
+        "SfMTemporalFiltering_2": {
+            "uid": "c4a26c24ecffe81255710eb9f886f7cc24cae6e3",
+            "command": "aliceVision_sfmTempFiltering  --input \"rel/\u00e91.json\" --filterPosition False --filterRotation False --iterationCount 8 --scaleFactor 15 --maxErrorIncreasePos 0.30000000000000004 --maxErrorIncreaseRot 8.5 --minIterationCount 43 --minScaleFactor 50 --verboseLevel \"trace\" --output \"/SfMTemporalFiltering/c4a26c24ecffe81255710eb9f886f7cc24cae6e3/sfmFiltered.usda\" --outputViewsAndPoses \"/SfMTemporalFiltering/c4a26c24ecffe81255710eb9f886f7cc24cae6e3/cameras.sfm\""
+        },
+        "SfMToRig_2": {
+            "uid": "c93ed18e5caa586e2a07b66f23e9b43cac5eaaf3",
+            "command": "aliceVision_sfmToRig  --input \"rel/\u00e91.json\" --verboseLevel \"warning\" --output \"/SfMToRig/c93ed18e5caa586e2a07b66f23e9b43cac5eaaf3/sfmData.sfm\""
+        },
+        "SfMTransfer_2": {
+            "uid": "0780615e6a612306014de8ec7ae9f591a4168ec6",
+            "command": "aliceVision_sfmTransfer  --input \"rel/\u00e91.json\" --reference \"\" --method \"from_poseid\" --fileMatchingPattern \"x y 4\" --metadataMatchingList \"rel/\u00e95.json\" \"\" --verboseLevel \"trace\" --output \"/SfMTransfer/0780615e6a612306014de8ec7ae9f591a4168ec6/\u00e91.usda\" --outputViewsAndPoses \"/SfMTransfer/0780615e6a612306014de8ec7ae9f591a4168ec6/cameras.sfm\""
+        },
+        "SfMTransform_2": {
+            "uid": "ae561aff714a67969376d74779757ce2433fa3c2",
+            "command": "aliceVision_sfmTransform  --input \"rel/\u00e91.json\" --method \"auto\" --landmarksDescriberTypes \"unknown,sift\" --scale 1e+16 --markers \"92:-1.5,18.5,0.30000000000000004\" \"120:123456.789,22.5,2.5e-07\" --applyScale False --applyRotation False --applyTranslation False --randomSeed 169 --verboseLevel \"debug\" --output \"/SfMTransform/ae561aff714a67969376d74779757ce2433fa3c2/\u00e91.usda\" --outputViewsAndPoses \"/SfMTransform/ae561aff714a67969376d74779757ce2433fa3c2/cameras.sfm\""
+        },
+        "SfMTriangulating_2": {
+            "uid": "299cdd2b93e7ba3303a2ed7cb8135441a4e88014",
+            "command": "aliceVision_sfmTriangulating  --input \"rel/\u00e91.json\" --tracksFilename \"\" --minNumberOfObservationsForTriangulation 1 --minAngleForTriangulation 4.5 --maxTriangulationError -1.5 --randomSeed 22 --verboseLevel \"error\" --output \"/SfMTriangulating/299cdd2b93e7ba3303a2ed7cb8135441a4e88014/sfm.usda\""
+        },
+        "SfMTriangulation_2": {
+            "uid": "02312aee70baaaa261e6e0dc456b898876a326b1",
+            "command": "aliceVision_sfmTriangulation  --input \"rel/\u00e91.json\" --featuresFolders \"\" \"/data/x3\" --matchesFolders \"/data/a b/d4.sfm\" \"rel/\u00e95.json\" --maxNumberOfMatches 29 --minNumberOfMatches 36 --minNumberOfObservationsForTriangulation 43 --minAngleForTriangulation 10.5 --minAngleForLandmark 2.5e-07 --useRigConstraint False --rigMinNbCamerasForCalibration 71 --computeStructureColor False --interFileExtension \".abc\" --randomSeed 92 --verboseLevel \"trace\" --output \"/SfMTriangulation/02312aee70baaaa261e6e0dc456b898876a326b1/sfm.usda\" --extraInfoFolder \"/SfMTriangulation/02312aee70baaaa261e6e0dc456b898876a326b1\""
+        },
+        "SketchfabUpload_2": {
+            "uid": "02176a0cc428959706a9e5b0e7f4c49bd2382f1f",
+            "command": null
+        },
+        "SphereDetection_2": {
+            "uid": "4bb31f9498d31515a230b2e34159b9f2a40e6b0a",
+            "command": "aliceVision_sphereDetection  --input \"rel/\u00e91.json\" --modelPath \"\" --autoDetect True --minScore 8.5 --verboseLevel \"info\" --output \"/SphereDetection/4bb31f9498d31515a230b2e34159b9f2a40e6b0a/detection.json\""
+        },
+        "Split360Images_2": {
+            "uid": "976a638272e744e209cace8390ac6e0ae6a3b770",
+            "command": "aliceVision_split360Images  --input \"rel/\u00e91.json\" --splitMode \"equirectangular\" --equirectangularNbSplits 22 --equirectangularSplitResolution 29 --equirectangularPreviewMode True --fov 123456.789 --extension \"\" --verboseLevel \"trace\" --output \"/Split360Images/976a638272e744e209cace8390ac6e0ae6a3b770\" --outSfMData \"/Split360Images/976a638272e744e209cace8390ac6e0ae6a3b770/rig.sfm\""
+        },
+        "StructureFromMotion_2": {
+            "uid": "11be4b98a3504465a213cb79ada2b6000db436ee",
+            "command": "aliceVision_incrementalSfM  --input \"rel/\u00e91.json\" --featuresFolders \"\" \"/data/x3\" --matchesFolders \"/data/a b/d4.sfm\" \"rel/\u00e95.json\" --localizerEstimator \"lsmeds\" --observationConstraint \"Basic\" --localizerEstimatorMaxIterations 43 --localizerEstimatorError 10.5 --lockScenePreviouslyReconstructed True --useLocalBA False --localBAGraphDistance 71 --nbFirstUnstableCameras 78 --maxImagesPerGroup 85 --bundleAdjustmentMaxOutliers 92 --maxNumberOfMatches 99 --minNumberOfMatches 106 --minInputTrackLength 113 --minNumberOfObservationsForTriangulation 120 --minAngleForTriangulation 123456.789 --minAngleForLandmark 22.5 --maxReprojectionError 2.5e-07 --minAngleInitialPair 24.5 --maxAngleInitialPair 1e-05 --useOnlyMatchesFromInputFolder True --useRigConstraint False --rigMinNbCamerasForCalibration 176 --lockAllIntrinsics True --minNbCamerasToRefinePrincipalPoint 190 --filterTrackForks True --computeStructureColor False --useAutoTransform False --initialPairA \"\" --initialPairB \"/data/x35\" --interFileExtension \".abc\" --logIntermediateSteps True --randomSeed 246 --verboseLevel \"info\" --output \"/StructureFromMotion/11be4b98a3504465a213cb79ada2b6000db436ee/sfm.usda\" --outputViewsAndPoses \"/StructureFromMotion/11be4b98a3504465a213cb79ada2b6000db436ee/cameras.sfm\" --extraInfoFolder \"/StructureFromMotion/11be4b98a3504465a213cb79ada2b6000db436ee\""
+        },
+        "Texturing_2": {
+            "uid": "6a632ccab2dde2db432dd1fb6d60965bc4e7bc5d",
+            "command": "aliceVision_texturing  --input \"rel/\u00e91.json\" --imagesFolder \"\" --normalsFolder \"/data/x3\" --inputMesh \"/data/a b/d4.sfm\" --inputRefMesh \"rel/\u00e95.json\" --textureSide \"2048\" --downscale \"8\" --outputMeshFileType \"obj\" --unwrapMethod \"ABF\" --useUDIM False --fillHoles True --padding 120 --multiBandDownscale 127 --multiBandNbContrib 134 141 148 155 --useScore False --bestScoreThreshold 1e+16 --angleHardThreshold 28.5 --workingColorSpace \"ARRI LogC3 (EI800)\" --outputColorSpace \"Linear ARRI Wide Gamut 4\" --correctEV False --forceVisibleByAllVertices True --flipNormals True --visibilityRemappingMethod \"PullPush\" --subdivisionTargetRatio 2.5e-07 --verboseLevel \"fatal\" --output \"/Texturing/6a632ccab2dde2db432dd1fb6d60965bc4e7bc5d\""
+        },
+        "TracksBuilding_2": {
+            "uid": "e105ff74082a0ff8b19a99ef91c43656c0e87dcd",
+            "command": "aliceVision_tracksBuilding  --input \"rel/\u00e91.json\" --featuresFolders \"\" \"/data/x3\" --matchesFolders \"/data/a b/d4.sfm\" \"rel/\u00e95.json\" --minInputTrackLength 29 --useOnlyMatchesFromInputFolder True --filterTrackForks True --verboseLevel \"debug\" --output \"/TracksBuilding/e105ff74082a0ff8b19a99ef91c43656c0e87dcd/tracksFile.json\""
+        },
+        "TracksMerging_2": {
+            "uid": "b67e9b967d53ee3e497095b8cc687bdbbb5d9e84",
+            "command": "aliceVision_tracksMerging  --inputs \"rel/\u00e91.json\" \"\" --verboseLevel \"info\" --output \"/TracksMerging/b67e9b967d53ee3e497095b8cc687bdbbb5d9e84/tracks.json\""
+        },
+        "TracksSimulating_2": {
+            "uid": "7cbc777d252ab021bb1f970146b7ae3e20aa02e3",
+            "command": "aliceVision_tracksSimulating  --input \"rel/\u00e91.json\" --sigmaNoise 2.5 --outlierRatio 1e+16 --outlierEpipolarRatio 4.5 --randomNoiseVariancePerView True --randomSeed 22 --verboseLevel \"error\" --output \"/TracksSimulating/7cbc777d252ab021bb1f970146b7ae3e20aa02e3/tracksFile.json\""
+        },
+        "AddPoseNoise_3": {
+            "uid": "8f48e7de3f6af9df1422e5c0fc3e935b19440bc5",
+            "command": "aliceVision_addPoseNoise  --input \"\" --positionNoise 0.0 --rotationNoise 0.0 --randomSeed 5489 --verboseLevel \"info\" --output \"/AddPoseNoise/8f48e7de3f6af9df1422e5c0fc3e935b19440bc5/sfmFiltered.usda\" --outputViewsAndPoses \"/AddPoseNoise/8f48e7de3f6af9df1422e5c0fc3e935b19440bc5/cameras.sfm\""
+        },
+        "ApplyCalibration_3": {
+            "uid": "3c28511869aa3a5afa59d5bb576c7d39d2039322",
+            "command": "aliceVision_applyCalibration  --input \"\" --calibration \"\" --useJson False --verboseLevel \"info\" --output \"/ApplyCalibration/3c28511869aa3a5afa59d5bb576c7d39d2039322/sfmData.sfm\""
+        },
+        "CameraInit_3": {
+            "uid": "feabf329f5e341de57b202ba4373ead84fcb6bc3",
+            "command": "aliceVision_cameraInit  --sensorDatabase \"/data/sensors.db\" --lensCorrectionProfileInfo \"\" --lensCorrectionProfileSearchIgnoreCameraModel True --defaultFieldOfView 45.0 --groupCameraFallback \"folder\" --rawColorInterpretation \"DCPLinearProcessing\" --colorProfileDatabase \"/data/colors\" --errorOnMissingColorProfile True --viewIdMethod \"metadata\" --isSequence False --verboseLevel \"info\" --output \"/CameraInit/feabf329f5e341de57b202ba4373ead84fcb6bc3/cameraInit.sfm\" --allowSingleView 1"
+        },
+        "CheckerboardCalibration_3": {
+            "uid": "11a760da55d6bbd93c765fdac7d2aa55ed206ad5",
+            "command": "aliceVision_checkerboardCalibration  --input \"rel/\u00e91.json\" --checkerboards \"/AddPoseNoise/6d05c4de1dfd6fa84546627ac5ceec0914c3d090/sfmFiltered.usda\" --squareSize 2.5 --randomSeed 8 --verboseLevel \"trace\" --output \"/CheckerboardCalibration/11a760da55d6bbd93c765fdac7d2aa55ed206ad5/sfmData.sfm\""
+        },
+        "CheckerboardDetection_3": {
+            "uid": "de4749277735a95955820f9c1aa6eba6eb5b62a0",
+            "command": "aliceVision_checkerboardDetection  --input \"rel/\u00e91.json\" --useNestedGrids True --doubleSize False --ignorePixelAspectRatio False --useAllSeeds True --maxLevels 8 --minConsensus 5 --exportDebugImages False --verboseLevel \"debug\" --output \"/CheckerboardDetection/de4749277735a95955820f9c1aa6eba6eb5b62a0\""
+        },
+        "ColorCheckerCorrection_3": {
+            "uid": "5ffb37fb0cceef25826867016db8cb63208b0e70",
+            "command": "aliceVision_colorCheckerCorrection  --inputData \"/data/x59\" --input \"/data/a b/d60.sfm\" --correctionMethod \"global\" --useBestColorCheckerOnly False --keepImageName False --extension \"DCPMetadata\" --storageDataType \"filename\" --verboseLevel \"debug\" --output \"/ColorCheckerCorrection/5ffb37fb0cceef25826867016db8cb63208b0e70\""
+        },
+        "ColorCheckerDetection_3": {
+            "uid": "60c810c331c1037db9f7d7ade23ef8387fdb1ef9",
+            "command": "aliceVision_colorCheckerDetection  --input \"rel/\u00e91.json\" --ccType \"trace\" --modelFolder \"\" --maxCount 8 --debug True --processAllImages True --verboseLevel \"info\" --outputData \"/ColorCheckerDetection/60c810c331c1037db9f7d7ade23ef8387fdb1ef9/ccheckers.json\""
+        },
+        "ConvertDistortion_3": {
+            "uid": "0c55300a2778e8852204f34b7bd039cc558b2a70",
+            "command": "aliceVision_convertDistortion  --input \"rel/\u00e91.json\" --from \"info\" --to \"bypass\" --verboseLevel \"exr\" --output \"/ConvertDistortion/0c55300a2778e8852204f34b7bd039cc558b2a70/sfm.usda\""
+        },
+        "ConvertMesh_3": {
+            "uid": "1c3d77944c7bf7b3eb692b296761a7a6feda8c8c",
+            "command": "aliceVision_convertMesh  --inputMesh \"rel/\u00e91.json\" --flipNormals False --copyTextures False --verboseLevel \"exr\" --output \"/ConvertMesh/1c3d77944c7bf7b3eb692b296761a7a6feda8c8c/mesh.bypass\""
+        },
+        "ConvertSfMFormat_3": {
+            "uid": "736f6d8cd119e05cceb1d3883079ea6347ccae83",
+            "command": "aliceVision_convertSfMFormat  --input \"rel/\u00e91.json\" --describerTypes \"dspsift\" --imageWhiteList \"/ConvertMesh/8e91b69dd0f921daaf1251be160ff0895d79e2bb/mesh.gltf\" --views True --intrinsics False --extrinsics True --structure False --observations True --surveys True --verboseLevel \"warning\" --output \"/ConvertSfMFormat/736f6d8cd119e05cceb1d3883079ea6347ccae83/sfm.Vinyl18\""
+        },
+        "DepthMapFilter_3": {
+            "uid": "4e53e0f3f24fb8ed5cf31a7f184421913d9468a6",
+            "command": "aliceVision_depthMapFiltering  --input \"rel/\u00e91.json\" --depthMapsFolder \"/ConvertMesh/8e91b69dd0f921daaf1251be160ff0895d79e2bb/mesh.gltf\" --minViewAngle 4.5 --maxViewAngle -1.5 --nNearestCams 57 --minNumOfConsistentCams 344 --minNumOfConsistentCamsWithLowSimilarity 4 --pixToleranceFactor 2.0 --pixSizeBall 0 --pixSizeBallWithLowSimilarity 0 --computeNormalMaps True --verboseLevel \"gltf\" --output \"/DepthMapFilter/4e53e0f3f24fb8ed5cf31a7f184421913d9468a6\""
+        },
+        "DepthMapRendering_3": {
+            "uid": "e7947a2d4c4cf6e1655631d1e474865a626b9338",
+            "command": "aliceVision_depthMapRendering  --input \"rel/\u00e91.json\" --mesh \"/ConvertSfMFormat/09bc0bbc91757941d173b4237384fff61061a928/sfm.sfm\" --verboseLevel \"sfm\" --output \"/DepthMapRendering/e7947a2d4c4cf6e1655631d1e474865a626b9338\""
+        },
+        "DepthMapTracksInjecting_3": {
+            "uid": "7f089fe8b996283783327d61c632c1bde1e01bd0",
+            "command": "aliceVision_depthmapTracksInjecting  --input \"rel/\u00e91.json\" --tracksFilename \"\" --depthSource \"/DepthMap/5882a154afd837058877277ee13ec8f2764d9d43\" --verboseLevel \"8\" --output \"/DepthMapTracksInjecting/7f089fe8b996283783327d61c632c1bde1e01bd0/tracks.json\""
+        },
+        "DepthMap_3": {
+            "uid": "87d360b3fe7faa1eac6877c61c090deee6c9e0f3",
+            "command": "aliceVision_depthMapEstimation  --input \"rel/\u00e91.json\" --imagesFolder \"/ConvertDistortion/063bc27732d84532eae6a3a7c1ece4a30056b73a/sfm.usda\" --downscale \"distortion\" --minViewAngle 2.0 --maxViewAngle 70.0 --tileBufferWidth 1024 --tileBufferHeight 1024 --tilePadding 64 --autoAdjustSmallImage True --chooseTCamsPerTile True --maxTCams 10 --sgmScale 2 --sgmStepXY 2 --sgmStepZ -1 --sgmMaxTCamsPerTile 4 --sgmWSH 4 --sgmUseSfmSeeds True --sgmSeedsRangeInflate 0.2 --sgmDepthThicknessInflate 0.0 --sgmMaxSimilarity 1.0 --sgmGammaC 5.5 --sgmGammaP 8.0 --sgmP1 10.0 --sgmP2Weighting 100.0 --sgmMaxDepths 1500 --sgmDepthListPerTile True --sgmUseConsistentScale False --refineEnabled True --refineScale 1 --refineStepXY 1 --refineMaxTCamsPerTile 4 --refineSubsampling 10 --refineHalfNbDepths 15 --refineWSH 3 --refineSigma 15.0 --refineGammaC 15.5 --refineGammaP 8.0 --refineInterpolateMiddleDepth False --refineUseConsistentScale False --colorOptimizationEnabled True --colorOptimizationNbIterations 100 --sgmUseCustomPatchPattern False --refineUseCustomPatchPattern False --exportIntermediateDepthSimMaps False --exportIntermediateNormalMaps False --exportIntermediateVolumes False --exportIntermediateCrossVolumes False --exportIntermediateTopographicCutVolumes False --exportIntermediateVolume9pCsv False --exportTilePattern False --nbGPUs 0 --verboseLevel \"undistortion\" --output \"/DepthMap/87d360b3fe7faa1eac6877c61c090deee6c9e0f3\""
+        },
+        "DistortionCalibration_3": {
+            "uid": "c31f496319e3bf1f7ed1caef819e59fa01a897d2",
+            "command": "aliceVision_distortionCalibration  --input \"rel/\u00e91.json\" --checkerboards \"\" --undistortionModelName \"fatal\" --bestOnly True --handleSqueeze True --isDesqueezed False --forcedPixelAspectRatio 1e+16 --verboseLevel \"info\" --output \"/DistortionCalibration/c31f496319e3bf1f7ed1caef819e59fa01a897d2/sfmData.sfm\""
+        },
+        "ExportAlembic_3": {
+            "uid": "6caaca813d964443685e4fd4ed20ec0183ed0b4d",
+            "command": "aliceVision_exportAlembic  --input \"rel/\u00e91.json\" --frameRate 0.30000000000000004 --exportLandmarks True --verboseLevel \"info\" --output \"/ExportAlembic/6caaca813d964443685e4fd4ed20ec0183ed0b4d/animated.abc\""
+        },
+        "ExportAnimatedCamera_3": {
+            "uid": "f25e187b79f39b2ad9b7a8a55d7cc03dba3a86f3",
+            "command": "aliceVision_exportAnimatedCamera  --input \"rel/\u00e91.json\" --sfmDataFilter \"\" --viewFilter \"/data/x3\" --exportSTMaps True --exportUndistortedImages False --correctPrincipalPoint True --frameRate 0.30000000000000004 --verboseLevel \"3deanamorphic4\" --output \"/ExportAnimatedCamera/f25e187b79f39b2ad9b7a8a55d7cc03dba3a86f3\""
+        },
+        "ExportColmap_3": {
+            "uid": "bf5f8d49948d27dc331b507bbe64abbaa9803663",
+            "command": "aliceVision_exportColmap  --input \"rel/\u00e91.json\" --copyImages True --verboseLevel \"3deanamorphic4\" --output \"/ExportColmap/bf5f8d49948d27dc331b507bbe64abbaa9803663\""
+        },
+        "ExportColoredPointCloud_3": {
+            "uid": "2966d65b1140780029dd75ab401a42307a612415",
+            "command": "aliceVision_exportColoredPointCloud  --input \"rel/\u00e91.json\" --verboseLevel \"debug\" --output \"/ExportColoredPointCloud/2966d65b1140780029dd75ab401a42307a612415/pointCloud.usda\""
+        },
+        "ExportDistortion_3": {
+            "uid": "3c23212d445cb62496ba3613d423fe415fd6ad01",
+            "command": "aliceVision_exportDistortion  --input \"rel/\u00e91.json\" --exportNukeNode False --exportAnimatedNukeNode True --exportLensGridsUndistorted True --exportSTMaps True --verboseLevel \"tif\" --output \"/ExportDistortion/3c23212d445cb62496ba3613d423fe415fd6ad01\""
+        },
+        "ExportImages_3": {
+            "uid": "4963818d6e5982ec9fa3b6152b8cb611e11b9927",
+            "command": "aliceVision_exportImages  --input \"rel/\u00e91.json\" --target \"/ExportColmap/e50da21a532ddc8074444454b0c4f5ba908c7d99\" --masksFolders \"/ExportDistortion/3ea1940ab9832523d7f117f6b8a286ada9ed86f6\" --outputFileType \"info\" --evCorrection True --namingMode \"warning\" --maskExtension \"fatal\" --verboseLevel \"info\" --output \"/ExportImages/4963818d6e5982ec9fa3b6152b8cb611e11b9927\" --outputSfMData \"/ExportImages/4963818d6e5982ec9fa3b6152b8cb611e11b9927/sfm.usda\""
+        },
+        "ExportMatches_3": {
+            "uid": "ee40c30b7393b291f62b1726cbd040fab8c65f2d",
+            "command": "aliceVision_exportMatches  --input \"rel/\u00e91.json\" --describerTypes \"dspsift\" --featuresFolders \"/data/x3\" \"/data/a b/d4.sfm\" --matchesFolders \"/ExportImages/be26d78e1f762478765663c77bcb64b7f9ca93a4/sfm.usda\" --filterA \"/ExportColoredPointCloud/4ff72134e81113cb5e398bfcee1de49d7077b9c4/pointCloud.usda\" --filterB \"rel/\u00e91.json\" --randomSeed 1 --verboseLevel \"warning\" --output \"/ExportMatches/ee40c30b7393b291f62b1726cbd040fab8c65f2d\""
+        },
+        "ExportMeshUSD_3": {
+            "uid": "5218397a96efd05b1e9aad504c74d73e7f9a1120",
+            "command": "aliceVision_exportMeshUSD  --input \"rel/\u00e91.json\" --fileType \"fatal\" --verboseLevel \"png\" --output \"/ExportMeshUSD/5218397a96efd05b1e9aad504c74d73e7f9a1120/output.fatal\""
+        },
+        "ExportUSD_3": {
+            "uid": "9444c07ebbc033b4259e0867322c30cee9c9c635",
+            "command": "aliceVision_exportUSD  --input \"rel/\u00e91.json\" --frameRate 24.0 --verboseLevel \"png\" --output \"/ExportUSD/9444c07ebbc033b4259e0867322c30cee9c9c635/animated.usda\""
+        },
+        "ExtractMetadata_3": {
+            "uid": "b2d6ba28f13039debc12c52c211c57b171483ee9",
+            "command": null
+        },
+        "FeatureExtraction_3": {
+            "uid": "626401e49217e2cd91e702292d1905c15a240458",
+            "command": "aliceVision_featureExtraction  --input \"rel/\u00e91.json\" --masksFolder \"/ExportMeshUSD/23362c029afedf8733d4a972f3f79c896567b3c0/output.usdz\" --maskExtension \"usdz\" --maskInvert True --describerTypes \"dspsift\" --describerPreset \"info\" --describerQuality \"info\" --contrastFiltering \"txt\" --gridFiltering True --workingColorSpace \"fatal\" --forceCpuExtraction True --maxThreads 0 --verboseLevel \"info\" --output \"/FeatureExtraction/626401e49217e2cd91e702292d1905c15a240458\""
+        },
+        "FeatureMatching_3": {
+            "uid": "f726b8fc9fdf0f0b9e1541ec5af5370791537c0b",
+            "command": "aliceVision_featureMatching  --input \"rel/\u00e91.json\" --featuresFolders \"/FeatureExtraction/8d4743ba53324de2f39d5e30babb777912f93000\" --imagePairsList \"/ExportUSD/61cad6c048c2b17b20c46641aaae40ebd1e483d2/animated.usda\" --describerTypes \"akaze_liop,akaze_mldb\" --photometricMatchingMethod \"info\" --geometricEstimator \"txt\" --geometricFilterType \"fatal\" --distanceRatio 2.5 --maxIteration 78 --geometricError 10.5 --knownPosesGeometricErrorMax 5.0 --minRequired2DMotion -1.0 --maxMatches 0 --savePutativeMatches True --crossMatching True --guidedMatching True --matchFromKnownCameraPoses False --exportDebugFiles False --randomSeed 5489 --verboseLevel \"png\" --output \"/FeatureMatching/f726b8fc9fdf0f0b9e1541ec5af5370791537c0b\""
+        },
+        "FeatureRepeatability_3": {
+            "uid": "3f5383fcdfd8e446b9093cd1de0f9996b3e11891",
+            "command": "aliceVision_samples_repeatabilityDataset  --input \"rel/\u00e91.json\" --describerTypes \"akaze_liop,akaze_mldb\" --describerPreset \"txt\" --describerQuality \"fatal\" --contrastFiltering \"png\" --gridFiltering True --forceCpuExtraction True --verboseLevel \"low\" --output \"/FeatureRepeatability/3f5383fcdfd8e446b9093cd1de0f9996b3e11891\""
+        },
+        "GeometricFilterApplying_3": {
+            "uid": "a5f6e9f06f99ca6dadc46a3eb98ad63c898d64e7",
+            "command": "aliceVision_geometricFilterApplying  --input \"rel/\u00e91.json\" --featuresFolders \"\" \"/data/x3\" --matchesFolders \"/FeatureRepeatability/6582cf109ea60f0c5e52dcbee22df96572f36d27\" --filters \"\" --describerTypes \"akaze_liop,akaze_mldb\" --maxMatches 78 --randomSeed 50 --verboseLevel \"png\" --output \"/GeometricFilterApplying/a5f6e9f06f99ca6dadc46a3eb98ad63c898d64e7\""
+        },
+        "GeometricFilterEstimating_3": {
+            "uid": "aa27ef0dd625a55e0c76b50db9089f8f8a2b7334",
+            "command": "aliceVision_geometricFilterEstimating  --input \"rel/\u00e91.json\" --featuresFolders \"\" \"/data/x3\" --matchesFolders \"\" \"/data/x3\" --describerTypes \"akaze_liop,akaze_mldb\" --maxIteration 50 --geometricError 123456.789 --minMatches 78 --maxMatches 120 --randomSeed 43 --verboseLevel \"ANN_L2\" --output \"/GeometricFilterEstimating/aa27ef0dd625a55e0c76b50db9089f8f8a2b7334\""
+        },
+        "GeometricFilterFromPoses_3": {
+            "uid": "fd9608bca4a03ab75de1d0032662988e360b6402",
+            "command": "aliceVision_geometricFilterFromPoses  --input \"rel/\u00e91.json\" --threshold 8.5 --verboseLevel \"high\" --output \"/GeometricFilterFromPoses/fd9608bca4a03ab75de1d0032662988e360b6402\""
+        },
+        "GlobalPositionEstimating_3": {
+            "uid": "c9bb24a3274cac1ea2390be3c74356a23ea75bc5",
+            "command": "aliceVision_globalPositionEstimating  --input \"rel/\u00e91.json\" --tracksFilename \"\" --randomSeed 36 --verboseLevel \"debug\" --output \"/GlobalPositionEstimating/c9bb24a3274cac1ea2390be3c74356a23ea75bc5/sfm.usda\""
+        },
+        "GlobalRotationEstimating_3": {
+            "uid": "74c6f9f73823d22443de91bc6e70154bbfd86f1e",
+            "command": "aliceVision_globalRotationEstimating  --input \"rel/\u00e91.json\" --tracksFilename \"/GeometricFilterEstimating/7a24e12fd6b4cf3c433c2b7d81ecd91d2d2afb57\" --pairs \"rel/\u00e91.json\" --rotationAveragingMethod \"fatal\" --angularTolerance 8.5 --verboseLevel \"info\" --output \"/GlobalRotationEstimating/74c6f9f73823d22443de91bc6e70154bbfd86f1e/sfm.usda\""
+        },
+        "GlobalSfM_3": {
+            "uid": "e434e1ace821319d3442623ef7e1030cb808f5f1",
+            "command": "aliceVision_globalSfM  --input \"rel/\u00e91.json\" --featuresFolders \"/GlobalRotationEstimating/de92d3e47ff74d0b2cab6f4f6545d998f684cfff/sfm.usda\" --matchesFolders \"/GlobalRotationEstimating/de92d3e47ff74d0b2cab6f4f6545d998f684cfff/sfm.usda\" --describerTypes \"dspsift\" --rotationAveraging \"info\" --translationAveraging \"debug\" --lockAllIntrinsics False --randomSeed 1 --verboseLevel \"L1_minimization\" --output \"/GlobalSfM/e434e1ace821319d3442623ef7e1030cb808f5f1/sfm.usda\" --outputViewsAndPoses \"/GlobalSfM/e434e1ace821319d3442623ef7e1030cb808f5f1/cameras.sfm\" --extraInfoFolder \"/GlobalSfM/e434e1ace821319d3442623ef7e1030cb808f5f1\""
+        },
+        "ImageMasking_3": {
+            "uid": "2f9dbfc5f6d76ebe2f2fe83f8660d830818ba123",
+            "command": "aliceVision_imageMasking  --input \"rel/\u00e91.json\" --algorithm \"debug\" --invert True --growRadius 1 --shrinkRadius 50 --depthMapFolder \"\" --depthMapExp \"\" --verboseLevel \"L1_minimization\" --output \"/ImageMasking/2f9dbfc5f6d76ebe2f2fe83f8660d830818ba123\""
+        },
+        "ImageMatchingMultiSfM_3": {
+            "uid": "2b7e2e438e927fb9ce2d10b08d8ba6cc994a40cc",
+            "command": "aliceVision_imageMatching  --input \"rel/\u00e91.json\" --inputB \"/GlobalSfM/5178db02b3d8ea26bcdfd0dd686537fdef138015/sfm.usda\" --featuresFolders \"\" \"/data/x3\" --method \"L2_minimization\" --matchingMode \"L1_soft_minimization\" --removeDuplicates True --verboseLevel \"trace\" --output \"/ImageMatchingMultiSfM/2b7e2e438e927fb9ce2d10b08d8ba6cc994a40cc/imageMatches.txt\" --outputCombinedSfM \"/ImageMatchingMultiSfM/2b7e2e438e927fb9ce2d10b08d8ba6cc994a40cc/combineSfM.sfm\""
+        },
+        "ImageMatching_3": {
+            "uid": "ba5c197f28d08018e338fe36c76f6c78a7e29c4d",
+            "command": "aliceVision_imageMatching  --input \"rel/\u00e91.json\" --featuresFolders \"\" \"/data/x3\" --method \"L1_minimization\" --verboseLevel \"fatal\" --output \"/ImageMatching/ba5c197f28d08018e338fe36c76f6c78a7e29c4d/imageMatches.txt\""
+        },
+        "ImageProcessing_3": {
+            "uid": "646aec5b4dff37b9559da9d2fcc70287162cf65e",
+            "command": "aliceVision_imageProcessing  --input \"rel/\u00e91.json\" --metadataFolders \"\" \"/data/x3\" --extension \"HSV\" --reconstructedViewsOnly False --keepImageFilename False --channelSelection \"warning\" --forcedPixelAspectRatio 0.0 --reorient False --fixNonFinite False --exposureCompensation False --rawAutoBright False --rawExposureAdjust 0.0 --lensCorrection \"False:False:False:False\" --scaleFactor 1.0 --maxWidth 50 --maxHeight 57 --contrast 1.0 --medianFilter 50 --fillHoles False --sharpenFilter \"False:3:1.0:0.0\" --bilateralFilter \"False:0:0.0:0.0\" --claheFilter \"False:4.0:8\" --noiseFilter \"False:uniform:0.0:1.0:True\" --nlmFilter \"False:5.0:10.0:7:21\" --parFilter \"False:False\" --outputFormat \"Frustum\" --inputColorSpace \"trace\" --outputColorSpace \"VocabularyTree\" --workingColorSpace \"a/b\" --rawColorInterpretation \"info\" --applyDcpMetadata False --demosaicingAlgo \"AHD\" --highlightMode \"0\" --correlatedColorTemperature -1.0 --lensCorrectionProfileInfo \"rel/\u00e91.json\" --lensCorrectionProfileSearchIgnoreCameraModel True --storageDataType \"float\" --exrCompressionMethod \"auto\" --jpegCompress True --jpegQuality 64 --verboseLevel \"info\" --output \"/data/a b/d12.sfm\""
+        },
+        "ImportAlembic_3": {
+            "uid": "e6813f5c19077710051cf148e2b339ac78e81bea",
+            "command": "aliceVision_importAlembic  --input \"rel/\u00e91.json\" --framerate 123456.789 --imageWidth 50 --verboseLevel \"Frustum\" --output \"/ImportAlembic/e6813f5c19077710051cf148e2b339ac78e81bea/importedAbc.usda\""
+        },
+        "ImportE57_3": {
+            "uid": "2aadb2732c59a8c1f438083ea6fb9991e20fe0c7",
+            "command": "aliceVision_importE57  --input \"/data/x3\" \"/data/a b/d4.sfm\" --maxDensity 123456.789 --minIntensity 14.5 --maxPointsPerBlock 50 --verboseLevel \"VocabularyTree\" --output \"/ImportE57/2aadb2732c59a8c1f438083ea6fb9991e20fe0c7/inputset.json\""
+        },
+        "InputCalibration_3": {
+            "uid": "2adba476021b60b4133886f37515cf26d9075a4f",
+            "command": null
+        },
+        "IntrinsicsEditing_3": {
+            "uid": "b7e5e2a5a846c8967bfe3925b6a26bc81eadcc34",
+            "command": null
+        },
+        "IntrinsicsTransforming_3": {
+            "uid": "fd9cea0585d7fd0ff11d19569ed61f697df7ce5e",
+            "command": "aliceVision_intrinsicsTransforming  --input \"/ImportE57/8ad0cef535729d9f6085c20642bbb50a24d6b809/inputset.json\" --inputTracks \"rel/\u00e91.json\" --type \"fatal\" --fakeFov 1e+16 --correctPrincipalPoint True --verboseLevel \"equirectangular\" --output \"/IntrinsicsTransforming/fd9cea0585d7fd0ff11d19569ed61f697df7ce5e/sfmData.usda\" --outputTracks \"/IntrinsicsTransforming/fd9cea0585d7fd0ff11d19569ed61f697df7ce5e/tracksFile.json\""
+        },
+        "LdrToHdrCalibration_3": {
+            "uid": "678548c7c75f58c31e02497461bf4db55e5666fa",
+            "command": "aliceVision_LdrToHdrCalibration  --input \"rel/\u00e91.json\" --samples \"/IntrinsicsEditing/a7390e4440c9db6c26c4fb7801406b8ffebc2334/sfmData.usda\" --byPass True --randomSeed 5489 --verboseLevel \"lock\" --response \"/LdrToHdrCalibration/678548c7c75f58c31e02497461bf4db55e5666fa/response_<INTRINSIC_ID>.csv\" --luminanceStatistics \"/LdrToHdrCalibration/678548c7c75f58c31e02497461bf4db55e5666fa/luminanceStatistics_<INTRINSIC_ID>.txt\""
+        },
+        "LdrToHdrMerge_3": {
+            "uid": "e0fb510911f48cc88a4b9262a71995ad57c54f13",
+            "command": "aliceVision_LdrToHdrMerge  --input \"rel/\u00e91.json\" --response \"\" --luminanceStatistics \"/IntrinsicsTransforming/c369cad3af126a684814c39f69e1faf47328622b/sfmData.usda\" --keepSourceImageName False --storageDataType \"exr\" --verboseLevel \"halfFinite\" --outSfMData \"/LdrToHdrMerge/e0fb510911f48cc88a4b9262a71995ad57c54f13/sfmData.sfm\""
+        },
+        "LdrToHdrSampling_3": {
+            "uid": "a2f4bd3cd5219823e2ff5e4860ba37164fda418e",
+            "command": "aliceVision_LdrToHdrSampling  --input \"rel/\u00e99.json\" --randomSeed 29 --verboseLevel \"trace\" --output \"/LdrToHdrSampling/a2f4bd3cd5219823e2ff5e4860ba37164fda418e\""
+        },
+        "LidarDecimating_3": {
+            "uid": "f83c47862e788021ed0d59479da7aa14fc0bcaf4",
+            "command": "aliceVision_lidarDecimating  --input \"rel/\u00e91.json\" --errorLimit 123456.789 --verboseLevel \"fatal\" --output \"/LidarDecimating/f83c47862e788021ed0d59479da7aa14fc0bcaf4\" --outputJson \"/LidarDecimating/f83c47862e788021ed0d59479da7aa14fc0bcaf4/scene.json\""
+        },
+        "LidarMerging_3": {
+            "uid": "e1439d2dcbb47281ed66a55fc865a48d9c823df0",
+            "command": "aliceVision_lidarMerging  --input \"rel/\u00e91.json\" --verboseLevel \"float\" --output \"/LidarMerging/e1439d2dcbb47281ed66a55fc865a48d9c823df0/output.obj\""
+        },
+        "LidarMeshing_3": {
+            "uid": "942ab41a1da8dddde775a630ea2cc1cc78262ee5",
+            "command": "aliceVision_lidarMeshing  --input \"rel/\u00e91.json\" --randomSeed -6 --verboseLevel \"error\" --output \"/LidarMeshing/942ab41a1da8dddde775a630ea2cc1cc78262ee5\" --outputJson \"/LidarMeshing/942ab41a1da8dddde775a630ea2cc1cc78262ee5/scene.json\""
+        },
+        "LightingCalibration_3": {
+            "uid": "455a4a9e9bc7b2aca618ff37bc8e0735ff80840b",
+            "command": "aliceVision_lightingCalibration  --inputPath \"rel/\u00e91.json\" --inputDetection \"/LidarDecimating/a64804cb806314afb04ee545ebf71ed41bb81962\" --saveAsModel True --ellipticEstimation False --method \"info\" --verboseLevel \"warning\" --outputFile \"/LightingCalibration/455a4a9e9bc7b2aca618ff37bc8e0735ff80840b/lights.json\""
+        },
+        "LightingEstimation_3": {
+            "uid": "76258c91047d7dc88953a5a6000c743f87e82401",
+            "command": "aliceVision_lightingEstimation  --input \"rel/\u00e91.json\" --depthMapsFilterFolder \"/LidarMerging/ad825e869ba4e4f364189ad8ba6a7f5f3f4ee812/output.obj\" --imagesFolder \"rel/\u00e91.json\" --lightingEstimationMode \"warning\" --lightingColor \"error\" --albedoEstimationName \"SH\" --albedoEstimationFilterSize 64 --verboseLevel \"fatal\" --output \"/LightingEstimation/76258c91047d7dc88953a5a6000c743f87e82401\""
+        },
+        "ListImages_3": {
+            "uid": "037ad7cf506a7a61493ac45846532042cf06e929",
+            "command": "aliceVision_listImages  --input \"/LightingEstimation/008769583b1dee4801874160e4937f5022651efa\" --isSequence True --verboseLevel \"error\" --output \"/ListImages/037ad7cf506a7a61493ac45846532042cf06e929/sfmData.sfm\""
+        },
+        "MaskEroding_3": {
+            "uid": "2ed76b50ed5a698233a7b9f0dbd9dad42d66b48c",
+            "command": "aliceVision_maskEroding  --input \"rel/\u00e91.json\" --radius 29 --verboseLevel \"SH\" --output \"/MaskEroding/2ed76b50ed5a698233a7b9f0dbd9dad42d66b48c\""
+        },
+        "MaskProcessing_3": {
+            "uid": "5534a9e1b5def52e7f3916142b6e0563df9e9229",
+            "command": "aliceVision_maskProcessing  --inputs \"rel/\u00e91.json\" \"\" --operator \"global\" --verboseLevel \"Luminance\" --output \"/MaskProcessing/5534a9e1b5def52e7f3916142b6e0563df9e9229\""
+        },
+        "MaskRandomApplying_3": {
+            "uid": "e0b64f39faf46ae4b33313b580137408c3a19b47",
+            "command": "aliceVision_maskRandomApplying  --input \"/ListImages/ed6d54eea0cd301d7c08fbbdd4a994a0b6e29997/sfmData.sfm\" --masks \"rel/\u00e91.json\" --randomSeed -6 --verboseLevel \"debug\" --outputSfmData \"/MaskRandomApplying/e0b64f39faf46ae4b33313b580137408c3a19b47/sfmData.usda\" --outputDirectory \"/MaskRandomApplying/e0b64f39faf46ae4b33313b580137408c3a19b47\""
+        },
+        "MergeMeshes_3": {
+            "uid": "3724c2b533d330b3508249cdbb02d2bd8e654d27",
+            "command": "aliceVision_mergeMeshes  --inputFirstMesh \"rel/\u00e91.json\" --inputSecondMesh \"/MaskEroding/4f67fd4007f5ea485663f744088ea0ee1f401f46\" --mergeOperation \"info\" --preProcess True --postProcess True --verboseLevel \"or\" --output \"/MergeMeshes/3724c2b533d330b3508249cdbb02d2bd8e654d27/mesh.stl\""
+        },
+        "MeshDecimate_3": {
+            "uid": "651d2f9f6f098d319b105834c3963986508b2753",
+            "command": "aliceVision_meshDecimate  --input \"/MaskProcessing/932998c39cfc72e905a3afa1b1c69ce5e8b3fdd0\" --simplificationFactor 0.5 --nbVertices 1 --minVertices 0 --maxVertices 0 --flipNormals False --verboseLevel \"or\" --output \"/MeshDecimate/651d2f9f6f098d319b105834c3963986508b2753/mesh.obj\""
+        },
+        "MeshDenoising_3": {
+            "uid": "1aaf67a5bac9b4dabf01ebf644ac65e2437dbb44",
+            "command": "aliceVision_meshDenoising  --input \"rel/\u00e91.json\" --denoisingIterations 1 --meshUpdateClosenessWeight 2.5 --lambda 2.0 --eta 1.5 --mu 1.5 --nu 0.3 --meshUpdateMethod \"debug\" --verboseLevel \"boolean_union\" --output \"/MeshDenoising/1aaf67a5bac9b4dabf01ebf644ac65e2437dbb44/mesh.obj\""
+        },
+        "MeshFiltering_3": {
+            "uid": "9f30ea49ba3b80982a36cf1f688ae7a14cde296a",
+            "command": "aliceVision_meshFiltering  --inputMesh \"rel/\u00e91.json\" --keepLargestMeshOnly False --smoothingSubset \"fatal\" --smoothingBoundariesNeighbours 1 --smoothingIterations 8 --smoothingLambda 2.5 --filteringSubset \"error\" --filteringIterations 15 --filterLargeTrianglesFactor 1e+16 --filterTrianglesRatio 4.5 --verboseLevel \"0\" --outputMesh \"/MeshFiltering/9f30ea49ba3b80982a36cf1f688ae7a14cde296a/mesh.boolean_union\""
+        },
+        "MeshMasking_3": {
+            "uid": "9ddc98ee047eaa0d24d41cf6c9997166bbbc1d1f",
+            "command": "aliceVision_meshMasking  --input \"rel/\u00e91.json\" --inputMesh \"/MeshDecimate/86aff74527035f60614b0b8f70dcef1b3ad83d78/mesh.obj\" --masksFolders \"/MeshFiltering/8e7bd7c81591473b9ff5246e07cbfac89980cd88/mesh.fbx\" --maskExtension \"0\" --threshold 1 --smoothBoundary True --invert True --undistortMasks False --usePointsVisibilities False --verboseLevel \"info\" --outputMesh \"/MeshMasking/9ddc98ee047eaa0d24d41cf6c9997166bbbc1d1f/mesh.error\""
+        },
+        "MeshRemoveUnseenFaces_3": {
+            "uid": "5f4306b4b0e54f7757d75ce13538b4404b7df125",
+            "command": "aliceVision_meshRemoveUnseenFaces  --input \"rel/\u00e91.json\" --inputMesh \"/MeshDenoising/de7d5338fb0edb69ed0452b66c1d8566fc7f2852/mesh.obj\" --minObservations -6 --minVertices 15 --verboseLevel \"info\" --outputMesh \"/MeshRemoveUnseenFaces/5f4306b4b0e54f7757d75ce13538b4404b7df125/mesh.0\""
+        },
+        "MeshResampling_3": {
+            "uid": "14aa79f8691c557f766ccbdbc09cb58b84cdd210",
+            "command": "aliceVision_meshResampling  --input \"rel/\u00e91.json\" --simplificationFactor 0.30000000000000004 --nbVertices 15 --minVertices 22 --maxVertices 43 --nbLloydIter 29 --flipNormals True --verboseLevel \"fbx\" --output \"/MeshResampling/14aa79f8691c557f766ccbdbc09cb58b84cdd210/mesh.obj\""
+        },
+        "MeshResection_3": {
+            "uid": "dacfdfebbdc286be08afb8e709edda955836fb9a",
+            "command": "aliceVision_meshResection  --input \"rel/\u00e91.json\" --verboseLevel \"stl\" --json \"/MeshResection/dacfdfebbdc286be08afb8e709edda955836fb9a/output.json\" --output \"/MeshResection/dacfdfebbdc286be08afb8e709edda955836fb9a/output.usda\""
+        },
+        "Meshing_3": {
+            "uid": "64b1e666ae6da8904e93aa9074aecee4475b74a0",
+            "command": "aliceVision_meshing  --input \"rel/\u00e91.json\" --depthMapsFolder \"\" --boundingBox \"0.0,0.0,0.0,0.0,0.0,0.0,1.0,1.0,1.0\" --estimateSpaceFromSfM True --estimateSpaceMinObservations 8 --estimateSpaceMinObservationAngle 2.5 --maxInputPoints 15 --maxPoints 1 --maxPointsPerVoxel 8 --minStep 15 --partitioning \"fatal\" --repartition \"warning\" --angleFactor 15.0 --simFactor 15.0 --minVis 22 --pixSizeMarginInitCoef 2.0 --pixSizeMarginFinalCoef 4.0 --voteMarginFactor 4.0 --contributeMarginFactor 2.0 --simGaussianSizeInit 10.0 --simGaussianSize 10.0 --minAngleThreshold 1.0 --refineFuse True --helperPointsGridSize 10 --nPixelSizeBehind 4.0 --fullWeight 1.0 --voteFilteringForWeaklySupportedSurfaces True --addLandmarksToTheDensePointCloud False --invertTetrahedronBasedOnNeighborsNbIterations 10 --minSolidAngleRatio 0.2 --nbSolidAngleFilteringIterations 2 --colorizeOutput False --maxNbConnectedHelperPoints 50 --saveRawDensePointCloud False --exportDebugTetrahedralization False --seed 0 --verboseLevel \"error\" --outputMesh \"/Meshing/64b1e666ae6da8904e93aa9074aecee4475b74a0/mesh.stl\" --output \"/Meshing/64b1e666ae6da8904e93aa9074aecee4475b74a0/densePointCloud.usda\""
+        },
+        "NodalSfM_3": {
+            "uid": "d0e9396b5b0e45b9bf40ef8a8a9cfc6abd2909a9",
+            "command": "aliceVision_nodalSfM  --input \"rel/\u00e91.json\" --tracksFilename \"/MeshResampling/7d69ed3c4720bdc712f0094b15d3f9faac3ffe7f/mesh.obj\" --pairs \"rel/\u00e91.json\" --maxReprojectionError 2.5 --minInliers 1 --maxRansacIterations 8 --outlierThreshold 2.5e-07 --minObservations 15 --randomSeed 22 --verboseLevel \"warning\" --output \"/NodalSfM/d0e9396b5b0e45b9bf40ef8a8a9cfc6abd2909a9/sfm.usda\" --outputViewsAndPoses \"/NodalSfM/d0e9396b5b0e45b9bf40ef8a8a9cfc6abd2909a9/cameras.sfm\""
+        },
+        "NormalIntegration_3": {
+            "uid": "9229bc5ad38f7bffbd82ffa0eb5d7fdaa19d7dfe",
+            "command": "aliceVision_normalIntegration  --inputPath \"rel/\u00e91.json\" --sfmDataFile \"\" --downscale 99 --verboseLevel \"error\""
+        },
+        "NormalMapRendering_3": {
+            "uid": "1563f4c3aea61f866dd50bec5cf98a09f4881384",
+            "command": "aliceVision_normalMapRendering  --input \"rel/\u00e91.json\" --mesh \"\" --verboseLevel \"stl\" --output \"/NormalMapRendering/1563f4c3aea61f866dd50bec5cf98a09f4881384\""
+        },
+        "PanoramaCompositing_3": {
+            "uid": "de86c93f6e626a987f8401a298f9e9645d185278",
+            "command": "aliceVision_panoramaCompositing  --input \"rel/\u00e91.json\" --warpingFolder \"\" --labels \"/data/x3\" --compositerType \"debug\" --maxThreads 22 --useTiling True --storageDataType \"debug\" --overlayType \"info\" --verboseLevel \"info\" --output \"/PanoramaCompositing/de86c93f6e626a987f8401a298f9e9645d185278\""
+        },
+        "PanoramaEstimation_3": {
+            "uid": "28b69e1ceab1fd32feab1192c83a386108f29433",
+            "command": "aliceVision_panoramaEstimation  --input \"rel/\u00e91.json\" --featuresFolders \"/PanoramaCompositing/20b430033aa5334baefbefd90e5a8c7db551361c\" --matchesFolders \"/PanoramaCompositing/20b430033aa5334baefbefd90e5a8c7db551361c\" --describerTypes \"sift\" --offsetLongitude 0.0 --offsetLatitude 0.0 --rotationAveraging \"debug\" --relativeRotation \"info\" --rotationAveragingWeighting False --filterMatches False --refine True --lockAllIntrinsics False --maxAngleToPrior 20.0 --maxAngleToPriorRefined 2.0 --maxAngularError 100.0 --intermediateRefineWithFocal False --intermediateRefineWithFocalDist False --randomSeed 1 --verboseLevel \"alpha\" --output \"/PanoramaEstimation/28b69e1ceab1fd32feab1192c83a386108f29433/panorama.usda\" --outputViewsAndPoses \"/PanoramaEstimation/28b69e1ceab1fd32feab1192c83a386108f29433/cameras.sfm\""
+        },
+        "PanoramaMerging_3": {
+            "uid": "15cf8bda9a2ddae7f8696269c6e3586701702862",
+            "command": "aliceVision_panoramaMerging  --input \"rel/\u00e91.json\" --compositingFolder \"\" --useTiling False --storageDataType \"float\" --verboseLevel \"borders\" --outputPanorama \"/PanoramaMerging/15cf8bda9a2ddae7f8696269c6e3586701702862/panorama.alpha\""
+        },
+        "PanoramaPostProcessing_3": {
+            "uid": "a5eee6a1e44e280fc1a878341e29bd2d604889c4",
+            "command": "aliceVision_panoramaPostProcessing  --inputPanorama \"rel/\u00e91.json\" --fillHoles False --exportLevels True --lastLevelMaxSize 120 --previewSize 85 --outputColorSpace \"L2_minimization\" --compressionMethod \"homography_matrix\" --verboseLevel \"info\" --outputPanoramaPreview \"/PanoramaPostProcessing/a5eee6a1e44e280fc1a878341e29bd2d604889c4/panoramaPreview.jpg\" --outputPanorama \"/PanoramaPostProcessing/a5eee6a1e44e280fc1a878341e29bd2d604889c4/panorama.exr\""
+        },
+        "PanoramaPrepareImages_3": {
+            "uid": "426df4ecfb7f20bf7cb8368d3261eeeea03de151",
+            "command": "aliceVision_panoramaPrepareImages  --input \"rel/\u00e91.json\" --verboseLevel \"Horizontal\" --output \"/PanoramaPrepareImages/426df4ecfb7f20bf7cb8368d3261eeeea03de151/\u00e91.json\""
+        },
+        "PanoramaRefining_3": {
+            "uid": "e79c3796b268c639e982a5972f54431ede68da51",
+            "command": "aliceVision_panoramaRefining  --input \"rel/\u00e91.json\" --pairs \"\" --tracksFilename \"/PanoramaMerging/4b5b38da61a2bc239f84e7824f64a7733c7a5ef5/panorama.exr\" --intermediateRefineWithFocal False --intermediateRefineWithFocalDist True --verboseLevel \"exr\" --output \"/PanoramaRefining/e79c3796b268c639e982a5972f54431ede68da51/panorama.usda\" --outputViewsAndPoses \"/PanoramaRefining/e79c3796b268c639e982a5972f54431ede68da51/cameras.sfm\""
+        },
+        "PanoramaRigging_3": {
+            "uid": "34e29571ba6fa095ccec7b6ecac3fa75d8ee1a75",
+            "command": "aliceVision_panoramaRigging  --input \"rel/\u00e91.json\" --rigDescription \"/PanoramaPostProcessing/f937487bb0eaba85a3ee91f0858e3ad94486e631/\u00e9\n10\" --verboseLevel \"Linear ARRI Wide Gamut 3\" --output \"/PanoramaRigging/34e29571ba6fa095ccec7b6ecac3fa75d8ee1a75/panorama.usda\" --outputViewsAndPoses \"/PanoramaRigging/34e29571ba6fa095ccec7b6ecac3fa75d8ee1a75/cameras.sfm\""
+        },
+        "PanoramaSeams_3": {
+            "uid": "a2380287937105b8c0ffe7b205e6da781cd627e8",
+            "command": "aliceVision_panoramaSeams  --input \"rel/\u00e91.json\" --warpingFolder \"/PanoramaPrepareImages/62205b817dc49e346ccb94c817e546e4bb64e7f1/\u00e91.json\" --maxWidth 5000 --useGraphCut True --verboseLevel \"warning\" --output \"/PanoramaSeams/a2380287937105b8c0ffe7b205e6da781cd627e8/labels.exr\" --outputSfm \"/PanoramaSeams/a2380287937105b8c0ffe7b205e6da781cd627e8/panorama.sfm\""
+        },
+        "PanoramaWarping_3": {
+            "uid": "44a5273cdaaa3da1acf289119f2d0371597bccc1",
+            "command": "aliceVision_panoramaWarping  --input \"rel/\u00e91.json\" --percentUpscale 50 --maxPanoramaWidth 70000 --workingColorSpace \"fatal\" --storageDataType \"info\" --verboseLevel \"trace\" --output \"/PanoramaWarping/44a5273cdaaa3da1acf289119f2d0371597bccc1\""
+        },
+        "PhotometricStereo_3": {
+            "uid": "c086b79e9f68c372aa6629d6476bd72ef93a6a99",
+            "command": "aliceVision_photometricStereo  --inputPath \"rel/\u00e91.json\" --pathToJSONLightFile \"\" --maskPath \"/PanoramaRigging/bc99735e0e4928f441523d4ffee815cf21f1dcd1/panorama.usda\" --SHOrder \"info\" --removeAmbient False --isRobust False --downscale 1 --verboseLevel \"trace\" --outputPath \"/PhotometricStereo/c086b79e9f68c372aa6629d6476bd72ef93a6a99\""
+        },
+        "PrepareDenseScene_3": {
+            "uid": "dd3e5aa8534838c08283efdc00f0219d0836b28c",
+            "command": "aliceVision_prepareDenseScene  --input \"rel/\u00e91.json\" --imagesFolders \"/PhotometricStereo/476137977989ae133909d4b68d4b5fea58d89a3b/<POSE_ID>_albedo.png\" --masksFolders \"/PhotometricStereo/476137977989ae133909d4b68d4b5fea58d89a3b/<POSE_ID>_albedo.png\" --maskExtension \"trace\" --outputFileType \"Linear ARRI Wide Gamut 3\" --saveMetadata False --saveMatricesTxtFiles False --evCorrection True --verboseLevel \"auto\" --output \"/PrepareDenseScene/dd3e5aa8534838c08283efdc00f0219d0836b28c\""
+        },
+        "RelativePoseEstimating_3": {
+            "uid": "af0c8b4bf2979b3fe04763418b5ae98e0306897f",
+            "command": "aliceVision_relativePoseEstimating  --input \"rel/\u00e91.json\" --tracksFilename \"/PanoramaWarping/9afa7ab04ddcbb0b89de545ff6f288ccd2684680\" --enforcePureRotation False --countIterations 1 --minInliers 29 --distanceThreshold 4.0 --imagePairsList \"rel/\u00e91.json\" --randomSeed 5489 --verboseLevel \"Linear ARRI Wide Gamut 3\" --output \"/RelativePoseEstimating/af0c8b4bf2979b3fe04763418b5ae98e0306897f\""
+        },
+        "SampleScene_3": {
+            "uid": "1181c768e956a0249a0d730a666ebe7089ac0b49",
+            "command": "aliceVision_generateSampleScene  --scene \"1\" --randomSeed 29 --output \"/SampleScene/1181c768e956a0249a0d730a666ebe7089ac0b49/sampleScene.sfm\""
+        },
+        "SelectConnectedViews_3": {
+            "uid": "99f8e4b12417ba0192b2aeb0ec43d42948faf610",
+            "command": "aliceVision_selectConnectedViews  --input \"rel/\u00e91.json\" --maxTCams 8 --minViewAngle 6.5 --maxViewAngle 70.0 --verboseLevel \"exr\" --output \"/SelectConnectedViews/99f8e4b12417ba0192b2aeb0ec43d42948faf610/connectedViews.txt\""
+        },
+        "SfMAlignment_3": {
+            "uid": "a138fc2a930389e6fed58f92a81e94cd24e26978",
+            "command": "aliceVision_sfmAlignment  --input \"rel/\u00e91.json\" --reference \"\" --method \"info\" --fileMatchingPattern \".*\\/(.*?)\\.\\w{3}\" --metadataMatchingList \"/SelectConnectedViews/bad3d5ae15fa7de92dbf701fa215619671a272cb/connectedViews.txt\" --applyScale True --applyRotation True --applyTranslation True --randomSeed 8 --verboseLevel \"sphere\" --output \"/SfMAlignment/a138fc2a930389e6fed58f92a81e94cd24e26978/\u00e91.usda\" --outputViewsAndPoses \"/SfMAlignment/a138fc2a930389e6fed58f92a81e94cd24e26978/cameras.sfm\""
+        },
+        "SfMBootStrapping_3": {
+            "uid": "db4de3abb8ed8e47e9a05249e7541adbcbb88430",
+            "command": "aliceVision_sfmBootstrapping  --input \"/SampleScene/bfa4909ca047b44461cd38cee17702d5d13bd040/sampleScene.sfm\" --method \"sphere\" --tracksFilename \"rel/\u00e91.json\" --pairs \"rel/\u00e91.json\" --minAngleSoftInitialPair 1e+16 --minAngleHardInitialPair 4.5 --maxAngleInitialPair 40.0 --initialPairA \"\" --initialPairB \"/SfMAlignment/934d2e1c1dc564f61b3bf6396321efe7c7d1f6c3/\u00e91.usda\" --randomSeed -6 --verboseLevel \"trace\" --output \"/SfMBootStrapping/db4de3abb8ed8e47e9a05249e7541adbcbb88430/bootstrap.usda\" --outputViewsAndPoses \"/SfMBootStrapping/db4de3abb8ed8e47e9a05249e7541adbcbb88430/cameras.sfm\""
+        },
+        "SfMChecking_3": {
+            "uid": "a3120089797c02a72a59a165dd8c9d5401773ef5",
+            "command": null
+        },
+        "SfMColorizing_3": {
+            "uid": "3d0b72164ca50de24745410e17b7302a14b10cf4",
+            "command": "aliceVision_sfmColorizing  --input \"rel/\u00e91.json\" --verboseLevel \"from_cameras_metadata\" --output \"/SfMColorizing/3d0b72164ca50de24745410e17b7302a14b10cf4/sfmData.usda\""
+        },
+        "SfMDataIntersection_3": {
+            "uid": "239d31241605706ccfb428b1210e89019a4c75b4",
+            "command": "aliceVision_sfmDataIntersection  --input \"rel/\u00e91.json\" --inputA \"/data/x3\" --inputB \"/data/a b/d4.sfm\" --verboseLevel \"mesh_single\" --output \"/SfMDataIntersection/239d31241605706ccfb428b1210e89019a4c75b4/sfmData.usda\""
+        },
+        "SfMDistances_3": {
+            "uid": "5052ec0b56ad9b36892bdf1a48c4db1bdcf8c6d0",
+            "command": "aliceVision_sfmDistances  --input \"rel/\u00e91.json\" --objectType \"info\" --landmarksDescriberTypes \"cctag3\" --A \"\" --B \"\" --verboseLevel \"warning\""
+        },
+        "SfMExpanding_3": {
+            "uid": "c4795b75712c0a186de4af0c9c129745e4099f2b",
+            "command": "aliceVision_sfmExpanding  --input \"rel/\u00e91.json\" --tracksFilename \"/SfMColorizing/34f435e98c2e0322624f5722f70634f36ce86c44/sfmData.usda\" --meshFilename \"rel/\u00e91.json\" --localizerEstimatorMaxIterations 50000 --localizerEstimatorError 0.0 --enableDepthPrior True --ignoreMultiviewOnPrior False --lockScenePreviouslyReconstructed False --useLocalBA True --useTemporalConstraint False --localBAGraphDistance 1 --nbFirstUnstableCameras 30 --maxImagesPerGroup 30 --bundleAdjustmentMaxOutliers 50 --weakResectionSize 100 --minNumberOfObservationsForTriangulation 2 --minAngleForTriangulation 3.0 --minAngleForLandmark 2.0 --maxReprojectionError 4.0 --maxTriangulationError 8.0 --maxIterationCount 50 --lockAllIntrinsics False --enableStructureRefinement True --enableObservationsWeighting False --lossParameter 16.0 --minNbCamerasToRefinePrincipalPoint 3 --useRigConstraint True --rigMinNbCamerasForCalibration 20 --randomSeed 5489 --verboseLevel \"warning\" --output \"/SfMExpanding/c4795b75712c0a186de4af0c9c129745e4099f2b/sfmExpanded.usda\" --outputViewsAndPoses \"/SfMExpanding/c4795b75712c0a186de4af0c9c129745e4099f2b/cameras.sfm\""
+        },
+        "SfMFilter_3": {
+            "uid": "a5897020ce196543b970397ff659505e873d3f51",
+            "command": null
+        },
+        "SfMLandmarksRemapping_3": {
+            "uid": "95689a4b93ee6f2f2f9745d18f6b235731450533",
+            "command": "aliceVision_sfmLandmarksRemapping  --input \"rel/\u00e91.json\" --tracksFilename \"rel/\u00e91.json\" --verboseLevel \"landmarks\" --output \"/SfMLandmarksRemapping/95689a4b93ee6f2f2f9745d18f6b235731450533/sfmData.sfm\""
+        },
+        "SfMMerge_3": {
+            "uid": "0d01c9b87abb2da5ec8ce9cca1b6c73ceb85ec6a",
+            "command": "aliceVision_sfmMerge  --inputs \"/SfMLandmarksRemapping/cc5afc051e323cd3417cf2c2d7dc2746ec1d7c42/sfmData.sfm\" --method \"debug\" --matchesFolders \"/SfMLandmarksRemapping/cc5afc051e323cd3417cf2c2d7dc2746ec1d7c42/sfmData.sfm\" --describerTypes \"dspsift\" --randomSeed 8 --verboseLevel \"info\" --output \"/SfMMerge/0d01c9b87abb2da5ec8ce9cca1b6c73ceb85ec6a/sfmData.info\""
+        },
+        "SfMPoseFlattening_3": {
+            "uid": "94c56b635d062c05c4731ebacc62c7291809dc83",
+            "command": null
+        },
+        "SfMPoseInjecting_3": {
+            "uid": "b0abb5bcc842a9b24eba9f143341fe6fa285d5ba",
+            "command": "aliceVision_sfmPoseInjecting  --input \"rel/\u00e91.json\" --posesFilename \"\" --offset 43 --lockPoses False --verboseLevel \"from_landmarks\" --output \"/SfMPoseInjecting/b0abb5bcc842a9b24eba9f143341fe6fa285d5ba/sfmData.usda\""
+        },
+        "SfMRigApplying_3": {
+            "uid": "337274e548c650acc4ab531e0097a6b3526c9bd6",
+            "command": null
+        },
+        "SfMSplitReconstructed_3": {
+            "uid": "48e98db696dd82ad59d79cc0d61e391522056d1b",
+            "command": "aliceVision_sfmSplitReconstructed  --input \"rel/\u00e91.json\" --verboseLevel \"warning\" --reconstructedOutput \"/SfMSplitReconstructed/48e98db696dd82ad59d79cc0d61e391522056d1b/sfmReconstructed.usda\" --notReconstructedOutput \"/SfMSplitReconstructed/48e98db696dd82ad59d79cc0d61e391522056d1b/sfmNonReconstructed.usda\""
+        },
+        "SfMSurveyInjecting_3": {
+            "uid": "74c3f06b066d3a5ed22073921a008d8056c25459",
+            "command": "aliceVision_sfmSurveyInjecting  --input \"rel/\u00e91.json\" --surveyFilename \"\" --offset 15 --verboseLevel \"error\" --output \"/SfMSurveyInjecting/74c3f06b066d3a5ed22073921a008d8056c25459/sfmData.usda\""
+        },
+        "SfMTemporalFiltering_3": {
+            "uid": "3f0cedb707d8d134b8447d35193ae8ab265a7c09",
+            "command": "aliceVision_sfmTempFiltering  --input \"rel/\u00e91.json\" --filterPosition True --filterRotation True --iterationCount 1 --scaleFactor 3 --verboseLevel \"info\" --output \"/SfMTemporalFiltering/3f0cedb707d8d134b8447d35193ae8ab265a7c09/sfmFiltered.usda\" --outputViewsAndPoses \"/SfMTemporalFiltering/3f0cedb707d8d134b8447d35193ae8ab265a7c09/cameras.sfm\""
+        },
+        "SfMToRig_3": {
+            "uid": "c93ed18e5caa586e2a07b66f23e9b43cac5eaaf3",
+            "command": "aliceVision_sfmToRig  --input \"rel/\u00e91.json\" --verboseLevel \"warning\" --output \"/SfMToRig/c93ed18e5caa586e2a07b66f23e9b43cac5eaaf3/sfmData.sfm\""
+        },
+        "SfMTransfer_3": {
+            "uid": "d2c52520c4fd1bfdbfd70dd92405de04963c0e60",
+            "command": "aliceVision_sfmTransfer  --input \"rel/\u00e91.json\" --reference \"\" --method \"debug\" --fileMatchingPattern \".*\\/(.*?)\\.\\w{3}\" --metadataMatchingList \"/SfMToRig/c93ed18e5caa586e2a07b66f23e9b43cac5eaaf3/sfmData.sfm\" --transferPoses False --transferIntrinsics False --transferLandmarks True --transferSurveyPoints True --verboseLevel \"trace\" --output \"/SfMTransfer/d2c52520c4fd1bfdbfd70dd92405de04963c0e60/\u00e91.usda\" --outputViewsAndPoses \"/SfMTransfer/d2c52520c4fd1bfdbfd70dd92405de04963c0e60/cameras.sfm\""
+        },
+        "SfMTransform_3": {
+            "uid": "55da20611e608ed1a14edfff3b007e92b2f52da2",
+            "command": "aliceVision_sfmTransform  --input \"rel/\u00e91.json\" --method \"trace\" --landmarksDescriberTypes \"sift,dspsift,akaze\" --scale 0.30000000000000004 --applyScale False --applyRotation False --applyTranslation True --randomSeed 8 --verboseLevel \"warning\" --output \"/SfMTransform/55da20611e608ed1a14edfff3b007e92b2f52da2/\u00e91.usda\" --outputViewsAndPoses \"/SfMTransform/55da20611e608ed1a14edfff3b007e92b2f52da2/cameras.sfm\""
+        },
+        "SfMTriangulating_3": {
+            "uid": "9af290d9874f0af7bc51d545e753303fb3434c62",
+            "command": "aliceVision_sfmTriangulating  --input \"rel/\u00e91.json\" --tracksFilename \"/SfMToRig/c93ed18e5caa586e2a07b66f23e9b43cac5eaaf3/sfmData.sfm\" --minNumberOfObservationsForTriangulation 169 --minAngleForTriangulation 1e+16 --maxTriangulationError 8.0 --randomSeed 5489 --verboseLevel \"warning\" --output \"/SfMTriangulating/9af290d9874f0af7bc51d545e753303fb3434c62/sfm.usda\""
+        },
+        "SfMTriangulation_3": {
+            "uid": "82058934ec569c12105ce4da333d025a0771ae3f",
+            "command": "aliceVision_sfmTriangulation  --input \"rel/\u00e91.json\" --featuresFolders \"rel/\u00e95.json\" \"\" --matchesFolders \"/SfMTriangulating/299cdd2b93e7ba3303a2ed7cb8135441a4e88014/sfm.usda\" --describerTypes \"unknown,sift\" --maxNumberOfMatches 169 --minNumberOfMatches 1 --minNumberOfObservationsForTriangulation 22 --minAngleForTriangulation 1e+16 --minAngleForLandmark 4.5 --useRigConstraint False --rigMinNbCamerasForCalibration 20 --computeStructureColor False --interFileExtension \"from_poseid\" --randomSeed 5489 --verboseLevel \"trace\" --output \"/SfMTriangulation/82058934ec569c12105ce4da333d025a0771ae3f/sfm.usda\" --extraInfoFolder \"/SfMTriangulation/82058934ec569c12105ce4da333d025a0771ae3f\""
+        },
+        "SketchfabUpload_3": {
+            "uid": "f8989bdd226d237900dbe0fd6e131633b02f29b6",
+            "command": null
+        },
+        "SphereDetection_3": {
+            "uid": "eff88e18c35f5bef8ecb4ecee4f2cd222054eb9e",
+            "command": "aliceVision_sphereDetection  --input \"rel/\u00e91.json\" --modelPath \"\" --autoDetect False --sphereFile \"/SfMTriangulating/299cdd2b93e7ba3303a2ed7cb8135441a4e88014/sfm.usda\" --fillMissingSpheres False --verboseLevel \"error\" --output \"/SphereDetection/eff88e18c35f5bef8ecb4ecee4f2cd222054eb9e/detection.json\""
+        },
+        "Split360Images_3": {
+            "uid": "eb3bbbc984522d14157d6fa10efda63e059b46f0",
+            "command": "aliceVision_split360Images  --input \"rel/\u00e91.json\" --splitMode \".abc\" --extension \"trace\" --verboseLevel \"CC Attribution\" --output \"/Split360Images/eb3bbbc984522d14157d6fa10efda63e059b46f0\" --outSfMData \"/Split360Images/eb3bbbc984522d14157d6fa10efda63e059b46f0/rig.sfm\""
+        },
+        "StructureFromMotion_3": {
+            "uid": "60724327f01948c83b28b7acd4e1a87fee67992b",
+            "command": "aliceVision_incrementalSfM  --input \"rel/\u00e91.json\" --featuresFolders \"rel/\u00e91.json\" \"\" --matchesFolders \"/Split360Images/976a638272e744e209cace8390ac6e0ae6a3b770/rig.sfm\" --describerTypes \"dspsift\" --localizerEstimator \"CC Attribution\" --observationConstraint \"food-drink\" --localizerEstimatorMaxIterations 50000 --localizerEstimatorError 8.5 --lockScenePreviouslyReconstructed True --useLocalBA False --localBAGraphDistance 1 --nbFirstUnstableCameras 30 --maxImagesPerGroup 30 --bundleAdjustmentMaxOutliers 50 --maxNumberOfMatches 0 --minNumberOfMatches 0 --minInputTrackLength 2 --minNumberOfObservationsForTriangulation 2 --minAngleForTriangulation 3.0 --minAngleForLandmark 2.0 --maxReprojectionError 4.0 --minAngleInitialPair 5.0 --maxAngleInitialPair 40.0 --useOnlyMatchesFromInputFolder True --useRigConstraint True --rigMinNbCamerasForCalibration 20 --lockAllIntrinsics False --minNbCamerasToRefinePrincipalPoint 3 --filterTrackForks False --computeStructureColor True --useAutoTransform True --initialPairA \"\" --initialPairB \"/SphereDetection/4bb31f9498d31515a230b2e34159b9f2a40e6b0a/detection.json\" --interFileExtension \"warning\" --logIntermediateSteps False --randomSeed 5489 --verboseLevel \"info\" --output \"/StructureFromMotion/60724327f01948c83b28b7acd4e1a87fee67992b/sfm.usda\" --outputViewsAndPoses \"/StructureFromMotion/60724327f01948c83b28b7acd4e1a87fee67992b/cameras.sfm\" --extraInfoFolder \"/StructureFromMotion/60724327f01948c83b28b7acd4e1a87fee67992b\""
+        },
+        "Texturing_3": {
+            "uid": "cd7b77888afac47ba5fb7449bbf10dd66a07bb6c",
+            "command": "aliceVision_texturing  --input \"rel/\u00e91.json\" --imagesFolder \"\" --normalsFolder \"/SphereDetection/4bb31f9498d31515a230b2e34159b9f2a40e6b0a/detection.json\" --inputMesh \"rel/\u00e91.json\" --inputRefMesh \"/Split360Images/976a638272e744e209cace8390ac6e0ae6a3b770\" --textureSide \"info\" --downscale \"equirectangular\" --outputMeshFileType \"\" --bumpType \"Normal\" --normalFileType \"exr\" --displacementMappingFileType \"exr\" --unwrapMethod \"trace\" --useUDIM True --fillHoles True --padding 43 --multiBandDownscale 71 --multiBandNbContrib 1 5 10 0 --useScore False --bestScoreThreshold 8.5 --angleHardThreshold 10.5 --workingColorSpace \"lsmeds\" --outputColorSpace \"Basic\" --correctEV True --forceVisibleByAllVertices False --flipNormals True --visibilityRemappingMethod \".abc\" --subdivisionTargetRatio 123456.789 --verboseLevel \"info\" --output \"/Texturing/cd7b77888afac47ba5fb7449bbf10dd66a07bb6c\""
+        },
+        "TracksBuilding_3": {
+            "uid": "11f410e181dd6c3453615629321a4dc5e63c0727",
+            "command": "aliceVision_tracksBuilding  --input \"rel/\u00e91.json\" --featuresFolders \"\" \"/data/x3\" --matchesFolders \"/data/a b/d4.sfm\" \"rel/\u00e95.json\" --minInputTrackLength 43 --useOnlyMatchesFromInputFolder True --filterTrackForks False --verboseLevel \"equirectangular\" --output \"/TracksBuilding/11f410e181dd6c3453615629321a4dc5e63c0727/tracksFile.json\""
+        },
+        "TracksMerging_3": {
+            "uid": "9f1ee51310c9d937a8b467066b78503410f8c620",
+            "command": "aliceVision_tracksMerging  --inputs \"\" \"/data/x3\" --verboseLevel \"lsmeds\" --output \"/TracksMerging/9f1ee51310c9d937a8b467066b78503410f8c620/tracks.json\""
+        },
+        "TracksSimulating_3": {
+            "uid": "df8e10e03289cde1bd47e35392649322350e7ef2",
+            "command": "aliceVision_tracksSimulating  --input \"rel/\u00e91.json\" --sigmaNoise 1e+16 --outlierRatio 28.5 --outlierEpipolarRatio 2.5e-07 --randomNoiseVariancePerView False --randomSeed 120 --verboseLevel \"2048\" --output \"/TracksSimulating/df8e10e03289cde1bd47e35392649322350e7ef2/tracksFile.json\""
+        },
+        "MeshResection_4": {
+            "uid": "84dd1139ab903dda3025265d5aa487b48890738a",
+            "command": "aliceVision_meshResection  --input \"\" --verboseLevel \"info\" --json \"/MeshResection/84dd1139ab903dda3025265d5aa487b48890738a/output.json\" --output \"/MeshResection/84dd1139ab903dda3025265d5aa487b48890738a/output.usda\""
+        },
+        "SphereDetection_4": {
+            "uid": "83900b390e411ed71eeecd996a95a6f69e3d2b3e",
+            "command": "aliceVision_sphereDetection  --input \"\" --modelPath \"/data/spheres.onnx\" --autoDetect False --x {\"10\": 1e+16, \"9\": -1.5} --y {\"10\": 0.30000000000000004, \"9\": 123456.789} --radius {\"10\": 2.5e-07, \"9\": 1e-05} --fillMissingSpheres False --verboseLevel \"info\" --output \"/SphereDetection/83900b390e411ed71eeecd996a95a6f69e3d2b3e/detection.json\""
+        }
+    }
+}

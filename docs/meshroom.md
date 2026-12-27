@@ -1,0 +1,203 @@
+# Meshroom
+
+A rewrite of [Meshroom](https://github.com/alicevision/Meshroom) in Rust, without Qt, in this repository. The rules in `CLAUDE.md` apply. Nothing is written yet besides a throwaway prototype; this is the analysis. Looked at on 2026-12-19.
+
+## Reference
+
+| What | Commit |
+| --- | --- |
+| Meshroom | `32a9247` (`develop`, 2026-12-18) |
+| [QtAliceVision](https://github.com/alicevision/QtAliceVision) | `145b6c6` (2026-12-09), read but not built |
+| AliceVision | the baseline's |
+
+`baseline/meshroom.sh setup` fetches them and installs PySide6 into `tmp/meshroom`; `run` starts Meshroom on the baseline, `shots` saves screenshots.
+
+The baseline has no Python bindings, so `baseline/meshroom_shim` stands in for the little that the sparse chain needs. Without QtAliceVision the 3D viewer, HDR and panorama viewing and the feature overlays are missing. With this, the photogrammetry template runs on Monstree `mini6` up to `SfMExpanding` (6 views, 9156 landmarks).
+
+On an Apple M4 Pro with the six images: 2.5 to 3 s to start (24 s the first time), 0.6 to 0.7 GB peak memory for the Meshroom process alone, without QtAliceVision's viewers, 1.2 GB for PySide6 as pip installs it (more than a release ships).
+
+## What it is made of
+
+| Part | Lines | Holds |
+| --- | --- | --- |
+| `meshroom/core` | 19k Python | graph, attributes, `.mg` files, caches, chunks, running, submitters, plugins |
+| `meshroom/ui` | 11k Python | the models behind the interface, undo, dock layout |
+| QML | 35k | the interface |
+| QtAliceVision | 24k C++, 1k GLSL | image, 3D and curve viewers |
+| `bin` | | `meshroom_batch`, `meshroom_compute` and eight more tools |
+
+## Requirements
+
+### Interface
+
+- **Home page:** templates by category, recent projects with their state, plugin manager.
+- **Docking:** panels in splits and tabs, floating native windows, named workspaces that are saved.
+- **Panels:** image gallery, 2D viewer, 3D viewer, graph editor, node editor, task manager, curve editor (upstream also has a script editor, which goes).
+- **Graph editor:** pan and zoom, nodes with attribute pins and chunk status, curved edges, backdrops, selection, search, undo.
+- **Node editor:** a control for each attribute type (also lists, groups, colours, shapes), and tabs for log, statistics, status, files, documentation and notes.
+- **Large content:** logs, galleries, lists of thousands of rows. Only what is visible may be laid out.
+- **Also:** live charts, a map of GPS positions, a timeline that plays image sequences, shapes edited on images.
+- **System:** file dialogs, files dropped from outside (some 20 drop targets), clipboard, the native menu bar on macOS.
+
+### GPU drawing
+
+This is what rules frameworks out: our own drawing inside a panel, with other widgets on top.
+
+| Viewer | Upstream draws |
+| --- | --- |
+| 3D (`meshViewer`, its own renderer on Qt's RHI) | meshes with PBR and wireframe, point sprites, instanced cameras, grid, axes, box gizmo, the image behind a camera view, depth maps; picking with Embree |
+| 2D | float images with gain, gamma and channel selection, lens distortion on a grid, photometric stereo relighting, panoramas, feature and track overlays |
+| Curves | lines and bands |
+
+The 3D viewer loads meshes through Assimp and scenes through `sfmDataIO`, which `av-sfmdata` covers except for Alembic.
+
+### Behaviour that has to match
+
+- `.mg` projects and `.mgt` templates, including reading older versions.
+- Cache folders, so that existing projects keep their results. Their names are a SHA-1 of Python's `str()` of the values, which we would have to reproduce.
+- The command lines of the nodes, the chunking, and the status files in the cache, which render farms and `meshroom_compute` share.
+
+## Python in the nodes
+
+Node types are Python classes. AliceVision has 112:
+
+| | Node types |
+| --- | --- |
+| Only declarative: inputs, outputs, command line | 65 |
+| With lambdas, mostly to enable or compute an attribute | 39 |
+| Running Python to compute (`process`, `processChunk`) | 11 |
+| With other methods | 9 |
+| With `onXChanged` callbacks | 2 |
+
+The groups overlap. Two things reach beyond computing:
+
+- **Chunk sizes** come from a few Python strategies that read `.sfm`, pair and JSON files, also for 7 of the declarative nodes. A declarative format needs them built in.
+- **Importing images** calls `CameraInit`'s own methods, which write the viewpoints, run `aliceVision_cameraInit` and read back views and intrinsics. The interface depends on this. Built in `meshroom-core/src/import.rs`: the program runs on a copy of the node in a temporary folder, and its `.sfm` is read back as upstream's `readSfMData` does.
+
+Plugins (mrSegmentation, those on MeshroomHub), submitters and the script editor are Python too.
+
+| Option | For | Against |
+| --- | --- | --- |
+| **A.** Own declarative format with small expressions; AliceVision's nodes converted to it, their methods and chunk sizes rewritten in Rust | no Python | upstream's and third parties' nodes don't load |
+| **B.** A, plus loading Python nodes through a helper process that uses an installed Python, if there is one | plugins keep working; Python is not shipped | a protocol to design and keep in step with upstream's `desc` API |
+| **C.** Embed Python (PyO3) | full compatibility | Python is shipped again |
+
+**Decided** (2026-12-19): A, for AliceVision's nodes only. Third-party plugins are out of scope for now; B could bring them later. There is no script editor.
+
+## GUI framework
+
+Decided (2026-12-19): egui, with `eframe` and `egui_dock` as the first dependencies of `crates/meshroom`. Web views (Tauri, Dioxus desktop) and Qt bindings are excluded. Versions and licences are from crates.io; drawing and docking from the crates' sources.
+
+| | Own GPU drawing | Docking | C and C++ pulled in | Notes |
+| --- | --- | --- | --- | --- |
+| **egui** 0.38 (immediate) | `egui-wgpu` callbacks, wgpu 30 | `egui_dock`: splits, tabs, floating windows inside the main window | none of its own | add-ons for charts, map and code editor; headless UI tests (`egui_kittest`) |
+| **iced** 0.14 (retained) | `shader` widget, wgpu 27 | `pane_grid`: splits and dragging, no tabs; several native windows | none of its own | no release since 2025-12; few add-ons |
+| **Slint** 1.19 (declarative, like QML) | import of wgpu textures behind an `unstable` feature | no widget among the standard ones | the optional Skia renderer | best for styling |
+| **GPUI** 0.3 with `gpui-component` 1.0 (retained) | **no**: only video frames, only on macOS | yes | not looked at | ruled out by the drawing |
+
+Licences: egui MIT or Apache-2.0, iced MIT, GPUI Apache-2.0. Slint is GPL-3.0, or royalty-free under its own terms, or paid:
+
+- With GPL the code can stay MPL-2.0, but the program as shipped is GPL.
+- The royalty-free licence is not an open source one. It covers desktop, mobile and web applications, asks for an attribution, and forbids distributing an application that exposes Slint's APIs, which would matter if plugins could ever add to the interface.
+
+Freya, Xilem, Floem, Vizia and Makepad looked too young or too little used for an application of this size, going by versions and downloads; their sources were not read.
+
+**Recommended: egui** (`eframe`), with our own renderer on `egui-wgpu`, and our own graph canvas. `egui-snarl`, the node graph crate, still needs egui 0.37.
+
+What it costs:
+
+- The visible interface is laid out again on every repaint. Long lists and the graph must skip what is off screen.
+- No native floating panels from `egui_dock`: we build those on eframe's viewports (see below).
+- The modern look is ours to make; the default theme looks like a tool.
+- Layout is much simpler than QML's.
+- Every release changes the API, and add-ons follow with a delay.
+
+### Prototype
+
+A throwaway program in `tmp/meshroom/proto` (not in git, about 1,300 lines), with its own workspace and lock file: `cargo run --release` there, after `meshroom.sh shots project … SfMExpanding`. It has a 3D panel reading Meshroom's `sfmExpanded.usda` through `av-sfmdata`, the photogrammetry template as a graph, a log of 200,000 lines, and a panel floated into a second native window.
+
+Measured on an Apple M4 Pro, a 1512×820 window on a Retina screen, vsync off. Frame times are medians, with the 99th percentile in brackets.
+
+| | 9,156 points, 18 nodes | 1 M points | 5 M points, 306 nodes |
+| --- | --- | --- | --- |
+| Start to first frame | 125–155 ms | 142 ms | 174–188 ms |
+| Orbiting the cloud | 1.5 ms (6–8) | 4.3 ms (12) | 24 ms (39) |
+| Peak resident memory | 240 MB | 274 MB | 424 MB |
+| Peak memory footprint | 455 MB | 832 MB | 1.5 GB |
+
+- Panning the graph and scrolling the log take about 1.5 ms a frame. All 306 nodes, zoomed out so far that no text is drawn: 3.3 ms.
+- Building the interface takes about 0.6 ms of CPU a frame. Idle, with nothing changing, takes none.
+- The binary is 19 MB, stripped. The first start of a newly built one took 0.46 s.
+- Meshroom starts in 2.5 to 3 s with 0.6 to 0.7 GB resident. That is not like for like: the prototype does a small part of it.
+
+What it showed:
+
+- Our own pipelines draw into a texture with depth, which egui shows as an image with widgets over it. The same texture works in a second window.
+- A native floating window is a second dock in a deferred viewport, and closing it docks its panels again. Tabs cannot be dragged from one window to the other: moving them is a command.
+- `egui_dock` still makes its own windows inside the main window when a tab is dragged out. We would turn these off, or turn them into native windows (not tried).
+- The API moves: `eframe` 0.38 already deprecates calls that compile.
+- With 5 M points the time goes into our own pipeline on the GPU, which draws two triangles for each point; egui takes 0.4 ms of CPU in those frames. A real viewer needs fewer points on screen, not another framework.
+- The 5 M points are 80 MB of data. Resident memory grows by about what the copies made to load them hold. The footprint, which also counts GPU allocations, grows by 1.1 GB: not explained.
+- `ScrollArea::show_rows` trusts the row height it is given. Rows built as horizontal layouts were higher, and the last lines of the log could not be reached. No timing showed this: the interface needs tests that look at it (`egui_kittest`).
+
+Not tried: meshes, picking, the 2D viewer, the node editor's controls, text input, Linux and Windows. The benchmark sets camera, graph and log positions directly, so mouse handling is untested.
+
+Each crate is decided individually; `eframe` (with `egui-wgpu`), `egui_dock`, `rfd` (file dialogs; the XDG portal on Linux, no GTK) and `egui_plot` (charts) are approved. Still open: `walkers` (map), `egui_code_editor` and, on macOS only, `muda` (menu bar; on Linux it needs GTK, so there the menu is drawn by egui).
+
+## Look
+
+Keep: dark theme (window `#323437`, text `#c8c8c8`, highlight `#2a82da`), Material icons, the default arrangement (gallery, 2D, 3D above; graph and node editor below), node cards with a coloured status bar.
+
+Modernise: one spacing and type scale, clearer hierarchy between panel, card and control, readable graph at any zoom, consistent toolbars in the viewers. To be shown as mock-ups before it is built.
+
+Built (2026-12-19): upstream's Fusion look rather than egui's. `crates/meshroom/src/theme.rs` holds upstream's dark palette and Qt's light one, switched with Ctrl+Shift+P as upstream does. Colours upstream's QML derives (`Qt.lighter(base, 1.4)` for nodes, `window.darker(115)` for bars) are kept as PySide's `QColor` computes them, measured against upstream's screenshot. Controls are flat with 2-point corners and no shadows; toolbars are square strips along the bottom of the viewers; nodes have upstream's 3-pixel corners and soft shadow. The 3D view keeps upstream's fixed grey in both palettes. Icons are lowered by 0.14 of the font size, measured, so that they centre on capital letters (with egui's font and with San Francisco alike).
+
+Text is in the system's own fonts (`crates/meshroom/src/fonts.rs`), read from their files with no new dependency: San Francisco and SF Mono on macOS (else Helvetica Neue and Menlo), Segoe UI Variable and Cascadia Mono on Windows (else Segoe UI and Consolas), and what `fc-match` gives for `sans-serif` and `monospace` elsewhere, so that no C library is linked (else DejaVu). egui's bundled fonts stay behind them for characters they lack.
+
+## In the repository
+
+- `crates/meshroom-core` (no GUI: nodes, graph, files, running; also the command line tools) and `crates/meshroom` (the interface).
+- A binary of its own, not part of `alicevision`: the programs must not carry the GUI.
+- `default-members` in `Cargo.toml` leaves Meshroom out, so that `cargo build` and the comparison scripts stay as fast as now: build and test it with `-p meshroom-core` and `-p meshroom`.
+- The workspace still has one `Cargo.lock`. For the GUI's sake, update only with `cargo update -p`, and review any change to a crate the port uses: decoded pixels depend on `image`, and `ocio` is pinned.
+- Meshroom runs AliceVision's programs as upstream does. It may read their files with `av-sfmdata` and `av-image`; nothing in `av-*` depends on it.
+
+## meshroom-core
+
+Reads and writes project files, follows links, and computes each node's cache ID, output paths, command lines and status in the cache. It does not run anything yet. It edits a graph as upstream's `UIGraph` does (`src/edit.rs`): setting, resetting and linking values, list items, adding, removing, duplicating and moving nodes, with upstream's unique names, places for copies and rules for what a removed link leaves; and saves it as upstream's file version 2.2, its node descriptions and output templates included.
+
+- **Node descriptions** are the JSON files in `crates/meshroom-core/nodes`, one per AliceVision node, written from upstream's Python by `baseline/meshroom.sh export`. Lambdas become expressions of a small Python-like language (`src/expr.rs`); what was not translated is listed in the node's file. Run the export again for a new upstream version; do not edit the files by hand.
+- **Cache IDs** are the SHA-1 of Python's `str()` of values, so `src/python.rs` reproduces that, and the way `json.dump` writes files: saving an unchanged project gives the same bytes.
+- **Checked against upstream**: `tests/all_nodes.rs` compares the ID and command of 336 nodes, all 112 types as added, changed and linked, and the shapes with values for two views, with what upstream computes (`baseline/meshroom.sh reference` records them). `tests/edits.rs` makes the edits of `baseline/meshroom.sh edits` (values, lists, nodes, links, outputs, duplicates) and compares the saved file, byte for byte, with the one upstream saves. `tests/upstream.rs` compares a project that upstream computed, command lines with their chunks included, if it is in `tmp/meshroom/projects/shots`.
+- **Cost** (Apple M4 Pro, a graph of 338 nodes): 10 ms to evaluate and 14 MB peak resident memory, against 0.26 s and 69 MB for upstream to load it, neither counting start-up. Upstream also builds the objects its interface edits, so this is not like for like.
+
+## meshroom
+
+The interface: `cargo run --release -p meshroom -- PROJECT.mg`, or `-p PIPELINE` with `MESHROOM_PIPELINE_TEMPLATES_PATH` set, as upstream. It shows the images of a `CameraInit` in the gallery and the picked one in the 2D viewer, the last computed reconstruction in the 3D viewer, the graph with each node's status, a node's attributes, command line and documentation, and its log. As upstream's dock layout, the Task Manager is a tab beside the graph editor: upstream's table of the last computation (number, node, state, chunks done, exec mode, and a cell per chunk coloured by its status), a toolbar to stop and to open the node's folder, and "Open Folder" on a row's menu; clicking a chunk shows it in the Log, Statistics and Command Line tabs. The Documentation tab has upstream's facts of the node type (type, version, category, what it runs, how it is split), its documentation as Markdown (`egui_commonmark`) and, unlike upstream, its attributes with their descriptions. The Command Line tab shows each chunk's own command, picked by chunks labelled with the items they cover: the program, then one row per option with the attribute it comes from, the options that differ between chunks marked; a Shell view lays it out one option per line, and it copies one chunk's command or all of them. A node's Extra Arguments, in the node editor, are added to the end of each chunk's command, for options without an attribute: a port addition, kept in the project file as the node's `extraArguments` beside its sections, where upstream reads past it (and drops it when it saves). They are part of the node's uid only when there are any, so a node without them keeps upstream's folder; the editor tells when one repeats an option the node gives already, which the programs refuse, and the Command Line tab marks them. Images are imported as upstream does: Import Images (Ctrl+I, the button beside Open) or files dropped on the window. Images go to the gallery's `CameraInit`, or to a new one when dropped on the graph editor or when there is none; videos to a new `KeyframeSelection`; one panorama XML file to the `PanoramaInit` nodes; a project or template is opened. `CameraInit`'s program runs on a thread, and its views and intrinsics are set as one change, which can be undone. On mini6 the result matches what upstream's Meshroom stored, except the view and intrinsic IDs (the port's IDs are its own) and the metadata keys OpenImageIO adds. Double-clicking a node shows its image outputs in the 2D viewer and its SfMData in 3D; clicking a camera in 3D picks its image; the arrow keys step through the images. Over the image, the features button shows upstream's features overlay: features as points, squares or oriented squares, the matches, the landmarks where their cameras see them with the error to their features, and the tracks through the frames, between features or between landmarks ("Display 3D Tracks"), with upstream's settings (scale filter, display modes, contiguous and inliers filters, end markers, time window) and its counts of features, matches and landmarks. As upstream, they come from the last computed feature, match, track and SfM nodes after the gallery's `CameraInit`, or from the node last opened, and are read in the background with the port's own readers. The shapes of the selected node, from its shape attributes and shape files, are drawn too. Both are turned with the image by its Exif orientation, as features and shapes are in the file's pixels. The features overlay, hundreds of thousands of vertices, is drawn by its own wgpu pipeline into a texture only when it changes, as the 3D viewer is: handing it to egui for every frame cost about 400 MB of memory that the allocator kept, against about 80 MB this way on Monstree. Under the 2D viewer, upstream's sequence player steps through the images in the gallery's order (previous, next, frame number, play and pause, a timeline, frames per second, repeat), waiting for each image to be read and reading the next ahead; the info button shows the image's metadata over it, grouped and searchable as upstream's, with exposure, aperture, ISO and GPS. Two buttons beside it show upstream's StructureFromMotion statistics of the SfM node the overlay uses, as `egui_plot` charts: those of the picked view (its reprojection errors, observation lengths and scales, against all views averaged over the cameras) and those of every view in the order of their ids (box statistics of residuals and observation lengths, landmarks and tracks per view). They are worked out by `av-sfm/src/statistics.rs`, upstream's `sfmStatistics`, on a thread; the SfMData and tracks are kept while only the view changes. On Monstree `mini6`, its reprojection errors equal a separate implementation of upstream's formulas on upstream's `sfm.sfm` to 13 digits, and its observation lengths upstream's log; upstream's own logged residual RMSE for that run is 0.6 % lower than its saved file gives, for a reason not found. A third button draws the camera response function of the active `LdrToHdrCalibration` for the picked view's camera, from its CSV file. The Statistics tab, beside the log, draws the CPU, memory and GPU use of the selected node's chunk from its `.statistics` file, read again when it changes. A project file can be dropped on the window; F5 reads it and the cache again (only the cache when it has unsaved changes), F shows the whole graph.
+
+The graph is edited with upstream's gestures: a box selects (Shift adds, Ctrl takes away), Ctrl and Shift clicks add to the selection, dragging a node moves the selection, dragging from an output pin, or an input's right pin, to an input links them where upstream allows it (same type, a choice from its values' type, groups alike, no cycle); the middle button or Alt pans. A right click on a node gives upstream's Open Folder, Disconnect, Duplicate and Remove (each also "From Here"), on an edge Remove Edge, on the graph the node types; Tab gives them at the pointer, with a search. Delete or Backspace removes, D duplicates (Alt: from here), X disconnects. The node editor edits inputs that are not linked: check boxes, sliders for numbers with a range, fields, choices, colours, list items added and removed, and a menu to copy, reset or unlink; and the notes (label, colour, comment). Each change can be undone (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, and the toolbar, with upstream's labels); a slider dragged is one change. Ctrl+O opens a project, Ctrl+S saves, Ctrl+Shift+S saves as and Ctrl+Alt+S saves a new version (`scene1.mg` after `scene.mg`), as upstream, in the system's file dialogs; a path in the node editor can be chosen in one too, which upstream does not offer; the title has a star while there are unsaved changes, and closing, or opening another project, asks first, as upstream.
+
+- **Frames** are drawn at most 60 times a second, 30 while computing. egui draws the whole window for each mouse move, and the GPU's load follows the frame rate: on an M4 Pro with the shots project and its SfM in the 3D viewer, drawing continuously kept the GPU 22 % busy at 120 frames a second (the display's rate), 13 % at 60 and 7 % at 30, against 0.6 % idle. The 3D scene and the large overlays are drawn into textures only when they change, so they add little; with every panel empty, frames still cost 16 % at 120.
+- **Panels** are `egui_dock` tabs in upstream's arrangement: gallery, 2D and 3D viewers above, the graph editor and node editor below.
+- **Images** are read on three threads of their own, turned as their metadata says, and kept: 1500 thumbnails and 4 full images, the least recently shown dropped first. EXR images are shown as sRGB, clamped.
+- **Icons** are upstream's Material Icons font, built into the program (Apache License 2.0, `crates/meshroom/assets`), with the icon upstream gives each control.
+- **The 3D viewer** has upstream's grey background and draws with its own wgpu pipelines into a texture, only when something changed, and reads SfMData with `av-sfmdata` on a thread of its own.
+- **The graph** follows upstream's rules for which attributes have a pin, and draws an edge dashed where a value is passed on from another node's input.
+- **A project is evaluated when opened** and after each change, not while drawing. Undo keeps whole copies of the project file's tree, which is small next to the images.
+- **Cost** (Apple M4 Pro, the 17-node project with 8 nodes computed): first frame 0.1 s after start (0.4 s the first time), a 17 MB program. Peak resident memory was 130 MB without the viewers and is 530 MB with them, most of it the six 12-megapixel images being decoded at once for their thumbnails. Nothing is drawn while nothing happens: in 50 s, frames only at the start and while the pointer was over the window. Upstream takes 2.5 to 3 s and 0.6 to 0.7 GB for the same project, but also shows the images.
+- **Packages**: `cargo bundler macos` and `cargo bundler windows` (an alias for `tools/bundler`, a workspace of its own, as `apple-codesign`'s xz library cannot share a lock file with CubeCL's) build the release executables and put the package in `tmp/bundle`. They take AliceVision's data from an upstream installation (`--install` or `ALICEVISION_INSTALL`, by default the baseline's): `cameraSensors.db`, `config.ocio` with its `luts`, the templates and the licences, and the vocabulary tree only with `--voctree`, as Meshroom downloads it. cargo-packager, used as a library, assembles the package; the helper adds what it does not do. Meshroom finds the data at start (`src/bundle.rs`) and sets what upstream's packaged Meshroom sets, unless already set: the programs first in `PATH`, `ALICEVISION_SENSOR_DB`, `ALICEVISION_OCIO`, `ALICEVISION_VOCTREE` if bundled, and the templates folder.
+  - **macOS**, `Meshroom.app` (68 MB without the tree): `Contents/MacOS` holds `Meshroom`, `alicevision` and its `aliceVision_<name>` links, made after packaging as cargo-packager copies links as files; `Contents/Resources` the data, flat. A bundle laid out as an upstream installation (`Resources/aliceVision/share/…`) is read too, with `ALICEVISION_ROOT`. The icon is `bundle/windows/Meshroom.icon` (Icon Composer), compiled once into `bundle/macos` (`Assets.car`, `Meshroom.icns`) with `cargo bundler icons`, so that bundles need no Xcode. Signed with `apple-codesign`, on any host: ad hoc, or with `--p12` (password in `MESHROOM_P12_PASSWORD`), the hardened runtime and a time stamp. Apple's `codesign --verify --strict --deep` accepts it.
+  - **Windows**, an NSIS installer (19 MB; 70 MB installed), for every user, in `C:\Program Files\Meshroom` by default (it asks for administrator rights; installed for the current user only, it could not write there): everything in one folder, the data next to `Meshroom.exe` and `alicevision.exe`. Symbolic links need administrator rights or Developer Mode, so the installer makes each `aliceVision_<name>.exe` a hard link to `alicevision.exe` (a copy where the disk has none), in an NSIS section given to cargo-packager's template before its own; the uninstaller removes them. On macOS or Linux it builds for `x86_64-pc-windows-gnullvm` with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) on `PATH` and `makensis` (`brew install makensis`); the executables need only Windows' own DLLs. `bundle/windows/Meshroom.ico`, when there, is the installer's icon and is put in `Meshroom.exe` by `build.rs` (`embed-resource`), which also gives it to the window. Installed, upgraded over and uninstalled under Wine (CrossOver); Meshroom's window itself was not tried there. A release `Meshroom.exe` is a window program (`windows_subsystem`), so it opens no console and its own log goes nowhere; it starts AliceVision's programs, which are console programs, with `CREATE_NO_WINDOW` (`meshroom_core::compute::program`), as otherwise each would open a console. The installer and `Meshroom.exe` are not signed.
+- **Downloads**: what is too large to ship is downloaded when wanted (`meshroom-core/src/downloads.rs`), for now the vocabulary tree from the commit upstream's build pins, checked against its SHA-256, with `ureq` over the system's TLS (Security.framework on macOS) and `sha2`. Files go to `~/Library/Application Support/AliceVision/Meshroom/Downloads` (`%LOCALAPPDATA%` on Windows, `$XDG_DATA_HOME` elsewhere; `MESHROOM_DOWNLOADS` chooses another folder), and fill their variable, `ALICEVISION_VOCTREE`, when the environment does not set it. The Downloads window (the toolbar's last button, or Downloads on the home page) downloads, stops and removes them; computing a node whose command still holds `${ALICEVISION_VOCTREE}` asks first, downloads, then computes. Only command lines change: cache IDs are worked out from the values as written. 266 MB in 50 s here.
+- **Telemetry**: the port's programs report to Meshroom while they run, progress, resource use and log, over a loopback connection, and write the statistics file themselves; others are sampled from outside, as upstream does (see [design.md](design.md#telemetry)). The toolbar shows the running node's percentage and step; the Statistics tab chooses the sampling interval (Auto, as upstream, or 0.5 to 30 s), for running programs too, and places readings by their times.
+- **Checking it by eye**: build with `--features screenshot` and set `MESHROOM_SCREENSHOT=picture.png` (see `src/capture.rs`).
+
+## Seen in upstream
+
+- INSTALL.md says the file variables such as `ALICEVISION_SENSOR_DB` default to `{ALICEVISION_ROOT}/share/aliceVision`. They are only filled in from a packaged release's own folder: run from source, `cameraInit` gets `${ALICEVISION_SENSOR_DB}` unexpanded and fails.
+- The statistics tab shows "4MHz" for the CPU on Apple silicon.
+- `stats.py` keeps `nvidia-smi`'s GPU readings as text (`"8192"`); the port's statistics tab reads numbers written as text.
+
+## Not looked at yet
+
+Submitters and the local farm, the plugin installer, the shape editor, and how QtAliceVision's viewers behave when used, since it was not built.

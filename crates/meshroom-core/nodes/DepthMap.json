@@ -1,0 +1,1140 @@
+{
+ "name": "DepthMap",
+ "version": "5.1",
+ "category": "Depth & Normals/Multi-View Stereo",
+ "documentation": "Estimate a depth map for each calibrated camera using Plane Sweeping, a multi-view stereo algorithm notable for its\nefficiency on modern graphics hardware (GPU).\n\nAdjust the downscale factor to compute depth maps at a higher/lower resolution.\nUse a downscale factor of one (full-resolution) only if the quality of the input images is really high\n(camera on a tripod with high-quality optics).\n\n## Online\n[https://alicevision.org/#photogrammetry/depth_maps_estimation](https://alicevision.org/#photogrammetry/depth_maps_estimation)",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_depthMapEstimation {allParams}",
+ "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
+ "size": {
+  "reconstructedViews": "input"
+ },
+ "parallelization": {
+  "blockSize": 12,
+  "staticNbBlocks": 0
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "imagesFolder",
+   "label": "Images Folder",
+   "description": "Use images from a specific folder instead of those specified in the SfMData file.\nFilename should be the image UID.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "downscale",
+   "label": "Downscale",
+   "description": "Downscale the input images to compute the depth map.\nFull resolution (downscale = 1) gives the best result,\nbut using a larger downscale will reduce computation time at the expense of quality.\nIf the images are noisy, blurry or if the surfaces are challenging (weakly-textured or with specularities), a larger downscale may improve.",
+   "value": 2,
+   "values": [
+    1,
+    2,
+    4,
+    8,
+    16
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "minViewAngle",
+   "label": "Min View Angle",
+   "description": "Minimum angle between two views (select the neighbouring cameras, select depth planes from epipolar segment point).",
+   "advanced": true,
+   "value": 2.0,
+   "range": [
+    0.0,
+    10.0,
+    0.1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "maxViewAngle",
+   "label": "Max View Angle",
+   "description": "Maximum angle between two views (select the neighbouring cameras, select depth planes from epipolar segment point).",
+   "advanced": true,
+   "value": 70.0,
+   "range": [
+    10.0,
+    120.0,
+    1.0
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "tiling",
+   "label": "Tiling",
+   "description": "Tiles are used to split the computation into fixed buffers to fit the GPU best.",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "IntParam",
+     "name": "tileBufferWidth",
+     "label": "Buffer Width",
+     "description": "Maximum tile buffer width.",
+     "value": 1024,
+     "range": [
+      -1,
+      2000,
+      10
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "tileBufferHeight",
+     "label": "Buffer Height",
+     "description": "Maximum tile buffer height.",
+     "value": 1024,
+     "range": [
+      -1,
+      2000,
+      10
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "tilePadding",
+     "label": "Padding",
+     "description": "Buffer padding for overlapping tiles.",
+     "value": 64,
+     "range": [
+      0,
+      500,
+      1
+     ]
+    },
+    {
+     "type": "BoolParam",
+     "name": "autoAdjustSmallImage",
+     "label": "Auto Adjust Small Image",
+     "description": "Automatically adjust depth map parameters if images are smaller than one tile\n(maxTCamsPerTile = maxTCams, adjust step if needed).",
+     "advanced": true,
+     "value": true
+    }
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "chooseTCamsPerTile",
+   "label": "Choose Neighbour Cameras Per Tile",
+   "description": "Choose neighbour cameras per tile or globally to the image.",
+   "advanced": true,
+   "value": true
+  },
+  {
+   "type": "IntParam",
+   "name": "maxTCams",
+   "label": "Max Nb Neighbour Cameras",
+   "description": "Maximum number of neighbour cameras per image.",
+   "value": 10,
+   "range": [
+    1,
+    20,
+    1
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "sgm",
+   "label": "SGM",
+   "description": "The Semi-Global Matching (SGM) step computes a similarity volume and extracts the initial low-resolution depth map.\nThis method is highly robust but has limited depth precision (banding artifacts due to a limited list of depth planes).",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "IntParam",
+     "name": "sgmScale",
+     "label": "Downscale Factor",
+     "description": "Downscale factor applied on source images for the SGM step (in addition to the global downscale).",
+     "value": 2,
+     "range": [
+      -1,
+      10,
+      1
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "sgmStepXY",
+     "label": "Step XY",
+     "description": "The step is used to compute the similarity volume for one pixel over N (in the XY image plane).",
+     "value": 2,
+     "range": [
+      -1,
+      10,
+      1
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "sgmStepZ",
+     "label": "Step Z",
+     "description": "Initial step used to compute the similarity volume on Z axis (every N pixels on the epilolar line).\n-1 means automatic estimation.\nThis value will be adjusted in all case to fit in the max memory (sgmMaxDepths).",
+     "value": -1,
+     "range": [
+      -1,
+      10,
+      1
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "sgmMaxTCamsPerTile",
+     "label": "Max Nb Neighbour Cameras Per Tile",
+     "description": "Maximum number of neighbour cameras used per tile.",
+     "value": 4,
+     "range": [
+      1,
+      20,
+      1
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "sgmWSH",
+     "label": "WSH",
+     "description": "Half-size of the patch used to compute the similarity. Patch width is wsh*2+1.",
+     "advanced": true,
+     "value": 4,
+     "range": [
+      1,
+      20,
+      1
+     ]
+    },
+    {
+     "type": "BoolParam",
+     "name": "sgmUseSfmSeeds",
+     "label": "Use SfM Landmarks",
+     "description": "Use landmarks from Structure-from-Motion as input seeds to define min/max depth ranges.",
+     "advanced": true,
+     "value": true
+    },
+    {
+     "type": "FloatParam",
+     "name": "sgmSeedsRangeInflate",
+     "label": "Seeds Range Inflate",
+     "description": "Inflate factor to add margins around SfM seeds.",
+     "advanced": true,
+     "value": 0.2,
+     "range": [
+      0.0,
+      2.0,
+      0.1
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "sgmDepthThicknessInflate",
+     "label": "Thickness Inflate",
+     "description": "Inflate factor to add margins to the depth thickness.",
+     "advanced": true,
+     "value": 0.0,
+     "range": [
+      0.0,
+      2.0,
+      0.1
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "sgmMaxSimilarity",
+     "label": "Max Similarity",
+     "description": "Maximum similarity threshold (between 0 and 1) used to filter out poorly supported depth values.",
+     "advanced": true,
+     "value": 1.0,
+     "range": [
+      0.0,
+      1.0,
+      0.01
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "sgmGammaC",
+     "label": "GammaC",
+     "description": "GammaC threshold used for similarity computation.",
+     "advanced": true,
+     "value": 5.5,
+     "range": [
+      0.0,
+      30.0,
+      0.5
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "sgmGammaP",
+     "label": "GammaP",
+     "description": "GammaP threshold used for similarity computation.",
+     "advanced": true,
+     "value": 8.0,
+     "range": [
+      0.0,
+      30.0,
+      0.5
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "sgmP1",
+     "label": "P1",
+     "description": "P1 parameter for SGM filtering.",
+     "advanced": true,
+     "value": 10.0,
+     "range": [
+      0.0,
+      255.0,
+      0.5
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "sgmP2Weighting",
+     "label": "P2 Weighting",
+     "description": "P2 weighting parameter for SGM filtering.",
+     "advanced": true,
+     "value": 100.0,
+     "range": [
+      -255.0,
+      255.0,
+      0.5
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "sgmMaxDepths",
+     "label": "Max Depths",
+     "description": "Maximum number of depths in the similarity volume.",
+     "advanced": true,
+     "value": 1500,
+     "range": [
+      1,
+      5000,
+      1
+     ]
+    },
+    {
+     "type": "BoolParam",
+     "name": "sgmDepthListPerTile",
+     "label": "Depth List Per Tile",
+     "description": "Select the list of depth planes per tile or globally to the image.",
+     "advanced": true,
+     "value": true
+    },
+    {
+     "type": "BoolParam",
+     "name": "sgmUseConsistentScale",
+     "label": "Consistent Scale",
+     "description": "Compare patch with consistent scale for similarity volume computation.",
+     "value": false
+    }
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "refine",
+   "label": "Refine",
+   "description": "The refine step computes a similarity volume in higher resolution but with a small depth range around the SGM depth map.\nThis allows to compute a depth map with sub-pixel accuracy.",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "refineEnabled",
+     "label": "Enable",
+     "description": "Enable depth/similarity map refinement process.",
+     "value": true
+    },
+    {
+     "type": "IntParam",
+     "name": "refineScale",
+     "label": "Downscale Factor",
+     "description": "Downscale factor applied on source images for the Refine step (in addition to the global downscale).",
+     "enabledExpr": "refine.refineEnabled",
+     "value": 1,
+     "range": [
+      -1,
+      10,
+      1
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "refineStepXY",
+     "label": "Step XY",
+     "description": "The step is used to compute the refine volume for one pixel over N (in the XY image plane).",
+     "enabledExpr": "refine.refineEnabled",
+     "value": 1,
+     "range": [
+      -1,
+      10,
+      1
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "refineMaxTCamsPerTile",
+     "label": "Max Nb Neighbour Cameras Per Tile",
+     "description": "Maximum number of neighbour cameras used per tile.",
+     "enabledExpr": "refine.refineEnabled",
+     "value": 4,
+     "range": [
+      1,
+      20,
+      1
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "refineSubsampling",
+     "label": "Number Of Subsamples",
+     "description": "The number of subsamples used to extract the best depth from the refine volume (sliding gaussian window precision).",
+     "advanced": true,
+     "enabledExpr": "refine.refineEnabled",
+     "value": 10,
+     "range": [
+      1,
+      30,
+      1
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "refineHalfNbDepths",
+     "label": "Half Number Of Depths",
+     "description": "The thickness of the refine area around the initial depth map.\nThis parameter defines the number of depths in front of and behind the initial value\nfor which we evaluate the similarity with a finer z sampling.",
+     "advanced": true,
+     "enabledExpr": "refine.refineEnabled",
+     "value": 15,
+     "range": [
+      1,
+      50,
+      1
+     ]
+    },
+    {
+     "type": "IntParam",
+     "name": "refineWSH",
+     "label": "WSH",
+     "description": "Half-size of the patch used to compute the similarity. Patch width is wsh*2+1.",
+     "advanced": true,
+     "enabledExpr": "refine.refineEnabled",
+     "value": 3,
+     "range": [
+      1,
+      20,
+      1
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "refineSigma",
+     "label": "Sigma",
+     "description": "Sigma (2*sigma^2) of the Gaussian filter used to extract the best depth from the refine volume.",
+     "advanced": true,
+     "enabledExpr": "refine.refineEnabled",
+     "value": 15.0,
+     "range": [
+      0.0,
+      30.0,
+      0.5
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "refineGammaC",
+     "label": "GammaC",
+     "description": "GammaC threshold used for similarity computation.",
+     "advanced": true,
+     "enabledExpr": "refine.refineEnabled",
+     "value": 15.5,
+     "range": [
+      0.0,
+      30.0,
+      0.5
+     ]
+    },
+    {
+     "type": "FloatParam",
+     "name": "refineGammaP",
+     "label": "GammaP",
+     "description": "GammaP threshold used for similarity computation.",
+     "advanced": true,
+     "enabledExpr": "refine.refineEnabled",
+     "value": 8.0,
+     "range": [
+      0.0,
+      30.0,
+      0.5
+     ]
+    },
+    {
+     "type": "BoolParam",
+     "name": "refineInterpolateMiddleDepth",
+     "label": "Interpolate Middle Depth",
+     "description": "Enable middle depth bilinear interpolation.",
+     "enabledExpr": "refine.refineEnabled",
+     "value": false
+    },
+    {
+     "type": "BoolParam",
+     "name": "refineUseConsistentScale",
+     "label": "Consistent Scale",
+     "description": "Compare patch with consistent scale for similarity volume computation.",
+     "enabledExpr": "refine.refineEnabled",
+     "value": false
+    }
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "colorOptimization",
+   "label": "Color Optimization",
+   "description": "Color optimization post-process parameters.",
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "colorOptimizationEnabled",
+     "label": "Enable",
+     "description": "Enable depth/similarity map post-process color optimization.",
+     "value": true
+    },
+    {
+     "type": "IntParam",
+     "name": "colorOptimizationNbIterations",
+     "label": "Number Of Iterations",
+     "description": "Number of iterations for the optimization.",
+     "advanced": true,
+     "enabledExpr": "colorOptimization.colorOptimizationEnabled",
+     "value": 100,
+     "range": [
+      1,
+      500,
+      10
+     ]
+    }
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "customPatchPattern",
+   "label": "Custom Patch Pattern",
+   "description": "User custom patch pattern for similarity comparison.",
+   "advanced": true,
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "sgmUseCustomPatchPattern",
+     "label": "Enable For SGM",
+     "description": "Enable custom patch pattern for similarity volume computation at the SGM step.",
+     "advanced": true,
+     "value": false
+    },
+    {
+     "type": "BoolParam",
+     "name": "refineUseCustomPatchPattern",
+     "label": "Enable For Refine",
+     "description": "Enable custom patch pattern for similarity volume computation at the Refine step.",
+     "advanced": true,
+     "value": false
+    },
+    {
+     "type": "ListAttribute",
+     "name": "customPatchPatternSubparts",
+     "label": "Subparts",
+     "description": "User custom patch pattern subparts for similarity volume computation.",
+     "advanced": true,
+     "enabledExpr": "customPatchPattern.sgmUseCustomPatchPattern or customPatchPattern.refineUseCustomPatchPattern",
+     "elementDesc": {
+      "type": "GroupAttribute",
+      "name": "customPatchPatternSubpart",
+      "label": "Patch Pattern Subpart",
+      "description": "Custom patch pattern subpart configuration for similarity volume computation.",
+      "commandLineGroup": null,
+      "items": [
+       {
+        "type": "ChoiceParam",
+        "name": "customPatchPatternSubpartType",
+        "label": "Type",
+        "description": "Patch pattern subpart type.",
+        "value": "full",
+        "values": [
+         "full",
+         "circle"
+        ]
+       },
+       {
+        "type": "FloatParam",
+        "name": "customPatchPatternSubpartRadius",
+        "label": "Radius / WSH",
+        "description": "Patch pattern subpart half-width or circle radius.",
+        "value": 2.5,
+        "range": [
+         0.5,
+         30.0,
+         0.1
+        ]
+       },
+       {
+        "type": "IntParam",
+        "name": "customPatchPatternSubpartNbCoords",
+        "label": "Coordinates",
+        "description": "Patch pattern subpart number of coordinates (for circle or ignore).",
+        "value": 12,
+        "range": [
+         3,
+         24,
+         1
+        ]
+       },
+       {
+        "type": "IntParam",
+        "name": "customPatchPatternSubpartLevel",
+        "label": "Level",
+        "description": "Patch pattern subpart image level.",
+        "value": 0,
+        "range": [
+         0,
+         2,
+         1
+        ]
+       },
+       {
+        "type": "FloatParam",
+        "name": "customPatchPatternSubpartWeight",
+        "label": "Weight",
+        "description": "Patch pattern subpart weight.",
+        "value": 1.0,
+        "range": [
+         0.0,
+         1.0,
+         0.1
+        ]
+       }
+      ],
+      "joinChar": ":"
+     }
+    },
+    {
+     "type": "BoolParam",
+     "name": "customPatchPatternGroupSubpartsPerLevel",
+     "label": "Group Subparts Per Level",
+     "description": "Group all subparts with the same image level.",
+     "advanced": true,
+     "enabledExpr": "customPatchPattern.sgmUseCustomPatchPattern or customPatchPattern.refineUseCustomPatchPattern",
+     "value": false
+    }
+   ]
+  },
+  {
+   "type": "GroupAttribute",
+   "name": "intermediateResults",
+   "label": "Intermediate Results",
+   "description": "Intermediate results parameters for debug purposes.\nWarning: Dramatically affect performances and use large amount of storage.",
+   "advanced": true,
+   "commandLineGroup": null,
+   "items": [
+    {
+     "type": "BoolParam",
+     "name": "exportIntermediateDepthSimMaps",
+     "label": "Export Depth Maps",
+     "description": "Export intermediate depth/similarity maps from the SGM and Refine steps.",
+     "advanced": true,
+     "value": false
+    },
+    {
+     "type": "BoolParam",
+     "name": "exportIntermediateNormalMaps",
+     "label": "Export Normal Maps",
+     "description": "Export intermediate normal maps from the SGM and Refine steps.",
+     "advanced": true,
+     "value": false
+    },
+    {
+     "type": "BoolParam",
+     "name": "exportIntermediateVolumes",
+     "label": "Export Volumes",
+     "description": "Export intermediate full similarity volumes from the SGM and Refine steps.",
+     "advanced": true,
+     "value": false
+    },
+    {
+     "type": "BoolParam",
+     "name": "exportIntermediateCrossVolumes",
+     "label": "Export Cross Volumes",
+     "description": "Export intermediate similarity cross volumes from the SGM and Refine steps.",
+     "advanced": true,
+     "value": false
+    },
+    {
+     "type": "BoolParam",
+     "name": "exportIntermediateTopographicCutVolumes",
+     "label": "Export Cut Volumes",
+     "description": "Export intermediate similarity topographic cut volumes from the SGM and Refine steps.",
+     "advanced": true,
+     "value": false
+    },
+    {
+     "type": "BoolParam",
+     "name": "exportIntermediateVolume9pCsv",
+     "label": "Export 9 Points",
+     "description": "Export intermediate volumes 9 points from the SGM and Refine steps in CSV files.",
+     "advanced": true,
+     "value": false
+    },
+    {
+     "type": "BoolParam",
+     "name": "exportTilePattern",
+     "label": "Export Tile Pattern",
+     "description": "Export the bounding boxes of tiles volumes as meshes. This allows to visualize the depth map search areas.",
+     "advanced": true,
+     "value": false
+    }
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "nbGPUs",
+   "label": "Number Of GPUs",
+   "description": "Number of GPUs to use (0 means that all the available GPUs will be used).",
+   "advanced": true,
+   "invalidate": false,
+   "value": 0,
+   "range": [
+    0,
+    5,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Folder",
+   "description": "Output folder for generated depth maps.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "depth",
+   "label": "Depth Maps",
+   "description": "Generated depth maps.",
+   "semantic": "image",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap.exr"
+  },
+  {
+   "type": "File",
+   "name": "sim",
+   "label": "Sim Maps",
+   "description": "Generated sim maps.",
+   "semantic": "image",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/<VIEW_ID>_simMap.exr"
+  },
+  {
+   "type": "File",
+   "name": "tilePattern",
+   "label": "Tile Pattern",
+   "description": "Debug: Tile pattern.",
+   "exposed": true,
+   "enabledExpr": "intermediateResults.exportTilePattern",
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/<VIEW_ID>_tilePattern.obj"
+  },
+  {
+   "type": "File",
+   "name": "depthSgm",
+   "label": "Depth Maps SGM",
+   "description": "Debug: Depth maps SGM",
+   "semantic": "image",
+   "exposed": true,
+   "enabledExpr": "intermediateResults.exportIntermediateDepthSimMaps",
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap_sgm.exr"
+  },
+  {
+   "type": "File",
+   "name": "depthSgmUpscaled",
+   "label": "Depth Maps SGM Upscaled",
+   "description": "Debug: Depth maps SGM upscaled.",
+   "semantic": "image",
+   "exposed": true,
+   "enabledExpr": "intermediateResults.exportIntermediateDepthSimMaps",
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap_sgmUpscaled.exr"
+  },
+  {
+   "type": "File",
+   "name": "depthRefined",
+   "label": "Depth Maps Refined",
+   "description": "Debug: Depth maps after refinement",
+   "semantic": "image",
+   "exposed": true,
+   "enabledExpr": "intermediateResults.exportIntermediateDepthSimMaps",
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap_refinedFused.exr"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "imagesFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "downscale": {
+    "type": "ChoiceParam",
+    "value": 2,
+    "values": [
+     1,
+     2,
+     4,
+     8,
+     16
+    ]
+   },
+   "minViewAngle": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "maxViewAngle": {
+    "type": "FloatParam",
+    "value": 70.0
+   },
+   "tiling": {
+    "type": "GroupAttribute",
+    "name": "tiling",
+    "items": {
+     "tileBufferWidth": {
+      "type": "IntParam",
+      "value": 1024
+     },
+     "tileBufferHeight": {
+      "type": "IntParam",
+      "value": 1024
+     },
+     "tilePadding": {
+      "type": "IntParam",
+      "value": 64
+     },
+     "autoAdjustSmallImage": {
+      "type": "BoolParam",
+      "value": true
+     }
+    }
+   },
+   "chooseTCamsPerTile": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "maxTCams": {
+    "type": "IntParam",
+    "value": 10
+   },
+   "sgm": {
+    "type": "GroupAttribute",
+    "name": "sgm",
+    "items": {
+     "sgmScale": {
+      "type": "IntParam",
+      "value": 2
+     },
+     "sgmStepXY": {
+      "type": "IntParam",
+      "value": 2
+     },
+     "sgmStepZ": {
+      "type": "IntParam",
+      "value": -1
+     },
+     "sgmMaxTCamsPerTile": {
+      "type": "IntParam",
+      "value": 4
+     },
+     "sgmWSH": {
+      "type": "IntParam",
+      "value": 4
+     },
+     "sgmUseSfmSeeds": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "sgmSeedsRangeInflate": {
+      "type": "FloatParam",
+      "value": 0.2
+     },
+     "sgmDepthThicknessInflate": {
+      "type": "FloatParam",
+      "value": 0.0
+     },
+     "sgmMaxSimilarity": {
+      "type": "FloatParam",
+      "value": 1.0
+     },
+     "sgmGammaC": {
+      "type": "FloatParam",
+      "value": 5.5
+     },
+     "sgmGammaP": {
+      "type": "FloatParam",
+      "value": 8.0
+     },
+     "sgmP1": {
+      "type": "FloatParam",
+      "value": 10.0
+     },
+     "sgmP2Weighting": {
+      "type": "FloatParam",
+      "value": 100.0
+     },
+     "sgmMaxDepths": {
+      "type": "IntParam",
+      "value": 1500
+     },
+     "sgmDepthListPerTile": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "sgmUseConsistentScale": {
+      "type": "BoolParam",
+      "value": false
+     }
+    }
+   },
+   "refine": {
+    "type": "GroupAttribute",
+    "name": "refine",
+    "items": {
+     "refineEnabled": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "refineScale": {
+      "type": "IntParam",
+      "value": 1
+     },
+     "refineStepXY": {
+      "type": "IntParam",
+      "value": 1
+     },
+     "refineMaxTCamsPerTile": {
+      "type": "IntParam",
+      "value": 4
+     },
+     "refineSubsampling": {
+      "type": "IntParam",
+      "value": 10
+     },
+     "refineHalfNbDepths": {
+      "type": "IntParam",
+      "value": 15
+     },
+     "refineWSH": {
+      "type": "IntParam",
+      "value": 3
+     },
+     "refineSigma": {
+      "type": "FloatParam",
+      "value": 15.0
+     },
+     "refineGammaC": {
+      "type": "FloatParam",
+      "value": 15.5
+     },
+     "refineGammaP": {
+      "type": "FloatParam",
+      "value": 8.0
+     },
+     "refineInterpolateMiddleDepth": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "refineUseConsistentScale": {
+      "type": "BoolParam",
+      "value": false
+     }
+    }
+   },
+   "colorOptimization": {
+    "type": "GroupAttribute",
+    "name": "colorOptimization",
+    "items": {
+     "colorOptimizationEnabled": {
+      "type": "BoolParam",
+      "value": true
+     },
+     "colorOptimizationNbIterations": {
+      "type": "IntParam",
+      "value": 100
+     }
+    }
+   },
+   "customPatchPattern": {
+    "type": "GroupAttribute",
+    "name": "customPatchPattern",
+    "items": {
+     "sgmUseCustomPatchPattern": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "refineUseCustomPatchPattern": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "customPatchPatternSubparts": {
+      "type": "ListAttribute",
+      "elementDesc": {
+       "type": "GroupAttribute",
+       "name": "customPatchPatternSubpart",
+       "items": {
+        "customPatchPatternSubpartType": {
+         "type": "ChoiceParam",
+         "value": "full",
+         "values": [
+          "full",
+          "circle"
+         ]
+        },
+        "customPatchPatternSubpartRadius": {
+         "type": "FloatParam",
+         "value": 2.5
+        },
+        "customPatchPatternSubpartNbCoords": {
+         "type": "IntParam",
+         "value": 12
+        },
+        "customPatchPatternSubpartLevel": {
+         "type": "IntParam",
+         "value": 0
+        },
+        "customPatchPatternSubpartWeight": {
+         "type": "FloatParam",
+         "value": 1.0
+        }
+       }
+      }
+     },
+     "customPatchPatternGroupSubpartsPerLevel": {
+      "type": "BoolParam",
+      "value": false
+     }
+    }
+   },
+   "intermediateResults": {
+    "type": "GroupAttribute",
+    "name": "intermediateResults",
+    "items": {
+     "exportIntermediateDepthSimMaps": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "exportIntermediateNormalMaps": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "exportIntermediateVolumes": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "exportIntermediateCrossVolumes": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "exportIntermediateTopographicCutVolumes": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "exportIntermediateVolume9pCsv": {
+      "type": "BoolParam",
+      "value": false
+     },
+     "exportTilePattern": {
+      "type": "BoolParam",
+      "value": false
+     }
+    }
+   },
+   "nbGPUs": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "depth": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap.exr"
+   },
+   "sim": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_simMap.exr"
+   },
+   "tilePattern": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_tilePattern.obj"
+   },
+   "depthSgm": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap_sgm.exr"
+   },
+   "depthSgmUpscaled": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap_sgmUpscaled.exr"
+   },
+   "depthRefined": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap_refinedFused.exr"
+   }
+  }
+ }
+}

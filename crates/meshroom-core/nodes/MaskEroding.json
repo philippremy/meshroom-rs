@@ -1,0 +1,103 @@
+{
+ "name": "MaskEroding",
+ "version": "1.0",
+ "category": "Masks/Operations",
+ "documentation": "Erode binary masks by a configurable radius.\n\nAssumes the inputs are binary masks where non-zero pixels represent the foreground (valid) region.\nA pixel in the output mask is set to valid only if all pixels within the specified radius\nin the input mask are also valid. This operation shrinks the foreground region, which is useful\nfor removing thin foreground border artefacts or ensuring that subsequent processing only\noperates on well-supported interior regions.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_maskEroding {allParams}",
+ "commandLineRange": "--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}",
+ "size": {
+  "imagesInFolder": "input"
+ },
+ "parallelization": {
+  "blockSize": 50,
+  "staticNbBlocks": 0
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input Directory",
+   "description": "A directory with a set of mask.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "IntParam",
+   "name": "radius",
+   "label": "Radius of erosion",
+   "description": "Radius of the erosion filter",
+   "value": 5
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Output",
+   "description": "Path to the output directory.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "masks",
+   "label": "Masks",
+   "description": "Processed masks.",
+   "semantic": "imageList",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/*.exr"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "radius": {
+    "type": "IntParam",
+    "value": 5
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "masks": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/*.exr"
+   }
+  }
+ }
+}

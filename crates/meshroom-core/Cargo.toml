@@ -1,0 +1,23 @@
+[package]
+name = "meshroom-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+av-camera = { workspace = true }
+av-core = { workspace = true }
+av-hdr = { workspace = true }
+av-ingest = { workspace = true }
+av-sfmdata = { workspace = true }
+av-telemetry = { workspace = true }
+jiff = { workspace = true }
+nalgebra = { workspace = true }
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha1 = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+ureq = { workspace = true }

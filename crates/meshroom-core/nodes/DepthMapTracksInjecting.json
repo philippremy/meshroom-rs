@@ -1,0 +1,97 @@
+{
+ "name": "DepthMapTracksInjecting",
+ "version": "1.0",
+ "category": "Sparse Reconstruction/Tracks",
+ "documentation": "Inject depth information from depth maps into feature tracks.\n\nFor each feature track, the corresponding depth value from the associated depth map is\nlooked up and stored alongside the 2D observation. This enriched track information can\nimprove the accuracy of downstream triangulation and bundle adjustment steps, as the\ndepth constraint provides an additional per-observation measurement.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_depthmapTracksInjecting {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "tracksFilename",
+   "label": "Tracks File",
+   "description": "Tracks file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "depthSource",
+   "label": "Depth Source",
+   "description": "Directory containing depthMaps",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Output Tracks File",
+   "description": "Output Tracks File with updated depth",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/tracks.json"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "tracksFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "depthSource": {
+    "type": "File",
+    "value": ""
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/tracks.json"
+   }
+  }
+ }
+}

@@ -1,0 +1,133 @@
+{
+ "name": "InputCalibration",
+ "version": "1.0",
+ "category": "Calibration/Lens",
+ "documentation": "Provide the calibration of a camera: the focal length and the sensor sizes used for the lens grid and for the shot.\n\nA field set to 'Unknown' is not provided.\n\nIf \"Shot Is Cropped\" is disabled, the shot uses the same sensor area as the lens grid:\nthe shot sensor size is set to the lens grid sensor size and cannot be edited.",
+ "kind": "python",
+ "mrNodeType": "INIT",
+ "size": {
+  "static": 1
+ },
+ "pythonMethods": [
+  "onLensGridSensorHeightChanged",
+  "onLensGridSensorWidthChanged",
+  "onNodeCreated",
+  "onShotIsCroppedChanged",
+  "onShotSensorHeightChanged",
+  "onShotSensorWidthChanged"
+ ],
+ "inputs": [
+  {
+   "type": "FloatParam",
+   "name": "focalLength",
+   "label": "Focal Length",
+   "description": "Focal length (in mm).\n'Unknown' if it is not provided.",
+   "exposed": true,
+   "value": -1.0,
+   "range": [
+    1.0,
+    500.0,
+    0.1
+   ],
+   "autoValue": -1.0,
+   "autoLabel": "Unknown"
+  },
+  {
+   "type": "FloatParam",
+   "name": "lensGridSensorWidth",
+   "label": "Lens Grid Sensor Width",
+   "description": "Width of the sensor area used to shoot the lens grid (in mm).\n'Unknown' if it is not provided.",
+   "exposed": true,
+   "value": -1.0,
+   "range": [
+    1.0,
+    100.0,
+    0.1
+   ],
+   "autoValue": -1.0,
+   "autoLabel": "Unknown"
+  },
+  {
+   "type": "FloatParam",
+   "name": "lensGridSensorHeight",
+   "label": "Lens Grid Sensor Height",
+   "description": "Height of the sensor area used to shoot the lens grid (in mm).\n'Unknown' if it is not provided.",
+   "exposed": true,
+   "value": -1.0,
+   "range": [
+    1.0,
+    100.0,
+    0.1
+   ],
+   "autoValue": -1.0,
+   "autoLabel": "Unknown"
+  },
+  {
+   "type": "BoolParam",
+   "name": "shotIsCropped",
+   "label": "Shot Is Cropped",
+   "description": "Whether the shot uses a different sensor area than the lens grid.\nIf disabled, the shot sensor size is set to the lens grid sensor size.",
+   "value": false
+  },
+  {
+   "type": "FloatParam",
+   "name": "shotSensorWidth",
+   "label": "Shot Sensor Width",
+   "description": "Width of the sensor area used for the shot (in mm).\nSet to the lens grid sensor width if the shot is not cropped.\n'Unknown' if it is not provided.",
+   "exposed": true,
+   "value": -1.0,
+   "range": [
+    1.0,
+    100.0,
+    0.1
+   ],
+   "autoValue": -1.0,
+   "autoLabel": "Unknown"
+  },
+  {
+   "type": "FloatParam",
+   "name": "shotSensorHeight",
+   "label": "Shot Sensor Height",
+   "description": "Height of the sensor area used for the shot (in mm).\nSet to the lens grid sensor height if the shot is not cropped.\n'Unknown' if it is not provided.",
+   "exposed": true,
+   "value": -1.0,
+   "range": [
+    1.0,
+    100.0,
+    0.1
+   ],
+   "autoValue": -1.0,
+   "autoLabel": "Unknown"
+  }
+ ],
+ "outputs": [],
+ "fileDescription": {
+  "inputs": {
+   "focalLength": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "lensGridSensorWidth": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "lensGridSensorHeight": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "shotIsCropped": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "shotSensorWidth": {
+    "type": "FloatParam",
+    "value": -1.0
+   },
+   "shotSensorHeight": {
+    "type": "FloatParam",
+    "value": -1.0
+   }
+  },
+  "outputs": {}
+ }
+}

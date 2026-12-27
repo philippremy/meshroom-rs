@@ -1,0 +1,138 @@
+{
+ "name": "TracksSimulating",
+ "version": "1.1",
+ "category": "Evaluation",
+ "documentation": "Generate synthetic feature tracks from a known SfMData scene for algorithm testing.\n\nGiven an SfMData scene with known camera poses and 3D landmarks, this node simulates\n2D feature observations by projecting each landmark into all cameras that can see it.\nConfigurable Gaussian noise can be added to the 2D observations, and a fraction of them\ncan be replaced by outliers. The output tracks can be used to test and benchmark\nSfM algorithms in a controlled setting with known ground truth.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_tracksSimulating {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "FloatParam",
+   "name": "sigmaNoise",
+   "label": "Additional Noise",
+   "description": "Observation coordinates are modified with an additive Gaussian noise. The value is the variance of the Gaussian (in pixels).",
+   "advanced": true,
+   "value": 0.0
+  },
+  {
+   "type": "FloatParam",
+   "name": "outlierRatio",
+   "label": "Outlier Ratio",
+   "description": "The ratio of outliers with respect to the observations count.",
+   "advanced": true,
+   "value": 0.0
+  },
+  {
+   "type": "FloatParam",
+   "name": "outlierEpipolarRatio",
+   "label": "Outlier With Epipolar Constraint",
+   "description": "Proportion of outliers which are still respecting the epipolar constraint.",
+   "advanced": true,
+   "value": 0.0
+  },
+  {
+   "type": "BoolParam",
+   "name": "randomNoiseVariancePerView",
+   "label": "Random Variance Per View",
+   "description": "Use different noise variance per view.",
+   "advanced": true,
+   "value": false
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Tracks",
+   "description": "Path to the output tracks file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/tracksFile.json"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "sigmaNoise": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "outlierRatio": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "outlierEpipolarRatio": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "randomNoiseVariancePerView": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/tracksFile.json"
+   }
+  }
+ }
+}

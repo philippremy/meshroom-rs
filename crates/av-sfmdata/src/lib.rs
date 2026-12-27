@@ -2,6 +2,7 @@
 //!
 //! Ports the upstream modules: sfmData, sfmDataIO.
 
+mod abc;
 mod baf;
 mod folders;
 mod gt;
@@ -11,7 +12,7 @@ mod json;
 mod ply;
 mod usd;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use av_camera::Intrinsic;
@@ -19,6 +20,9 @@ use av_core::IndexT;
 use av_features::DescriberType;
 use nalgebra::{Matrix3, Vector2, Vector3};
 
+pub use abc::{
+    AnimatedCamera, Frame, Keyframe, read_external as load_external_alembic, write_animated,
+};
 pub use image_info::{BadGps, ExposureSetting};
 pub use io::{Error, load, load_incomplete, save};
 
@@ -217,12 +221,61 @@ impl SfmData {
             .map(|(&id, _)| id)
     }
 
+    /// Whether the view has an intrinsic and a pose, which for a view of a rig that moves with
+    /// it also means that the rig knows where the view is.
+    pub fn is_pose_and_intrinsic_defined(&self, view: &View) -> bool {
+        let (Some(pose), Some(intrinsic)) = (view.pose, view.intrinsic) else {
+            return false;
+        };
+        if !self.intrinsics.contains_key(&intrinsic) || !self.poses.contains_key(&pose) {
+            return false;
+        }
+        match view.rig {
+            Some(member) if !view.is_pose_independent() => self
+                .rigs
+                .get(&member.rig)
+                .and_then(|rig| rig.sub_poses.get(member.sub_pose as usize))
+                .is_some_and(|sub| sub.status != SubPoseStatus::Uninitialized),
+            _ => true,
+        }
+    }
+
     /// The intrinsic of a view and where its camera is, which for a rig view combines the rig's
     /// pose with the view's place in the rig. `None` if the view has no complete camera.
     pub fn camera(&self, view: &View) -> Option<(&Intrinsic, Pose)> {
         let intrinsic = self.intrinsics.get(&view.intrinsic?)?;
-        let pose = &self.poses.get(&view.pose?)?.pose;
-        let pose = match view.rig {
+        Some((intrinsic, self.pose_of(view)?.pose))
+    }
+
+    /// Removes what no view uses any more and observations by views without a
+    /// camera, as upstream's `repair`: intrinsics, poses, landmarks without
+    /// observations, image groups and survey points.
+    pub fn repair(&mut self) {
+        let views = &self.views;
+        let intrinsics: BTreeSet<IndexT> = views.values().filter_map(|v| v.intrinsic).collect();
+        self.intrinsics.retain(|id, _| intrinsics.contains(id));
+        let poses: BTreeSet<IndexT> = views.values().filter_map(|v| v.pose).collect();
+        self.poses.retain(|id, _| poses.contains(id));
+        let valid: BTreeSet<IndexT> = (views.iter())
+            .filter(|(_, v)| self.camera(v).is_some())
+            .map(|(&id, _)| id)
+            .collect();
+        for landmark in self.landmarks.values_mut() {
+            landmark.observations.retain(|view, _| valid.contains(view));
+        }
+        self.landmarks.retain(|_, l| !l.observations.is_empty());
+        let groups: BTreeSet<IndexT> = views.values().filter_map(|v| v.image_group).collect();
+        self.image_groups.retain(|id, _| groups.contains(id));
+        self.survey_points
+            .retain(|view, _| views.contains_key(view));
+    }
+
+    /// Where a view's camera is, as upstream's `getPose`: for a rig view, the
+    /// rig's pose with the view's place in the rig, and the rig pose's flags.
+    /// `None` where upstream's `isPoseDefined` is false.
+    pub fn pose_of(&self, view: &View) -> Option<CameraPose> {
+        let pose = self.poses.get(&view.pose?)?;
+        match view.rig {
             Some(member) if !view.is_pose_independent() => {
                 let sub_pose = self
                     .rigs
@@ -232,14 +285,17 @@ impl SfmData {
                 if sub_pose.status == SubPoseStatus::Uninitialized {
                     return None;
                 }
-                Pose {
-                    rotation: sub_pose.pose.rotation * pose.rotation,
-                    center: pose.center + pose.rotation.transpose() * sub_pose.pose.center,
-                }
+                let rig = &pose.pose;
+                Some(CameraPose {
+                    pose: Pose {
+                        rotation: sub_pose.pose.rotation * rig.rotation,
+                        center: rig.center + rig.rotation.transpose() * sub_pose.pose.center,
+                    },
+                    ..pose.clone()
+                })
             }
-            _ => pose.clone(),
-        };
-        Some((intrinsic, pose))
+            _ => Some(pose.clone()),
+        }
     }
 }
 

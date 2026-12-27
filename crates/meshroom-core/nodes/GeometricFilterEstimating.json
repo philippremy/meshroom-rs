@@ -1,0 +1,260 @@
+{
+ "name": "GeometricFilterEstimating",
+ "version": "1.2",
+ "category": "Sparse Reconstruction/Geometric Filtering",
+ "documentation": "It performs a geometric filtering of the photometric match candidates.\nIt uses the features positions in the images to make a geometric filtering by using epipolar geometry in an outlier detection framework\ncalled RANSAC (RANdom SAmple Consensus). It randomly selects a small set of feature correspondences and compute the fundamental (or essential) matrix,\nthen it checks the number of features that validates this model and iterate through the RANSAC framework.\n\n## Online\n[https://alicevision.org/#photogrammetry/feature_matching](https://alicevision.org/#photogrammetry/feature_matching)",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_geometricFilterEstimating {allParams}",
+ "commandLineRange": "--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}",
+ "size": {
+  "views": "input"
+ },
+ "parallelization": {
+  "blockSize": 20,
+  "staticNbBlocks": 0
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ListAttribute",
+   "name": "featuresFolders",
+   "label": "Features Folders",
+   "description": "Folder(s) containing the extracted features and descriptors.",
+   "exposed": true,
+   "elementDesc": {
+    "type": "File",
+    "name": "featuresFolder",
+    "label": "Features Folder",
+    "description": "Folder containing some extracted features and descriptors.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ListAttribute",
+   "name": "matchesFolders",
+   "label": "Matches Folders",
+   "description": "Folder(s) in which computed matches are stored.",
+   "exposed": true,
+   "elementDesc": {
+    "type": "File",
+    "name": "matchesFolder",
+    "label": "Matches Folder",
+    "description": "Folder containing some matches.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "describerTypes",
+   "label": "Describer Types",
+   "description": "Describer types used to describe an image.",
+   "exposed": true,
+   "value": [
+    "dspsift"
+   ],
+   "values": [
+    "sift",
+    "sift_float",
+    "sift_upright",
+    "dspsift",
+    "akaze",
+    "akaze_liop",
+    "akaze_mldb",
+    "cctag3",
+    "cctag4",
+    "sift_ocv",
+    "akaze_ocv",
+    "tag16h5",
+    "survey",
+    "roma",
+    "unknown"
+   ],
+   "exclusive": false,
+   "joinChar": ","
+  },
+  {
+   "type": "IntParam",
+   "name": "maxIteration",
+   "label": "Max Iterations",
+   "description": "Maximum number of iterations allowed in the Ransac step.",
+   "advanced": true,
+   "value": 50000,
+   "range": [
+    1,
+    100000,
+    1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "geometricError",
+   "label": "Geometric Validation Error",
+   "description": "Maximum error (in pixels) allowed for features matching during geometric verification",
+   "advanced": true,
+   "value": 0.0,
+   "range": [
+    0.0,
+    10.0,
+    0.1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "minMatches",
+   "label": "Min Matches",
+   "description": "Minimum number of matches to accept a pair of images (or 0 to disable limit).",
+   "advanced": true,
+   "value": 0,
+   "range": [
+    0,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "maxMatches",
+   "label": "Max Matches",
+   "description": "Maximum number of matches to keep.",
+   "advanced": true,
+   "value": 0,
+   "range": [
+    0,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Filters Folder",
+   "description": "Path to a folder in which the computed filters are stored.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "featuresFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "matchesFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "describerTypes": {
+    "type": "ChoiceParam",
+    "value": [
+     "dspsift"
+    ],
+    "values": [
+     "sift",
+     "sift_float",
+     "sift_upright",
+     "dspsift",
+     "akaze",
+     "akaze_liop",
+     "akaze_mldb",
+     "cctag3",
+     "cctag4",
+     "sift_ocv",
+     "akaze_ocv",
+     "tag16h5",
+     "survey",
+     "roma",
+     "unknown"
+    ],
+    "exclusive": false
+   },
+   "maxIteration": {
+    "type": "IntParam",
+    "value": 50000
+   },
+   "geometricError": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "minMatches": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "maxMatches": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   }
+  }
+ }
+}

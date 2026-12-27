@@ -1,0 +1,694 @@
+{
+ "name": "StructureFromMotion",
+ "version": "3.4",
+ "category": "Sparse Reconstruction/Structure from Motion",
+ "documentation": "This node will analyze feature matches to understand the geometric relationship behind all the 2D observations,\nand infer the rigid scene structure (3D points) with the pose (position and orientation) and internal calibration of all cameras.\nThe pipeline is a growing reconstruction process (called incremental SfM): it first computes an initial two-view reconstruction that is iteratively extended by adding new views.\n\n1/ Fuse 2-View Matches into Tracks\n\nIt fuses all feature matches between image pairs into tracks. Each track represents a candidate point in space, visible from multiple cameras.\nHowever, at this step of the pipeline, it still contains many outliers.\n\n2/ Initial Image Pair\n\nIt chooses the best initial image pair. This choice is critical for the quality of the final reconstruction.\nIt should indeed provide robust matches and contain reliable geometric information.\nSo, this image pair should maximize the number of matches and the repartition of the corresponding features in each image.\nBut at the same time, the angle between the cameras should also be large enough to provide reliable geometric information.\n\n3/ Initial 2-View Geometry\n\nIt computes the fundamental matrix between the 2 images selected and consider that the first one is the origin of the coordinate system.\n\n4/ Triangulate\n\nNow with the pose of the 2 first cameras, it triangulates the corresponding 2D features into 3D points.\n\n5/ Next Best View Selection\n\nAfter that, it selects all the images that have enough associations with the features that are already reconstructed in 3D.\n\n6/ Estimate New Cameras\n\nBased on these 2D-3D associations it performs the resectioning of each of these new cameras.\nThe resectioning is a Perspective-n-Point algorithm (PnP) in a RANSAC framework to find the pose of the camera that validates most of the features associations.\nOn each camera, a non-linear minimization is performed to refine the pose.\n\n7/ Triangulate\n\nFrom these new cameras poses, some tracks become visible by 2 or more resected cameras and it triangulates them.\n\n8/ Optimize\n\nIt performs a Bundle Adjustment to refine everything: extrinsics and intrinsics parameters of all cameras as well as the position of all 3D points.\nIt filters the results of the Bundle Adjustment by removing all observations that have high reprojection error or insufficient angles between observations.\n\n9/ Loop from 5 to 9\n\nAs we have triangulated new points, we get more image candidates for next best views selection and we can iterate from 5 to 9.\nIt iterates like that, adding cameras and triangulating new 2D features into 3D points and removing 3D points that became invalidated, until we cannot localize new views.\n\n## Online\n[https://alicevision.org/#photogrammetry/sfm](https://alicevision.org/#photogrammetry/sfm)",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_incrementalSfM {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ListAttribute",
+   "name": "featuresFolders",
+   "label": "Features Folders",
+   "description": "Folder(s) containing the extracted features and descriptors.",
+   "exposed": true,
+   "elementDesc": {
+    "type": "File",
+    "name": "featuresFolder",
+    "label": "Features Folder",
+    "description": "",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ListAttribute",
+   "name": "matchesFolders",
+   "label": "Matches Folders",
+   "description": "Folder(s) in which the computed matches are stored.",
+   "exposed": true,
+   "elementDesc": {
+    "type": "File",
+    "name": "matchesFolder",
+    "label": "Matches Folder",
+    "description": "",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "describerTypes",
+   "label": "Describer Types",
+   "description": "Describer types used to describe an image.",
+   "exposed": true,
+   "value": [
+    "dspsift"
+   ],
+   "values": [
+    "sift",
+    "sift_float",
+    "sift_upright",
+    "dspsift",
+    "akaze",
+    "akaze_liop",
+    "akaze_mldb",
+    "cctag3",
+    "cctag4",
+    "sift_ocv",
+    "akaze_ocv",
+    "tag16h5",
+    "survey",
+    "roma",
+    "unknown"
+   ],
+   "exclusive": false,
+   "joinChar": ","
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "localizerEstimator",
+   "label": "Localizer Estimator",
+   "description": "Estimator type used to localize cameras (acransac, ransac, lsmeds, loransac, maxconsensus).",
+   "advanced": true,
+   "value": "acransac",
+   "values": [
+    "acransac",
+    "ransac",
+    "lsmeds",
+    "loransac",
+    "maxconsensus"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "observationConstraint",
+   "label": "Observation Constraint",
+   "description": "Observation constraint mode used in the optimization:\n - Basic: Use standard reprojection error in pixel coordinates.\n - Scale: Use reprojection error in pixel coordinates but relative to the feature scale.",
+   "advanced": true,
+   "value": "Scale",
+   "values": [
+    "Basic",
+    "Scale"
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "localizerEstimatorMaxIterations",
+   "label": "Localizer Max Ransac Iterations",
+   "description": "Maximum number of iterations allowed in the Ransac step.",
+   "advanced": true,
+   "value": 50000,
+   "range": [
+    1,
+    100000,
+    1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "localizerEstimatorError",
+   "label": "Localizer Max Ransac Error",
+   "description": "Maximum error (in pixels) allowed for camera localization (resectioning).\nIf set to 0, it will select a threshold according to the localizer estimator used\n(if ACRansac, it will analyze the input data to select the optimal value).",
+   "advanced": true,
+   "value": 0.0,
+   "range": [
+    0.0,
+    100.0,
+    0.1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "lockScenePreviouslyReconstructed",
+   "label": "Lock Previously Reconstructed Scene",
+   "description": "Lock previously reconstructed poses and intrinsics.\nThis option is useful for SfM augmentation.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "useLocalBA",
+   "label": "Local Bundle Adjustment",
+   "description": "It reduces the reconstruction time, especially for large datasets (500+ images),\nby avoiding computation of the Bundle Adjustment on areas that are not changing.",
+   "value": true
+  },
+  {
+   "type": "IntParam",
+   "name": "localBAGraphDistance",
+   "label": "LocalBA Graph Distance",
+   "description": "Graph-distance limit to define the active region in the Local Bundle Adjustment strategy.",
+   "advanced": true,
+   "value": 1,
+   "range": [
+    2,
+    10,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "nbFirstUnstableCameras",
+   "label": "First Unstable Cameras Nb",
+   "description": "Number of cameras for which the bundle adjustment is performed every single time a camera is added.\nThis leads to more stable results while computations are not too expensive, as there is little data.\nPast this number, the bundle adjustment will only be performed once for N added cameras.",
+   "advanced": true,
+   "value": 30,
+   "range": [
+    0,
+    100,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "maxImagesPerGroup",
+   "label": "Max Images Per Group",
+   "description": "Maximum number of cameras that can be added before the bundle adjustment has to be performed again.\nThis prevents adding too much data at once without performing the bundle adjustment.",
+   "advanced": true,
+   "value": 30,
+   "range": [
+    0,
+    100,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "bundleAdjustmentMaxOutliers",
+   "label": "Max Nb Of Outliers After BA",
+   "description": "Threshold for the maximum number of outliers allowed at the end of a bundle adjustment iteration.\nUsing a negative value for this threshold will disable BA iterations.",
+   "advanced": true,
+   "value": 50,
+   "range": [
+    -1,
+    1000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "maxNumberOfMatches",
+   "label": "Maximum Number Of Matches",
+   "description": "Maximum number of matches per image pair (and per feature type).\nThis can be useful to have a quick reconstruction overview.\n0 means no limit.",
+   "value": 0,
+   "range": [
+    0,
+    50000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "minNumberOfMatches",
+   "label": "Minimum Number Of Matches",
+   "description": "Minimum number of matches per image pair (and per feature type).\nThis can be useful to have a meaningful reconstruction with accurate keypoints.\n0 means no limit.",
+   "value": 0,
+   "range": [
+    0,
+    50000,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "minInputTrackLength",
+   "label": "Min Input Track Length",
+   "description": "Minimum track length in input of SfM.",
+   "value": 2,
+   "range": [
+    2,
+    10,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "minNumberOfObservationsForTriangulation",
+   "label": "Min Observations For Triangulation",
+   "description": "Minimum number of observations to triangulate a point.\nSetting it to 3 (or more) reduces drastically the noise in the point cloud,\nbut the number of final poses is a little bit reduced\n(from 1.5% to 11% on the tested datasets).",
+   "advanced": true,
+   "value": 2,
+   "range": [
+    2,
+    10,
+    1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "minAngleForTriangulation",
+   "label": "Min Angle For Triangulation",
+   "description": "Minimum angle for triangulation.",
+   "advanced": true,
+   "value": 3.0,
+   "range": [
+    0.1,
+    10.0,
+    0.1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "minAngleForLandmark",
+   "label": "Min Angle For Landmark",
+   "description": "Minimum angle for landmark.",
+   "advanced": true,
+   "value": 2.0,
+   "range": [
+    0.1,
+    10.0,
+    0.1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "maxReprojectionError",
+   "label": "Max Reprojection Error",
+   "description": "Maximum reprojection error.",
+   "advanced": true,
+   "value": 4.0,
+   "range": [
+    0.1,
+    10.0,
+    0.1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "minAngleInitialPair",
+   "label": "Min Angle Initial Pair",
+   "description": "Minimum angle for the initial pair.",
+   "advanced": true,
+   "value": 5.0,
+   "range": [
+    0.1,
+    10.0,
+    0.1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "maxAngleInitialPair",
+   "label": "Max Angle Initial Pair",
+   "description": "Maximum angle for the initial pair.",
+   "advanced": true,
+   "value": 40.0,
+   "range": [
+    0.1,
+    60.0,
+    0.1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "useOnlyMatchesFromInputFolder",
+   "label": "Use Only Matches From Input Folder",
+   "description": "Use only matches from the input matchesFolder parameter.\nMatches folders previously added to the SfMData file will be ignored.",
+   "advanced": true,
+   "invalidate": false,
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "useRigConstraint",
+   "label": "Use Rig Constraint",
+   "description": "Enable/Disable rig constraint.",
+   "advanced": true,
+   "value": true
+  },
+  {
+   "type": "IntParam",
+   "name": "rigMinNbCamerasForCalibration",
+   "label": "Min Nb Cameras For Rig Calibration",
+   "description": "Minimum number of cameras to start the calibration of the rig.",
+   "advanced": true,
+   "value": 20,
+   "range": [
+    1,
+    50,
+    1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "lockAllIntrinsics",
+   "label": "Lock All Intrinsic Camera Parameters",
+   "description": "Force to keep all the intrinsic parameters of the cameras (focal length, \nprincipal point, distortion if any) constant during the reconstruction.\nThis may be helpful if the input cameras are already fully calibrated.",
+   "value": false
+  },
+  {
+   "type": "IntParam",
+   "name": "minNbCamerasToRefinePrincipalPoint",
+   "label": "Min Nb Cameras To Refine Principal Point",
+   "description": "Minimum number of cameras to refine the principal point of the cameras (one of the intrinsic parameters of the camera).\nIf we do not have enough cameras, the principal point is considered to be in the center of the image.\nIf minNbCamerasToRefinePrincipalPoint <= 0, the principal point is never refined.If minNbCamerasToRefinePrincipalPoint is set to 1, the principal point is always refined.",
+   "advanced": true,
+   "value": 3,
+   "range": [
+    0,
+    20,
+    1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "filterTrackForks",
+   "label": "Filter Track Forks",
+   "description": "Enable/Disable the track forks removal. A track contains a fork when incoherent matches \nlead to multiple features in the same image for a single track.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "computeStructureColor",
+   "label": "Compute Structure Color",
+   "description": "Enable/Disable color computation of every 3D point.",
+   "value": true
+  },
+  {
+   "type": "BoolParam",
+   "name": "useAutoTransform",
+   "label": "Automatic Alignment",
+   "description": "Enable/Disable automatic alignment of the 3D reconstruction.\nDetermines scene orientation from the cameras' X axis,\ndetermines north and scale from GPS information if available,\nand defines ground level from the point cloud.",
+   "value": true
+  },
+  {
+   "type": "File",
+   "name": "initialPairA",
+   "label": "Initial Pair A",
+   "description": "View ID or filename of the first image (either with or without the full path).",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "initialPairB",
+   "label": "Initial Pair B",
+   "description": "View ID or filename of the second image (either with or without the full path).",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "interFileExtension",
+   "label": "Inter File Extension",
+   "description": "Extension of the intermediate file export.",
+   "advanced": true,
+   "invalidate": false,
+   "value": ".usda",
+   "values": [
+    ".abc",
+    ".ply",
+    ".usda"
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "logIntermediateSteps",
+   "label": "Log Intermediate Steps",
+   "description": "Dump the current state of the scene as an SfMData file every 3 resections.",
+   "advanced": true,
+   "invalidate": false,
+   "value": false
+  },
+  {
+   "type": "IntParam",
+   "name": "randomSeed",
+   "label": "Random Seed",
+   "description": "This seed value will generate a sequence using a linear random generator.\nSet -1 to use a random seed.",
+   "advanced": true,
+   "value": 5489,
+   "range": [
+    -1,
+    10000,
+    1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfM point cloud file (in SfMData format).",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfm.usda"
+  },
+  {
+   "type": "File",
+   "name": "outputViewsAndPoses",
+   "label": "Views And Poses",
+   "description": "Path to the output SfMData file with cameras (views and poses).",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/cameras.sfm"
+  },
+  {
+   "type": "File",
+   "name": "extraInfoFolder",
+   "label": "Folder",
+   "description": "Folder for intermediate reconstruction files and additional reconstruction information files.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "featuresFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "matchesFolders": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "describerTypes": {
+    "type": "ChoiceParam",
+    "value": [
+     "dspsift"
+    ],
+    "values": [
+     "sift",
+     "sift_float",
+     "sift_upright",
+     "dspsift",
+     "akaze",
+     "akaze_liop",
+     "akaze_mldb",
+     "cctag3",
+     "cctag4",
+     "sift_ocv",
+     "akaze_ocv",
+     "tag16h5",
+     "survey",
+     "roma",
+     "unknown"
+    ],
+    "exclusive": false
+   },
+   "localizerEstimator": {
+    "type": "ChoiceParam",
+    "value": "acransac",
+    "values": [
+     "acransac",
+     "ransac",
+     "lsmeds",
+     "loransac",
+     "maxconsensus"
+    ]
+   },
+   "observationConstraint": {
+    "type": "ChoiceParam",
+    "value": "Scale",
+    "values": [
+     "Basic",
+     "Scale"
+    ]
+   },
+   "localizerEstimatorMaxIterations": {
+    "type": "IntParam",
+    "value": 50000
+   },
+   "localizerEstimatorError": {
+    "type": "FloatParam",
+    "value": 0.0
+   },
+   "lockScenePreviouslyReconstructed": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "useLocalBA": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "localBAGraphDistance": {
+    "type": "IntParam",
+    "value": 1
+   },
+   "nbFirstUnstableCameras": {
+    "type": "IntParam",
+    "value": 30
+   },
+   "maxImagesPerGroup": {
+    "type": "IntParam",
+    "value": 30
+   },
+   "bundleAdjustmentMaxOutliers": {
+    "type": "IntParam",
+    "value": 50
+   },
+   "maxNumberOfMatches": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "minNumberOfMatches": {
+    "type": "IntParam",
+    "value": 0
+   },
+   "minInputTrackLength": {
+    "type": "IntParam",
+    "value": 2
+   },
+   "minNumberOfObservationsForTriangulation": {
+    "type": "IntParam",
+    "value": 2
+   },
+   "minAngleForTriangulation": {
+    "type": "FloatParam",
+    "value": 3.0
+   },
+   "minAngleForLandmark": {
+    "type": "FloatParam",
+    "value": 2.0
+   },
+   "maxReprojectionError": {
+    "type": "FloatParam",
+    "value": 4.0
+   },
+   "minAngleInitialPair": {
+    "type": "FloatParam",
+    "value": 5.0
+   },
+   "maxAngleInitialPair": {
+    "type": "FloatParam",
+    "value": 40.0
+   },
+   "useOnlyMatchesFromInputFolder": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "useRigConstraint": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "rigMinNbCamerasForCalibration": {
+    "type": "IntParam",
+    "value": 20
+   },
+   "lockAllIntrinsics": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "minNbCamerasToRefinePrincipalPoint": {
+    "type": "IntParam",
+    "value": 3
+   },
+   "filterTrackForks": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "computeStructureColor": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "useAutoTransform": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "initialPairA": {
+    "type": "File",
+    "value": ""
+   },
+   "initialPairB": {
+    "type": "File",
+    "value": ""
+   },
+   "interFileExtension": {
+    "type": "ChoiceParam",
+    "value": ".usda",
+    "values": [
+     ".abc",
+     ".ply",
+     ".usda"
+    ]
+   },
+   "logIntermediateSteps": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "randomSeed": {
+    "type": "IntParam",
+    "value": 5489
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfm.usda"
+   },
+   "outputViewsAndPoses": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/cameras.sfm"
+   },
+   "extraInfoFolder": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   }
+  }
+ }
+}

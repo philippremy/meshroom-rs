@@ -1,0 +1,16 @@
+{
+    "header": {
+        "template": true
+    },
+    "graph": {
+        "CameraInit_1": {
+            "nodeType": "CameraInit"
+        },
+        "CopyFiles_1": {
+            "nodeType": "CopyFiles",
+            "inputs": {
+                "inputFiles": ["{CameraInit_1.output}"]
+            }
+        }
+    }
+}

@@ -1,0 +1,83 @@
+{
+ "name": "TracksMerging",
+ "version": "3.0",
+ "category": "Sparse Reconstruction/Tracks",
+ "documentation": "Merge multiple feature track files into a single unified track file.\n\nWhen feature tracks have been computed independently for different subsets of images\n(e.g., for parallel processing or multi-pass matching), this node combines all the\nindividual track files into one. Tracks that span the same feature across different\nfiles are reconciled to maintain consistency. The merged track file is required as\ninput by several SfM nodes.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_tracksMerging {allParams}",
+ "size": {
+  "static": 1
+ },
+ "inputs": [
+  {
+   "type": "ListAttribute",
+   "name": "inputs",
+   "label": "Inputs",
+   "description": "Set of track files (at least 1 is required).",
+   "exposed": true,
+   "elementDesc": {
+    "type": "File",
+    "name": "input",
+    "label": "Input Track File",
+    "description": "A track file.",
+    "exposed": true,
+    "value": ""
+   }
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Output Track File",
+   "description": "Path to the output track file",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/tracks.json"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "inputs": {
+    "type": "ListAttribute",
+    "elementDesc": {
+     "type": "File",
+     "value": ""
+    }
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/tracks.json"
+   }
+  }
+ }
+}

@@ -1,0 +1,96 @@
+{
+ "name": "SfMSurveyInjecting",
+ "version": "1.1",
+ "category": "SfMData/Edit",
+ "documentation": "Inject geodetic or physical survey measurements from a JSON file into an SfMData scene.\n\nSurvey measurements (e.g., GPS coordinates or physical distance measurements between\nknown control points) provide absolute scale and orientation constraints. This node reads\na JSON file containing survey data and embeds the measurements as constraints within the\nSfMData. These constraints can then be used to geo-register the reconstruction or to\nenforce a known metric scale during bundle adjustment.",
+ "kind": "aliceVision",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "aliceVision_sfmSurveyInjecting {allParams}",
+ "size": {
+  "dynamic": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "Input SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "surveyFilename",
+   "label": "Survey",
+   "description": "Input JSON file containing the survey.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "IntParam",
+   "name": "offset",
+   "label": "Frame number offset",
+   "description": "Positive offset to use on the reference file frame number to match the input frame number (or -1 to try auto-detection).",
+   "value": -1
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "SfMData",
+   "description": "Path to the output SfM file.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/sfmData.usda"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "surveyFilename": {
+    "type": "File",
+    "value": ""
+   },
+   "offset": {
+    "type": "IntParam",
+    "value": -1
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/sfmData.usda"
+   }
+  }
+ }
+}

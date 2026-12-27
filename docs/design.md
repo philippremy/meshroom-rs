@@ -15,7 +15,8 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | --- | --- | --- |
 | `av-core` | system, stl, utils, numeric | |
 | `av-solver` | none: what upstream uses Ceres for | |
-| `av-cli` | cmdline (and logging setup) | core |
+| `av-cli` | cmdline (and logging setup) | core, telemetry |
+| `av-telemetry` | none: Meshroom's `core/stats.py`, and the channel described under [Telemetry](#telemetry) | core |
 | `av-image` | image, lensCorrectionProfile, sensorDB, imageMasking | core |
 | `av-robust` | robustEstimation, graph | core |
 | `av-features` | feature | core, image |
@@ -32,7 +33,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-panorama` | panorama, colorHarmonization | matching and below |
 
 - One change from upstream is needed: `sfmData/MeshPointFetcher.hpp` moves into `av-mesh`. It causes the only cycle outside DepthMap, and only `sfmExpanding` and `sfmBootstrapping` use it.
-- Anything that needs a C or C++ library (Alembic, OpenCV, ONNX, Embree, CCTag, AprilTag) goes behind a feature or into its own `-sys` crate, so the pure-Rust crates build without a C++ toolchain.
+- Anything that needs a C or C++ library (OpenCV, ONNX, Embree, CCTag, AprilTag) goes behind a feature or into its own `-sys` crate, so the pure-Rust crates build without a C++ toolchain.
 
 ## Programs
 
@@ -72,7 +73,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | `system::MemoryInfo` | `sysinfo` |
 | Boost.Geometry, for the area of a convex hull | our own, some twenty lines |
 | Boost.JSON, for tracks files | `serde` derive over `serde_json`: they are large, and it needs no tree of generic values |
-| Alembic | deferred. Later: compile it from source (it needs Imath, also compiled; HDF5 is not needed) and reach it through a C++ bridge crate or a small C API covering what AliceVision uses. |
+| Alembic | `av-alembic`, pure Rust: an Ogawa reader and writer, with the Xform, Camera and Points schemas AliceVision uses. No HDF5. `av-sfmdata` builds the `mvg*` scene layout on top of it. |
 
 The rest of this section lists candidates.
 
@@ -116,10 +117,25 @@ Crate versions and download counts were checked on crates.io on 2026-12-18. That
 
 ## Meshroom
 
+Rewriting Meshroom itself is analysed in [meshroom.md](meshroom.md).
+
 - **Arguments.** Meshroom passes `--name value`. Strings are quoted, booleans are `True` or `False`, and lists are either several space-separated values or one joined string. Upstream parses with Boost.ProgramOptions defaults, which also accept `1`/`0` and abbreviated option names, and it has no `--help`.
 - **`clap` is enough for these.** Tried on `clap` 4: `infer_long_args`, `allow_negative_numbers` and a custom boolean parser cover the forms above. It doesn't recognise negative numbers with an exponent (`-1e-05`, as Python prints small values), so those must be rewritten without one before parsing. `allow_hyphen_values` is no substitute: list options then swallow the options after them.
 - **Pipeline.** `photogrammetry.mgt` runs TracksBuilding, RelativePoseEstimating, SfMBootStrapping and SfMExpanding rather than `incrementalSfM`, and passes its own node defaults. Ports after the first should follow that chain; `baseline/reference_chain.sh` runs it, as far as it is ported, on the outputs of `baseline/reference.sh`.
 - **Python.** Many node files import `pyalicevision` at the top, mostly only `parallelization`, which is pure Python (`src/aliceVision/python/parallelization.py`). Real bindings are used inside `LdrToHdr*`, `SfMFilter`, `SfMChecking`, `SfMPoseFlattening`, `SfMRigApplying`, `IntrinsicsEditing` and `ExtractMetadata`; of these, the shipped templates use `LdrToHdr*` and `SfMFilter`. The baseline has no bindings (SWIG is off).
+
+## Telemetry
+
+What a running program tells Meshroom, shared by every program: progress, resource use and its log, while it runs. Upstream's programs only write a log, and upstream's Meshroom samples them from outside with `psutil` (`core/stats.py`) into `<chunk>.statistics`.
+
+- **Progress** (`av_core::progress`): a tree of weighted tasks. `av_cli::progress()` is the program's whole; a program splits it into the steps it goes through (`steps([("Read the scene", 1.0), ("Extract features", 20.0)])`), weighted by how long each takes, and a step that loops over items is given a total and counted up, from any thread (a relaxed atomic addition). Steps split again for long ones, so the whole moves on smoothly while a watcher can also show what runs now. It lives in `av-core` so that library code (matching, depth maps) can be handed a step to count. Nothing is sent from there: the telemetry thread takes snapshots.
+- **Resource use** (`av_telemetry::sample`): per-core CPU, memory and swap of the machine and the process's CPU and memory through `sysinfo`, and each GPU through a `GpuProbe` that the crate computing on it registers. `av-depthmap` registers one for its CubeCL device: utilization from `cubecl::Device::utilization` (CubeCL's `cubecl-monitoring`: NVML for NVIDIA, `gpu_busy_percent` for AMD on Linux, Intel's idle residency, the GPU engine counters on Windows, the `IOAccelerator`'s `PerformanceStatistics` on macOS, Apple Silicon included, read without privileges), and the program's own allocation (bytes in use, bytes reserved) from `client.memory_report`. On an M4 Pro: `Apple M4 Pro`, 4 % busy, 64 MB allocated after a 64 MB buffer.
+- **The statistics file** (`av_telemetry::statistics`) is upstream's version 2, written by the program itself when `ALICEVISION_STATISTICS` names it, through a temporary file and a rename. It keeps upstream's rule of about a hundred samples (twice as far apart each time they pass a hundred) whatever the sampling interval. `gpuMemoryUsed` is what the program holds on the device, not the whole device's use as `nvidia-smi` reports it; `gpuMemoryAllocated` is added.
+- **The channel** (`av_telemetry::protocol`): JSON lines over a TCP connection on the loopback interface. Meshroom listens on a free port and gives each chunk's program `ALICEVISION_TELEMETRY=127.0.0.1:port/token`; the token is a secret of the computation plus the node and chunk, so only programs it started are heard, and the GUI finds a chunk's data without a table. The program's first line is a `hello` with the token and protocol version (1); then `log`, `progress` (a snapshot, when it changed, four times a second at most) and `sample` lines. Meshroom sends `interval` commands back on the same connection. Loopback TCP works the same on macOS, Linux and Windows with the standard library alone, and carries both directions; stdin stays unused. A program whose watcher goes away carries on unwatched; a watcher too slow for the log loses records rather than slowing the program.
+- **Sampling interval**: `auto` (upstream's: every second at first) or a fixed number of seconds, from `ALICEVISION_STATISTICS_INTERVAL` at start and from Meshroom's Statistics tab while running. 0.2 s at the shortest, as CPU use is measured between two readings.
+- **The program's side** is one thread (`av_telemetry::program`), started by `av_cli::parse` and finished by the binary's `main` after the program returns (a last sample, the file, what is left to send). Without the variables nothing starts. Log records reach it through a `tracing` layer next to the console's.
+- **Meshroom's side** (`av_telemetry::Listener`, `meshroom_core::compute::Telemetry`): what each chunk's program reported is kept (the last progress, up to 100,000 samples and log records) and read by the GUI when drawn. Every program is also sampled from outside by `av_telemetry::Watch`, as upstream does, without its GPUs, but its samples are only kept until it has had 2 s to say hello: one that does writes the file itself and the watch stops; one that does not (upstream's, a plugin's, a `CommandLineNode`) gets the watch's file, also when it ends sooner.
+- **Tests**: `av-telemetry`'s own (a program and a listener in one process, a stranger turned away, a process watched from outside), `av-depthmap`'s `the_gpu_is_in_the_samples`, and `meshroom-core`'s `telemetry` (the port's `cameraInit` and `featureExtraction` computed from Meshroom: hello, logs, progress at 100 %, samples, and the file) and `compute` (upstream's programs, sampled from outside).
 
 ## Matching upstream's numbers
 
@@ -138,7 +154,7 @@ Upstream's bugs are fixed in the port unless we decide to keep one. Both kinds a
 `convertSfMFormat`. It exercises `av-core`, `av-cli`, `av-camera` and `av-sfmdata` and involves no numeric solver.
 
 - **Done:** `.sfm` and `.json`, including older format versions, `.usda`, `.usdc` and `.usd` (Meshroom's default output is `.usda`, with the landmarks in a `.usdc` layer next to it), `.ply` and `.baf`, and reading ground truth datasets.
-- **Missing:** `.abc` (see [gaps.md](gaps.md)).
+- **Also:** `.abc` (Alembic, through `av-alembic`).
 
 `baseline/compare_convert.py` compares it with upstream: apart from the fixes in [upstream-quirks.md](upstream-quirks.md), the numbers are identical, except what upstream recomputes from a pose (within 1e-12).
 
