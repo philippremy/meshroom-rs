@@ -349,6 +349,21 @@ Found while building upstream's backend as the reference and porting it.
 ### HDR brackets
 
 - **A run of exposures at the end of a longer one is never found.** When grouping brackets, `extractIndex` looks for a group's exposures inside a longer run but stops one start short, so the last place is not tried and those images are dropped. The port tries every start.
+- **Brackets that do not rise or fall** (0, −, +, as many cameras take them) are found as overlapping pairs when their number is automatic. Kept, with a warning; `--nbBrackets` helps.
+- **With `--nbBrackets`** upstream leaves the images of a group in the order of their names, though everything after expects them by exposure. The port sorts them. A number that does not fit the number of images fails.
+- **Automatic method, color space and weight.** Upstream decides them by the first image a run comes across and keeps them for every camera, so they can depend on the chunk. The port decides for each intrinsic, by its first group.
+- **`--meanTargetedLumaForMerging`** is converted from sRGB again for each further intrinsic upstream. The port converts it once.
+- **Luminance statistics.** Upstream writes a group's images without samples first, which shifts the others to wrong exposures. The port writes them in the order of the exposures.
+- **The brightest usable bracket is never chosen** as the reference automatically: the search stops one short. Kept.
+- **Groups of one image.** Upstream's calibration fails on them. The port writes a linear response.
+- **`--byPass` with several brackets** fails in upstream's merging. The port chooses the image to go on with, and leaves its path and color space as they are.
+- **Grossberg's method.** Upstream weighs the conditions that keep the response rising by a first solution, and its solver can never drop the first condition it takes. The port solves the problem as stated.
+- **Laguerre's method.** Upstream looks up exposure ratios by `double` keys with `float` values and finds 0 unless they are exact, so the response is practically always linear; its table also ends early, and its start can lead to a wrong minimum. All fixed. The model still cannot describe every camera: with sRGB images three stops apart, it finds no usable response, and the port fails with a message.
+- **No samples at all.** Upstream writes a response of `NaN`. The port fails.
+- **Images of different sizes in a group** are read out of bounds upstream when merging. The port fails.
+- **Highlight correction.** Upstream's blur mirrors the right border one pixel off. Fixed.
+- **`--keepSourceImageName`** with images of the same name in several folders overwrites them upstream. The port fails.
+- **Saturated images still count a little** in the merged image, which darkens or brightens highlights by a few percent. Kept.
 
 ### SfM JSON (`.sfm`)
 

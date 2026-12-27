@@ -8,4 +8,11 @@ publish = false
 
 [dependencies]
 av-core.workspace = true
+av-robust.workspace = true
+av-sfmdata.workspace = true
+av-solver.workspace = true
+faer.workspace = true
+nalgebra.workspace = true
+rayon.workspace = true
+thiserror.workspace = true
 tracing.workspace = true

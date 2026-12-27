@@ -236,6 +236,7 @@ dependencies = [
  "av-core",
  "av-depthmap",
  "av-features",
+ "av-hdr",
  "av-image",
  "av-ingest",
  "av-matching",
@@ -748,6 +749,13 @@ name = "av-hdr"
 version = "0.0.0"
 dependencies = [
  "av-core",
+ "av-robust",
+ "av-sfmdata",
+ "av-solver",
+ "faer 0.24.4",
+ "nalgebra",
+ "rayon",
+ "thiserror 2.0.21",
  "tracing",
 ]
 

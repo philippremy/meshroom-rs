@@ -22,3 +22,6 @@ exportAlembic export_alembic
 importAlembic import_alembic
 exportAnimatedCamera export_animated_camera
 exportMeshroomMaya export_meshroom_maya
+LdrToHdrSampling ldr_to_hdr_sampling
+LdrToHdrCalibration ldr_to_hdr_calibration
+LdrToHdrMerge ldr_to_hdr_merge

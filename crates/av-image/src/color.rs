@@ -7,6 +7,136 @@ use crate::Error;
 /// The linear color space a configuration must use to replace the one AliceVision ships.
 const SCENE_LINEAR: &str = "scene-linear Rec.709-sRGB";
 
+/// The color spaces upstream knows, by the names it gives the configuration, each with the
+/// other names it takes for it.
+const SPACES: [(&str, &[&str]); 21] = [
+    ("linear", &[]),
+    ("srgb", &[]),
+    ("aces2065-1", &[]),
+    ("acescg", &[]),
+    ("rec709", &["aces_lut"]),
+    (
+        "Linear ARRI Wide Gamut 3",
+        &[
+            "lineararriwidegamut3",
+            "lin_arri_wide_gamut_3",
+            "input - arri - linear - alexa wide gamut",
+            "lin_alexawide",
+        ],
+    ),
+    (
+        "ARRI LogC3 (EI800)",
+        &[
+            "arrilogc3(ei800)",
+            "arri_logc3_ei800",
+            "input - arri - v3 logc(ei800) - wide gamut",
+            "logc3ei800_alexawide",
+        ],
+    ),
+    (
+        "Linear ARRI Wide Gamut 4",
+        &["lineararriwidegamut4", "lin_arri_wide_gamut_4", "lin_awg4"],
+    ),
+    ("ARRI LogC4", &["arrilogc4", "arri_logc4"]),
+    (
+        "Linear BMD WideGamut Gen5",
+        &["linearbmdwidegamutgen5", "lin_bmd_widegamut_gen5"],
+    ),
+    ("BMDFilm WideGamut Gen5", &["bmdfilm_widegamut_gen5"]),
+    (
+        "CanonLog2 CinemaGamut D55",
+        &[
+            "canonlog2cinemagamutd55",
+            "canonlog2_cinemagamut_d55",
+            "input - canon - canon - log2 - cinema gamut daylight",
+            "canonlog2_cgamutday",
+        ],
+    ),
+    (
+        "CanonLog3 CinemaGamut D55",
+        &[
+            "canonlog3cinemagamutd55",
+            "canonlog3_cinemagamut_d55",
+            "input - canon - canon - log3 - cinema gamut daylight",
+            "canonlog3_cgamutday",
+        ],
+    ),
+    (
+        "Linear CinemaGamut D55",
+        &[
+            "linearcinemagamutd55",
+            "lin_cinemagamut_d55",
+            "input - canon - linear - canon cinema gamut daylight",
+            "lin_canoncgamutday",
+        ],
+    ),
+    (
+        "Linear V-Gamut",
+        &[
+            "linearv-gamut",
+            "lin_vgamut",
+            "input - panasonic - linear - v - gamut",
+        ],
+    ),
+    (
+        "V-Log V-Gamut",
+        &[
+            "v-logv-gamut",
+            "vlog_vgamut",
+            "input - panasonic - v - log - v - gamut",
+        ],
+    ),
+    (
+        "Linear REDWideGamutRGB",
+        &[
+            "linearredwidegamutrgb",
+            "lin_redwidegamutrgb",
+            "input - red - linear - redwidegamutrgb",
+            "lin_rwg",
+        ],
+    ),
+    (
+        "Log3G10 REDWideGamutRGB",
+        &[
+            "log3g10redwidegamutrgb",
+            "log3g10_redwidegamutrgb",
+            "input - red - redlog3g10 - redwidegamutrgb",
+            "rl3g10_rwg",
+        ],
+    ),
+    (
+        "Linear Venice S-Gamut3.Cine",
+        &[
+            "linearvenices-gamut3.cine",
+            "lin_venice_sgamut3cine",
+            "input - sony - linear - venice s-gamut3.cine",
+        ],
+    ),
+    (
+        "S-Log3 Venice S-Gamut3.Cine",
+        &[
+            "s-log3venices-gamut3.cine",
+            "slog3_venice_sgamut3cine",
+            "input - sony - s-log3 - venice s-gamut3.cine",
+            "slog3_venice_sgamutcine",
+        ],
+    ),
+    (NO_CONVERSION, &[]),
+];
+
+/// The name that stands for leaving the values of a file as they are.
+pub(crate) const NO_CONVERSION: &str = "no_conversion";
+
+/// The color space a program's option names, in any of upstream's spellings.
+pub fn color_space(name: &str) -> Option<&'static str> {
+    SPACES
+        .iter()
+        .find(|(space, others)| {
+            space.eq_ignore_ascii_case(name) || others.iter().any(|o| o.eq_ignore_ascii_case(name))
+        })
+        .map(|&(space, _)| space)
+}
+
 /// The color configuration, if one is installed.
 pub struct ColorConfig {
     config: Option<ocio::Config>,
@@ -71,19 +201,6 @@ impl ColorConfig {
         self.convert(path, source, "sRGB", width, height, pixels)
     }
 
-    /// Converts the RGBA pixels of the image at `path` from the color space `source` to the
-    /// configuration's linear one.
-    pub(crate) fn to_linear(
-        &self,
-        path: &Path,
-        source: &str,
-        width: usize,
-        height: usize,
-        pixels: &mut [[f32; 4]],
-    ) -> Result<(), Error> {
-        self.convert(path, source, "linear", width, height, pixels)
-    }
-
     /// Converts RGB pixels, three values each, from the color space `source` to `target`; the
     /// names are those of the configuration, and `linear` is its linear one. `path` is only
     /// named in errors.
@@ -100,7 +217,8 @@ impl ColorConfig {
         self.convert_packed(path, source, target, width, height, 3, values)
     }
 
-    fn convert(
+    /// The same for RGBA pixels.
+    pub(crate) fn convert(
         &self,
         path: &Path,
         source: &str,

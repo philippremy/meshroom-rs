@@ -4,6 +4,7 @@ use std::path::Path;
 
 use image::DynamicImage;
 
+use crate::color::NO_CONVERSION;
 use crate::linear::{read_stored, stored_space};
 use crate::pixels::{Alpha, decode, is_exr};
 use crate::{ColorConfig, Error, is_raw, metadata, raw};
@@ -21,14 +22,33 @@ pub struct RgbaImage {
 /// (sRGB if it does not say, except for EXR, which is linear), with gray repeated and an
 /// opaque alpha added where the file has none. Orientation and color profiles are not applied.
 pub fn read_linear_rgba(path: &Path, colors: &ColorConfig) -> Result<RgbaImage, Error> {
+    read_rgba_in(path, "linear", colors)
+}
+
+/// The same in the color space `target`, a name `color_space` gives.
+pub fn read_rgba_in(path: &Path, target: &str, colors: &ColorConfig) -> Result<RgbaImage, Error> {
+    let convertible = |space: &str| {
+        !space.eq_ignore_ascii_case(target) && !target.eq_ignore_ascii_case(NO_CONVERSION)
+    };
     if is_raw(path) {
         let image = raw::develop(path)?;
+        let mut pixels: Vec<[f32; 4]> = (image.pixels.iter())
+            .map(|&[r, g, b]| [r, g, b, 1.0])
+            .collect();
+        if convertible("linear") {
+            colors.convert(
+                path,
+                "linear",
+                target,
+                image.width,
+                image.height,
+                &mut pixels,
+            )?;
+        }
         return Ok(RgbaImage {
             width: image.width,
             height: image.height,
-            pixels: (image.pixels.iter())
-                .map(|&[r, g, b]| [r, g, b, 1.0])
-                .collect(),
+            pixels,
         });
     }
     let (width, height, mut pixels, has_alpha, space) = if is_exr(path)? {
@@ -49,7 +69,7 @@ pub fn read_linear_rgba(path: &Path, colors: &ColorConfig) -> Result<RgbaImage, 
         (width, height, pixels, has_alpha, file_space(path, colors)?)
     };
 
-    if !space.eq_ignore_ascii_case("linear") {
+    if convertible(&space) {
         // As OpenImageIO, convert colors that are not multiplied by their alpha.
         let divisor = |a: f32| if a >= f32::MIN_POSITIVE { a } else { 1.0 };
         if has_alpha {
@@ -58,7 +78,7 @@ pub fn read_linear_rgba(path: &Path, colors: &ColorConfig) -> Result<RgbaImage, 
                 p[..3].iter_mut().for_each(|v| *v /= a);
             }
         }
-        colors.to_linear(path, &space, width, height, &mut pixels)?;
+        colors.convert(path, &space, target, width, height, &mut pixels)?;
         if has_alpha {
             for p in &mut pixels {
                 let a = divisor(p[3]);

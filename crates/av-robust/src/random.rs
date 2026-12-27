@@ -72,10 +72,18 @@ impl Mt19937 {
 
     /// libc++'s `std::shuffle`.
     pub fn shuffle<T>(&mut self, values: &mut [T]) {
+        self.shuffle_start(values, values.len());
+    }
+
+    /// Like `shuffle`, but only the first `count` values end up as it leaves them. It draws as
+    /// many numbers.
+    pub fn shuffle_start<T>(&mut self, values: &mut [T], count: usize) {
         let len = values.len();
         for first in 0..len.saturating_sub(1) {
             let offset = self.uniform((len - 1 - first) as u32) as usize;
-            values.swap(first, first + offset);
+            if first < count {
+                values.swap(first, first + offset);
+            }
         }
     }
 
@@ -206,6 +214,12 @@ mod tests {
         let mut g = Mt19937::new(Mt19937::DEFAULT_SEED);
         g.shuffle(&mut values);
         assert_eq!(values, [6, 0, 3, 5, 7, 8, 4, 1, 2, 9]);
+        assert_eq!(g.next_u32(), 2_348_838_239);
+
+        let mut values: Vec<u32> = (0..10).collect();
+        let mut g = Mt19937::new(Mt19937::DEFAULT_SEED);
+        g.shuffle_start(&mut values, 4);
+        assert_eq!(values[..4], [6, 0, 3, 5]);
         assert_eq!(g.next_u32(), 2_348_838_239);
     }
 

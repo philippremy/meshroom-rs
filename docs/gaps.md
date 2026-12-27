@@ -111,11 +111,19 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | `exportAnimatedCamera` writes only `--undistortedImageType` jpg, png and exr (not tif and the other types), and skips cameras that are not pinhole-like with a warning | Upstream casts every camera to `Pinhole` unchecked | `programs/export_animated_camera.rs` |
 | `exportMeshroomMaya`'s proxies and thumbnails are checked against upstream only on the six Monstree views: the JPEG files differ by the encoder (mean 0.013 on the proxies) | The resampling is upstream's, the JPEG encoder is not | `programs/export_meshroom_maya.rs` |
 
+## HDR
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| `LdrToHdrCalibration` does not write upstream's chart, `response_<intrinsic>_<method>.html` | Meshroom draws the response itself | `programs/ldr_to_hdr_calibration.rs` |
+| `--calibrationMethod grossberg` works only with `--channelQuantizationPower 10` | Its model is a table of 1024 values; upstream has no other either, and then writes the mean curve | `av-hdr/src/calibration/grossberg.rs` |
+| Tried only on made-up images: no real bracketed photos, and no whole run of upstream's programs to compare with (`compare_hdr.py` compares the stages with upstream's own code) | No HDR dataset, and no baseline where it was ported | `av-hdr`, `programs/hdr.rs` |
+
 ## All programs
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering` and `texturing` exist | Work in progress | `crates/alicevision` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration` and `LdrToHdrMerge` exist | Work in progress | `crates/alicevision` |
 | `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmColorizing` and `imageMatching`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
@@ -133,7 +141,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | The statistics have no GPU memory total (CubeCL does not say), no GPU temperature, and no GPU at all for programs sampled from outside (upstream's, plugins'); the statistics tab does not draw the process's own curves | CubeCL reports no device memory size; a program's GPUs are known only inside it | `av-telemetry`, `av-depthmap/src/backend.rs` |
 | GPU utilization was read only on an Apple M4 Pro (Metal); NVML, AMD's and Intel's files and Windows' counters are CubeCL's and untested here | No such hardware here | `av-depthmap/src/backend.rs` |
 | The sampling interval is not kept between sessions, and Stop still kills the program: the channel has no command to stop it cleanly | Meshroom keeps no settings yet; a clean stop needs points in each program to stop at | `meshroom/src/app.rs`, `av-telemetry/src/protocol.rs` |
-| The camera response chart was only tested on a file written by hand: `LdrToHdrCalibration` is not ported, and no project here has one computed by upstream | No HDR dataset computed yet | `meshroom/src/response.rs` |
+| The camera response chart was not looked at with a response `LdrToHdrCalibration` computed, only with a file written by hand in the same format | No HDR dataset computed yet | `meshroom/src/response.rs` |
 | `--maxMemory` and `--maxCores` are not given to programs from a Linux cgroup's limits | Upstream reads cgroup files; not ported | `meshroom-core/src/evaluate.rs` |
 | The graph editor has no cut, copy and paste, alignment, colour menu, backdrops, auto-layout, search, Alt-click to select the following nodes, Ctrl+Alt line to cut edges, or Delete Data; groups and list items are not expanded as pins | Not built yet | `meshroom/src/graph.rs` |
 | No Save As Template, Open Template or Import Project | Saving a template, its information dialog and importing a project are not built yet | `meshroom/src/app.rs` |

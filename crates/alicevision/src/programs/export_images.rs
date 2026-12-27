@@ -11,34 +11,15 @@ use anyhow::{Context, bail, ensure};
 use av_camera::Intrinsic;
 use av_core::IndexT;
 use av_image::{
-    Attribute, ColorConfig, Storage, Windows, contains, exr_attributes, read_linear_rgba,
-    read_mask, read_spec, remap_by, sample_linear, write_exr_rgba,
+    Attribute, ColorConfig, Windows, contains, exr_attributes, read_linear_rgba, read_mask,
+    read_spec, remap_by, sample_linear, write_exr_rgba,
 };
 use av_sfmdata::{ExposureSetting, Parts};
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 use nalgebra::Vector2;
 use rayon::prelude::*;
 
-/// Half precision's largest value.
-const HALF_MAX: f32 = 65504.0;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum StorageType {
-    Float,
-    Half,
-    HalfFinite,
-    Auto,
-}
-
-fn storage_type(name: &str) -> Result<StorageType, String> {
-    match name.to_ascii_lowercase().as_str() {
-        "float" => Ok(StorageType::Float),
-        "half" => Ok(StorageType::Half),
-        "halffinite" => Ok(StorageType::HalfFinite),
-        "auto" => Ok(StorageType::Auto),
-        _ => Err("expected float, half, halfFinite or auto".to_owned()),
-    }
-}
+use super::storage::StorageType;
 
 const FILE_TYPES: [&str; 4] = ["exr", "jpg", "png", "tif"];
 
@@ -142,7 +123,7 @@ fn command() -> Command {
         .arg(
             Arg::new("storageDataType")
                 .long("storageDataType")
-                .value_parser(storage_type)
+                .value_parser(StorageType::parse)
                 .default_value("halfFinite")
                 .help("Storage data type of EXR files: float, half, halfFinite, auto."),
         )
@@ -385,28 +366,7 @@ fn process_image(settings: &Settings, job: &Job) -> anyhow::Result<()> {
     drop(pixels);
     tracing::debug!("transformed at {:.2} s", started.elapsed().as_secs_f64());
 
-    let storage = match settings.storage {
-        StorageType::Float => Storage::Float,
-        StorageType::Half => Storage::Half,
-        StorageType::HalfFinite => {
-            output.par_iter_mut().for_each(|pixel| {
-                pixel
-                    .iter_mut()
-                    .for_each(|v| *v = v.clamp(-HALF_MAX, HALF_MAX));
-            });
-            Storage::Half
-        }
-        StorageType::Auto => {
-            let overflow = output
-                .par_iter()
-                .any(|pixel| pixel.iter().any(|&v| v > HALF_MAX || v < -HALF_MAX));
-            if overflow {
-                Storage::Float
-            } else {
-                Storage::Half
-            }
-        }
-    };
+    let storage = settings.storage.prepare(output.as_flattened_mut());
 
     let mut attributes = exr_attributes(&metadata);
     // These came from the photo as numbers, and stay numbers; a text cannot become one.

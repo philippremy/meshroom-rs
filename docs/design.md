@@ -26,7 +26,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-ingest` | cameraInit, dataio, featureEngine, imageProcessing, keyframe | sfmdata and below |
 | `av-mesh` | mesh, mvsData, mvsUtils, fuseCut, sfmMvsUtils | sfmdata and below |
 | `av-depthmap` | depthMap | mesh and below |
-| `av-hdr` | hdr | sfmdata and below |
+| `av-hdr` | hdr | sfmdata and below, solver |
 | `av-photometry` | photometricStereo, lightingEstimation, sphereDetection | sfmdata and below |
 | `av-matching` | matching, matchingImageCollection, imageMatching, voctree, track | ingest, multiview, solver and below |
 | `av-sfm` | sfm, calibration | matching and below, solver |

@@ -80,6 +80,7 @@ cargo build --release --bins --examples
 python3 -I baseline/compare_convert.py       # convertSfMFormat against upstream's
 python3 -I baseline/compare_projection.py    # camera models, points to pixels and pixels to rays
 python3 -I baseline/compare_derivatives.py   # their derivatives in bundle adjustment; needs no baseline
+python3 -I baseline/compare_hdr.py           # every stage of the LdrToHdr programs; needs no baseline
 python3 -I baseline/compare_camera_init.py   # cameraInit against upstream's (uses macOS's sips)
 python3 -I baseline/compare_decode.py        # decoded gray values (--full after a decoder upgrade)
 python3 -I baseline/compare_sift.py          # every stage of the VLFeat port (--full: a whole photo too)
