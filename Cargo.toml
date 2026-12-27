@@ -24,6 +24,7 @@ av-ingest = { path = "crates/av-ingest" }
 av-matching = { path = "crates/av-matching" }
 av-mesh = { path = "crates/av-mesh" }
 av-multiview = { path = "crates/av-multiview" }
+av-panorama = { path = "crates/av-panorama" }
 av-robust = { path = "crates/av-robust" }
 av-sfm = { path = "crates/av-sfm" }
 av-sfmdata = { path = "crates/av-sfmdata" }
@@ -74,6 +75,8 @@ gltf-json = "1.4"
 fbxcel = { version = "0.9", features = ["writer", "tree"] }
 fbxcel-dom = "0.0.10"
 rayon = "1.12"
+# The files of motorised panorama heads (Papywizard).
+roxmltree = "0.21"
 # LGPL-2.1, so only with the feature `lgpl` of av-image.
 rawler = "0.8"
 serde = { version = "1", features = ["derive"] }

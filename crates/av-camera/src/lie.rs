@@ -58,6 +58,75 @@ pub fn rotation_log(r: &Matrix3<f64>) -> Vector3<f64> {
     })
 }
 
+/// Ceres's `RotationMatrixToAngleAxis`, by way of the quaternion.
+pub fn rotation_vector(r: &Matrix3<f64>) -> Vector3<f64> {
+    // w, x, y, z
+    let mut q = [0.0; 4];
+    let trace = r[(0, 0)] + r[(1, 1)] + r[(2, 2)];
+    if trace >= 0.0 {
+        let t = (trace + 1.0).sqrt();
+        q[0] = 0.5 * t;
+        let t = 0.5 / t;
+        q[1] = (r[(2, 1)] - r[(1, 2)]) * t;
+        q[2] = (r[(0, 2)] - r[(2, 0)]) * t;
+        q[3] = (r[(1, 0)] - r[(0, 1)]) * t;
+    } else {
+        let mut i = 0;
+        if r[(1, 1)] > r[(0, 0)] {
+            i = 1;
+        }
+        if r[(2, 2)] > r[(i, i)] {
+            i = 2;
+        }
+        let j = (i + 1) % 3;
+        let k = (j + 1) % 3;
+        let t = (r[(i, i)] - r[(j, j)] - r[(k, k)] + 1.0).sqrt();
+        q[i + 1] = 0.5 * t;
+        let t = 0.5 / t;
+        q[0] = (r[(k, j)] - r[(j, k)]) * t;
+        q[j + 1] = (r[(j, i)] + r[(i, j)]) * t;
+        q[k + 1] = (r[(k, i)] + r[(i, k)]) * t;
+    }
+    let sine = q[1].hypot(q[2]).hypot(q[3]);
+    let scale = if sine != 0.0 {
+        let sign = 1.0f64.copysign(q[0]);
+        2.0 * (sign * sine).atan2(sign * q[0]) / sine
+    } else {
+        2.0
+    };
+    Vector3::new(q[1], q[2], q[3]) * scale
+}
+
+/// The left Jacobian of the rotation group at a rotation vector, and its inverse.
+pub fn left_jacobian(a: &Vector3<f64>) -> Matrix3<f64> {
+    let squared = a.norm_squared();
+    let angle = squared.sqrt();
+    let (first, second) = if angle < 1e-4 {
+        (0.5 - squared / 24.0, 1.0 / 6.0 - squared / 120.0)
+    } else {
+        let half = (0.5 * angle).sin();
+        (
+            2.0 * half * half / squared,
+            (angle - angle.sin()) / (squared * angle),
+        )
+    };
+    let cross = a.cross_matrix();
+    Matrix3::identity() + cross * first + cross * cross * second
+}
+
+pub fn inverse_left_jacobian(a: &Vector3<f64>) -> Matrix3<f64> {
+    let squared = a.norm_squared();
+    let angle = squared.sqrt();
+    let second = if angle < 1e-4 {
+        1.0 / 12.0 + squared / 720.0
+    } else {
+        let half = 0.5 * angle;
+        (1.0 - half / half.tan()) / squared
+    };
+    let cross = a.cross_matrix();
+    Matrix3::identity() - cross * 0.5 + cross * cross * second
+}
+
 #[cfg(test)]
 mod tests {
     use nalgebra::Rotation3;

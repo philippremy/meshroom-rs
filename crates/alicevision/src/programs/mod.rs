@@ -18,6 +18,14 @@ pub mod ldr_to_hdr_merge;
 pub mod ldr_to_hdr_sampling;
 pub mod mesh_filtering;
 pub mod meshing;
+pub mod panorama_compositing;
+pub mod panorama_estimation;
+pub mod panorama_init;
+pub mod panorama_merging;
+pub mod panorama_post_processing;
+pub mod panorama_prepare_images;
+pub mod panorama_seams;
+pub mod panorama_warping;
 pub mod relative_pose_estimating;
 pub mod sfm_bootstrapping;
 pub mod sfm_colorizing;
@@ -26,6 +34,7 @@ pub mod sfm_transform;
 mod storage;
 pub mod texturing;
 pub mod tracks_building;
+mod warped;
 
 /// The mesh format a program's output path names, as upstream takes it from the extension.
 fn mesh_format(path: &std::path::Path) -> anyhow::Result<av_mesh::MeshFormat> {

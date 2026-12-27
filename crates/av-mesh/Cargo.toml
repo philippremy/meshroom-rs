@@ -10,6 +10,7 @@ publish = false
 av-camera.workspace = true
 av-core.workspace = true
 av-image.workspace = true
+av-robust.workspace = true
 av-sfmdata.workspace = true
 axiolid-core.workspace = true
 fbxcel.workspace = true

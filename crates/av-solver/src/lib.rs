@@ -13,4 +13,6 @@ mod problem;
 mod schur;
 
 pub use minimize::{Iteration, Options, Summary, Termination, solve};
-pub use problem::{BlockId, CostFunction, Linearization, Loss, MAX_BLOCKS, Manifold, Problem};
+pub use problem::{
+    BlockId, CostFunction, Linearization, Loss, MAX_BLOCKS, Manifold, Problem, Robust,
+};

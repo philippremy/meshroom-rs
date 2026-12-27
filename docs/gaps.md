@@ -99,7 +99,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Gap | Why | Where |
 | --- | --- | --- |
 | Cameras other than pinhole with `radialk3` are not compared with upstream over a whole adjustment or reconstruction: their residuals and derivatives equal upstream's, and the rest is tested on made-up scenes | No test images | `av-sfm/src/bundle.rs`, `baseline/compare_derivatives.py` |
-| Surveys, constraints and rotation priors are refused | Not ported | `av-sfm/src/bundle.rs` |
+| Surveys, constraints to points and rotation priors are refused; 2D constraints and those between rotations are only used for panoramas | Not ported | `av-sfm/src/bundle.rs` |
 | The reduced system of the cameras is solved dense, on one thread: fine for hundreds of cameras, not for thousands | Not needed yet | `av-solver/src/schur.rs` |
 | The linear step is three times slower than upstream's on one thread | Not optimised yet; most of its time is in assembling the cameras' system | `av-solver/src/schur.rs` |
 
@@ -119,11 +119,23 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | `--calibrationMethod grossberg` works only with `--channelQuantizationPower 10` | Its model is a table of 1024 values; upstream has no other either, and then writes the mean curve | `av-hdr/src/calibration/grossberg.rs` |
 | Tried only on made-up images: no real bracketed photos, and no whole run of upstream's programs to compare with (`compare_hdr.py` compares the stages with upstream's own code) | No HDR dataset, and no baseline where it was ported | `av-hdr`, `programs/hdr.rs` |
 
+## Panorama
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| `panoramaRefining`, `panoramaRigging`, `nodalSfM` and `sphereDetection` are missing | Not ported; Meshroom's panorama templates do not use them | `crates/alicevision` |
+| Panoramas are written as EXR by rows, not by tiles, and only as EXR (`PanoramaMerging` also offers jpg, png and tif) | The `exr` crate writes only what it has whole in tiles. The port reads either; upstream's `panoramaPostProcessing` needs tiles | `av-image/src/strips.rs` |
+| `--compressionMethod dwaa` and `dwab` write zip, with a warning; `--compressionLevel` has no effect | The `exr` crate cannot write them | `programs/panorama_post_processing.rs` |
+| A panorama in the camera's own colors (`no_conversion`) is refused by `panoramaPostProcessing` | Needs DCP profiles, see `cameraInit` | `programs/panorama_post_processing.rs` |
+| `panoramaEstimation` does not write `BA_before.abc`, `BA_after.abc`, its HTML report or graphs | For debugging; nothing reads them | `programs/panorama_estimation.rs` |
+| Tried only on made-up photos: no real ones, so the direction in which `panoramaPrepareImages` turns images by `raw:flip` is not verified | No data set here | `crates/alicevision/tests/panorama.rs` |
+| Not compared with upstream: warping, bundle adjustment, `L1_minimization`, the fisheye circle, merging and post-processing. The seams, all of the blending and `L2_minimization` are; the rest is checked against the made-up world | Need upstream's cameras, Ceres or OpenImageIO, so a baseline | `baseline/compare_panorama.py`, `baseline/compare_rotation_averaging.py` |
+
 ## All programs
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration` and `LdrToHdrMerge` exist | Work in progress | `crates/alicevision` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging` and `panoramaPostProcessing` exist | Work in progress | `crates/alicevision` |
 | `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmColorizing` and `imageMatching`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |

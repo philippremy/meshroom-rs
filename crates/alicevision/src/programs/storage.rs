@@ -37,6 +37,15 @@ impl StorageType {
         }
     }
 
+    /// How to store an image that is written before all of it is known, so without knowing
+    /// whether everything fits.
+    pub fn in_strips(self) -> Storage {
+        match self {
+            Self::Float | Self::Auto => Storage::Float,
+            Self::Half | Self::HalfFinite => Storage::Half,
+        }
+    }
+
     /// Makes the values fit, and says how to store them.
     pub fn prepare(self, values: &mut [f32]) -> Storage {
         match self {

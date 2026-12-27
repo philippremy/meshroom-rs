@@ -57,6 +57,12 @@ impl MaxFlow {
         self.tree[node] == Tree::Sink
     }
 
+    /// Whether a node can still be reached from the source. A node that is on neither side can
+    /// go to either at no cost.
+    pub fn is_source_side(&self, node: usize) -> bool {
+        self.tree[node] == Tree::Source
+    }
+
     /// Computes the maximum flow, and with it the cut.
     pub fn compute(&mut self) -> f32 {
         let n = self.terminal.len();

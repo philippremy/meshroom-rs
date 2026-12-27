@@ -4,6 +4,7 @@
 //! camera are empty, the cells just behind it are full. The cells and the faces between them
 //! become the nodes and edges of a graph, and a minimum cut of it separates empty from full.
 
+use av_robust::MaxFlow;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use rayon::prelude::*;
@@ -11,7 +12,6 @@ use rayon::prelude::*;
 use crate::cameras::Cameras;
 use crate::filter::pixel_size;
 use crate::march::{Geometry, RayMarching};
-use crate::maxflow::MaxFlow;
 use crate::point_cloud::PointCloud;
 use crate::tetra::{Facet, Index, NO_CELL, Tetrahedralization};
 

@@ -13,6 +13,7 @@ mod remap;
 mod resize;
 mod rgba;
 mod sensor_db;
+mod strips;
 mod write;
 
 use std::io;
@@ -21,7 +22,7 @@ use std::path::{Path, PathBuf};
 pub use color::{ColorConfig, color_space};
 pub use fill::fill_holes;
 pub use linear::{LinearImage, read_linear};
-pub use map::{Map, Map8, read_exr_map, read_png_gray, write_png_gray};
+pub use map::{Map, Map8, read_exr_labels, read_exr_map, read_png_gray, write_png_gray};
 pub use metadata::{
     ImageSpec, is_image, is_raw, is_unread_image, read as read_spec, read_exr_doubles,
 };
@@ -31,9 +32,10 @@ pub use remap::{contains, remap, remap_by, sample_linear};
 pub use resize::{Filter, Taps, downscale, downscale_with, resize_with};
 pub use rgba::{RgbaImage, read_linear_rgba, read_rgba_in};
 pub use sensor_db::{Sensor, SensorDatabase};
+pub use strips::{Packing, StripReader, StripWriter};
 pub use write::{
-    Attribute, Storage, Windows, exr_attributes, write_exr_channel, write_exr_rgb, write_exr_rgba,
-    write_rgb8,
+    Attribute, Storage, Windows, exr_attributes, write_exr_channel, write_exr_labels,
+    write_exr_rgb, write_exr_rgba, write_rgb8,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -62,6 +64,8 @@ pub enum Error {
     },
     #[error("cannot read the image '{0}': images with two channels are not supported")]
     TwoChannels(PathBuf),
+    #[error("the image '{0}' does not hold whole numbers")]
+    NotLabels(PathBuf),
     #[error("cannot read the image '{0}': only gray, RGB and RGBA EXR images are supported")]
     Channels(PathBuf),
     #[error("cannot read the color configuration '{path}': {source}")]

@@ -61,6 +61,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | OpenColorIO | `ocio`, pinned: a two months old Rust port, matching the baseline to the last bit for sRGB and linear. `opencolorio-rs` does not build on macOS. |
 | OpenImageIO, for metadata | `kamadak-exif` for EXIF, `exr` for EXR headers; the JFIF and PNG resolution fields are read by hand |
 | LibRaw | `rawler` (LGPL-2.1), behind the feature `lgpl`, which is on by default: see [Camera RAW](#camera-raw) |
+| Boost.PropertyTree, for Papywizard's XML files | `roxmltree` |
 | Expat, for lens correction profiles | later; `cameraInit` refuses `--lensCorrectionProfileInfo` until then |
 | `std::hash`, for IDs | `xxhash-rust` (XXH64) |
 | Boost.Log | `tracing` with `tracing-subscriber` |
@@ -526,3 +527,15 @@ Steps, each checked against upstream on Monstree's six views before the next:
 LSCM and ABF unwrapping come from Geogram upstream. Different (valid) UVs from a pure-Rust crate are accepted: `uvunwrap` (0.3.0) was benchmarked against `foil` on Monstree's mesh and chosen (faster, fuller atlas, less stretch). It does both LSCM and ABF; `av-mesh/src/unwrap.rs` converts its pages to atlases and flips v to the OBJ convention.
 
 Status: steps 1 to 7 are done. On Monstree's six views with Pull remapping the port's meshes have the same triangles as upstream's and the same texture coordinates (but for six triangles); the textures differ by less than 1e-3 on all but 0.04 % of the values. The default PullPush run takes 13 s against upstream's 26 s. `--fillHoles` is OpenImageIO's push-pull (`av_image::fill_holes`, triangle filter, now in `av_image::resize_with`); textures are written as exr, png or jpg.
+
+## Panorama
+
+The eight programs of Meshroom's panorama templates. `av-panorama` has what is about images: the fisheye circle, Papywizard's files, warping, seams, blending, assembling and finishing. `av-sfm` has the rotations: `rotation_averaging.rs`, `panorama.rs` and, in the bundle adjustment, 2D constraints.
+
+Images stay on disk and are read when a part needs them; merging and post-processing read and write a few rows at a time (`av-image/src/strips.rs`), as a panorama can be larger than the memory.
+
+`crates/alicevision/tests/panorama.rs` photographs a made-up world and computes both templates through Meshroom's engine (`cargo test --release -p alicevision --test panorama -- --ignored`, about two minutes). With 48 photos of 1200×800, the 16 cameras are within 0.002° of the true ones and 99.7 % of the panorama within 5 % of the world's brightness; with 18 fisheye photos the 6 cameras are within 0.005°.
+
+`baseline/compare_panorama.py` compares the filling around images, the distances, the first labels, the graph cut and the whole of upstream's `processImage` for its three ways of blending, on three scenes: every number is the same. `baseline/compare_rotation_averaging.py` compares `L2_minimization`: the same to 5e-8 radians when both go on until nothing moves. For what is not compared, see [gaps.md](gaps.md).
+
+USD files hold a prim for each 2D constraint, tens of thousands in a panorama. `openusd` looks through all children of the parent for each new one, which took 170 s for 67,000; `av-sfmdata/src/usd/write.rs` authors each in a layer of its own and tells the parent once, in 2.5 s, with the same file as the result.

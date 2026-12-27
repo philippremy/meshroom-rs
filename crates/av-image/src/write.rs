@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use exr::block::writer::ChunksWriter;
 use exr::block::{BlockIndex, UncompressedBlock};
@@ -129,6 +129,25 @@ pub fn write_exr_channel(
     )
 }
 
+/// Writes an image of whole numbers, such as which view each pixel is taken from, in one
+/// channel, `Y`.
+pub fn write_exr_labels(
+    path: &Path,
+    (width, height): (usize, usize),
+    values: Vec<u32>,
+) -> Result<(), Error> {
+    assert_eq!(values.len(), width * height);
+    let channels = vec![("Y", FlatSamples::U32(values))];
+    write_exr_channels(
+        path,
+        (width, height),
+        channels,
+        &BTreeMap::new(),
+        None,
+        None,
+    )
+}
+
 /// Writes an image of three channels, `R`, `G` and `B`, from values row by row, three per pixel.
 pub fn write_exr_rgb(
     path: &Path,
@@ -207,14 +226,14 @@ fn samples(values: impl Iterator<Item = f32>, storage: Storage) -> FlatSamples {
     }
 }
 
-fn write_exr_channels(
-    path: &Path,
+/// The layer of an image with these channels and attributes.
+pub(crate) fn layer(
     (width, height): (usize, usize),
     channels: Vec<(&str, FlatSamples)>,
     attributes: &BTreeMap<String, Attribute>,
     windows: Option<Windows>,
-    lines: Option<&LineSource>,
-) -> Result<(), Error> {
+    compression: Compression,
+) -> Layer<AnyChannels<FlatSamples>> {
     // EXR's texts are bytes; OpenImageIO puts UTF-8 there.
     let text = |s: &str| Text::from_slice_unchecked(s.as_bytes());
     let mut header = LayerAttributes::default();
@@ -248,11 +267,11 @@ fn write_exr_channels(
             }
         }
     }
-    let layer = Layer::new(
+    Layer::new(
         (width, height),
         header,
         Encoding {
-            compression: Compression::ZIP1,
+            compression,
             blocks: Blocks::ScanLines,
             line_order: LineOrder::Increasing,
         },
@@ -262,10 +281,25 @@ fn write_exr_channels(
                 .map(|(name, samples)| AnyChannel::new(name, samples))
                 .collect(),
         ),
-    );
+    )
+}
 
+/// Where a file is written until it is complete.
+pub(crate) fn temporary(path: &Path) -> PathBuf {
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    let temporary = path.with_file_name(format!("{stem}.{}.exr", std::process::id()));
+    path.with_file_name(format!("{stem}.{}.exr", std::process::id()))
+}
+
+fn write_exr_channels(
+    path: &Path,
+    size: (usize, usize),
+    channels: Vec<(&str, FlatSamples)>,
+    attributes: &BTreeMap<String, Attribute>,
+    windows: Option<Windows>,
+    lines: Option<&LineSource>,
+) -> Result<(), Error> {
+    let layer = layer(size, channels, attributes, windows, Compression::ZIP1);
+    let temporary = temporary(path);
     let mut image = Image::from_layer(layer);
     if let Some(windows) = windows {
         image.attributes.display_window = IntegerBounds::new(

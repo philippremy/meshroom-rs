@@ -34,29 +34,48 @@ pub trait CostFunction: Send + Sync {
     );
 }
 
-/// What a residual block counts for: `weight * rho(s)` of its squared norm `s`, where `rho` is
-/// Huber's function of the given width, or `s` itself.
+/// The function `rho` of a residual block's squared norm that its cost is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Robust {
+    /// The squared norm itself.
+    None,
+    /// Huber's function of the given width.
+    Huber(f64),
+    /// Ceres's `SoftLOneLoss`: `2 a² (sqrt(1 + s / a²) - 1)` for the width `a`.
+    SoftLOne(f64),
+}
+
+/// What a residual block counts for: `weight * rho(s)` of its squared norm `s`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Loss {
-    pub huber: Option<f64>,
+    pub robust: Robust,
     pub weight: f64,
 }
 
 impl Loss {
-    pub const SQUARED: Self = Self {
-        huber: None,
-        weight: 1.0,
-    };
+    pub const SQUARED: Self = Self::new(Robust::None);
+
+    pub const fn new(robust: Robust) -> Self {
+        Self {
+            robust,
+            weight: 1.0,
+        }
+    }
 
     /// `rho(s)` and its derivative.
     ///
-    /// Huber's second derivative is never positive, so Triggs' correction comes down to scaling
+    /// The second derivatives are never positive, so Triggs' correction comes down to scaling
     /// residuals and Jacobians by the square root of the first.
     fn evaluate(&self, s: f64) -> (f64, f64) {
-        let (value, slope) = match self.huber {
-            Some(a) if s > a * a => {
+        let (value, slope) = match self.robust {
+            Robust::Huber(a) if s > a * a => {
                 let r = s.sqrt();
                 (2.0 * a * r - a * a, (a / r).max(f64::MIN_POSITIVE))
+            }
+            Robust::SoftLOne(a) => {
+                let b = a * a;
+                let root = (1.0 + s / b).sqrt();
+                (2.0 * b * (root - 1.0), (1.0 / root).max(f64::MIN_POSITIVE))
             }
             _ => (s, 1.0),
         };

@@ -1,7 +1,7 @@
 //! Projection with its derivatives, for bundle adjustment. The parameters that are refined are
 //! given with each call; `Projector` is the rest of the camera.
 
-use nalgebra::{Matrix2, Matrix2x3, Vector2, Vector3};
+use nalgebra::{Matrix2, Matrix2x3, Matrix3, Vector2, Vector3};
 
 use crate::{Distortion, DistortionKind, Intrinsic, Projection, Undistortion};
 
@@ -159,6 +159,17 @@ pub struct Projected {
     pub by_point: Matrix2x3<f64>,
 }
 
+/// The unit direction along which a pixel is seen, and its derivatives. By the principal point
+/// they are those by the pixel, negated.
+#[derive(Clone, Debug)]
+pub struct Lifted {
+    pub ray: Vector3<f64>,
+    pub by_scale: [Vector3<f64>; 2],
+    pub by_offset: [Vector3<f64>; 2],
+    /// One for each parameter the distortion has.
+    pub by_distortion: [Vector3<f64>; MAX_DISTORTION],
+}
+
 /// The part of a camera that bundle adjustment does not refine.
 #[derive(Clone, Copy, Debug)]
 pub struct Projector {
@@ -234,6 +245,63 @@ impl Projector {
             by_scale,
             by_distortion: distorted.by_params.map(|c| c.component_mul(&unit)),
             by_point: by_plane * self.lay_out_derivative(scale, point),
+        }
+    }
+
+    /// `Intrinsic::back_project` for a camera with these parameters.
+    pub fn lift(
+        &self,
+        scale: Vector2<f64>,
+        offset: Vector2<f64>,
+        distortion: &[f64],
+        pixel: Vector2<f64>,
+    ) -> Vector3<f64> {
+        let mut p = (pixel - offset - self.half_size).component_div(&self.unit(scale));
+        if let Some(kind) = self.distortion {
+            p = Distortion::remove_with(kind, distortion, p);
+        }
+        match self.plane {
+            Plane::Pinhole => Vector3::new(p.x, p.y, 1.0).normalize(),
+            Plane::Equidistant { edge, .. } => {
+                let (sin, cos) = (p.norm() * edge / scale.x).sin_cos();
+                outward(p.push(0.0)).push(0.0) * sin + Vector3::z() * cos
+            }
+            Plane::Equirectangular => {
+                let (longitude, latitude) = (p.x, p.y);
+                Vector3::new(
+                    latitude.cos() * longitude.sin(),
+                    latitude.sin(),
+                    latitude.cos() * longitude.cos(),
+                )
+            }
+        }
+    }
+
+    /// The same with its derivatives. They follow from those of the projection, as the ray
+    /// keeps its length and is seen at the same pixel whatever the parameters. Where the
+    /// projection cannot be turned round they are zero.
+    pub fn differentiate_lift(
+        &self,
+        scale: Vector2<f64>,
+        offset: Vector2<f64>,
+        distortion: &[f64],
+        pixel: Vector2<f64>,
+    ) -> Lifted {
+        let ray = self.lift(scale, offset, distortion, pixel);
+        let seen = self.differentiate(scale, offset, distortion, ray);
+        let mut system = Matrix3::zeros();
+        system.fixed_rows_mut::<2>(0).copy_from(&seen.by_point);
+        system.set_row(2, &ray.transpose());
+        let inverse = system
+            .try_inverse()
+            .filter(|m| m.iter().all(|v| v.is_finite()))
+            .unwrap_or_else(Matrix3::zeros);
+        let against = |by: Vector2<f64>| -(inverse * by.push(0.0));
+        Lifted {
+            ray,
+            by_scale: [0, 1].map(|i| against(seen.by_scale.column(i).into_owned())),
+            by_offset: [Vector2::x(), Vector2::y()].map(against),
+            by_distortion: seen.by_distortion.map(against),
         }
     }
 
@@ -349,6 +417,50 @@ mod tests {
         );
     }
 
+    fn check_lift(
+        camera: &Intrinsic,
+        projector: &Projector,
+        params: &[f64],
+        pixel: Vector2<f64>,
+        what: &str,
+    ) {
+        let (scale, offset) = (camera.scale, camera.offset);
+        let found = projector.differentiate_lift(scale, offset, params, pixel);
+        assert!(
+            (found.ray - camera.back_project(pixel)).norm() < 1e-9,
+            "{what}"
+        );
+        // The distortions are taken off to 1e-8 only, so by wide steps.
+        let check = |derivative: Vector3<f64>, h: f64, at: &dyn Fn(f64) -> Vector3<f64>| {
+            let expected = (at(h) - at(-h)) / (2.0 * h);
+            // Close to where a distortion folds back, a step is not small.
+            assert!(
+                derivative.norm() * h > 2e-3
+                    || (derivative - expected).norm() < 1e-3 * expected.norm().max(1e-4 / h),
+                "{what}: {derivative:?}, and by differences {expected:?}"
+            );
+        };
+        for axis in 0..2 {
+            check(found.by_scale[axis], 1.0, &|h| {
+                let mut moved = scale;
+                moved[axis] += h;
+                projector.lift(moved, offset, params, pixel)
+            });
+            check(found.by_offset[axis], 1.0, &|h| {
+                let mut moved = offset;
+                moved[axis] += h;
+                projector.lift(scale, moved, params, pixel)
+            });
+        }
+        for i in 0..params.len() {
+            check(found.by_distortion[i], 1e-3, &|h| {
+                let mut moved = params.to_vec();
+                moved[i] += h;
+                projector.lift(scale, offset, &moved, pixel)
+            });
+        }
+    }
+
     #[test]
     fn projection_is_the_cameras_and_its_derivatives_are_its_own() {
         let mut cameras = 0;
@@ -410,6 +522,10 @@ mod tests {
                                 &format!("{what}, point"),
                             );
                         }
+                    }
+                    // By the axis, what the distortions are taken off to is too coarse.
+                    if point.xy().norm() > 1e-3 {
+                        check_lift(&camera, &projector, &params, seen.pixel, &what);
                     }
                     for i in 0..params.len() {
                         let found = difference(1e-6, &|h| {

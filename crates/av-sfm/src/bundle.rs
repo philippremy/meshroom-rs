@@ -1,15 +1,21 @@
 //! One bundle adjustment of a scene, as upstream's `BundleAdjustmentCeres` poses it to Ceres.
 //!
-//! All camera models, and reprojection errors only. What else upstream's adjuster knows is
-//! refused: rigs, depths, landmarks held in a view's frame,
-//! surveys, constraints and priors.
+//! All camera models, reprojection errors, and for panoramas the matches between views that
+//! only turn (`constraints_2d`) and the priors on their rotations. What else upstream's
+//! adjuster knows is refused: rigs, depths, landmarks held in a view's frame, surveys and
+//! constraints of points.
 
 use std::collections::BTreeMap;
 
-use av_camera::{InitMode, Intrinsic, Projector, rotation_exp};
+use av_camera::{
+    InitMode, Intrinsic, Projector, inverse_left_jacobian, left_jacobian, rotation_exp,
+    rotation_vector,
+};
 use av_core::IndexT;
-use av_sfmdata::{Pose, SfmData};
-use av_solver::{BlockId, CostFunction, Loss, Manifold, Options, Problem, Summary, Termination};
+use av_sfmdata::{Pose, SfmData, View};
+use av_solver::{
+    BlockId, CostFunction, Loss, Manifold, Options, Problem, Robust, Summary, Termination,
+};
 use nalgebra::{Matrix2, Matrix3, Vector2, Vector3};
 
 /// The largest correction to the focal length's prior, as a part of the longer image side.
@@ -37,103 +43,52 @@ fn rotate(vector: &Vector3<f64>, point: &Vector3<f64>) -> Vector3<f64> {
     point * cos + axis.cross(point) * sin + axis * along
 }
 
-/// Ceres's `RotationMatrixToAngleAxis`, by way of the quaternion.
-fn rotation_vector(r: &Matrix3<f64>) -> Vector3<f64> {
-    // w, x, y, z
-    let mut q = [0.0; 4];
-    let trace = r[(0, 0)] + r[(1, 1)] + r[(2, 2)];
-    if trace >= 0.0 {
-        let t = (trace + 1.0).sqrt();
-        q[0] = 0.5 * t;
-        let t = 0.5 / t;
-        q[1] = (r[(2, 1)] - r[(1, 2)]) * t;
-        q[2] = (r[(0, 2)] - r[(2, 0)]) * t;
-        q[3] = (r[(1, 0)] - r[(0, 1)]) * t;
-    } else {
-        let mut i = 0;
-        if r[(1, 1)] > r[(0, 0)] {
-            i = 1;
-        }
-        if r[(2, 2)] > r[(i, i)] {
-            i = 2;
-        }
-        let j = (i + 1) % 3;
-        let k = (j + 1) % 3;
-        let t = (r[(i, i)] - r[(j, j)] - r[(k, k)] + 1.0).sqrt();
-        q[i + 1] = 0.5 * t;
-        let t = 0.5 / t;
-        q[0] = (r[(k, j)] - r[(j, k)]) * t;
-        q[j + 1] = (r[(j, i)] + r[(i, j)]) * t;
-        q[k + 1] = (r[(k, i)] + r[(i, k)]) * t;
-    }
-    let sine = q[1].hypot(q[2]).hypot(q[3]);
-    let scale = if sine != 0.0 {
-        let sign = 1.0f64.copysign(q[0]);
-        2.0 * (sign * sine).atan2(sign * q[0]) / sine
-    } else {
-        2.0
-    };
-    Vector3::new(q[1], q[2], q[3]) * scale
-}
-
-/// The left Jacobian of the rotation group at a rotation vector, and its inverse.
-fn left_jacobian(a: &Vector3<f64>) -> Matrix3<f64> {
-    let squared = a.norm_squared();
-    let angle = squared.sqrt();
-    let (first, second) = if angle < 1e-4 {
-        (0.5 - squared / 24.0, 1.0 / 6.0 - squared / 120.0)
-    } else {
-        let half = (0.5 * angle).sin();
-        (
-            2.0 * half * half / squared,
-            (angle - angle.sin()) / (squared * angle),
-        )
-    };
-    let cross = a.cross_matrix();
-    Matrix3::identity() + cross * first + cross * cross * second
-}
-
-fn inverse_left_jacobian(a: &Vector3<f64>) -> Matrix3<f64> {
-    let squared = a.norm_squared();
-    let angle = squared.sqrt();
-    let second = if angle < 1e-4 {
-        1.0 / 12.0 + squared / 720.0
-    } else {
-        let half = 0.5 * angle;
-        (1.0 - half / half.tan()) / squared
-    };
-    let cross = a.cross_matrix();
-    Matrix3::identity() - cross * 0.5 + cross * cross * second
-}
-
 /// A pose as `[rotation vector, centre]`, moved in the camera's frame: the rotation by
-/// `exp(w) R`, the centre by `R' v`.
-struct PoseFrame;
+/// `exp(w) R`, the centre by `R' v`. What is locked is taken out of the step.
+struct PoseFrame {
+    rotation_locked: bool,
+    center_locked: bool,
+}
 
 impl Manifold for PoseFrame {
     fn tangent_size(&self) -> usize {
-        6
+        3 * (usize::from(!self.rotation_locked) + usize::from(!self.center_locked))
     }
 
     fn plus(&self, x: &[f64], delta: &[f64], moved: &mut [f64]) {
         let rotation = rotation_exp(&Vector3::new(x[0], x[1], x[2]));
-        let turn = rotation_exp(&Vector3::new(delta[0], delta[1], delta[2]));
-        moved[..3].copy_from_slice(rotation_vector(&(turn * rotation)).as_slice());
-        let center = Vector3::new(x[3], x[4], x[5])
-            + rotation.transpose() * Vector3::new(delta[3], delta[4], delta[5]);
-        moved[3..6].copy_from_slice(center.as_slice());
+        moved.copy_from_slice(x);
+        let mut steps = delta.as_chunks::<3>().0.iter().map(|&d| Vector3::from(d));
+        if !self.rotation_locked
+            && let Some(turn) = steps.next()
+        {
+            let turned = rotation_exp(&turn) * rotation;
+            moved[..3].copy_from_slice(rotation_vector(&turned).as_slice());
+        }
+        if !self.center_locked
+            && let Some(shift) = steps.next()
+        {
+            let center = Vector3::new(x[3], x[4], x[5]) + rotation.transpose() * shift;
+            moved[3..6].copy_from_slice(center.as_slice());
+        }
     }
 
     fn plus_jacobian(&self, x: &[f64], jacobian: &mut [f64]) {
         let a = Vector3::new(x[0], x[1], x[2]);
-        let turn = inverse_left_jacobian(&a);
-        let shift = rotation_exp(&a).transpose();
+        let width = self.tangent_size();
         jacobian.fill(0.0);
-        for i in 0..3 {
-            for j in 0..3 {
-                jacobian[i * 6 + j] = turn[(i, j)];
-                jacobian[(i + 3) * 6 + j + 3] = shift[(i, j)];
+        let mut put = |row: usize, column: usize, m: Matrix3<f64>| {
+            for i in 0..3 {
+                for j in 0..3 {
+                    jacobian[(row + i) * width + column + j] = m[(i, j)];
+                }
             }
+        };
+        if !self.rotation_locked {
+            put(0, 0, inverse_left_jacobian(&a));
+        }
+        if !self.center_locked {
+            put(3, width - 3, rotation_exp(&a).transpose());
         }
     }
 }
@@ -234,6 +189,10 @@ impl Reprojection {
             weight: weight / scale,
         }
     }
+
+    fn store(&self, pixel: Vector2<f64>, residuals: &mut [f64]) {
+        residuals.copy_from_slice((self.weight * (pixel - self.observed)).as_slice());
+    }
 }
 
 impl CostFunction for Reprojection {
@@ -254,20 +213,16 @@ impl CostFunction for Reprojection {
         let turn = Vector3::new(pose[0], pose[1], pose[2]);
         let offset = Vector3::new(point[0] - pose[3], point[1] - pose[4], point[2] - pose[5]);
         let x = rotate(&turn, &offset);
-        let mut store = |pixel: Vector2<f64>| {
-            let residual = self.weight * (pixel - self.observed);
-            residuals[0] = residual.x;
-            residuals[1] = residual.y;
-        };
 
         let Some([by_intrinsics, by_distortion, by_pose, by_position]) = jacobians else {
-            store(self.projector.project(scale, principal, distortion, x));
+            let pixel = self.projector.project(scale, principal, distortion, x);
+            self.store(pixel, residuals);
             return;
         };
         let seen = self
             .projector
             .differentiate(scale, principal, distortion, x);
-        store(seen.pixel);
+        self.store(seen.pixel, residuals);
         let by_scale = self.weight * seen.by_scale;
         for i in 0..2 {
             for j in 0..2 {
@@ -305,6 +260,171 @@ impl CostFunction for Reprojection {
                 by_pose[i * 6 + 3 + j] = -by_point[(i, j)];
                 by_position[i * 3 + j] = by_point[(i, j)];
             }
+        }
+    }
+}
+
+/// The rotation of a pose's block.
+fn turn_of(pose: &[f64]) -> Vector3<f64> {
+    Vector3::new(pose[0], pose[1], pose[2])
+}
+
+/// The error, in feature scales, of where the second of two views that see the same from one
+/// place sees what the first does. Its parameter blocks are the intrinsics and distortion of
+/// the first, those of the second if it is another camera, and the poses, of which only the
+/// rotations count: one if both views have the same.
+struct Match {
+    first: Projector,
+    /// Where a camera without its `Undistortion` would have seen it.
+    observed: Vector2<f64>,
+    second: Reprojection,
+    same_camera: bool,
+    same_pose: bool,
+}
+
+impl CostFunction for Match {
+    fn residual_size(&self) -> usize {
+        2
+    }
+
+    fn evaluate(
+        &self,
+        parameters: &[&[f64]],
+        residuals: &mut [f64],
+        jacobians: Option<&mut [&mut [f64]]>,
+    ) {
+        // The second camera's blocks, and those of the poses.
+        let camera = if self.same_camera { 0 } else { 2 };
+        let poses = [camera + 2, camera + if self.same_pose { 2 } else { 3 }];
+        let split = |own: &[f64]| (Vector2::new(own[0], own[1]), Vector2::new(own[2], own[3]));
+        let (scale, offset) = split(parameters[0]);
+        let (other_scale, other_offset) = split(parameters[camera]);
+        let distortions = [parameters[1], parameters[camera + 1]];
+        let turns = poses.map(|p| turn_of(parameters[p]));
+        let to_world = rotation_exp(&turns[0]).transpose();
+        let to_second = rotation_exp(&turns[1]);
+        let project = &self.second.projector;
+
+        let Some(jacobians) = jacobians else {
+            let ray = self
+                .first
+                .lift(scale, offset, distortions[0], self.observed);
+            let x = to_second * (to_world * ray);
+            let pixel = project.project(other_scale, other_offset, distortions[1], x);
+            self.second.store(pixel, residuals);
+            return;
+        };
+        let lifted = self
+            .first
+            .differentiate_lift(scale, offset, distortions[0], self.observed);
+        let in_world = to_world * lifted.ray;
+        let x = to_second * in_world;
+        let seen = project.differentiate(other_scale, other_offset, distortions[1], x);
+        self.second.store(seen.pixel, residuals);
+
+        let weight = &self.second.weight;
+        let by_x = weight * seen.by_point;
+        let by_ray = by_x * to_second * to_world;
+        let mut add = |block: usize, column: usize, by: Vector2<f64>| {
+            let width = parameters[block].len();
+            jacobians[block][column] += by.x;
+            jacobians[block][width + column] += by.y;
+        };
+        for i in 0..2 {
+            add(0, i, by_ray * lifted.by_scale[i]);
+            add(0, 2 + i, by_ray * lifted.by_offset[i]);
+            add(camera, i, weight * seen.by_scale.column(i));
+            add(camera, 2 + i, weight.column(i).into_owned());
+        }
+        // A camera without distortion has a placeholder, by which it is zero.
+        for (i, by) in lifted.by_distortion.iter().enumerate() {
+            if i < distortions[0].len() {
+                add(1, i, by_ray * by);
+            }
+        }
+        for (i, by) in seen.by_distortion.iter().enumerate() {
+            if i < distortions[1].len() {
+                add(camera + 1, i, weight * by);
+            }
+        }
+        // Views that share a pose do not turn against each other.
+        if !self.same_pose {
+            let by_first = by_x * to_second * in_world.cross_matrix() * left_jacobian(&-turns[0]);
+            let by_second = -by_x * x.cross_matrix() * left_jacobian(&turns[1]);
+            for i in 0..3 {
+                add(poses[0], i, by_first.column(i).into_owned());
+                add(poses[1], i, by_second.column(i).into_owned());
+            }
+        }
+    }
+}
+
+/// How far the rotation between two views, `[rotation vector, ...]` each, is from a given one:
+/// the rotation vector of `R2 R1' M'`, times a weight.
+pub(crate) struct RelativeRotation {
+    pub second_from_first: Matrix3<f64>,
+    pub weight: f64,
+}
+
+impl CostFunction for RelativeRotation {
+    fn residual_size(&self) -> usize {
+        3
+    }
+
+    fn evaluate(
+        &self,
+        parameters: &[&[f64]],
+        residuals: &mut [f64],
+        jacobians: Option<&mut [&mut [f64]]>,
+    ) {
+        let turns = [turn_of(parameters[0]), turn_of(parameters[1])];
+        let between = rotation_exp(&turns[1]) * rotation_exp(&turns[0]).transpose();
+        let error = rotation_vector(&(between * self.second_from_first.transpose()));
+        residuals.copy_from_slice((error * self.weight).as_slice());
+        let Some(jacobians) = jacobians else {
+            return;
+        };
+        let by_turn = inverse_left_jacobian(&error) * self.weight;
+        let by = [
+            -by_turn * between * left_jacobian(&turns[0]),
+            by_turn * left_jacobian(&turns[1]),
+        ];
+        for (block, by) in by.iter().enumerate() {
+            let width = parameters[block].len();
+            for i in 0..3 {
+                for j in 0..3 {
+                    jacobians[block][i * width + j] = by[(i, j)];
+                }
+            }
+        }
+    }
+}
+
+enum Cost {
+    Reprojection(Reprojection),
+    Match(Box<Match>),
+    Rotation(Box<RelativeRotation>),
+}
+
+impl CostFunction for Cost {
+    fn residual_size(&self) -> usize {
+        match self {
+            Self::Reprojection(cost) => cost.residual_size(),
+            Self::Match(cost) => cost.residual_size(),
+            Self::Rotation(cost) => cost.residual_size(),
+        }
+    }
+
+    fn evaluate(
+        &self,
+        parameters: &[&[f64]],
+        residuals: &mut [f64],
+        jacobians: Option<&mut [&mut [f64]]>,
+    ) {
+        match self {
+            Self::Reprojection(cost) => cost.evaluate(parameters, residuals, jacobians),
+            Self::Match(cost) => cost.evaluate(parameters, residuals, jacobians),
+            Self::Rotation(cost) => cost.evaluate(parameters, residuals, jacobians),
         }
     }
 }
@@ -398,7 +518,7 @@ struct Part {
 }
 
 struct Bundle {
-    problem: Problem<Reprojection>,
+    problem: Problem<Cost>,
     poses: BTreeMap<IndexT, Part>,
     /// Intrinsics and distortion.
     intrinsics: BTreeMap<IndexT, (Part, Part)>,
@@ -411,11 +531,8 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
     if !data.survey_points.is_empty() {
         return Err(Error::Unsupported("surveyed points"));
     }
-    if !data.constraints_2d.is_empty() || !data.constraint_points.is_empty() {
-        return Err(Error::Unsupported("constraints"));
-    }
-    if !data.rotation_priors.is_empty() {
-        return Err(Error::Unsupported("rotation priors"));
+    if !data.constraint_points.is_empty() {
+        return Err(Error::Unsupported("constraints of points"));
     }
     let mut problem = Problem::default();
 
@@ -426,9 +543,15 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
             continue;
         }
         let block = problem.add_block(&pose_values(&camera.pose));
-        let refined = !camera.locked && state == State::Refined;
+        let refined = !camera.locked
+            && state == State::Refined
+            && (options.refine_rotation || options.refine_center);
         if refined {
-            problem.set_manifold(block, Box::new(PoseFrame));
+            let frame = PoseFrame {
+                rotation_locked: !options.refine_rotation,
+                center_locked: !options.refine_center,
+            };
+            problem.set_manifold(block, Box::new(frame));
         } else {
             problem.set_constant(block);
         }
@@ -454,14 +577,15 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
             continue;
         }
         let block = problem.add_block(&camera_values(intrinsic).0);
-        let refined = !intrinsic.locked && state == State::Refined;
+        let refined = !intrinsic.locked && state == State::Refined && options.refines_intrinsics();
         if refined {
             let (width, height) = (f64::from(intrinsic.width), f64::from(intrinsic.height));
             let mut ratio = 1.0;
             let mut ratio_locked = true;
-            if !intrinsic.scale_locked {
+            let focal_locked = intrinsic.scale_locked || !options.refine_focal;
+            if !focal_locked {
                 let prior = intrinsic.initial_scale;
-                if prior.x > 0.0 && prior.y > 0.0 {
+                if options.focal_prior && prior.x > 0.0 && prior.y > 0.0 {
                     let range = FOCAL_RANGE * width.max(height);
                     let low = (prior.y - range).max(0.0);
                     let high = (prior.y + range).max(0.0);
@@ -486,7 +610,7 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
                 block,
                 Box::new(FocalAndCenter {
                     ratio,
-                    focal_locked: intrinsic.scale_locked,
+                    focal_locked,
                     ratio_locked,
                     center_locked,
                 }),
@@ -503,6 +627,7 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
         let block = problem.add_block(&camera_values(intrinsic).1);
         // A locked camera's distortion is held too.
         let refined = own.refined
+            && options.refine_distortion
             && intrinsic.distortion.as_ref().is_some_and(|distortion| {
                 !distortion.locked
                     && intrinsic.distortion_initialization_mode != InitMode::Calibrated
@@ -513,10 +638,7 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
         intrinsics.insert(id, (own, Part { block, refined }));
     }
 
-    let loss = Loss {
-        huber: Some(options.huber),
-        weight: 1.0,
-    };
+    let loss = Loss::new(Robust::Huber(options.huber));
     let mut landmarks = BTreeMap::new();
     for (&id, landmark) in &data.landmarks {
         let state = state(&states.landmarks, id);
@@ -555,7 +677,7 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
                 observation.scale,
             );
             let blocks = [own.block, distortion.block, pose.block, point];
-            problem.add_residual(cost, loss, &blocks);
+            problem.add_residual(Cost::Reprojection(cost), loss, &blocks);
         }
         landmarks.insert(
             id,
@@ -566,6 +688,70 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
         );
     }
 
+    let view_of = |id: IndexT| {
+        let view = data.views.get(&id).ok_or(Error::IncompleteView(id))?;
+        if view.is_pose_independent() {
+            Ok(view)
+        } else {
+            Err(Error::Unsupported("rigs"))
+        }
+    };
+    let pose_of = |view: &View| view.pose.and_then(|id| poses.get(&id)).map(|p| p.block);
+    for constraint in &data.constraints_2d {
+        let views = [
+            view_of(constraint.first_view)?,
+            view_of(constraint.second_view)?,
+        ];
+        let (Some(first), Some(second)) = (pose_of(views[0]), pose_of(views[1])) else {
+            continue;
+        };
+        let camera = |view: &View| {
+            let id = view.intrinsic.ok_or(Error::IncompleteView(view.id))?;
+            let (own, distortion) = intrinsics.get(&id).ok_or(Error::IncompleteView(view.id))?;
+            Ok::<_, Error>((&data.intrinsics[&id], [own.block, distortion.block]))
+        };
+        let (from, from_blocks) = camera(views[0])?;
+        let (to, to_blocks) = camera(views[1])?;
+        let cost = Match {
+            first: Projector::new(from),
+            observed: match &from.undistortion {
+                Some(undistortion) => undistortion.undistort(constraint.first.position),
+                None => constraint.first.position,
+            },
+            second: Reprojection::new(to, constraint.second.position, constraint.second.scale),
+            same_camera: from_blocks == to_blocks,
+            same_pose: first == second,
+        };
+        let mut blocks = from_blocks.to_vec();
+        if !cost.same_camera {
+            blocks.extend(to_blocks);
+        }
+        blocks.push(first);
+        if !cost.same_pose {
+            blocks.push(second);
+        }
+        problem.add_residual(Cost::Match(Box::new(cost)), loss, &blocks);
+    }
+    for prior in &data.rotation_priors {
+        let ends = [
+            pose_of(view_of(prior.first)?),
+            pose_of(view_of(prior.second)?),
+        ];
+        // Between views that share a pose there is nothing to hold.
+        let [Some(first), Some(second)] = ends else {
+            continue;
+        };
+        if first != second {
+            let cost = RelativeRotation {
+                second_from_first: prior.second_from_first,
+                // In degrees.
+                weight: 180.0 / std::f64::consts::PI,
+            };
+            let blocks = [first, second];
+            problem.add_residual(Cost::Rotation(Box::new(cost)), Loss::SQUARED, &blocks);
+        }
+    }
+
     Ok(Bundle {
         problem,
         poses,
@@ -574,11 +760,17 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
     })
 }
 
-/// What upstream's `sfmExpanding` sets.
+/// What to refine, and how. The defaults are what upstream's `sfmExpanding` sets.
 #[derive(Clone, Copy, Debug)]
 pub struct BundleOptions {
     pub max_iterations: usize,
     pub huber: f64,
+    pub refine_rotation: bool,
+    pub refine_center: bool,
+    pub refine_focal: bool,
+    pub refine_distortion: bool,
+    /// Whether the focal length keeps near its initial value, where that is known.
+    pub focal_prior: bool,
     /// The principal point is refined for a camera with at least this many views; 0: never.
     pub min_views_for_center: usize,
     /// Whether the points move.
@@ -590,6 +782,11 @@ impl Default for BundleOptions {
         Self {
             max_iterations: 50,
             huber: 16.0,
+            refine_rotation: true,
+            refine_center: true,
+            refine_focal: true,
+            refine_distortion: true,
+            focal_prior: true,
             min_views_for_center: 3,
             refine_structure: true,
         }
@@ -597,6 +794,10 @@ impl Default for BundleOptions {
 }
 
 impl BundleOptions {
+    fn refines_intrinsics(&self) -> bool {
+        self.refine_focal || self.refine_distortion || self.min_views_for_center > 0
+    }
+
     fn solver(&self) -> Options {
         Options {
             max_iterations: self.max_iterations,
@@ -677,11 +878,12 @@ pub fn refine_pose(
     problem.set_constant(own);
     problem.set_constant(distortion);
     let moved = problem.add_block(&pose_values(pose));
-    problem.set_manifold(moved, Box::new(PoseFrame));
-    let loss = Loss {
-        huber: Some(options.huber),
-        weight: 1.0,
+    let frame = PoseFrame {
+        rotation_locked: false,
+        center_locked: false,
     };
+    problem.set_manifold(moved, Box::new(frame));
+    let loss = Loss::new(Robust::Huber(options.huber));
     for (x, &seen) in points.iter().zip(observed) {
         let point = problem.add_block(&[x.x, x.y, x.z]);
         problem.set_constant(point);
@@ -704,9 +906,13 @@ pub(crate) mod tests {
 
     /// The derivative of `f` at `x` by central differences, a row for each of its values.
     fn numeric(x: &[f64], rows: usize, f: impl Fn(&[f64], &mut [f64])) -> Vec<f64> {
+        numeric_by(1e-6, x, rows, f)
+    }
+
+    fn numeric_by(step: f64, x: &[f64], rows: usize, f: impl Fn(&[f64], &mut [f64])) -> Vec<f64> {
         let mut out = vec![0.0; rows * x.len()];
         for k in 0..x.len() {
-            let h = 1e-6 * x[k].abs().max(1.0);
+            let h = step * x[k].abs().max(1.0);
             let (mut low, mut high) = (x.to_vec(), x.to_vec());
             low[k] -= h;
             high[k] += h;
@@ -821,6 +1027,83 @@ pub(crate) mod tests {
                     cost.evaluate(&moved, out, None);
                 });
                 close(&expected, &found[block], &name(&camera));
+            }
+        }
+    }
+
+    #[test]
+    fn the_match_derivatives_are_those_of_its_residual() {
+        let all = cameras();
+        for (k, camera) in all.iter().enumerate() {
+            let next = &all[(k + 1) % all.len()];
+            for (other, same_pose) in [(camera, false), (next, false), (next, true)] {
+                let same_camera = std::ptr::eq(camera, other);
+                let observed = Vector2::new(2300.0, 1700.0);
+                let cost = Match {
+                    first: Projector::new(camera),
+                    observed: match &camera.undistortion {
+                        Some(undistortion) => undistortion.undistort(observed),
+                        None => observed,
+                    },
+                    second: Reprojection::new(other, Vector2::new(2100.0, 1400.0), 3.0),
+                    same_camera,
+                    same_pose,
+                };
+                let (own, distortion) = camera_values(camera);
+                let (other_own, other_distortion) = camera_values(other);
+                let mut parameters: Vec<&[f64]> = vec![&own, &distortion];
+                if !same_camera {
+                    parameters.extend([&other_own[..], &other_distortion]);
+                }
+                parameters.push(&[0.3, -0.7, 0.2, 0.1, -0.4, 0.3]);
+                if !same_pose {
+                    parameters.push(&[0.25, -0.6, 0.3, 5.0, 6.0, 7.0]);
+                }
+                let mut found: Vec<Vec<f64>> =
+                    parameters.iter().map(|p| vec![0.0; 2 * p.len()]).collect();
+                let mut jacobians: Vec<&mut [f64]> =
+                    found.iter_mut().map(Vec::as_mut_slice).collect();
+                cost.evaluate(&parameters, &mut [0.0; 2], Some(&mut jacobians));
+                for block in 0..parameters.len() {
+                    // Distortions are taken off to some 1e-8 only, so by wide steps.
+                    let expected = numeric_by(1e-3, parameters[block], 2, |x, out| {
+                        let mut moved = parameters.clone();
+                        moved[block] = x;
+                        cost.evaluate(&moved, out, None);
+                    });
+                    let what = format!("{} to {}, block {block}", name(camera), name(other));
+                    for (a, b) in expected.iter().zip(&found[block]) {
+                        assert!(
+                            (a - b).abs() < 5e-3 * a.abs().max(4.0),
+                            "{what}: {a} and {b}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_rotation_derivatives_are_those_of_its_residual() {
+        let cost = RelativeRotation {
+            second_from_first: rotation_exp(&Vector3::new(0.3, 0.2, -0.1)),
+            weight: 57.0,
+        };
+        for parameters in [
+            [&[0.3, -0.7, 0.2][..], &[-0.2, 0.4, 1.3]],
+            [&[0.3, -0.7, 0.2, 0.0, 0.0, 0.0], &[0.0; 6]],
+        ] {
+            let mut found: Vec<Vec<f64>> =
+                parameters.iter().map(|p| vec![0.0; 3 * p.len()]).collect();
+            let mut jacobians: Vec<&mut [f64]> = found.iter_mut().map(Vec::as_mut_slice).collect();
+            cost.evaluate(&parameters, &mut [0.0; 3], Some(&mut jacobians));
+            for block in 0..2 {
+                let expected = numeric(parameters[block], 3, |x, out| {
+                    let mut moved = parameters;
+                    moved[block] = x;
+                    cost.evaluate(&moved, out, None);
+                });
+                close(&expected, &found[block], "rotation");
             }
         }
     }
@@ -959,10 +1242,19 @@ pub(crate) mod tests {
     fn a_pose_step_has_the_derivative_it_says() {
         for turn in [[0.0, 0.0, 0.0], [0.4, -1.3, 2.1]] {
             let x = [turn[0], turn[1], turn[2], 1.0, -2.0, 0.5];
-            let mut found = [0.0; 36];
-            PoseFrame.plus_jacobian(&x, &mut found);
-            let expected = numeric(&[0.0; 6], 6, |delta, out| PoseFrame.plus(&x, delta, out));
-            close(&expected, &found, "pose");
+            for (rotation_locked, center_locked) in [(false, false), (false, true), (true, false)] {
+                let frame = PoseFrame {
+                    rotation_locked,
+                    center_locked,
+                };
+                let width = frame.tangent_size();
+                let mut found = vec![1.0; 6 * width];
+                frame.plus_jacobian(&x, &mut found);
+                let expected = numeric(&vec![0.0; width], 6, |delta, out| {
+                    frame.plus(&x, delta, out);
+                });
+                close(&expected, &found, "pose");
+            }
         }
     }
 

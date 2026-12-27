@@ -233,6 +233,7 @@ pub struct EssentialKernel {
     camera_y: Vec<Vector2<f64>>,
     inverses: [Matrix3<f64>; 2],
     log_alpha0: f64,
+    symmetric: bool,
 }
 
 impl EssentialKernel {
@@ -266,7 +267,22 @@ impl EssentialKernel {
             y: y.to_vec(),
             inverses,
             log_alpha0: (2.0 * diameter / (width * height) * 0.5).log10(),
+            symmetric: false,
         })
+    }
+
+    /// Uses the distances in both images.
+    pub fn symmetric(mut self) -> Self {
+        self.symmetric = true;
+        self
+    }
+
+    fn distance_to(&self, f: &Matrix3<f64>, x: Vector2<f64>, y: Vector2<f64>) -> f64 {
+        if self.symmetric {
+            symmetric_epipolar_distance(f, x, y)
+        } else {
+            epipolar_distance(f, x, y)
+        }
     }
 
     /// The fundamental matrix that goes with an essential matrix of these cameras.
@@ -299,7 +315,7 @@ impl Kernel for EssentialKernel {
     }
 
     fn error(&self, index: usize, model: &Self::Model) -> f64 {
-        epipolar_distance(&self.fundamental(model), self.x[index], self.y[index])
+        self.distance_to(&self.fundamental(model), self.x[index], self.y[index])
     }
 
     fn errors(&self, model: &Self::Model, errors: &mut Vec<f64>) {
@@ -309,7 +325,7 @@ impl Kernel for EssentialKernel {
             self.x
                 .iter()
                 .zip(&self.y)
-                .map(|(&x, &y)| epipolar_distance(&f, x, y)),
+                .map(|(&x, &y)| self.distance_to(&f, x, y)),
         );
     }
 
@@ -376,6 +392,66 @@ impl Kernel for SphericalKernel {
 }
 
 impl ContrarioKernel for SphericalKernel {
+    /// Upstream's value, which is not the logarithm of a probability.
+    fn log_alpha0(&self) -> f64 {
+        PI
+    }
+
+    fn error_dimension(&self) -> f64 {
+        2.0
+    }
+
+    fn threshold_normalizer(&self) -> f64 {
+        1.0
+    }
+
+    fn unnormalize_error(&self, squared: f64) -> f64 {
+        squared.sqrt()
+    }
+}
+
+/// The rotation between two cameras in one place, from the rays they see points along. Errors
+/// are squared angles.
+pub struct RotationKernel {
+    x: Vec<Vector3<f64>>,
+    y: Vec<Vector3<f64>>,
+}
+
+impl RotationKernel {
+    pub fn new(x: Vec<Vector3<f64>>, y: Vec<Vector3<f64>>) -> Self {
+        Self { x, y }
+    }
+}
+
+impl Kernel for RotationKernel {
+    type Model = Matrix3<f64>;
+
+    fn min_samples(&self) -> usize {
+        3
+    }
+
+    fn max_models(&self) -> usize {
+        1
+    }
+
+    fn len(&self) -> usize {
+        self.x.len()
+    }
+
+    fn fit(&self, sample: &[usize], models: &mut Vec<Self::Model>) {
+        let (x, y): (Vec<_>, Vec<_>) = sample.iter().map(|&i| (self.x[i], self.y[i])).unzip();
+        models.extend(rotation(&x, &y));
+    }
+
+    fn error(&self, index: usize, model: &Self::Model) -> f64 {
+        let (x, y) = (model * self.x[index], self.y[index]);
+        x.cross(&y).norm().atan2(x.dot(&y)).powi(2)
+    }
+
+    fn unnormalize(&self, _: &mut Self::Model) {}
+}
+
+impl ContrarioKernel for RotationKernel {
     /// Upstream's value, which is not the logarithm of a probability.
     fn log_alpha0(&self) -> f64 {
         PI

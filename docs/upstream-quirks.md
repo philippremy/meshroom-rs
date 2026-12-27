@@ -181,12 +181,36 @@ Found while building upstream's backend as the reference and porting it.
 - **`EVisibilityRemappingMethod_enumToString` has Pull and Push swapped** in its names. The port reads and writes the names as the options document them.
 - **Triangles are subdivided by a test of the length in single precision against a ratio of 0.45** and a target of `(points * ratio) as int` in single precision; the port keeps the arithmetic so the counts agree (1 431 triangles on Monstree at ratio 3).
 
+### Panoramas
+
+- **A robust estimation of a rotation or homography** has no upper limit for its error, and its expected share of chance matches is π rather than one worked out from the image. `--maxAngularError` has no effect.
+- **Spherical photographs in rows** (`panoramaInit`) start at one pole and stop short of the other.
+- **An equidistant camera** is shown only to 1.2 times half the field of view of the image's short side.
+- **`panoramaCompositing`** blends one row more than the panorama has, and calls `removeNegativeValues` on logarithms, where it does nothing.
+- **The distance to borders** in the graph cut leaves out the first and last column.
+- **The preview** takes the nearest pixel, not a mean.
+
 ## Fixed
 
 ### sfmExpanding
 
 - **Points in a line** are not caught when finding a pose from three: the test takes its second difference from the point (1, 1, 1) instead of the first point.
 - **A scene that cannot be written** is reported as a success.
+
+### Panoramas
+
+- **`panoramaPrepareImages`** removes intrinsics from the map it goes through, asks for one intrinsic but accepts two, and turns images by 90° the same way for both directions.
+- **Rotations from an essential matrix** (`robustRelativeRotation_fromE`): a stray `;` ends an `if`, so the result of a failed estimation is used. From a homography, the determinant's root is taken as `pow(x, 1 / 3)`, which is `pow(x, 0)`.
+- **Priors between rotations** look poses up by the ids of views, and pairs of views that share their poses use only the first pair's features.
+- **Views not connected to the rest** get a rotation that means nothing. The port gives them none.
+- **`L1_minimization`** weighs one side of its equations only, fails when the start is exact already, and takes a search that can go no farther for a failure.
+- **The panorama's final direction** compares the first pose before with the first after, which need not be the same view's.
+- **`panoramaInit`**: the fisheye circle's detector does not take the absolute value of a distance, and the contact sheet's keys lose their fraction.
+- **`panoramaWarping`**: which tiles are drawn depends on which thread is first; columns that do not fill a tile are lost; the highest point of an edge is computed wrong; what a pinhole sees is bounded by its corners alone; and rays start from the camera's centre, though a panorama has only directions.
+- **`panoramaSeams`** also matches folder names when it looks for images, and the graph cut reads the side of pixels that no image shows from outside its table.
+- **`panoramaCompositing`**: regions divided by a scale can be a pixel short; `alpha` does not cut the weights as it cuts the images, so they belong to other pixels; labels are not looked for across the panorama's border; and the last digits depend on the order the threads end in.
+- **`panoramaMerging`** never takes a tile that goes over the border from the one image that has all of it, and the result keeps the offset of the first part.
+- **`panoramaPostProcessing`** takes the tile left of the border from one pixel off.
 
 ### sfmTransform
 

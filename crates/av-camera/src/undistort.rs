@@ -39,7 +39,16 @@ fn solve_radius(target: f64, epsilon: f64, distorted_squared: impl Fn(f64) -> f6
 impl Distortion {
     /// The undistorted position, in the camera plane, of a distorted one.
     pub fn remove(&self, p: Vector2<f64>) -> Vector2<f64> {
-        let k = |i: usize| self.params.get(i).copied().unwrap_or(0.0);
+        Self::remove_with(self.kind, &self.params, p)
+    }
+
+    /// `remove` of the model with these parameters.
+    pub(crate) fn remove_with(
+        kind: DistortionKind,
+        params: &[f64],
+        p: Vector2<f64>,
+    ) -> Vector2<f64> {
+        let k = |i: usize| params.get(i).copied().unwrap_or(0.0);
         let r2 = p.x * p.x + p.y * p.y;
         let radial = |epsilon: f64, coefficient: &dyn Fn(f64) -> f64| {
             if r2 == 0.0 {
@@ -51,13 +60,13 @@ impl Distortion {
             });
             p * (squared / r2).sqrt()
         };
-        match self.kind {
+        match kind {
             DistortionKind::RadialK1 => radial(1e-8, &|x| 1.0 + x * k(0)),
             DistortionKind::RadialK3 => radial(1e-8, &|x| 1.0 + x * (k(0) + x * (k(1) + x * k(2)))),
             DistortionKind::RadialK3Pt => radial(1e-12, &|x| {
                 (1.0 + k(0) * x + k(1) * (x * x) + k(2) * (x * x * x)) / (1.0 + k(0) + k(1) + k(2))
             }),
-            DistortionKind::Brown => self.remove_brown(p),
+            DistortionKind::Brown => Self::remove_brown(params, p),
             DistortionKind::Fisheye => {
                 let distorted = p.x.hypot(p.y);
                 if distorted <= 1e-8 {
@@ -84,8 +93,8 @@ impl Distortion {
     }
 
     /// Brown's model is inverted by Newton's method.
-    fn remove_brown(&self, p: Vector2<f64>) -> Vector2<f64> {
-        let k = |i: usize| self.params.get(i).copied().unwrap_or(0.0);
+    fn remove_brown(params: &[f64], p: Vector2<f64>) -> Vector2<f64> {
+        let k = |i: usize| params.get(i).copied().unwrap_or(0.0);
         let (k1, k2, k3, t1, t2) = (k(0), k(1), k(2), k(3), k(4));
         let add = |q: Vector2<f64>| {
             let (x, y) = (q.x, q.y);

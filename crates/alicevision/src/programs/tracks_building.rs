@@ -100,7 +100,7 @@ fn get<T: Clone + Send + Sync + 'static>(matches: &ArgMatches, name: &str) -> T 
     matches.get_one::<T>(name).expect("is present").clone()
 }
 
-fn paths(matches: &ArgMatches, name: &str) -> Vec<PathBuf> {
+pub(super) fn paths(matches: &ArgMatches, name: &str) -> Vec<PathBuf> {
     matches
         .get_many::<String>(name)
         .into_iter()
@@ -110,7 +110,7 @@ fn paths(matches: &ArgMatches, name: &str) -> Vec<PathBuf> {
         .collect()
 }
 
-fn describer_types(names: &str) -> anyhow::Result<Vec<DescriberType>> {
+pub(super) fn describer_types(names: &str) -> anyhow::Result<Vec<DescriberType>> {
     let kinds: BTreeSet<DescriberType> = names
         .split(',')
         .filter(|n| !n.is_empty())
@@ -121,7 +121,7 @@ fn describer_types(names: &str) -> anyhow::Result<Vec<DescriberType>> {
 }
 
 /// The positions and scales of every view's features.
-fn load_features(
+pub(super) fn load_features(
     views: &BTreeSet<IndexT>,
     folders: &[PathBuf],
     kinds: &[DescriberType],

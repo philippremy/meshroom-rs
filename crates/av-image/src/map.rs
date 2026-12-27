@@ -18,6 +18,28 @@ pub struct Map {
 
 /// Reads an EXR image of one channel, of any name, as it is stored.
 pub fn read_exr_map(path: &Path) -> Result<Map, Error> {
+    let (width, height, samples) = read_channel(path)?;
+    let values = match samples {
+        FlatSamples::F16(v) => v.iter().map(|v| v.to_f32()).collect(),
+        FlatSamples::F32(v) => v,
+        FlatSamples::U32(v) => v.iter().map(|&v| v as f32 / u32::MAX as f32).collect(),
+    };
+    Ok(Map {
+        width,
+        height,
+        values,
+    })
+}
+
+/// Reads an EXR image of one channel of whole numbers: its width, height and values.
+pub fn read_exr_labels(path: &Path) -> Result<(usize, usize, Vec<u32>), Error> {
+    match read_channel(path)? {
+        (width, height, FlatSamples::U32(values)) => Ok((width, height, values)),
+        _ => Err(Error::NotLabels(path.to_owned())),
+    }
+}
+
+fn read_channel(path: &Path) -> Result<(usize, usize, FlatSamples), Error> {
     let image = read()
         .no_deep_data()
         .largest_resolution_level()
@@ -30,22 +52,15 @@ pub fn read_exr_map(path: &Path) -> Result<Map, Error> {
             source,
         })?;
     let layer = image.layer_data;
-    let [channel] = layer.channel_data.list.as_slice() else {
+    let (width, height) = (layer.size.width(), layer.size.height());
+    let mut channels = layer.channel_data.list.into_iter();
+    let (Some(channel), None) = (channels.next(), channels.next()) else {
         return Err(Error::Channels(path.to_owned()));
     };
     if channel.sampling.0 != 1 || channel.sampling.1 != 1 {
         return Err(Error::Channels(path.to_owned()));
     }
-    let values = match &channel.sample_data {
-        FlatSamples::F16(v) => v.iter().map(|v| v.to_f32()).collect(),
-        FlatSamples::F32(v) => v.clone(),
-        FlatSamples::U32(v) => v.iter().map(|&v| v as f32 / u32::MAX as f32).collect(),
-    };
-    Ok(Map {
-        width: layer.size.width(),
-        height: layer.size.height(),
-        values,
-    })
+    Ok((width, height, channel.sample_data))
 }
 
 /// Writes an 8-bit gray PNG, row by row from the top.

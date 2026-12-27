@@ -18,7 +18,6 @@ mod graph_cut;
 pub mod hexahedron;
 mod maps;
 mod march;
-mod maxflow;
 mod mesher;
 mod point_cloud;
 mod select;
@@ -43,7 +42,6 @@ pub use formats::{MeshFormat, Scene, SceneMaterial, SceneMesh, WriteOptions, wri
 pub use graph_cut::{GraphFiller, GraphSettings};
 pub use maps::DepthSimMaps;
 pub use march::{Geometry, RayMarching};
-pub use maxflow::MaxFlow;
 pub use mesher::{HallucinationFilter, Mesh, Mesher};
 pub use point_cloud::{CloudSettings, FuseParams, PointCloud, VertexInfo};
 pub use select::{ViewAngles, nearest_cameras, nearest_cameras_in_image};

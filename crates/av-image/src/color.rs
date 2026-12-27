@@ -217,8 +217,8 @@ impl ColorConfig {
         self.convert_packed(path, source, target, width, height, 3, values)
     }
 
-    /// The same for RGBA pixels.
-    pub(crate) fn convert(
+    /// The same for RGBA pixels, whose alpha is left alone.
+    pub fn convert(
         &self,
         path: &Path,
         source: &str,

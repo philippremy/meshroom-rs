@@ -212,6 +212,7 @@ fn options(arguments: &ArgMatches) -> expand::Options {
             ))
             .unwrap_or(0),
             refine_structure: flag("enableStructureRefinement"),
+            ..BundleOptions::default()
         },
         weak_resection: count(arguments, "weakResectionSize"),
         group_size: count(arguments, "maxImagesPerGroup"),

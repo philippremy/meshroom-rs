@@ -241,15 +241,19 @@ dependencies = [
  "av-ingest",
  "av-matching",
  "av-mesh",
+ "av-panorama",
  "av-robust",
  "av-sfm",
  "av-sfmdata",
  "av-telemetry",
  "clap",
+ "image",
+ "meshroom-core",
  "meshroom-plugin",
  "nalgebra",
  "rayon",
  "regex",
+ "serde_json",
  "tracing",
 ]
 
@@ -815,6 +819,7 @@ dependencies = [
  "av-camera",
  "av-core",
  "av-image",
+ "av-robust",
  "av-sfmdata",
  "axiolid-core",
  "axiolid-tetrahedralize",
@@ -844,6 +849,17 @@ dependencies = [
 [[package]]
 name = "av-panorama"
 version = "0.0.0"
+dependencies = [
+ "av-camera",
+ "av-core",
+ "av-image",
+ "av-robust",
+ "nalgebra",
+ "rayon",
+ "roxmltree",
+ "thiserror 2.0.21",
+ "tracing",
+]
 
 [[package]]
 name = "av-photometry"
@@ -852,6 +868,9 @@ version = "0.0.0"
 [[package]]
 name = "av-robust"
 version = "0.0.0"
+dependencies = [
+ "av-core",
+]
 
 [[package]]
 name = "av-sfm"

@@ -3,11 +3,14 @@
 //! Ports the upstream modules: robustEstimation, graph.
 
 mod acransac;
+pub mod graph;
 mod loransac;
+mod max_flow;
 pub mod random;
 
 pub use acransac::{Estimate, acransac};
 pub use loransac::lo_ransac;
+pub use max_flow::MaxFlow;
 
 /// A model to be estimated from data points, most of which may not fit it.
 pub trait Kernel {
