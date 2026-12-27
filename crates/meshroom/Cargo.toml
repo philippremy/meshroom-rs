@@ -39,7 +39,7 @@ tracing-subscriber = { workspace = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { workspace = true }
 objc2-app-kit = { workspace = true, features = [
-    "std", "objc2-core-foundation", "NSButton", "NSControl", "NSResponder", "NSToolbar", "NSView", "NSWindow",
+    "std", "objc2-core-foundation", "NSApplication", "NSButton", "NSControl", "NSPanel", "NSResponder", "NSToolbar", "NSView", "NSWindow",
 ] }
 plist = { workspace = true }
 

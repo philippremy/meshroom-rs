@@ -10,6 +10,7 @@ use std::{
     env,
     ffi::OsString,
     path::{Path, PathBuf},
+    sync::OnceLock,
 };
 
 /// Where a package keeps its data.
@@ -130,6 +131,17 @@ pub fn set_environment() -> Vec<(&'static str, OsString)> {
         add((name, path, None));
     }
     set
+}
+
+/// The folder of the plugins that come with Meshroom, if this executable is in
+/// a package.
+pub fn plugins() -> Option<&'static Path> {
+    static PLUGINS: OnceLock<Option<PathBuf>> = OnceLock::new();
+    let find = || match layout(&folder()?)? {
+        Layout::Package { plugins, .. } => Some(plugins),
+        Layout::Installation(_) => None,
+    };
+    PLUGINS.get_or_init(find).as_deref()
 }
 
 /// The folder this executable is in.

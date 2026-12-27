@@ -232,7 +232,43 @@ fn worker() -> Option<PathBuf> {
     files.into_iter().find(|file| file.is_file())
 }
 
+/// What the names of AliceVision's programs begin with.
+const ALICEVISION: &str = "aliceVision_";
+
+/// The names of the node types built into Meshroom that run programs whose
+/// names begin with this.
+fn builtin_nodes(programs: &str) -> impl Iterator<Item = &'static str> {
+    let nodes = builtin().iter();
+    nodes
+        .filter(move |n| n.command_line.starts_with(programs))
+        .map(|n| n.name.as_str())
+}
+
+/// AliceVision's node types, if no plugin has its programs, which are then
+/// those on the path.
+pub fn alicevision_on_path() -> Option<Vec<&'static str>> {
+    let mut claimed = installed()
+        .loaded
+        .iter()
+        .filter_map(|p| p.programs.as_ref());
+    let has = claimed.any(|programs| programs == ALICEVISION);
+    (!has).then(|| builtin_nodes(ALICEVISION).collect())
+}
+
 impl Plugin {
+    /// The names of the node types it computes: its own, and Meshroom's that
+    /// run its programs.
+    pub fn computes(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = self.nodes.iter().map(|n| n.name.as_str()).collect();
+        if let Some(programs) = &self.programs {
+            // Not `extend`, for which all would have to live for ever.
+            for name in builtin_nodes(programs) {
+                names.push(name);
+            }
+        }
+        names
+    }
+
     /// The file of its library, if it is there for this system.
     fn library(&self) -> Option<PathBuf> {
         let name = self.library.as_ref()?;

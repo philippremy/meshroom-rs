@@ -13,13 +13,21 @@ use std::{
     time::Duration,
 };
 
-use eframe::egui::{self, Id, Key, RichText};
+use eframe::egui::{self, Id, Key, Pos2, RichText, ViewportBuilder, ViewportCommand, vec2};
 use meshroom_core::{
     downloads::{self, Download},
     plugins,
 };
 
-use crate::{icons, theme};
+use crate::{bundle, icons, theme, titlebar};
+
+/// The window's title, by which macOS' window is found.
+const TITLE: &str = "Downloads";
+const WIDTH: f32 = 620.0;
+/// How high the table of plugins gets before it scrolls.
+const PLUGINS_HEIGHT: f32 = 220.0;
+/// High enough for a licence to be read.
+const HEIGHT_WITH_QUESTION: f32 = 460.0;
 
 /// A download running on a thread of its own.
 struct Job {
@@ -57,6 +65,13 @@ pub struct Downloads {
     question: Option<Question>,
     /// Targets to compute once the downloads they wait for are done.
     waiting: Option<Vec<String>>,
+    /// Where the window opened, and its height, as its contents need.
+    place: Option<(Pos2, f32)>,
+}
+
+/// The window's name for egui.
+pub fn viewport() -> egui::ViewportId {
+    egui::ViewportId::from_hash_of("downloads")
 }
 
 fn megabytes(bytes: u64) -> String {
@@ -147,11 +162,17 @@ impl Downloads {
     /// Draws the window and the question, and takes what the downloads did.
     pub fn ui(&mut self, ctx: &egui::Context) -> Option<Outcome> {
         let mut outcome = self.poll();
-        if let Some(answer) = self.question_ui(ctx) {
+        // One asked for in the window is answered there.
+        let in_window = |q: &Question| q.targets.is_empty();
+        if !(self.open && self.question.as_ref().is_some_and(in_window))
+            && let Some(answer) = self.question_ui(ctx)
+        {
             outcome = answer.or(outcome);
         }
-        if self.open && self.window(ctx) {
-            outcome = outcome.or(Some(Outcome::Changed));
+        if self.open {
+            outcome = self.window(ctx).or(outcome);
+        } else {
+            self.place = None;
         }
         if self.running() {
             ctx.request_repaint_after(Duration::from_millis(250));
@@ -284,90 +305,148 @@ impl Downloads {
         Some(None)
     }
 
+    /// The window: one of the system's own, on macOS a utility panel.
+    fn window(&mut self, ctx: &egui::Context) -> Option<Outcome> {
+        let (place, height) = *self.place.get_or_insert_with(|| {
+            let height = 300.0;
+            let main = ctx.input(|i| i.viewport().outer_rect);
+            let center = main.map_or(Pos2::new(500.0, 400.0), |rect| rect.center());
+            (center - vec2(WIDTH, height) / 2.0, height)
+        });
+        let builder = ViewportBuilder::default()
+            .with_title(TITLE)
+            .with_position(place)
+            .with_inner_size([WIDTH, height])
+            .with_resizable(false)
+            .with_minimize_button(false)
+            .with_maximize_button(false)
+            .with_taskbar(false)
+            .with_window_type(egui::X11WindowType::Utility);
+        let show = |ui: &mut egui::Ui, _| {
+            let mut outcome = None;
+            let closed = ui.input_mut(|i| {
+                i.viewport().close_requested()
+                    || i.consume_key(egui::Modifiers::COMMAND, Key::W)
+                    || (self.question.is_none() && i.key_pressed(Key::Escape))
+            });
+            if closed {
+                self.open = false;
+            }
+            let used = egui::CentralPanel::default()
+                .frame(egui::Frame::NONE.fill(theme::window()).inner_margin(12))
+                .show(ui, |ui| {
+                    // The panel itself always fills the window.
+                    let contents = ui.scope(|ui| self.contents(ui));
+                    if contents.inner {
+                        outcome = Some(Outcome::Changed);
+                    }
+                    contents.response.rect.height()
+                })
+                .inner;
+            let mut wanted = used + 24.0;
+            if self.question.as_ref().is_some_and(|q| q.targets.is_empty()) {
+                wanted = wanted.max(HEIGHT_WITH_QUESTION);
+                if let Some(answer) = self.question_ui(ui.ctx()) {
+                    outcome = answer.or(outcome.take());
+                }
+            }
+            let wanted = wanted.ceil();
+            if wanted != height {
+                self.place = Some((place, wanted));
+                ui.send_viewport_cmd(ViewportCommand::InnerSize(vec2(WIDTH, wanted)));
+            }
+            outcome
+        };
+        titlebar::panel(TITLE, || {
+            ctx.show_viewport_immediate(viewport(), builder, show)
+        })
+    }
+
     /// Whether something was removed.
-    fn window(&mut self, ctx: &egui::Context) -> bool {
+    fn contents(&mut self, ui: &mut egui::Ui) -> bool {
         let folder = downloads::folder();
-        let mut open = self.open;
         let mut start = None;
         let mut stop = None;
         let mut remove = None;
-        egui::Window::new("Downloads")
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .default_width(420.0)
-            .show(ctx, |ui| {
-                for download in plugins::downloads() {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(&*download.name).strong());
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let job = self.jobs.iter().find(|j| j.download == download);
-                            let found = folder.as_deref().and_then(|f| download.find(f));
-                            if job.is_some() {
-                                if ui.button("Stop").clicked() {
-                                    stop = Some(download);
-                                }
-                            } else if found.is_some() {
-                                if ui.button(icons::with(icons::DELETE, "Remove")).clicked() {
-                                    remove = Some(download);
-                                }
-                            } else if from_environment(download).is_none()
-                                && ui
-                                    .button(icons::with(icons::FILE_DOWNLOAD, "Download"))
-                                    .clicked()
-                            {
-                                start = Some(download);
+        {
+            for download in plugins::downloads() {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&*download.name).strong());
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let job = self.jobs.iter().find(|j| j.download == download);
+                        let found = folder.as_deref().and_then(|f| download.find(f));
+                        if job.is_some() {
+                            if ui.button("Stop").clicked() {
+                                stop = Some(download);
                             }
-                        });
+                        } else if found.is_some() {
+                            if ui.button(icons::with(icons::DELETE, "Remove")).clicked() {
+                                remove = Some(download);
+                            }
+                        } else if from_environment(download).is_none()
+                            && ui
+                                .button(icons::with(icons::FILE_DOWNLOAD, "Download"))
+                                .clicked()
+                        {
+                            start = Some(download);
+                        }
                     });
-                    ui.label(RichText::new(&*download.purpose).color(theme::weak()));
-                    let job = self.jobs.iter().find(|j| j.download == download);
-                    if let Some(job) = job {
-                        let received = job.received.load(Ordering::Relaxed);
-                        let fraction = received as f32 / download.size() as f32;
-                        ui.add(egui::ProgressBar::new(fraction).text(format!(
-                            "{} of {}",
-                            megabytes(received),
-                            megabytes(download.size())
-                        )));
-                    } else if let Some(value) = from_environment(download) {
-                        ui.label(format!("Set by {}: {value}", download.variable));
-                    } else if folder.as_deref().and_then(|f| download.find(f)).is_some() {
-                        ui.label(format!("Downloaded, {}", megabytes(download.size())));
-                    } else {
-                        ui.label(format!("Not downloaded, {}", megabytes(download.size())));
-                    }
-                    if let Some(error) = self.errors.get(&*download.variable) {
-                        ui.label(RichText::new(error).color(ui.visuals().error_fg_color));
-                    }
-                    ui.separator();
+                });
+                ui.label(RichText::new(&*download.purpose).color(theme::weak()));
+                let job = self.jobs.iter().find(|j| j.download == download);
+                if let Some(job) = job {
+                    let received = job.received.load(Ordering::Relaxed);
+                    let fraction = received as f32 / download.size() as f32;
+                    ui.add(egui::ProgressBar::new(fraction).text(format!(
+                        "{} of {}",
+                        megabytes(received),
+                        megabytes(download.size())
+                    )));
+                } else if let Some(value) = from_environment(download) {
+                    ui.label(format!("Set by {}: {value}", download.variable));
+                } else if folder.as_deref().and_then(|f| download.find(f)).is_some() {
+                    ui.label(format!("Downloaded, {}", megabytes(download.size())));
+                } else {
+                    ui.label(format!("Not downloaded, {}", megabytes(download.size())));
                 }
-                match &folder {
-                    Some(folder) => {
-                        ui.horizontal(|ui| {
-                            ui.label(
-                                RichText::new(folder.display().to_string())
-                                    .color(theme::weak())
-                                    .small(),
+                if let Some(error) = self.errors.get(&*download.variable) {
+                    ui.label(RichText::new(error).color(ui.visuals().error_fg_color));
+                }
+                ui.separator();
+            }
+            match &folder {
+                Some(folder) => {
+                    ui.horizontal(|ui| {
+                        let layout = egui::Layout::right_to_left(egui::Align::Center);
+                        ui.with_layout(layout, |ui| {
+                            // Made by the first download.
+                            let open = ui.add_enabled(
+                                folder.is_dir(),
+                                egui::Button::new(icons::with(
+                                    icons::FOLDER_OPEN,
+                                    "Downloads Folder",
+                                )),
                             );
-                            if folder.is_dir()
-                                && ui
-                                    .small_button(icons::FOLDER_OPEN)
-                                    .on_hover_text("Open Folder")
-                                    .clicked()
-                            {
+                            if open.clicked() {
                                 crate::graph::reveal(folder);
                             }
+                            let path = RichText::new(folder.display().to_string())
+                                .color(theme::weak())
+                                .small();
+                            let layout = egui::Layout::left_to_right(egui::Align::Center);
+                            ui.with_layout(layout, |ui| {
+                                ui.add(egui::Label::new(path).truncate());
+                            });
                         });
-                    }
-                    None => {
-                        ui.label("There is no folder for downloads: set MESHROOM_DOWNLOADS.");
-                    }
+                    });
                 }
-                ui.add_space(8.0);
-                plugins_ui(ui);
-            });
-        self.open = open;
+                None => {
+                    ui.label("There is no folder for downloads: set MESHROOM_DOWNLOADS.");
+                }
+            }
+            ui.add_space(8.0);
+            plugins_ui(ui);
+        }
         if let Some(download) = start {
             if download.license.is_some() {
                 self.ask(Vec::new(), vec![(download, Vec::new())]);
@@ -393,41 +472,111 @@ impl Downloads {
 
 /// The plugins there are, and where to put more.
 fn plugins_ui(ui: &mut egui::Ui) {
-    ui.heading("Plugins");
+    ui.horizontal(|ui| {
+        ui.heading("Plugins");
+        let Some(folder) = plugins::folder() else {
+            return;
+        };
+        let text = "To add one, put its folder in here and restart Meshroom. A plugin runs \
+                    programs with your rights: only add those you trust.";
+        let layout = egui::Layout::right_to_left(egui::Align::Center);
+        ui.with_layout(layout, |ui| {
+            let button = ui.button(icons::with(icons::FOLDER_OPEN, "Plugins Folder"));
+            if button.on_hover_text(text).clicked() && std::fs::create_dir_all(&folder).is_ok() {
+                crate::graph::reveal(&folder);
+            }
+        });
+    });
+    ui.add_space(4.0);
     let found = plugins::installed();
-    for plugin in &found.loaded {
-        ui.label(RichText::new(format!("{} {}", plugin.name, plugin.version)).strong())
-            .on_hover_text(plugin.folder.display().to_string());
-        let nodes: Vec<&str> = plugin.nodes.iter().map(|n| n.name.as_str()).collect();
-        let nodes = (!nodes.is_empty()).then(|| format!("Nodes: {}", nodes.join(", ")));
-        for text in [Some(&plugin.description), nodes.as_ref()]
-            .into_iter()
-            .flatten()
-        {
-            ui.label(RichText::new(text).color(theme::weak()));
-        }
-    }
+    egui::ScrollArea::vertical()
+        .id_salt("plugins")
+        .max_height(PLUGINS_HEIGHT)
+        .show(ui, |ui| plugins_table(ui, found));
     for (folder, error) in &found.failed {
         ui.label(
             RichText::new(format!("{}: {error}", folder.display()))
                 .color(ui.visuals().error_fg_color),
         );
     }
-    let Some(folder) = plugins::folder() else {
-        return;
-    };
-    ui.horizontal(|ui| {
-        let text = "To add one, put its folder in here and restart Meshroom. A plugin runs \
-                    programs with your rights: only add those you trust.";
-        if ui
-            .button(icons::with(icons::FOLDER_OPEN, "Plugins Folder"))
-            .on_hover_text(text)
-            .clicked()
-            && std::fs::create_dir_all(&folder).is_ok()
-        {
-            crate::graph::reveal(&folder);
+}
+
+/// Marks a plugin that comes with Meshroom, at the right end of a cell this
+/// wide, and returns the width that takes.
+fn badge(ui: &mut egui::Ui, width: f32) -> f32 {
+    let color = theme::weak();
+    let font = egui::TextStyle::Small.resolve(ui.style());
+    let galley = ui.painter().layout_no_wrap("Built-in".into(), font, color);
+    let size = galley.size() + vec2(10.0, 2.0);
+    let cell = ui.max_rect();
+    let right = Pos2::new(cell.left() + width - size.x / 2.0, cell.center().y);
+    let rect = egui::Rect::from_center_size(right, size);
+    let stroke = egui::Stroke::new(1.0, color.gamma_multiply(0.6));
+    ui.painter()
+        .rect_stroke(rect, size.y / 2.0, stroke, egui::StrokeKind::Inside);
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, color);
+    ui.interact(rect, ui.scope_id().with("built-in"), egui::Sense::hover())
+        .on_hover_text("Comes with Meshroom");
+    size.x + 6.0
+}
+
+fn plugins_table(ui: &mut egui::Ui, found: &plugins::Plugins) {
+    const SPACING: f32 = 12.0;
+    const NAME: f32 = 185.0;
+    const VERSION: f32 = 50.0;
+    const NODES: f32 = 40.0;
+    let description = ui.available_width() - NAME - VERSION - NODES - 3.0 * SPACING;
+    let widths = [NAME, VERSION, NODES, description];
+    let row = |ui: &mut egui::Ui, cells: [RichText; 4], hovers: [&str; 4], built_in: bool| {
+        for (i, ((text, hover), width)) in cells.into_iter().zip(hovers).zip(widths).enumerate() {
+            let layout = egui::Layout::left_to_right(egui::Align::Center);
+            ui.allocate_ui_with_layout(vec2(width, ui.spacing().interact_size.y), layout, |ui| {
+                ui.set_min_width(width);
+                if i == 0 && built_in {
+                    let taken = badge(ui, width);
+                    ui.set_max_width(width - taken);
+                }
+                let label = ui.add(egui::Label::new(text).truncate());
+                if !hover.is_empty() {
+                    label.on_hover_text(hover);
+                }
+            });
         }
-    });
+        ui.end_row();
+    };
+    // The heads' row is the first of the stripes.
+    egui::Grid::new("plugins table")
+        .striped(true)
+        .spacing([SPACING, 2.0])
+        .show(ui, |ui| {
+            let heads = ["Name", "Version", "Nodes", "Description"];
+            let head = |text| RichText::new(text).small().color(theme::weak());
+            row(ui, heads.map(head), [""; 4], false);
+            if let Some(nodes) = plugins::alicevision_on_path() {
+                let text = "Its programs are those on the path.";
+                let cells = [
+                    RichText::new("AliceVision").strong(),
+                    RichText::new("–"),
+                    RichText::new(nodes.len().to_string()),
+                    RichText::new(text).color(theme::weak()),
+                ];
+                row(ui, cells, ["", "", &nodes.join(", "), ""], false);
+            }
+            for plugin in &found.loaded {
+                let nodes = plugin.computes();
+                let cells = [
+                    RichText::new(&plugin.name).strong(),
+                    RichText::new(&plugin.version),
+                    RichText::new(nodes.len().to_string()),
+                    RichText::new(&plugin.description).color(theme::weak()),
+                ];
+                let folder = plugin.folder.display().to_string();
+                let built_in =
+                    bundle::plugins().is_some_and(|package| plugin.folder.starts_with(package));
+                row(ui, cells, [&folder, "", &nodes.join(", "), ""], built_in);
+            }
+        });
 }
 
 #[cfg(test)]

@@ -13,7 +13,7 @@
 //! `MESHROOM_SCENE=file.usda` shows a file in the 3D viewer (several, separated as in
 //! `PATH`; `MESHROOM_MESH=normal,both,0.5` draws meshes with normal shading, edges and half
 //! opacity, its parts `shaded`/`normal`, `solid`/`both`/`wire` and an opacity) (`MESHROOM_POINT_SIZE=3` its points that large),
-//! `MESHROOM_SHOW_DOWNLOADS=1` opens the Downloads window,
+//! `MESHROOM_SHOW_DOWNLOADS=1` opens the Downloads window, and the picture is of that,
 //! `MESHROOM_PROFILE=1` prints how many frames were drawn and how often the 3D scene and the overlays were,
 //! and `MESHROOM_SETTINGS=file.ini` keeps the recent projects there instead of in the user's settings.
 
@@ -28,7 +28,7 @@ use std::{
 pub static SCENES: AtomicUsize = AtomicUsize::new(0);
 pub static OVERLAYS: AtomicUsize = AtomicUsize::new(0);
 
-use eframe::egui::{self, ScreenshotCallback, ViewportCommand};
+use eframe::egui::{self, ScreenshotCallback, ViewportCommand, ViewportId};
 
 /// Frames before the picture, for layouts to settle and fonts to load.
 const SETTLE: u32 = 10;
@@ -84,28 +84,33 @@ impl Capture {
                 println!("{} frames in {seconds:.1} s", self.frames);
             }
             let (file, ctx) = (self.file.clone(), ctx.clone());
-            ctx.clone()
-                .send_viewport_cmd(ViewportCommand::Screenshot(ScreenshotCallback::new(
-                    move |picture| {
-                        let [w, h] = picture.resolution();
-                        let pixels: Vec<u8> =
-                            picture.pixels().iter().flat_map(|p| p.to_array()).collect();
-                        let color = image::ColorType::Rgba8;
-                        match image::save_buffer(&file, &pixels, w as u32, h as u32, color) {
-                            Ok(()) => println!("saved {}", file.display()),
-                            Err(error) => eprintln!("{}: {error}", file.display()),
-                        }
-                        if std::env::var_os("MESHROOM_PROFILE").is_some() {
-                            println!(
-                                "scenes drawn {}, overlays drawn {}",
-                                SCENES.load(Ordering::Relaxed),
-                                OVERLAYS.load(Ordering::Relaxed)
-                            );
-                        }
-                        ctx.send_viewport_cmd(ViewportCommand::Close);
-                        ctx.request_repaint();
-                    },
-                )));
+            let window = if std::env::var_os("MESHROOM_SHOW_DOWNLOADS").is_some() {
+                crate::downloading::viewport()
+            } else {
+                ViewportId::ROOT
+            };
+            ctx.clone().send_viewport_cmd_to(
+                window,
+                ViewportCommand::Screenshot(ScreenshotCallback::new(move |picture| {
+                    let [w, h] = picture.resolution();
+                    let pixels: Vec<u8> =
+                        picture.pixels().iter().flat_map(|p| p.to_array()).collect();
+                    let color = image::ColorType::Rgba8;
+                    match image::save_buffer(&file, &pixels, w as u32, h as u32, color) {
+                        Ok(()) => println!("saved {}", file.display()),
+                        Err(error) => eprintln!("{}: {error}", file.display()),
+                    }
+                    if std::env::var_os("MESHROOM_PROFILE").is_some() {
+                        println!(
+                            "scenes drawn {}, overlays drawn {}",
+                            SCENES.load(Ordering::Relaxed),
+                            OVERLAYS.load(Ordering::Relaxed)
+                        );
+                    }
+                    ctx.send_viewport_cmd_to(ViewportId::ROOT, ViewportCommand::Close);
+                    ctx.request_repaint();
+                })),
+            );
         }
         ctx.request_repaint();
     }
