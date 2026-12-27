@@ -532,6 +532,7 @@ dependencies = [
  "cargo-packager",
  "clap",
  "plist",
+ "serde",
  "serde_json",
  "sha2 0.11.3",
  "tracing",

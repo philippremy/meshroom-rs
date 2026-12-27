@@ -7,11 +7,11 @@ use std::{
 };
 
 use meshroom_core::{
-    Context, NodeStatus, Project, builtin,
+    Context, NodeStatus, Project,
     desc::NodeType,
     evaluate,
     evaluate::{Attribute, Error},
-    node_status, project,
+    node_status, project, registry,
 };
 
 /// The node types whose result the 3D viewer shows first: upstream's "sfm"
@@ -234,7 +234,7 @@ impl Document {
                 serde_json::json!({"name": name, "plugin": null}),
             );
         }
-        project.saved_text(builtin(), &self.context())
+        project.saved_text(registry(), &self.context())
     }
 
     /// What computing and saving take: the cache folder and the environment.
@@ -479,7 +479,7 @@ impl Document {
             environment,
             ..Context::default()
         };
-        let results = evaluate(&project, builtin(), &context);
+        let results = evaluate(&project, registry(), &context);
         let project = &project;
 
         let links: Vec<Vec<(String, String)>> =
@@ -496,7 +496,7 @@ impl Document {
         for (i, (name, result)) in results.into_iter().enumerate() {
             let stored = &project.nodes()[&name];
             let node_type = stored["nodeType"].as_str().unwrap_or("?").to_owned();
-            let desc = builtin().get(&node_type);
+            let desc = registry().get(&node_type);
             let linked_in: Vec<&str> = links[i].iter().map(|(a, _)| root(a)).collect();
             let used: Vec<&str> = linked_from
                 .iter()
@@ -641,7 +641,11 @@ fn environment() -> HashMap<String, String> {
         .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
         .collect();
     if let Some(folder) = meshroom_core::downloads::folder() {
-        meshroom_core::downloads::fill(&mut environment, &folder);
+        meshroom_core::downloads::fill(
+            &mut environment,
+            &folder,
+            meshroom_core::plugins::downloads(),
+        );
     }
     environment
 }

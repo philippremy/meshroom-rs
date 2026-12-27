@@ -2,7 +2,7 @@
 //! executable, and its data, as `tools/bundler` stages it, is either in a
 //! macOS bundle's `Contents/Resources` or, on Windows, next to the
 //! executables: `cameraSensors.db`, `config.ocio` with its `luts` and the
-//! `templates`. The vocabulary tree is downloaded instead. A macOS bundle
+//! `templates` and `plugins`. The vocabulary tree is downloaded instead. A macOS bundle
 //! laid out as an upstream installation, `Resources/aliceVision` with
 //! `share/aliceVision` and `share/meshroom`, is read too. Upstream's frozen
 //! Meshroom sets the same variables; what the environment sets already is
@@ -72,6 +72,12 @@ fn variables(folder: &Path, layout: &Layout) -> Vec<(&'static str, PathBuf, Opti
     }
     if templates.is_dir() {
         variables.push(("MESHROOM_PIPELINE_TEMPLATES_PATH", templates, Some(false)));
+    }
+    if let Layout::Flat(resources) = layout {
+        let plugins = resources.join("plugins");
+        if plugins.is_dir() {
+            variables.push(("MESHROOM_PLUGINS_PATH", plugins, Some(false)));
+        }
     }
     variables
 }
@@ -163,6 +169,7 @@ mod tests {
         let app = bundle("Flat.app");
         let resources = app.join("Resources");
         std::fs::create_dir_all(resources.join("templates")).unwrap();
+        std::fs::create_dir_all(resources.join("plugins")).unwrap();
         std::fs::write(resources.join("cameraSensors.db"), "").unwrap();
         std::fs::write(resources.join("config.ocio"), "").unwrap();
         let folder = app.join("MacOS");
@@ -174,7 +181,8 @@ mod tests {
                 "PATH",
                 "ALICEVISION_SENSOR_DB",
                 "ALICEVISION_OCIO",
-                "MESHROOM_PIPELINE_TEMPLATES_PATH"
+                "MESHROOM_PIPELINE_TEMPLATES_PATH",
+                "MESHROOM_PLUGINS_PATH"
             ]
         );
         // Only a bundle's own folder is one.

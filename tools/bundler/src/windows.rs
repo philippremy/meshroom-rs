@@ -21,7 +21,7 @@ pub fn bundle(context: &Context, target: &str) -> Result<()> {
     )?;
     put(&built.join("alicevision.exe"), &bin.join("alicevision.exe"))?;
     let resources = stage.join("resources");
-    context.stage_resources(&resources)?;
+    context.stage_resources(target, &resources)?;
 
     let mut nsis = serde_json::json!({
         // For every user, in Program Files by default: the installer asks for

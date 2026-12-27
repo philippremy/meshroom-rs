@@ -13,6 +13,7 @@ pub mod expr;
 pub mod filter;
 pub mod format;
 pub mod import;
+pub mod plugins;
 pub mod process;
 pub mod project;
 pub mod python;
@@ -20,5 +21,6 @@ pub mod status;
 
 pub use desc::{Registry, builtin};
 pub use evaluate::{Context, Evaluation, Node, evaluate};
+pub use plugins::registry;
 pub use project::Project;
 pub use status::{NodeStatus, Status, chunk_file, node_status};

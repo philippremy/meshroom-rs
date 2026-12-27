@@ -3,7 +3,7 @@
 //! A change is one of upstream's interface operations, named as its undo stack
 //! names it. Each keeps the project from before it, which is small.
 
-use meshroom_core::{Context, Project, builtin, edit};
+use meshroom_core::{Context, Project, edit, registry};
 use serde_json::Value;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -96,7 +96,7 @@ impl Change {
         project: &mut Project,
         context: &Context,
     ) -> Result<Vec<String>, edit::Error> {
-        let registry = builtin();
+        let registry = registry();
         fn names(nodes: &[String]) -> Vec<&str> {
             nodes.iter().map(String::as_str).collect()
         }

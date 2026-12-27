@@ -839,7 +839,7 @@ mod tests {
 
     #[test]
     fn extra_arguments_given_twice_or_unreadable_are_told() {
-        let registry = meshroom_core::builtin();
+        let registry = meshroom_core::registry();
         let context = meshroom_core::Context::default();
         let mut project = meshroom_core::Project::parse(r#"{"header": {}, "graph": {}}"#).unwrap();
         let name = project.add_node(registry.get("ConvertSfMFormat").unwrap(), [0, 0]);

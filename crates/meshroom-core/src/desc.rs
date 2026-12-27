@@ -1,7 +1,7 @@
 //! Node descriptions: the files in `nodes`, written from upstream's Python by
 //! `baseline/meshroom.sh export`.
 
-use std::{collections::BTreeMap, sync::OnceLock};
+use std::{collections::BTreeMap, path::PathBuf, sync::OnceLock};
 
 use serde::{Deserialize, Deserializer, de};
 use serde_json::Value;
@@ -220,6 +220,9 @@ pub struct NodeType {
     /// What the export could not translate.
     #[serde(default)]
     pub unsupported: Vec<String>,
+    /// The folder of the plugin it is from: its programs are in `bin` there.
+    #[serde(skip)]
+    pub plugin: Option<PathBuf>,
 }
 
 /// The attributes every node has on top of its own, in a project's
@@ -244,16 +247,19 @@ pub fn internal_inputs() -> &'static [Attribute] {
 }
 
 /// The node types a graph can be made of.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Registry {
     types: BTreeMap<String, NodeType>,
 }
 
 impl Registry {
     pub fn add(&mut self, description: &str) -> Result<(), serde_json::Error> {
-        let node: NodeType = serde_json::from_str(description)?;
-        self.types.insert(node.name.clone(), node);
+        self.insert(serde_json::from_str(description)?);
         Ok(())
+    }
+
+    pub fn insert(&mut self, node: NodeType) {
+        self.types.insert(node.name.clone(), node);
     }
 
     pub fn get(&self, name: &str) -> Option<&NodeType> {
@@ -265,7 +271,8 @@ impl Registry {
     }
 }
 
-/// AliceVision's nodes, and those of Meshroom's own that are ported.
+/// AliceVision's nodes, and those of Meshroom's own that are ported. With the
+/// plugins' nodes: [`crate::plugins::registry`].
 pub fn builtin() -> &'static Registry {
     static FILES: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/nodes.rs"));
     static REGISTRY: OnceLock<Registry> = OnceLock::new();

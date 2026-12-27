@@ -12,7 +12,7 @@ use std::{
 };
 
 use eframe::egui;
-use meshroom_core::{Context, Project, builtin, import::Intrinsics};
+use meshroom_core::{Context, Project, import::Intrinsics, registry};
 
 use crate::dialogs::{self, Dialog};
 
@@ -87,7 +87,7 @@ impl Importer {
             .spawn(move || {
                 let built = meshroom_core::import::build_intrinsics(
                     &project,
-                    builtin(),
+                    registry(),
                     &context,
                     name.as_deref(),
                     &images,

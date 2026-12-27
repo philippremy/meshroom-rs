@@ -16,6 +16,7 @@ mod macos;
 mod windows;
 
 use std::{
+    borrow::Cow,
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -24,7 +25,7 @@ use std::{
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use clap::{Args, Parser, Subcommand};
-use downloads::Download;
+use downloads::DownloadFile;
 
 /// What every package is called and says about itself.
 const PRODUCT: &str = "Meshroom";
@@ -33,14 +34,13 @@ const DESCRIPTION: &str = "Photogrammetry: a Rust port of AliceVision's Meshroom
 /// The camera database, at version 1.1.0 of its repository. Upstream's build
 /// takes the latest (`src/cmake/SensorDB.cmake`); pinned here, so that a
 /// package can be made again. To update: the commit, the hash and the size.
-const CAMERA_DATABASE: Download = Download {
-    name: "Camera Database",
-    purpose: "The sensor widths of known cameras.",
-    variable: "ALICEVISION_SENSOR_DB",
-    file: "cameraSensors.db",
-    url: "https://raw.githubusercontent.com/alicevision/sensordb/\
-          be2a3ac4c9b5644e3037404d4aa4bcbeb3b5caed/cameraSensors.db",
-    sha256: "f9cb349f350756784468dbf8b76fe49b35f09dd347603b7f2154046b511bd731",
+const CAMERA_DATABASE: DownloadFile = DownloadFile {
+    file: Cow::Borrowed("cameraSensors.db"),
+    url: Cow::Borrowed(
+        "https://raw.githubusercontent.com/alicevision/sensordb/\
+         be2a3ac4c9b5644e3037404d4aa4bcbeb3b5caed/cameraSensors.db",
+    ),
+    sha256: Cow::Borrowed("f9cb349f350756784468dbf8b76fe49b35f09dd347603b7f2154046b511bd731"),
     size: 381_092,
 };
 
@@ -71,6 +71,10 @@ enum Commands {
     /// Compiles crates/meshroom/bundle/Meshroom.icon (Icon Composer) into the
     /// macOS icons that bundles use, in bundle/macos. Needs Xcode's actool.
     Icons,
+    /// Meshroom's plugins alone, for this machine, into tmp/bundle/plugins:
+    /// set MESHROOM_PLUGINS_PATH to that to use them with a Meshroom built
+    /// by Cargo.
+    Plugins,
 }
 
 #[derive(Args)]
@@ -116,6 +120,13 @@ fn main() -> Result<()> {
             windows::bundle(&context, &target)
         }
         Commands::Icons => macos::compile_icons(&root),
+        Commands::Plugins => {
+            let context = Context::new(root, "plugins")?;
+            let out = context.out.clone();
+            context.stage_plugins(&host()?, &out)?;
+            tracing::info!("made {}", out.display());
+            Ok(())
+        }
     }
 }
 
@@ -131,16 +142,17 @@ impl Context {
     /// Builds Meshroom and AliceVision's programs for `target`, and gives the
     /// folder they are in.
     fn build(&self, target: &str) -> Result<PathBuf> {
+        tracing::info!("building for {target}");
+        self.cargo(&self.root, target, &["-p", "meshroom", "-p", "alicevision"])
+    }
+
+    /// Builds the workspace in `folder`, and gives the folder its programs are
+    /// in.
+    fn cargo(&self, folder: &Path, target: &str, arguments: &[&str]) -> Result<PathBuf> {
         let host = host()?;
         let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or("cargo".into()));
-        cargo.current_dir(&self.root).args([
-            "build",
-            "--release",
-            "-p",
-            "meshroom",
-            "-p",
-            "alicevision",
-        ]);
+        cargo.current_dir(folder).args(["build", "--release"]);
+        cargo.args(arguments);
         if target != host {
             cargo.args(["--target", target]);
         }
@@ -154,14 +166,67 @@ impl Context {
                 let arch = target.split('-').next().unwrap_or("x86_64");
                 cargo.env(variable, format!("{arch}-w64-mingw32-clang"));
             }
+            #[cfg(unix)]
+            cargo.env("PATH", self.windres(target)?);
         }
-        tracing::info!("building for {target}");
         run(&mut cargo)?;
-        let mut folder = target_directory(&self.root)?;
+        let mut built = target_directory(folder)?;
         if target != host {
-            folder.push(target);
+            built.push(target);
         }
-        Ok(folder.join("release"))
+        Ok(built.join("release"))
+    }
+
+    /// The path with a `windres` first that runs llvm-mingw's, which has the
+    /// target in its name: a dependency of the plugins (`turso_sdk_kit`) wants
+    /// it by the plain one.
+    #[cfg(unix)]
+    fn windres(&self, target: &str) -> Result<std::ffi::OsString> {
+        use std::os::unix::fs::PermissionsExt;
+        let arch = target.split('-').next().unwrap_or("x86_64");
+        let folder = self.root.join("tmp/bundle/tools").join(target);
+        fs::create_dir_all(&folder)?;
+        let script = folder.join("windres");
+        let text = format!("#!/bin/sh\nexec {arch}-w64-mingw32-windres \"$@\"\n");
+        fs::write(&script, text)?;
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755))?;
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let paths = std::iter::once(folder).chain(std::env::split_paths(&path));
+        Ok(std::env::join_paths(paths)?)
+    }
+
+    /// Builds the plugins in `plugins` and stages each as a folder that
+    /// Meshroom finds: its description, nodes and licences, and in `bin` the
+    /// programs its nodes run.
+    fn stage_plugins(&self, target: &str, out: &Path) -> Result<()> {
+        for entry in fs::read_dir(self.root.join("plugins"))? {
+            let source = entry?.path();
+            if !source.join("plugin.json").is_file() {
+                continue;
+            }
+            let name = source.file_name().unwrap_or_default().to_owned();
+            tracing::info!("building the plugin {} for {target}", name.display());
+            let built = self.cargo(&source, target, &[])?;
+            let plugin = out.join(name);
+            if plugin.exists() {
+                fs::remove_dir_all(&plugin)?;
+            }
+            fs::create_dir_all(plugin.join("bin"))?;
+            put(&source.join("plugin.json"), &plugin.join("plugin.json"))?;
+            for folder in ["nodes", "licenses"] {
+                copy_folder(&source.join(folder), &plugin.join(folder))?;
+            }
+            let extension = if target.contains("windows") {
+                ".exe"
+            } else {
+                ""
+            };
+            for program in node_programs(&source.join("nodes"))? {
+                let program = format!("{program}{extension}");
+                put(&built.join(&program), &plugin.join("bin").join(&program))?;
+            }
+        }
+        Ok(())
     }
 
     /// Stages AliceVision's data, as it is to be installed: flat, as
@@ -169,7 +234,7 @@ impl Context {
     /// upstream has in its repository is in `tools/bundler/data`; the camera
     /// database is downloaded. The vocabulary tree is left to Meshroom, which
     /// downloads it when a node needs it.
-    fn stage_resources(&self, resources: &Path) -> Result<()> {
+    fn stage_resources(&self, target: &str, resources: &Path) -> Result<()> {
         let data = self.root.join("tools/bundler/data");
         fs::create_dir_all(resources)?;
         put(&data.join("config.ocio"), &resources.join("config.ocio"))?;
@@ -178,24 +243,26 @@ impl Context {
         }
         put(
             &self.download(&CAMERA_DATABASE)?,
-            &resources.join(CAMERA_DATABASE.file),
-        )
+            &resources.join(&*CAMERA_DATABASE.file),
+        )?;
+        self.stage_plugins(target, &resources.join("plugins"))
     }
 
     /// The file, downloaded unless an earlier run did. Each version has its
     /// own folder, so that a new one is not taken for the old.
-    fn download(&self, download: &Download) -> Result<PathBuf> {
+    fn download(&self, download: &DownloadFile) -> Result<PathBuf> {
         let folder = self
             .root
             .join("tmp/bundle/downloads")
             .join(&download.sha256[..16]);
-        if let Some(path) = download.find(&folder) {
-            return Ok(path);
+        if !download.is_whole(&folder) {
+            tracing::info!("downloading {}", download.url);
+            fs::create_dir_all(&folder)?;
+            let (received, stop) = (AtomicU64::new(0), AtomicBool::new(false));
+            (download.fetch(&folder, 0, &received, &stop))
+                .map_err(|e| anyhow!("{}: {e}", download.file))?;
         }
-        tracing::info!("downloading {}", download.url);
-        download
-            .fetch(&folder, &AtomicU64::new(0), &AtomicBool::new(false))
-            .map_err(|e| anyhow!("{}: {e}", download.name))
+        Ok(folder.join(&*download.file))
     }
 
     /// cargo-packager's resources for what `stage_resources` staged: a glob
@@ -207,6 +274,7 @@ impl Context {
             { "src": source("luts"), "target": "luts" },
             { "src": source("templates"), "target": "templates" },
             { "src": source("licenses"), "target": "licenses" },
+            { "src": source("plugins"), "target": "plugins" },
         ])
     }
 
@@ -266,6 +334,22 @@ fn host() -> Result<String> {
         .find_map(|l| l.strip_prefix("host: "))
         .map(String::from)
         .context("rustc does not say its host")
+}
+
+/// The programs that the nodes described in this folder run.
+fn node_programs(nodes: &Path) -> Result<Vec<String>> {
+    let mut programs = Vec::new();
+    for entry in fs::read_dir(nodes)? {
+        let path = entry?.path();
+        let node: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)
+            .with_context(|| format!("cannot read {}", path.display()))?;
+        let command = node["commandLine"].as_str().unwrap_or_default();
+        let program = command.split_whitespace().next();
+        programs.push(program.context("a node runs no program")?.to_owned());
+    }
+    programs.sort();
+    programs.dedup();
+    Ok(programs)
 }
 
 fn target_directory(root: &Path) -> Result<PathBuf> {

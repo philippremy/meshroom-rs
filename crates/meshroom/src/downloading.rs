@@ -1,5 +1,6 @@
-//! The Downloads window, for what is too large to ship (the vocabulary tree),
-//! and the question asked before computing a node that needs one of them.
+//! The Downloads window, for what is too large to ship (the vocabulary tree,
+//! what plugins need) and the plugins themselves, and the question asked
+//! before computing a node that needs a download or getting one with a licence.
 
 use std::{
     collections::HashMap,
@@ -13,7 +14,10 @@ use std::{
 };
 
 use eframe::egui::{self, Id, Key, RichText};
-use meshroom_core::downloads::{self, ALL, Download};
+use meshroom_core::{
+    downloads::{self, Download},
+    plugins,
+};
 
 use crate::{icons, theme};
 
@@ -25,11 +29,14 @@ struct Job {
     done: mpsc::Receiver<Result<PathBuf, String>>,
 }
 
-/// Computing that waits for downloads.
+/// Computing that waits for downloads, or a download with a licence.
 struct Question {
+    /// What to compute then, if anything.
     targets: Vec<String>,
     /// What is needed, and by which nodes.
     needed: Vec<(&'static Download, Vec<String>)>,
+    /// Whether the user agreed to the licences.
+    agreed: bool,
 }
 
 /// What the window asks of the project.
@@ -59,7 +66,7 @@ fn megabytes(bytes: u64) -> String {
 /// What the environment sets this variable to, which a download does not
 /// replace.
 fn from_environment(download: &Download) -> Option<String> {
-    std::env::var(download.variable)
+    std::env::var(&*download.variable)
         .ok()
         .filter(|v| !v.is_empty())
 }
@@ -68,7 +75,7 @@ impl Downloads {
     /// The downloads that the commands of `nodes` need, by node, which the
     /// environment does not give.
     pub fn needed(commands: &[(String, String)]) -> Vec<(&'static Download, Vec<String>)> {
-        ALL.iter()
+        plugins::downloads()
             .filter_map(|download| {
                 let users: Vec<String> = commands
                     .iter()
@@ -82,7 +89,11 @@ impl Downloads {
 
     /// Asks whether to download what computing `targets` needs.
     pub fn ask(&mut self, targets: Vec<String>, needed: Vec<(&'static Download, Vec<String>)>) {
-        self.question = Some(Question { targets, needed });
+        self.question = Some(Question {
+            targets,
+            needed,
+            agreed: false,
+        });
     }
 
     pub fn running(&self) -> bool {
@@ -93,7 +104,7 @@ impl Downloads {
     pub fn status(&self) -> Option<String> {
         let job = self.jobs.first()?;
         let received = job.received.load(Ordering::Relaxed);
-        let percent = 100 * received / job.download.size.max(1);
+        let percent = 100 * received / job.download.size().max(1);
         Some(format!(
             "Downloading the {}: {percent} %",
             job.download.name.to_lowercase()
@@ -106,13 +117,13 @@ impl Downloads {
         }
         let folder = downloads::folder()
             .ok_or("there is no folder for downloads: set MESHROOM_DOWNLOADS")?;
-        self.errors.remove(download.variable);
+        self.errors.remove(&*download.variable);
         let received = Arc::new(AtomicU64::new(0));
         let stop = Arc::new(AtomicBool::new(false));
         let (sender, done) = mpsc::channel();
         let (r, s) = (received.clone(), stop.clone());
         std::thread::spawn(move || {
-            tracing::info!("downloading {} to {}", download.url, folder.display());
+            tracing::info!("downloading {} to {}", download.name, folder.display());
             let _ = sender.send(download.fetch(&folder, &r, &s));
         });
         self.jobs.push(Job {
@@ -164,7 +175,7 @@ impl Downloads {
                         "The {} was not downloaded: {error}",
                         job.download.name.to_lowercase()
                     );
-                    failed = Some((job.download.variable, error));
+                    failed = Some((&*job.download.variable, error));
                 }
                 false
             }
@@ -188,26 +199,67 @@ impl Downloads {
     }
 
     fn question_ui(&mut self, ctx: &egui::Context) -> Option<Option<Outcome>> {
-        let question = self.question.as_ref()?;
+        let question = self.question.as_mut()?;
         let mut answer = None;
         egui::Modal::new(Id::unique("download needed")).show(ctx, |ui| {
             ui.set_width(380.0);
-            ui.heading("Download Needed");
+            let compute = !question.targets.is_empty();
+            ui.heading(if compute {
+                "Download Needed"
+            } else {
+                "Download"
+            });
             ui.add_space(4.0);
             for (download, nodes) in &question.needed {
-                ui.label(format!(
-                    "{} needs the {} ({}), which is not downloaded yet.",
-                    nodes.join(", "),
-                    download.name.to_lowercase(),
-                    megabytes(download.size)
-                ));
+                let (name, size) = (&download.name, megabytes(download.size()));
+                ui.label(if nodes.is_empty() {
+                    format!("{name}, {size}.")
+                } else {
+                    let nodes = nodes.join(", ");
+                    format!("{nodes} needs the {name} ({size}), which is not downloaded yet.")
+                });
             }
             ui.label(
                 RichText::new("It is downloaded once, for every project.").color(theme::weak()),
             );
+            let mut licensed = false;
+            for (download, _) in &question.needed {
+                let Some(license) = &download.license else {
+                    continue;
+                };
+                licensed = true;
+                ui.add_space(8.0);
+                ui.label(format!(
+                    "The {} is under the {}:",
+                    download.name, license.name
+                ));
+                egui::Frame::group(ui.style()).show(ui, |ui| {
+                    egui::ScrollArea::vertical()
+                        .id_salt(&download.variable)
+                        .max_height(220.0)
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(RichText::new(&license.text).small());
+                        });
+                });
+            }
+            if licensed {
+                // The theme's empty box hardly shows, and this one must.
+                ui.scope(|ui| {
+                    let color = ui.visuals().text_color();
+                    ui.visuals_mut().widgets.inactive.bg_stroke = egui::Stroke::new(1.0, color);
+                    ui.checkbox(&mut question.agreed, "I have read this and agree to it");
+                });
+            }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Download and Compute").clicked() {
+                let text = if compute {
+                    "Download and Compute"
+                } else {
+                    "Download"
+                };
+                let ready = question.agreed || !licensed;
+                if ui.add_enabled(ready, egui::Button::new(text)).clicked() {
                     answer = Some(true);
                 }
                 if ui.button("Cancel").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
@@ -225,7 +277,9 @@ impl Downloads {
                 return Some(Some(Outcome::Failed(error)));
             }
         }
-        self.waiting = Some(question.targets);
+        if !question.targets.is_empty() {
+            self.waiting = Some(question.targets);
+        }
         self.open = true;
         Some(None)
     }
@@ -243,9 +297,9 @@ impl Downloads {
             .resizable(false)
             .default_width(420.0)
             .show(ctx, |ui| {
-                for download in ALL {
+                for download in plugins::downloads() {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(download.name).strong());
+                        ui.label(RichText::new(&*download.name).strong());
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let job = self.jobs.iter().find(|j| j.download == download);
                             let found = folder.as_deref().and_then(|f| download.find(f));
@@ -266,24 +320,24 @@ impl Downloads {
                             }
                         });
                     });
-                    ui.label(RichText::new(download.purpose).color(theme::weak()));
+                    ui.label(RichText::new(&*download.purpose).color(theme::weak()));
                     let job = self.jobs.iter().find(|j| j.download == download);
                     if let Some(job) = job {
                         let received = job.received.load(Ordering::Relaxed);
-                        let fraction = received as f32 / download.size as f32;
+                        let fraction = received as f32 / download.size() as f32;
                         ui.add(egui::ProgressBar::new(fraction).text(format!(
                             "{} of {}",
                             megabytes(received),
-                            megabytes(download.size)
+                            megabytes(download.size())
                         )));
                     } else if let Some(value) = from_environment(download) {
                         ui.label(format!("Set by {}: {value}", download.variable));
                     } else if folder.as_deref().and_then(|f| download.find(f)).is_some() {
-                        ui.label(format!("Downloaded, {}", megabytes(download.size)));
+                        ui.label(format!("Downloaded, {}", megabytes(download.size())));
                     } else {
-                        ui.label(format!("Not downloaded, {}", megabytes(download.size)));
+                        ui.label(format!("Not downloaded, {}", megabytes(download.size())));
                     }
-                    if let Some(error) = self.errors.get(download.variable) {
+                    if let Some(error) = self.errors.get(&*download.variable) {
                         ui.label(RichText::new(error).color(ui.visuals().error_fg_color));
                     }
                     ui.separator();
@@ -310,27 +364,66 @@ impl Downloads {
                         ui.label("There is no folder for downloads: set MESHROOM_DOWNLOADS.");
                     }
                 }
+                ui.add_space(8.0);
+                plugins_ui(ui);
             });
         self.open = open;
-        if let Some(download) = start
-            && let Err(error) = self.start(download)
-        {
-            self.errors.insert(download.variable, error);
+        if let Some(download) = start {
+            if download.license.is_some() {
+                self.ask(Vec::new(), vec![(download, Vec::new())]);
+            } else if let Err(error) = self.start(download) {
+                self.errors.insert(&download.variable, error);
+            }
         }
         if let Some(download) = stop {
             self.stop(download);
         }
         if let (Some(download), Some(folder)) = (remove, &folder) {
-            match std::fs::remove_file(download.path(folder)) {
+            match download.remove(folder) {
                 Ok(()) => return true,
                 Err(error) => {
                     self.errors
-                        .insert(download.variable, format!("cannot remove it: {error}"));
+                        .insert(&download.variable, format!("cannot remove it: {error}"));
                 }
             }
         }
         false
     }
+}
+
+/// The plugins there are, and where to put more.
+fn plugins_ui(ui: &mut egui::Ui) {
+    ui.heading("Plugins");
+    let found = plugins::installed();
+    for plugin in &found.loaded {
+        ui.label(RichText::new(format!("{} {}", plugin.name, plugin.version)).strong())
+            .on_hover_text(plugin.folder.display().to_string());
+        let nodes: Vec<&str> = plugin.nodes.iter().map(|n| n.name.as_str()).collect();
+        for text in [&plugin.description, &format!("Nodes: {}", nodes.join(", "))] {
+            ui.label(RichText::new(text).color(theme::weak()));
+        }
+    }
+    for (folder, error) in &found.failed {
+        ui.label(
+            RichText::new(format!("{}: {error}", folder.display()))
+                .color(ui.visuals().error_fg_color),
+        );
+    }
+    let Some(folder) = plugins::folder() else {
+        return;
+    };
+    ui.horizontal(|ui| {
+        let text = "To add one, put its folder in here and restart Meshroom. A plugin runs \
+                    programs with your rights: only add those you trust.";
+        if ui
+            .button(icons::with(icons::FOLDER_OPEN, "Plugins Folder"))
+            .on_hover_text(text)
+            .clicked()
+            && std::fs::create_dir_all(&folder).is_ok()
+        {
+            crate::graph::reveal(&folder);
+        }
+    });
 }
 
 #[cfg(test)]

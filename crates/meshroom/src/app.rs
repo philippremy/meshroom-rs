@@ -12,8 +12,9 @@ use eframe::egui_wgpu::RenderState;
 use egui_dock::tab_viewer::OnCloseResponse;
 use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
 use meshroom_core::{
-    Status, builtin,
+    Status,
     compute::{self, Computation, Event, Outcome, Telemetry},
+    registry,
 };
 
 use serde_json::Value;
@@ -1140,7 +1141,7 @@ impl Panels {
             return;
         };
         let context = document.context();
-        match compute::plan(&document.project, builtin(), &context, &targets, false) {
+        match compute::plan(&document.project, registry(), &context, &targets, false) {
             Err(error) => self.message = Some(error),
             Ok(nodes) if nodes.is_empty() => {
                 self.message = Some("Nothing to compute: it is computed already".into());
@@ -1148,7 +1149,7 @@ impl Panels {
             Ok(nodes) => {
                 // What the commands lack is downloaded first, if wanted.
                 let commands: Vec<(String, String)> =
-                    meshroom_core::evaluate::evaluate(&document.project, builtin(), &context)
+                    meshroom_core::evaluate::evaluate(&document.project, registry(), &context)
                         .into_iter()
                         .filter(|(name, _)| nodes.contains(name))
                         .filter_map(|(name, node)| Some((name, node.ok()?.command.ok()?)))
@@ -1162,7 +1163,7 @@ impl Panels {
                 self.tasks = nodes.clone();
                 let computation = Computation::start(
                     document.project.clone(),
-                    builtin(),
+                    registry(),
                     context,
                     nodes,
                     false,

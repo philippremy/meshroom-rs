@@ -31,7 +31,7 @@ pub fn bundle(context: &Context, target: &str, p12: Option<&Path>) -> Result<()>
     put(&built.join("meshroom"), &bin.join(PRODUCT))?;
     put(&built.join("alicevision"), &bin.join("alicevision"))?;
     let resources = stage.join("resources");
-    context.stage_resources(&resources)?;
+    context.stage_resources(target, &resources)?;
 
     let app = context.out.join(format!("{PRODUCT}.app"));
     if app.exists() {

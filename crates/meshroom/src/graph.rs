@@ -9,7 +9,7 @@ use eframe::egui::{
     self, Align2, Color32, FontId, Key, Modifiers, PointerButton, Pos2, Rect, Stroke, StrokeKind,
     Vec2, epaint::CubicBezierShape, pos2, vec2,
 };
-use meshroom_core::{Status, builtin, desc::Type};
+use meshroom_core::{Status, desc::Type, registry};
 
 use crate::{
     history::Change,
@@ -149,7 +149,7 @@ fn flat_kinds(desc: &meshroom_core::desc::Attribute, out: &mut Vec<Type>) {
 /// `node`: the same type, a choice its values' type, groups alike; no cycle.
 fn can_link(document: &Document, source: &str, node: usize, input: &str) -> bool {
     let project = &document.project;
-    let registry = builtin();
+    let registry = registry();
     let to_node = &document.nodes[node];
     let Some((from_node, from_path)) = source.split_once('.') else {
         return false;
@@ -834,7 +834,7 @@ impl Canvas {
                         );
                         field.request_focus();
                         let wanted = search.to_lowercase();
-                        let mut types: Vec<_> = builtin()
+                        let mut types: Vec<_> = registry()
                             .iter()
                             .filter(|t| {
                                 wanted.is_empty() || t.name.to_lowercase().contains(&wanted)

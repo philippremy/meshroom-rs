@@ -29,7 +29,7 @@ use crate::{
     Context, Project, Status,
     desc::{Kind, MrNodeType, Registry},
     evaluate::{ChunkSetup, Node, evaluate},
-    node_status, process,
+    node_status, plugins, process,
 };
 
 /// This run of the program, which status files name as the one that submitted
@@ -798,7 +798,7 @@ impl Worker {
         let (Ok(stdout), Ok(stderr)) = (output(&log), output(&log)) else {
             return ChunkEnd::Failed("cannot write the log".into());
         };
-        let mut command = program(&words[0]);
+        let mut command = program(plugins::program(node.desc, &words[0]));
         command
             .args(&words[1..])
             .current_dir(folder)
