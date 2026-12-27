@@ -10,6 +10,7 @@ pub mod colorize;
 pub mod expand;
 pub mod filters;
 pub mod local;
+pub mod merge;
 pub mod panorama;
 pub mod relative_pose;
 pub mod resection;

@@ -4,7 +4,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fs;
-use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -177,8 +176,7 @@ fn estimate_poses(arguments: &ArgMatches) -> anyhow::Result<()> {
         distance_threshold: get(arguments, "distanceThreshold"),
         rotation_only: get(arguments, "enforcePureRotation"),
     };
-    let seed = u32::try_from(get::<i64>(arguments, "randomSeed"))
-        .unwrap_or_else(|_| RandomState::new().hash_one(0u8) as u32);
+    let seed = super::seed(arguments);
     let per_view: BTreeMap<IndexT, Vec<usize>> = tracks::per_view(&tracks);
     // Views of listed pairs that see no track have nothing in common.
     let seen: BTreeSet<IndexT> = per_view.keys().copied().collect();

@@ -4,7 +4,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::fs;
-use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::str::FromStr;
@@ -327,8 +326,7 @@ fn match_features(arguments: &ArgMatches) -> anyhow::Result<()> {
         0.0 => 20.0,
         error => error,
     };
-    let seed = u32::try_from(get::<i64>(arguments, "randomSeed"))
-        .unwrap_or_else(|_| RandomState::new().hash_one(0u8) as u32);
+    let seed = super::seed(arguments);
     ensure!(
         output.is_dir(),
         "the output folder '{}' does not exist",

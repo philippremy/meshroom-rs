@@ -190,7 +190,31 @@ Found while building upstream's backend as the reference and porting it.
 - **The distance to borders** in the graph cut leaves out the first and last column.
 - **The preview** takes the nearest pixel, not a mean.
 
+### sfmMerge
+
+- **`simple_copy`** refuses scenes that both have a landmark of the same number, even with `--ignoreDuplicates`. As landmarks are numbered by tracks, that is nearly always so.
+- **In the template for two sides**, the scene is not adjusted after it is merged, and its points are triangulated again from the tracks of each side alone, so none is seen from both.
+
+### tracksMerging
+
+- **A track with another feature in a view** that the merged track has already takes the place of the one there.
+
 ## Fixed
+
+### sfmMerge
+
+- **`from_landmarks` mixes up cameras:** the same camera has the same intrinsic in both scenes, each with its own refinement. Upstream keeps the first scene's for all views, though the poses and points of the second only fit its own. The port gives the second's a new identifier where they differ.
+- **`from_landmarks` drops** the second scene's rigs, survey points, priors and constraints, and does not notice poses with the same identifier. The port adds them, and fails on the latter.
+- **Features are told apart** by view and number but not by describer type, so with several types landmarks can be taken for others.
+- **Folders** of features and matches are copied as they are written in the second scene's file, relative to that file, not to the result's.
+
+### tracksMerging
+
+- **A file that cannot be read** is left out without an error.
+
+### sfmTriangulating
+
+- **The angle of a point** seen by cameras of a rig is measured from the rig, not the camera.
 
 ### sfmExpanding
 
@@ -433,6 +457,7 @@ Found while building upstream's backend as the reference and porting it.
 Fixed:
 
 - **The object templates** (`photogrammetryObject` and its variants) ask for `main`, which finds nothing: the plain and the turntable one, which invert the masks, mask nothing, and the two-sided one masks everything. Ours have an empty prompt, for the user to fill in: `hand` where hands hold the object, for example. **An empty prompt** masks nothing in ours, inverted or not, and needs no model; upstream's finds nothing then, which masks everything unless inverted.
+- **The template for two sides** has 120 photos of its author's in the second `CameraInit`, which only exist there. Ours has none.
 - **The turntable template** gives the masks' folder to `FeatureExtraction` but leaves its `maskExtension` at `png`, while the masks are EXR, so they are not found. Ours says `exr`.
 - **Images whose names are the same** in different folders overwrite each other's masks; ours stops and says to turn off `keepFilename`.
 - **Pixels that are not square** are corrected after the image was turned, so along the wrong side of one turned by 90 degrees.

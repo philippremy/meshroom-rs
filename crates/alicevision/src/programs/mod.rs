@@ -30,11 +30,21 @@ pub mod relative_pose_estimating;
 pub mod sfm_bootstrapping;
 pub mod sfm_colorizing;
 pub mod sfm_expanding;
+pub mod sfm_merge;
 pub mod sfm_transform;
+pub mod sfm_triangulating;
 mod storage;
 pub mod texturing;
 pub mod tracks_building;
+pub mod tracks_merging;
 mod warped;
+
+/// `--randomSeed`, where a negative one stands for a random one.
+fn seed(arguments: &clap::ArgMatches) -> u32 {
+    use std::hash::{BuildHasher, RandomState};
+    let seed = arguments.get_one::<i64>("randomSeed").expect("is present");
+    u32::try_from(*seed).unwrap_or_else(|_| RandomState::new().hash_one(0u8) as u32)
+}
 
 /// The mesh format a program's output path names, as upstream takes it from the extension.
 fn mesh_format(path: &std::path::Path) -> anyhow::Result<av_mesh::MeshFormat> {

@@ -1,7 +1,6 @@
 //! `aliceVision_sfmExpanding`: adds the other images to a started reconstruction.
 
 use std::ffi::OsString;
-use std::hash::{BuildHasher, RandomState};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -191,8 +190,7 @@ fn options(arguments: &ArgMatches) -> expand::Options {
     let number = |name| get::<f64>(arguments, name);
     let flag = |name| get::<bool>(arguments, name);
     let error = number("localizerEstimatorError");
-    let seed = u32::try_from(get::<i64>(arguments, "randomSeed"))
-        .unwrap_or_else(|_| RandomState::new().hash_one(0u8) as u32);
+    let seed = super::seed(arguments);
     expand::Options {
         resection: resection::Options {
             iterations: count(arguments, "localizerEstimatorMaxIterations"),

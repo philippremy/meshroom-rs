@@ -137,12 +137,22 @@ pub fn estimate(
     to: &[Vector3<f64>],
     generator: &mut Mt19937,
 ) -> Option<Similarity> {
+    estimate_with_inliers(from, to, generator).map(|found| found.0)
+}
+
+/// As [`estimate`], with the numbers of the points that agree with it.
+pub fn estimate_with_inliers(
+    from: &[Vector3<f64>],
+    to: &[Vector3<f64>],
+    generator: &mut Mt19937,
+) -> Option<(Similarity, Vec<usize>)> {
     let kernel = Points { from, to };
     let found = acransac(&kernel, generator, ITERATIONS, f64::INFINITY);
     let model = found.model?;
     // Upstream refines with a Levenberg-Marquardt loop; the least squares fit is its limit.
     let pick = |of: &[Vector3<f64>]| found.inliers.iter().map(|&k| of[k]).collect::<Vec<_>>();
-    Some(fit(&pick(from), &pick(to), true).unwrap_or(model))
+    let fitted = fit(&pick(from), &pick(to), true).unwrap_or(model);
+    Some((fitted, found.inliers))
 }
 
 #[cfg(test)]

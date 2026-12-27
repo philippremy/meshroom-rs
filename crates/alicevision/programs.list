@@ -9,8 +9,11 @@ depthMapFiltering depth_map_filtering
 meshing meshing
 convertSfMFormat convert_sfm_format
 tracksBuilding tracks_building
+tracksMerging tracks_merging
 sfmBootstrapping sfm_bootstrapping
 sfmExpanding sfm_expanding
+sfmMerge sfm_merge
+sfmTriangulating sfm_triangulating
 sfmColorizing sfm_colorizing
 exportImages export_images
 texturing texturing

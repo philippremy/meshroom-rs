@@ -5,7 +5,8 @@
 //! where it has two of one view is not: upstream takes the one that order leaves last.
 
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::hash_map::Entry;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
@@ -322,6 +323,59 @@ fn parse(data: &[u8]) -> io::Result<StoredTracks> {
         .collect()
 }
 
+/// Joins the tracks of several files: those that share a feature become one.
+#[derive(Default)]
+pub struct Merger {
+    tracks: Vec<StoredTrack>,
+    /// The track that has a feature.
+    owners: HashMap<(DescriberType, IndexT, u32), usize>,
+}
+
+impl Merger {
+    pub fn add(&mut self, tracks: StoredTracks) {
+        for track in tracks.into_values() {
+            let key = |view: IndexT, o: &Observation| (track.describer, view, o.feature);
+            // How many features the track shares with each that is there already.
+            let mut shared: BTreeMap<usize, usize> = BTreeMap::new();
+            for (view, o) in &track.observations {
+                if let Some(&owner) = self.owners.get(&key(*view, o)) {
+                    *shared.entry(owner).or_default() += 1;
+                }
+            }
+            // It joins the longest, where a feature shared counts as much as one of its own; of
+            // equal ones, the first.
+            let score =
+                |&(owner, shared): &(usize, usize)| self.tracks[owner].observations.len() + shared;
+            let target = shared.into_iter().rev().max_by_key(score);
+            let target = target.map_or(self.tracks.len(), |(owner, _)| owner);
+            if target == self.tracks.len() {
+                self.tracks.push(StoredTrack {
+                    describer: track.describer,
+                    observations: Vec::new(),
+                });
+            }
+            let into = &mut self.tracks[target].observations;
+            for (view, o) in track.observations {
+                let Entry::Vacant(owner) = self.owners.entry((track.describer, view, o.feature))
+                else {
+                    continue;
+                };
+                owner.insert(target);
+                // Of two features in one view, the last is kept.
+                match into.binary_search_by_key(&view, |o| o.0) {
+                    Ok(at) => into[at].1 = o,
+                    Err(at) => into.insert(at, (view, o)),
+                }
+            }
+        }
+    }
+
+    /// The tracks, numbered from 0.
+    pub fn finish(self) -> StoredTracks {
+        self.tracks.into_iter().enumerate().collect()
+    }
+}
+
 /// The numbers of the tracks each view sees, in order.
 pub fn per_view(tracks: &StoredTracks) -> BTreeMap<IndexT, Vec<usize>> {
     let mut views: BTreeMap<IndexT, Vec<usize>> = BTreeMap::new();
@@ -485,5 +539,100 @@ mod tests {
              [1,{\"featureId\":0,\"coords\":[1.5,2.0],\"scale\":3.0,\"depth\":-1.0}],\
              [2,{\"featureId\":0,\"coords\":[1.5,2.0],\"scale\":3.0,\"depth\":-1.0}]]}]]"
         );
+    }
+
+    /// Tracks from their features, as (view, feature).
+    fn stored(tracks: &[(DescriberType, &[(IndexT, u32)])]) -> StoredTracks {
+        let track = |&(describer, features): &(DescriberType, &[(IndexT, u32)])| StoredTrack {
+            describer,
+            observations: (features.iter())
+                .map(|&(view, feature)| {
+                    let coords = [f64::from(view), f64::from(feature)];
+                    let o = Observation {
+                        feature,
+                        coords,
+                        scale: 1.0,
+                        depth: -1.0,
+                    };
+                    (view, o)
+                })
+                .collect(),
+        };
+        tracks.iter().map(track).enumerate().collect()
+    }
+
+    fn merged(files: &[StoredTracks]) -> StoredTracks {
+        let mut merger = Merger::default();
+        files.iter().for_each(|file| merger.add(file.clone()));
+        merger.finish()
+    }
+
+    /// The cases of upstream's `tracksMerger_test.cpp`.
+    #[test]
+    fn tracks_that_share_a_feature_are_merged() {
+        use DescriberType::{Akaze, Sift};
+        type Case<'a> = &'a [(DescriberType, &'a [(IndexT, u32)])];
+        let cases: [(Case, Case, Case); 7] = [
+            // None shared.
+            (
+                &[(Sift, &[(0, 1), (1, 2)])],
+                &[(Sift, &[(0, 3), (2, 4)])],
+                &[(Sift, &[(0, 1), (1, 2)]), (Sift, &[(0, 3), (2, 4)])],
+            ),
+            (
+                &[(Sift, &[(0, 1), (1, 2)])],
+                &[(Sift, &[(0, 1), (2, 5)])],
+                &[(Sift, &[(0, 1), (1, 2), (2, 5)])],
+            ),
+            // Both in one file.
+            (
+                &[(Sift, &[(0, 1), (1, 2)]), (Sift, &[(1, 2), (2, 3)])],
+                &[],
+                &[(Sift, &[(0, 1), (1, 2), (2, 3)])],
+            ),
+            // Of different kinds.
+            (
+                &[(Sift, &[(0, 1), (1, 2)])],
+                &[(Akaze, &[(0, 1), (1, 2)])],
+                &[(Sift, &[(0, 1), (1, 2)]), (Akaze, &[(0, 1), (1, 2)])],
+            ),
+            // The longest wins, though it shares less.
+            (
+                &[
+                    (Sift, &[(0, 1), (1, 1), (2, 1), (3, 1)]),
+                    (Sift, &[(4, 2), (5, 2)]),
+                ],
+                &[(Sift, &[(0, 1), (4, 2), (5, 2), (6, 9)])],
+                &[
+                    (Sift, &[(0, 1), (1, 1), (2, 1), (3, 1), (6, 9)]),
+                    (Sift, &[(4, 2), (5, 2)]),
+                ],
+            ),
+            // Of equally long ones, that which shares more.
+            (
+                &[
+                    (Sift, &[(0, 1), (1, 1), (2, 1)]),
+                    (Sift, &[(3, 2), (4, 2), (5, 2)]),
+                ],
+                &[(Sift, &[(0, 1), (3, 2), (4, 2), (6, 9)])],
+                &[
+                    (Sift, &[(0, 1), (1, 1), (2, 1)]),
+                    (Sift, &[(3, 2), (4, 2), (5, 2), (6, 9)]),
+                ],
+            ),
+            // Else the first.
+            (
+                &[(Sift, &[(0, 1), (1, 1), (2, 1)]), (Sift, &[(3, 2), (4, 2)])],
+                &[(Sift, &[(0, 1), (3, 2), (4, 2), (6, 9)])],
+                &[
+                    (Sift, &[(0, 1), (1, 1), (2, 1), (6, 9)]),
+                    (Sift, &[(3, 2), (4, 2)]),
+                ],
+            ),
+        ];
+        for (first, second, expected) in cases {
+            assert_eq!(merged(&[stored(first), stored(second)]), stored(expected));
+        }
+        assert!(merged(&[StoredTracks::new()]).is_empty());
     }
 }

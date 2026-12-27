@@ -539,3 +539,9 @@ Images stay on disk and are read when a part needs them; merging and post-proces
 `baseline/compare_panorama.py` compares the filling around images, the distances, the first labels, the graph cut and the whole of upstream's `processImage` for its three ways of blending, on three scenes: every number is the same. `baseline/compare_rotation_averaging.py` compares `L2_minimization`: the same to 5e-8 radians when both go on until nothing moves. For what is not compared, see [gaps.md](gaps.md).
 
 USD files hold a prim for each 2D constraint, tens of thousands in a panorama. `openusd` looks through all children of the parent for each new one, which took 170 s for 67,000; `av-sfmdata/src/usd/write.rs` authors each in a layer of its own and tells the parent once, in 2.5 s, with the same file as the result.
+
+## Objects from two sides
+
+`tracksMerging`, `sfmMerge` and `sfmTriangulating` complete Meshroom's template for an object that is turned over between two sets of photos. Joining tracks is in `av-matching/src/tracks.rs`, scenes in `av-sfm/src/merge.rs`; the similarity between two scenes and the triangulation were there already, for `sfmTransform` and `sfmExpanding`.
+
+`crates/alicevision/tests/two_sides.rs` photographs a made-up pebble on a table from both sides and computes the template through Meshroom's engine, up to the textured mesh (`cargo test --release -p alicevision --test two_sides -- --ignored`, a minute and a half, needs a GPU). Masks it makes itself stand in for the segmentation, and all images are matched with each other instead of by vocabulary tree. All 46 cameras are within 0.007 of where they were, at a distance of 4.5, and the mesh covers the whole pebble, with every vertex within 0.02 of its surface. Joining tracks passes the cases of upstream's own unit test; the programs were not compared with upstream's by running them.
