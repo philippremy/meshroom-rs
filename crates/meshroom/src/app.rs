@@ -40,6 +40,7 @@ use crate::{
     statistics::Statistics,
     tasks,
     theme::{self, Tip},
+    titlebar::Titlebar,
     view3d::View3d,
     viewer2d::{self, Viewer2d},
 };
@@ -1645,8 +1646,9 @@ impl eframe::App for App {
         }
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        let titlebar = Titlebar::of(frame, &ctx);
         self.pace();
         dialogs::waiting(&ctx);
         #[cfg(feature = "screenshot")]
@@ -1684,7 +1686,7 @@ impl eframe::App for App {
             }
             let request = self
                 .home
-                .ui(ui, &mut self.panels.recent, &self.panels.images);
+                .ui(ui, titlebar, &mut self.panels.recent, &self.panels.images);
             if let Some(request) = request {
                 self.open_from_home(request, &ctx);
             }
@@ -1805,8 +1807,7 @@ impl eframe::App for App {
         egui::Panel::top("toolbar")
             .frame(bar_frame())
             .show(ui, |ui| {
-                ui.add_space(2.0);
-                ui.horizontal(|ui| {
+                toolbar(ui, titlebar, |ui| {
                     theme::flat(ui);
                     let home = egui::Button::new(RichText::new(icons::HOME).size(18.0));
                     if ui.add(home).tip("Home").clicked() {
@@ -1946,6 +1947,29 @@ fn bar_frame() -> egui::Frame {
     egui::Frame::NONE
         .fill(theme::bar())
         .inner_margin(egui::Margin::symmetric(8, 2))
+}
+
+/// The toolbar's row: in the title bar, beside the window's buttons, if that is
+/// over the interface.
+fn toolbar(ui: &mut egui::Ui, titlebar: Titlebar, contents: impl FnOnce(&mut egui::Ui)) {
+    if titlebar.height == 0.0 {
+        ui.add_space(2.0);
+        ui.horizontal(contents);
+        return;
+    }
+    // Without the frame's margin above.
+    let mut bar = ui.max_rect();
+    bar.min.y = 0.0;
+    bar.set_height(titlebar.height);
+    titlebar.handle(ui, bar.expand2(vec2(8.0, 0.0)), "toolbar handle");
+    // Not as high as the bar, which separators would fill.
+    let mut row = bar.shrink2(vec2(0.0, (bar.height() - 28.0).max(0.0) / 2.0));
+    row.min.x = titlebar.buttons;
+    let row = egui::UiBuilder::new()
+        .max_rect(row)
+        .layout(egui::Layout::left_to_right(egui::Align::Center));
+    ui.scope_builder(row, contents);
+    ui.advance_cursor_after_rect(bar);
 }
 
 /// Upstream's name for a new version of a project: the number at the end of

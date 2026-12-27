@@ -17,11 +17,16 @@ use crate::{
     recent::{self, Recent},
     templates::{self, Templates},
     theme::{self, Tip, darker, lighter},
+    titlebar::{self, Titlebar},
 };
 
 /// The background of upstream's animated logo.
 const MESHROOM_BLUE: Color32 = Color32::from_rgb(0x00, 0x71, 0xbc);
 const SIDEBAR: f32 = 220.0;
+/// Between what is on the page or in the sidebar and their edges.
+const MARGIN: i8 = 12;
+/// The height of the toolbar where the title bar gives it none: in full screen.
+const TOOLBAR: f32 = 52.0;
 /// Pipeline columns and project cards are at least this wide.
 const PIPELINE_COLUMN: f32 = 210.0;
 const PIPELINE_SPACING: f32 = 20.0;
@@ -151,7 +156,13 @@ impl Home {
         self.loading = None;
     }
 
-    pub fn ui(&mut self, ui: &mut Ui, recent: &mut Recent, images: &Images) -> Option<Request> {
+    pub fn ui(
+        &mut self,
+        ui: &mut Ui,
+        titlebar: Titlebar,
+        recent: &mut Recent,
+        images: &Images,
+    ) -> Option<Request> {
         // What was clicked opens once it was shown as loading.
         if let Some((loading, true)) = &self.loading {
             let request = match loading {
@@ -167,7 +178,25 @@ impl Home {
             .resizable(false)
             .show_separator_line(false)
             .frame(egui::Frame::NONE.fill(theme::bar()))
-            .show(ui, |ui| self.sidebar(ui));
+            .show(ui, |ui| self.sidebar(ui, titlebar));
+        if titlebar::UNIFIED {
+            egui::Panel::top("home toolbar")
+                .exact_size(titlebar.height.max(TOOLBAR))
+                .show_separator_line(false)
+                .frame(egui::Frame::NONE.fill(theme::window()))
+                .show(ui, |ui| {
+                    let bar = ui.max_rect();
+                    titlebar.handle(ui, bar, "home toolbar handle");
+                    let row = egui::UiBuilder::new()
+                        .max_rect(bar.shrink2(vec2(MARGIN.into(), 0.0)))
+                        .layout(egui::Layout::right_to_left(egui::Align::Center));
+                    ui.scope_builder(row, |ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        self.open_button(ui, recent);
+                        self.empty_button(ui);
+                    });
+                });
+        }
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(theme::window()))
             .show(ui, |ui| {
@@ -176,9 +205,10 @@ impl Home {
                     .show(ui, |ui| {
                         egui::Frame::NONE
                             .inner_margin(Margin {
-                                left: 32,
-                                right: 32,
-                                top: 22,
+                                left: MARGIN,
+                                right: MARGIN,
+                                // The toolbar has space of its own.
+                                top: if titlebar::UNIFIED { 6 } else { 22 },
                                 bottom: 48,
                             })
                             .show(ui, |ui| {
@@ -197,7 +227,7 @@ impl Home {
         None
     }
 
-    fn sidebar(&mut self, ui: &mut Ui) {
+    fn sidebar(&mut self, ui: &mut Ui, titlebar: Titlebar) {
         let full = ui.max_rect();
         ui.painter().vline(
             full.right() - 0.5,
@@ -206,15 +236,21 @@ impl Home {
         );
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         // The logo and its name on Meshroom's blue, and the version.
-        let (band, _) = ui.allocate_exact_size(vec2(SIDEBAR - 1.0, 188.0), Sense::hover());
+        // Lower where the window's buttons are above them.
+        let top = titlebar.height * 0.5;
+        let (band, _) = ui.allocate_exact_size(vec2(SIDEBAR - 1.0, 188.0 + top), Sense::hover());
+        titlebar.handle(ui, band, "home band handle");
         let painter = ui.painter_at(band);
         painter.rect_filled(band, 0.0, MESHROOM_BLUE);
         logo(
             &painter,
-            Rect::from_center_size(pos2(band.center().x, band.top() + 60.0), vec2(84.0, 84.0)),
+            Rect::from_center_size(
+                pos2(band.center().x, band.top() + top + 60.0),
+                vec2(84.0, 84.0),
+            ),
         );
         painter.text(
-            pos2(band.center().x, band.top() + 128.0),
+            pos2(band.center().x, band.top() + top + 128.0),
             Align2::CENTER_CENTER,
             "Meshroom",
             FontId::proportional(28.0),
@@ -229,8 +265,9 @@ impl Home {
         );
         egui::Frame::NONE
             .inner_margin(Margin {
-                left: 12,
-                right: 13,
+                left: MARGIN,
+                // And the line.
+                right: MARGIN + 1,
                 top: 14,
                 bottom: 0,
             })
@@ -278,12 +315,28 @@ impl Home {
         });
     }
 
+    fn empty_button(&mut self, ui: &mut Ui) {
+        if home_button(ui, icons::ADD, "Empty project", self.loading.is_none()).clicked() {
+            self.loading = Some((Loading::Pipeline(None), false));
+        }
+        if matches!(self.loading, Some((Loading::Pipeline(None), _))) {
+            ui.add(egui::Spinner::new().size(20.0));
+        }
+    }
+
+    fn open_button(&mut self, ui: &mut Ui, recent: &Recent) {
+        let free = self.loading.is_none() && self.opening.is_none();
+        let response = home_button(ui, icons::FOLDER_OPEN, "Open…", free).tip("Open a .mg project");
+        if response.clicked() {
+            self.opening = Some(dialogs::open_project(ui.ctx(), recent.folder()));
+        }
+    }
+
     /// The templates to start a project from, and an empty project.
     fn new_project(&mut self, ui: &mut Ui) {
         let loading = self.loading.as_ref().map(|(l, _)| l.clone());
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            ui.add_space(-6.0);
             let (rect, response) = ui.allocate_exact_size(vec2(26.0, 32.0), Sense::click());
             if response.hovered() {
                 ui.painter().rect_filled(rect, 4.0, theme::palette().button);
@@ -312,12 +365,8 @@ impl Home {
             let plural = if count == 1 { "pipeline" } else { "pipelines" };
             section_title(ui, "New Project", &format!("{count} {plural}"));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let free = loading.is_none();
-                if home_button(ui, icons::ADD, "Empty project", free).clicked() {
-                    self.loading = Some((Loading::Pipeline(None), false));
-                }
-                if loading == Some(Loading::Pipeline(None)) {
-                    ui.add(egui::Spinner::new().size(20.0));
+                if !titlebar::UNIFIED {
+                    self.empty_button(ui);
                 }
             });
         });
@@ -513,11 +562,8 @@ impl Home {
                     }
                 });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let free = loading.is_none() && self.opening.is_none();
-                let response =
-                    home_button(ui, icons::FOLDER_OPEN, "Open…", free).tip("Open a .mg project");
-                if response.clicked() {
-                    self.opening = Some(dialogs::open_project(ui.ctx(), recent.folder()));
+                if !titlebar::UNIFIED {
+                    self.open_button(ui, recent);
                 }
             });
         });

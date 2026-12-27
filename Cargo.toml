@@ -44,6 +44,9 @@ egui_dock = "=0.23.0"
 egui_plot = "=0.39.0"
 # Meshroom only: native file dialogs. No GTK on Linux: the XDG portal.
 rfd = "0.18"
+# Meshroom on macOS only: the unified toolbar. As rfd has them.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false }
 # GPU kernels written in Rust. Backends are chosen per platform by av-depthmap.
 cubecl = { version = "0.11.4", default-features = false, features = ["std", "stdlib"] }
 exr = "1.74"

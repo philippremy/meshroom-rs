@@ -37,6 +37,7 @@ mod statistics;
 mod tasks;
 mod templates;
 mod theme;
+mod titlebar;
 mod view3d;
 mod viewer2d;
 
@@ -117,10 +118,12 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
     #[cfg(not(feature = "screenshot"))]
     let _ = started;
     let options = eframe::NativeOptions {
-        viewport: ViewportBuilder::default()
-            .with_title(app::window_title(document.as_ref(), false))
-            .with_inner_size([1400.0, 820.0])
-            .with_icon(window_icon()),
+        viewport: titlebar::window(
+            ViewportBuilder::default()
+                .with_title(app::window_title(document.as_ref(), false))
+                .with_inner_size([1400.0, 820.0])
+                .with_icon(window_icon()),
+        ),
         wgpu_options: wgpu_options(),
         ..Default::default()
     };
