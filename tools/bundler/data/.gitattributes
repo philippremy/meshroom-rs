@@ -1,0 +1,3 @@
+# Upstream's files, kept byte for byte.
+* -text linguist-vendored
+luts/* -diff

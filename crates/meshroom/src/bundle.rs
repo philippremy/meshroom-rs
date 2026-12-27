@@ -1,8 +1,8 @@
 //! Run from an installed package: AliceVision's programs are next to the
 //! executable, and its data, as `tools/bundler` stages it, is either in a
 //! macOS bundle's `Contents/Resources` or, on Windows, next to the
-//! executables: `cameraSensors.db`, `config.ocio` with its `luts`, the
-//! `templates`, and the vocabulary tree if it was bundled. A macOS bundle
+//! executables: `cameraSensors.db`, `config.ocio` with its `luts` and the
+//! `templates`. The vocabulary tree is downloaded instead. A macOS bundle
 //! laid out as an upstream installation, `Resources/aliceVision` with
 //! `share/aliceVision` and `share/meshroom`, is read too. Upstream's frozen
 //! Meshroom sets the same variables; what the environment sets already is

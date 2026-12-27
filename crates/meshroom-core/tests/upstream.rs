@@ -116,12 +116,12 @@ fn same_ids_and_command_lines() {
     assert_eq!(compared, 8, "computed nodes");
 }
 
-/// Every pipeline AliceVision installs evaluates, but for the node types that are
-/// Meshroom's own.
+/// Every pipeline that is shipped (upstream's) evaluates, but for the node types
+/// that are Meshroom's own.
 #[test]
 fn installed_templates() {
     let folder = std::env::var_os("MESHROOM_PIPELINE_TEMPLATES_PATH").map_or_else(
-        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/baseline/install/share/meshroom"),
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/bundler/data/templates"),
         PathBuf::from,
     );
     let Ok(entries) = std::fs::read_dir(&folder) else {

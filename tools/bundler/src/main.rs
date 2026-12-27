@@ -7,6 +7,11 @@
 //! Run from the repository: `cargo bundler macos`, `cargo bundler windows`
 //! (an alias in `.cargo/config.toml`). The result is in `tmp/bundle`.
 
+// Meshroom's own downloader. By path, as `meshroom-core` would bring the
+// port's dependencies into this workspace.
+#[allow(dead_code)]
+#[path = "../../../crates/meshroom-core/src/downloads.rs"]
+mod downloads;
 mod macos;
 mod windows;
 
@@ -14,17 +19,30 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
+    sync::atomic::{AtomicBool, AtomicU64},
 };
 
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Context as _, Result, anyhow, bail};
 use clap::{Args, Parser, Subcommand};
+use downloads::Download;
 
 /// What every package is called and says about itself.
 const PRODUCT: &str = "Meshroom";
 const IDENTIFIER: &str = "de.philippremy.meshroom-rs";
 const DESCRIPTION: &str = "Photogrammetry: a Rust port of AliceVision's Meshroom";
-/// The vocabulary tree, bundled only if asked for: Meshroom downloads it.
-const VOCABULARY_TREE: &str = "vlfeat_K80L3.SIFT.tree";
+/// The camera database, at version 1.1.0 of its repository. Upstream's build
+/// takes the latest (`src/cmake/SensorDB.cmake`); pinned here, so that a
+/// package can be made again. To update: the commit, the hash and the size.
+const CAMERA_DATABASE: Download = Download {
+    name: "Camera Database",
+    purpose: "The sensor widths of known cameras.",
+    variable: "ALICEVISION_SENSOR_DB",
+    file: "cameraSensors.db",
+    url: "https://raw.githubusercontent.com/alicevision/sensordb/\
+          be2a3ac4c9b5644e3037404d4aa4bcbeb3b5caed/cameraSensors.db",
+    sha256: "f9cb349f350756784468dbf8b76fe49b35f09dd347603b7f2154046b511bd731",
+    size: 381_092,
+};
 
 #[derive(Parser)]
 #[command(about = "Builds Meshroom's application bundle and installers, into tmp/bundle")]
@@ -61,22 +79,13 @@ struct Options {
     /// x86_64-pc-windows-gnullvm for Windows elsewhere).
     #[arg(long)]
     target: Option<String>,
-    /// An upstream installation whose share/aliceVision (camera database,
-    /// colour configuration) and share/meshroom (templates) are bundled.
-    #[arg(long, env = "ALICEVISION_INSTALL")]
-    install: Option<PathBuf>,
-    /// Bundle the vocabulary tree (266 MB) too.
-    #[arg(long)]
-    voctree: bool,
 }
 
 /// The repository, and where packages go.
 struct Context {
     root: PathBuf,
     out: PathBuf,
-    install: PathBuf,
     version: String,
-    voctree: bool,
 }
 
 fn main() -> Result<()> {
@@ -91,7 +100,7 @@ fn main() -> Result<()> {
     match cli.command {
         Commands::Macos { options, p12 } => {
             let target = options.target.clone().unwrap_or(host()?);
-            let context = Context::new(root, "macos", &options)?;
+            let context = Context::new(root, "macos")?;
             macos::bundle(&context, &target, p12.as_deref())
         }
         Commands::Windows { options } => {
@@ -103,7 +112,7 @@ fn main() -> Result<()> {
                     "x86_64-pc-windows-gnullvm".into()
                 }
             });
-            let context = Context::new(root, "windows", &options)?;
+            let context = Context::new(root, "windows")?;
             windows::bundle(&context, &target)
         }
         Commands::Icons => macos::compile_icons(&root),
@@ -111,24 +120,11 @@ fn main() -> Result<()> {
 }
 
 impl Context {
-    fn new(root: PathBuf, platform: &str, options: &Options) -> Result<Self> {
-        let install = options
-            .install
-            .clone()
-            .unwrap_or_else(|| root.join("tmp/baseline/install"));
-        let data = install.join("share/aliceVision");
-        if !data.join("cameraSensors.db").is_file() {
-            bail!(
-                "no camera database in {}: give an upstream installation with --install",
-                data.display()
-            );
-        }
+    fn new(root: PathBuf, platform: &str) -> Result<Self> {
         Ok(Self {
             out: root.join("tmp/bundle").join(platform),
             version: version(&root)?,
             root,
-            install,
-            voctree: options.voctree,
         })
     }
 
@@ -169,49 +165,37 @@ impl Context {
     }
 
     /// Stages AliceVision's data, as it is to be installed: flat, as
-    /// Meshroom finds it next to it (`crates/meshroom/src/bundle.rs`).
+    /// Meshroom finds it next to it (`crates/meshroom/src/bundle.rs`). What
+    /// upstream has in its repository is in `tools/bundler/data`; the camera
+    /// database is downloaded. The vocabulary tree is left to Meshroom, which
+    /// downloads it when a node needs it.
     fn stage_resources(&self, resources: &Path) -> Result<()> {
-        let data = self.install.join("share/aliceVision");
-        fs::create_dir_all(resources.join("templates"))?;
-        fs::create_dir_all(resources.join("licenses"))?;
-        put(
-            &data.join("cameraSensors.db"),
-            &resources.join("cameraSensors.db"),
-        )?;
+        let data = self.root.join("tools/bundler/data");
+        fs::create_dir_all(resources)?;
         put(&data.join("config.ocio"), &resources.join("config.ocio"))?;
-        copy_folder(&data.join("luts"), &resources.join("luts"))?;
-        for entry in fs::read_dir(&data)? {
-            let path = entry?.path();
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
-            if name == "COPYING.md" || name.starts_with("LICENSE-") {
-                put(&path, &resources.join("licenses").join(&*name))?;
-            }
+        for folder in ["luts", "templates", "licenses"] {
+            copy_folder(&data.join(folder), &resources.join(folder))?;
         }
-        if self.voctree {
-            let tree = data.join(VOCABULARY_TREE);
-            if !tree.is_file() {
-                bail!("no vocabulary tree in {}", data.display());
-            }
-            put(&tree, &resources.join(VOCABULARY_TREE))?;
+        put(
+            &self.download(&CAMERA_DATABASE)?,
+            &resources.join(CAMERA_DATABASE.file),
+        )
+    }
+
+    /// The file, downloaded unless an earlier run did. Each version has its
+    /// own folder, so that a new one is not taken for the old.
+    fn download(&self, download: &Download) -> Result<PathBuf> {
+        let folder = self
+            .root
+            .join("tmp/bundle/downloads")
+            .join(&download.sha256[..16]);
+        if let Some(path) = download.find(&folder) {
+            return Ok(path);
         }
-        let templates = self.install.join("share/meshroom");
-        let mut count = 0;
-        for entry in fs::read_dir(&templates)
-            .with_context(|| format!("no templates in {}", templates.display()))?
-        {
-            let path = entry?.path();
-            if path.extension().is_some_and(|e| e == "mgt") {
-                put(
-                    &path,
-                    &resources.join("templates").join(path.file_name().unwrap()),
-                )?;
-                count += 1;
-            }
-        }
-        if count == 0 {
-            bail!("no templates in {}", templates.display());
-        }
-        Ok(())
+        tracing::info!("downloading {}", download.url);
+        download
+            .fetch(&folder, &AtomicU64::new(0), &AtomicBool::new(false))
+            .map_err(|e| anyhow!("{}: {e}", download.name))
     }
 
     /// cargo-packager's resources for what `stage_resources` staged: a glob
@@ -317,7 +301,7 @@ fn run(command: &mut Command) -> Result<()> {
     Ok(())
 }
 
-/// A hard link where possible: the vocabulary tree alone is 266 MB.
+/// A hard link where possible.
 fn put(from: &Path, to: &Path) -> Result<()> {
     if to.exists() {
         fs::remove_file(to)?;
@@ -332,6 +316,9 @@ fn copy_folder(from: &Path, to: &Path) -> Result<()> {
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from).with_context(|| format!("cannot read {}", from.display()))? {
         let path = entry?.path();
+        if path.file_name().is_some_and(|n| n == ".DS_Store") {
+            continue;
+        }
         let destination = to.join(path.file_name().unwrap());
         if path.is_dir() {
             copy_folder(&path, &destination)?;
