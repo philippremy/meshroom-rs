@@ -18,11 +18,9 @@ pub fn install(context: &Context, target: &str) -> Result<()> {
     put(&built.join(&executable), &bin.join(&executable))?;
     link_programs(&bin, &executable, suffix, &context.programs()?)?;
     let share = root.join("share/aliceVision");
-    context.stage_data(&share)?;
-    copy_folder(
-        &context.root.join("tools/bundler/data/licenses"),
-        &share.join("licenses"),
-    )?;
+    let source = context.root.join("plugins/alicevision");
+    context.stage_data(&source, &share)?;
+    copy_folder(&source.join("licenses"), &share.join("licenses"))?;
     tracing::info!("made {}", root.display());
     Ok(())
 }

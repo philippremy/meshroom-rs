@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "plugins/*"]
 # Meshroom and the other plugins are left out, so that they never slow down or break a build of
 # the port: `cargo test -p meshroom-core`.
-default-members = ["crates/alicevision", "crates/av-*"]
+default-members = ["plugins/alicevision", "crates/av-*"]
 
 [workspace.package]
 edition = "2024"

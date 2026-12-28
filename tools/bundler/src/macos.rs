@@ -68,7 +68,6 @@ pub fn bundle(context: &Context, target: &str, p12: Option<&Path>) -> Result<()>
     fs::create_dir_all(&helpers)?;
     put(&built.join("meshroom-worker"), &helpers.join(WORKER))?;
     let plugins = contents.join("PlugIns");
-    context.stage_alicevision(target, &plugins, true)?;
     context.stage_plugins(target, &plugins, true)?;
     add_icon(context, &app)?;
     remove_metadata(&app)?;

@@ -18,7 +18,6 @@ mod plugins;
 mod windows;
 
 use std::{
-    borrow::Cow,
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -35,18 +34,6 @@ const PRODUCT: &str = "Meshroom";
 const WORKER: &str = "MeshroomWorker";
 const IDENTIFIER: &str = "de.philippremy.meshroom-rs";
 const DESCRIPTION: &str = "Photogrammetry: a Rust port of AliceVision's Meshroom";
-/// The camera database, at version 1.1.0 of its repository. Upstream's build
-/// takes the latest (`src/cmake/SensorDB.cmake`); pinned here, so that a
-/// package can be made again. To update: the commit, the hash and the size.
-const CAMERA_DATABASE: DownloadFile = DownloadFile {
-    file: Cow::Borrowed("cameraSensors.db"),
-    url: Cow::Borrowed(
-        "https://raw.githubusercontent.com/alicevision/sensordb/\
-         be2a3ac4c9b5644e3037404d4aa4bcbeb3b5caed/cameraSensors.db",
-    ),
-    sha256: Cow::Borrowed("f9cb349f350756784468dbf8b76fe49b35f09dd347603b7f2154046b511bd731"),
-    size: 381_092,
-};
 
 #[derive(Parser)]
 #[command(about = "Builds Meshroom's application bundle and installers, into tmp/bundle")]
@@ -75,10 +62,10 @@ enum Commands {
     /// Compiles crates/meshroom/bundle/Meshroom.icon (Icon Composer) into the
     /// macOS icons that bundles use, in bundle/macos. Needs Xcode's actool.
     Icons,
-    /// Meshroom's plugins alone, for this machine, into tmp/bundle/plugins,
-    /// and the worker that loads them, next to Cargo's executables: set
-    /// MESHROOM_PLUGINS_PATH to that folder to use them with a Meshroom built
-    /// by Cargo. AliceVision's programs are then still those on the PATH.
+    /// Meshroom's plugins alone, AliceVision among them, for this machine, into
+    /// tmp/bundle/plugins, and the worker that loads them, next to Cargo's
+    /// executables: set MESHROOM_PLUGINS_PATH to that folder to use them with a
+    /// Meshroom built by Cargo.
     Plugins,
     /// Legacy: AliceVision without Meshroom, as upstream installs it, with
     /// its programs as aliceVision_<name> executables, into
@@ -169,8 +156,8 @@ impl Context {
         self.cargo(&self.root, target, &arguments)
     }
 
-    /// Builds the workspace in `folder`, and gives the folder its programs are
-    /// in.
+    /// Builds the crate or workspace in `folder`, and gives the folder its
+    /// programs are in.
     fn cargo(&self, folder: &Path, target: &str, arguments: &[&str]) -> Result<PathBuf> {
         self.cargo_with("build", folder, target, arguments)
     }
@@ -240,20 +227,6 @@ impl Context {
         Ok(())
     }
 
-    /// Stages the data AliceVision's programs need. The camera database is
-    /// downloaded; the vocabulary tree is left to Meshroom, which downloads it
-    /// when a node needs it.
-    fn stage_data(&self, out: &Path) -> Result<()> {
-        let data = self.root.join("tools/bundler/data");
-        fs::create_dir_all(out)?;
-        put(&data.join("config.ocio"), &out.join("config.ocio"))?;
-        copy_folder(&data.join("luts"), &out.join("luts"))?;
-        put(
-            &self.download(&CAMERA_DATABASE)?,
-            &out.join(&*CAMERA_DATABASE.file),
-        )
-    }
-
     /// The file, downloaded unless an earlier run did. Each version has its
     /// own folder, so that a new one is not taken for the old.
     fn download(&self, download: &DownloadFile) -> Result<PathBuf> {
@@ -286,9 +259,9 @@ impl Context {
         Ok(folders.into())
     }
 
-    /// The ported programs, as `crates/alicevision/programs.list` names them.
+    /// The ported programs, as `plugins/alicevision/programs.list` names them.
     fn programs(&self) -> Result<Vec<String>> {
-        let list = fs::read_to_string(self.root.join("crates/alicevision/programs.list"))?;
+        let list = fs::read_to_string(self.root.join("plugins/alicevision/programs.list"))?;
         Ok(list
             .lines()
             .map(str::trim)

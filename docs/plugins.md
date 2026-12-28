@@ -89,6 +89,7 @@ int32_t meshroom_plugin_run(uint32_t version, const char *program,
 
 It runs the named program and returns its exit code; 126 if it does not know `version`, which is 1, and 127 if it has no such program, so a program should not return these itself. `arguments` are those after the program's name, in UTF-8 on Windows. In Rust, `meshroom_plugin::export!` (`crates/meshroom-plugin`) makes the function. `MESHROOM_PLUGIN_LIBRARY` is the library's file.
 
+- For plugins in `plugins/`, the bundler copies what is in their `data/` next to `plugin.json`, with the files that `bundle.json` lists (as `downloads` does), which it downloads.
 - The library is built with the crate type `cdylib`. CubeCL needs one linker argument more on macOS, which `tools/bundler/src/plugins.rs` gives.
 - What asks for the running executable gets the worker. On Windows CubeCL does so for the key of its cache of compiled programs: a plugin that turns that on needs a cache folder for each build, as the segmentation plugin has.
 
@@ -96,7 +97,7 @@ It runs the named program and returns its exit code; 126 if it does not know `ve
 
 ## Segmentation
 
-`plugins/segmentation` is a plugin that comes with Meshroom: `ImageSegmentationSam3`, a node of [mrSegmentation](https://github.com/meshroomHub/mrSegmentation), rewritten on [`burn`](https://github.com/tracel-ai/burn) with SAM 3. Only it links `burn` and its some hundred crates, though all share one workspace and lock file. `cargo bundler plugins` builds it into `tmp/bundle/plugins`, and the worker, for a Meshroom run by Cargo in release mode with `MESHROOM_PLUGINS_PATH` set to that.
+`plugins/segmentation` is a plugin that comes with Meshroom: `ImageSegmentationSam3`, a node of [mrSegmentation](https://github.com/meshroomHub/mrSegmentation), rewritten on [`burn`](https://github.com/tracel-ai/burn) with SAM 3. Only it links `burn` and its some hundred crates, though all share one workspace and lock file. `cargo bundler plugins` builds all plugins into `tmp/bundle/plugins`, and the worker, for a Meshroom run by Cargo in release mode with `MESHROOM_PLUGINS_PATH` set to that.
 
 - **The model** is Meta's own `model.safetensors` (3.4 GB) with its tokenizer, under Meta's SAM License, which excludes some uses (military and weapons among them). [Meta's page](https://huggingface.co/facebook/sam3) gives it only after a request that is approved by hand, so it comes from the [copy on ModelScope](https://modelscope.cn/models/facebook/sam3) that upstream's plugin uses too. `plugin.json` has the SHA-256 that Meta's page lists for it, so no other file is accepted. One got from Meta works as well: set `RDS_SAM3_MODEL_PATH` to a folder with both files.
 - **Nothing is converted beforehand**: the program reads the weights from that file and rounds them to half precision while it loads them. `src/sam3/*.weights` says where each one is.

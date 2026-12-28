@@ -220,7 +220,7 @@ pub fn prepare(name: &str) -> PathBuf {
     // SAFETY: the tests of this file run one after the other, see `ONE`.
     unsafe {
         std::env::set_var("PATH", std::env::join_paths(paths).unwrap());
-        let config = tmp().join("../tools/bundler/data/config.ocio");
+        let config = tmp().join("../plugins/alicevision/data/config.ocio");
         std::env::set_var("ALICEVISION_OCIO", config);
     }
     work

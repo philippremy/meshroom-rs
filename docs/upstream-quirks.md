@@ -21,9 +21,9 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | What happens | Cause | Where |
 | --- | --- | --- |
 | `Sequential` pairs images that are far apart in time if their names do not sort by number (`img10` comes before `img2`) | Views are sorted by image path as text; frame numbers are not used | `av-matching/src/image_matching.rs` |
-| With two scenes, `Sequential` only pairs images of A with each other, whatever `--matchingMode` says | B is not used | `crates/alicevision` |
+| With two scenes, `Sequential` only pairs images of A with each other, whatever `--matchingMode` says | B is not used | `plugins/alicevision` |
 | With `--removeDuplicates false`, images are paired with themselves, and pairs appear in both orders | A view in both scenes counts for each | `av-matching/src/image_matching.rs` |
-| `--outputCombinedSfM` has no landmarks, even if a scene had them | Only views, intrinsics, poses and surveys are read | `crates/alicevision` |
+| `--outputCombinedSfM` has no landmarks, even if a scene had them | Only views, intrinsics, poses and surveys are read | `plugins/alicevision` |
 | `--weights` changes nothing, and nor do the weights computed without it | Pairs are scored by the number of words seen exactly once in both images, which no weight enters. A word seen twice in an image counts for nothing | `av-matching/src/voctree.rs` |
 | Images are paired up to `--nbMatches` however little they share | No score is too low. Of 41 Monstree images, about half of all pairs share no more than 1 word of 500 | `av-matching/src/voctree.rs` |
 
@@ -36,7 +36,7 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | `homography_matrix` with `--guidedMatching` gives many more matches than there were: 80,000 from 14,000 on six Monstree images (upstream gives 150,000, matching many features to one) | Each feature takes the nearest one to where the homography puts it, whatever it looks like | `av-matching/src/geometry/guided.rs` |
 | `--guidedMatching` with the other filters, and `--matchFromKnownCameraPoses`, can match one point to two places | Their matches do not pass the duplicate filter | `av-matching/src/geometry/guided.rs`, `known_poses.rs` |
 | `homography_growing` lists pairs with no matches | A pair is kept whether a plane is found or not | `av-matching/src/geometry/growing.rs` |
-| `--geometricEstimator loransac` only applies to `fundamental_matrix`; the other filters still use AC-RANSAC, now bounded to 20 pixels | The default bound is set for all | `crates/alicevision` |
+| `--geometricEstimator loransac` only applies to `fundamental_matrix`; the other filters still use AC-RANSAC, now bounded to 20 pixels | The default bound is set for all | `plugins/alicevision` |
 | `fundamental_with_distortion` solves for the distortion and then ignores it | The errors are measured without it | `av-multiview/src/fundamental.rs` |
 | Between equidistant cameras, the probability of a chance match is not a probability (π is used as its logarithm) | No value was derived | `av-multiview/src/kernels.rs` |
 | On images of odd width or height, undistortion is centred half a pixel off the middle | The centre is computed in whole pixels, and calibrations may rely on it | `av-camera/src/undistort.rs` |
@@ -45,7 +45,7 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 
 | What happens | Cause | Where |
 | --- | --- | --- |
-| With `--imagePairsList`, which Meshroom passes, every pair is estimated twice, once in each direction, and the two results need not agree | The list is read as pairs in both orders | `crates/alicevision` |
+| With `--imagePairsList`, which Meshroom passes, every pair is estimated twice, once in each direction, and the two results need not agree | The list is read as pairs in both orders | `plugins/alicevision` |
 | A pure rotation (`--enforcePureRotation`) is written with a zero translation and scored like any other pair | There is none to estimate | `av-sfm/src/relative_pose.rs` |
 
 ### sfmBootstrapping
@@ -62,7 +62,7 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | What happens | Cause | Where |
 | --- | --- | --- |
 | `--maxReprojectionError` is not in pixels: an observation of a feature of scale 40 may be 160 pixels off at the default of 4 | The error is divided by the feature's scale | `av-sfm/src/filters.rs` |
-| With no view posed, the program succeeds and writes nothing | Taken as nothing to do | `crates/alicevision` |
+| With no view posed, the program succeeds and writes nothing | Taken as nothing to do | `plugins/alicevision` |
 | Landmarks of the input whose first observation is in no track are dropped | Landmarks are renumbered by the tracks they belong to | `av-sfm/src/expand.rs` |
 | A focal length which has not moved at all counts as still moving, in the local adjustment | Its spread over its range is 0 / 0 | `av-sfm/src/local.rs` |
 
@@ -88,8 +88,8 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 
 | What happens | Cause | Where |
 | --- | --- | --- |
-| Without `--describerTypes`, every landmark is dropped. The port warns; Meshroom passes the option unless no type is selected | No types means none to keep | `crates/alicevision` |
-| With every part switched off, everything is exported | No flags is read as all of them | `crates/alicevision` |
+| Without `--describerTypes`, every landmark is dropped. The port warns; Meshroom passes the option unless no type is selected | No types means none to keep | `plugins/alicevision` |
+| With every part switched off, everything is exported | No flags is read as all of them | `plugins/alicevision` |
 | With `--extrinsics false`, a scene with rigs cannot be read back | Views still name rigs that are not written | `av-sfmdata` |
 | A scene written to `.ply` and read back is turned by half a turn about the x axis | Reading flips the sign of y and z, writing does not | `av-sfmdata` |
 | `.baf` loses distortion and cannot describe rigs | The layout names poses, not views, in observations, and the views of a rig share a pose ID | `av-sfmdata` |

@@ -9,7 +9,10 @@ use std::{
 use anyhow::{Context as _, Result};
 use serde_json::Value;
 
-use crate::{Context, IDENTIFIER, copy_folder, macos::MINIMUM_SYSTEM, node_programs, put};
+use crate::{
+    Context, IDENTIFIER, copy_folder, downloads::DownloadFile, macos::MINIMUM_SYSTEM,
+    node_programs, put,
+};
 
 /// Where a staged plugin's files go.
 pub struct Place {
@@ -56,35 +59,34 @@ impl Context {
         for entry in fs::read_dir(self.root.join("plugins"))? {
             let source = entry?.path();
             if source.join("plugin.json").is_file() {
-                self.stage_plugin(target, &source, None, out, bundles)?;
+                self.stage_plugin(target, &source, out, bundles)?;
             }
         }
         Ok(())
     }
 
-    /// Builds AliceVision as a plugin and stages it in `out`, with its data.
-    pub fn stage_alicevision(&self, target: &str, out: &Path, bundle: bool) -> Result<()> {
-        let source = self.root.join("crates/alicevision");
-        let place = self.stage_plugin(target, &source, Some("alicevision"), out, bundle)?;
-        self.stage_data(&place.data)?;
-        copy_folder(
-            &self.root.join("tools/bundler/data/licenses"),
-            &place.data.join("licenses"),
-        )
+    /// Stages what the plugin in the folder `source` has in its `data` folder,
+    /// and the files that its `bundle.json` lists, which are too large or too
+    /// often new for the repository: downloaded, from a version that is pinned
+    /// there, so that a package can be made again.
+    pub fn stage_data(&self, source: &Path, out: &Path) -> Result<()> {
+        if source.join("data").is_dir() {
+            copy_folder(&source.join("data"), out)?;
+        }
+        if let Ok(list) = fs::read(source.join("bundle.json")) {
+            let files: Vec<DownloadFile> =
+                serde_json::from_slice(&list).context("cannot read a plugin's bundle.json")?;
+            for file in &files {
+                put(&self.download(file)?, &out.join(&*file.file))?;
+            }
+        }
+        Ok(())
     }
 
-    /// Stages the plugin in the folder `source`: its description, nodes and
-    /// licences, and the library its description names, or without one the
-    /// executables its nodes run. `package` is its crate, if the workspace has
-    /// others.
-    fn stage_plugin(
-        &self,
-        target: &str,
-        source: &Path,
-        package: Option<&str>,
-        out: &Path,
-        bundle: bool,
-    ) -> Result<Place> {
+    /// Stages the plugin in the folder `source`: its description, nodes, data
+    /// and licences, and the library its description names, or without one the
+    /// executables its nodes run.
+    fn stage_plugin(&self, target: &str, source: &Path, out: &Path, bundle: bool) -> Result<()> {
         let description: Value = serde_json::from_slice(&fs::read(source.join("plugin.json"))?)?;
         let text = |name: &str| description[name].as_str().map(str::to_owned);
         let name = text("name").context("a plugin has no name")?;
@@ -93,7 +95,7 @@ impl Context {
 
         let mut main = None;
         if let Some(library) = text("library") {
-            let built = self.build_library(source, target, package)?;
+            let built = self.build_library(source, target)?;
             // A bundle's has its plain name.
             let file = if bundle {
                 library
@@ -112,6 +114,7 @@ impl Context {
         }
 
         put(&source.join("plugin.json"), &place.data.join("plugin.json"))?;
+        self.stage_data(source, &place.data)?;
         for folder in ["nodes", "licenses"] {
             if source.join(folder).is_dir() {
                 copy_folder(&source.join(folder), &place.data.join(folder))?;
@@ -122,16 +125,13 @@ impl Context {
             information(&name, &version, main.as_deref())
                 .to_file_xml(place.root.join("Contents/Info.plist"))?;
         }
-        Ok(place)
+        Ok(())
     }
 
     /// Builds the library of the crate in `folder` to be loaded at run time,
     /// and gives its file. Only here, so that other builds need not link it.
-    fn build_library(&self, folder: &Path, target: &str, package: Option<&str>) -> Result<PathBuf> {
+    fn build_library(&self, folder: &Path, target: &str) -> Result<PathBuf> {
         let mut arguments = vec!["--lib", "--crate-type", "cdylib"];
-        if let Some(package) = package {
-            arguments.extend(["-p", package]);
-        }
         if target.contains("apple") {
             // The crate `buildid`, which CubeCL uses, wants the header of the
             // executable it is in, which a library calls differently.

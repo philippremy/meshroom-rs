@@ -27,7 +27,6 @@ pub fn bundle(context: &Context, target: &str) -> Result<()> {
     let resources = stage.join("resources");
     context.stage_resources(&resources)?;
     let plugins = resources.join("plugins");
-    context.stage_alicevision(target, &plugins, false)?;
     context.stage_plugins(target, &plugins, false)?;
 
     let mut nsis = serde_json::json!({

@@ -118,8 +118,8 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | `keyframeSelection` reads no videos, only folders of images and SfMData files; a video is an error | A decoder is a large dependency, not yet chosen. Any program that writes a video's frames as images helps | `programs/keyframe_selection.rs` |
 | Keyframes written as jpg or png have no metadata; those written as EXR do | As the images other programs write | `programs/keyframe_selection.rs` |
 | `keyframeSelection`'s scores are compared with OpenCV on made-up frames, not with a run of upstream. OpenCV shrinks images a little differently on some processors, which changes the scores by up to 0.6 % | The port does what OpenCV's own code does, not its variants for one processor | `av-ingest/src/flow.rs`, `keyframes.rs` |
-| `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate` and the smoothing of the camera's path are not compared with upstream | No baseline has them; they are checked by tests and by the whole template on a made-up film | `crates/alicevision/tests/camera_tracking.rs` |
-| `checkerboardDetection` and `distortionCalibration` are missing, so of the camera tracking templates only the one without a calibration works | Not ported | `crates/alicevision` |
+| `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate` and the smoothing of the camera's path are not compared with upstream | No baseline has them; they are checked by tests and by the whole template on a made-up film | `plugins/alicevision/tests/camera_tracking.rs` |
+| `checkerboardDetection` and `distortionCalibration` are missing, so of the camera tracking templates only the one without a calibration works | Not ported | `plugins/alicevision` |
 
 ## HDR
 
@@ -133,19 +133,19 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| `panoramaRefining`, `panoramaRigging` and `nodalSfM` are missing | Not ported; Meshroom's panorama templates do not use them | `crates/alicevision` |
+| `panoramaRefining`, `panoramaRigging` and `nodalSfM` are missing | Not ported; Meshroom's panorama templates do not use them | `plugins/alicevision` |
 | Panoramas are written as EXR by rows, not by tiles, and only as EXR (`PanoramaMerging` also offers jpg, png and tif) | The `exr` crate writes only what it has whole in tiles. The port reads either; upstream's `panoramaPostProcessing` needs tiles | `av-image/src/strips.rs` |
 | `--compressionMethod dwaa` and `dwab` write zip, with a warning; `--compressionLevel` has no effect | The `exr` crate cannot write them | `programs/panorama_post_processing.rs` |
 | A panorama in the camera's own colors (`no_conversion`) is refused by `panoramaPostProcessing` | Needs DCP profiles, see `cameraInit` | `programs/panorama_post_processing.rs` |
 | `panoramaEstimation` does not write `BA_before.abc`, `BA_after.abc`, its HTML report or graphs | For debugging; nothing reads them | `programs/panorama_estimation.rs` |
-| Tried only on made-up photos: no real ones, so the direction in which `panoramaPrepareImages` turns images by `raw:flip` is not verified | No data set here | `crates/alicevision/tests/panorama.rs` |
+| Tried only on made-up photos: no real ones, so the direction in which `panoramaPrepareImages` turns images by `raw:flip` is not verified | No data set here | `plugins/alicevision/tests/panorama.rs` |
 | Not compared with upstream: warping, bundle adjustment, `L1_minimization`, the fisheye circle, merging and post-processing. The seams, all of the blending and `L2_minimization` are; the rest is checked against the made-up world | Need upstream's cameras, Ceres or OpenImageIO, so a baseline | `baseline/compare_panorama.py`, `baseline/compare_rotation_averaging.py` |
 
 ## All programs
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating`, `tracksMerging`, `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion` and `meshDecimate` exist | Work in progress | `crates/alicevision` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating`, `tracksMerging`, `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion` and `meshDecimate` exist | Work in progress | `plugins/alicevision` |
 | `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmColorizing` and `imageMatching`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
@@ -158,7 +158,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Computing runs on this machine only: no render-farm submitters, and no `meshroom_compute` or `meshroom_batch` command line | Not built yet | `meshroom-core/src/compute.rs` |
 | Stop stops the whole computation: a single node cannot be stopped while the others go on, nor a computation run by another program | Not built yet | `meshroom/src/app.rs` |
 | The project cannot be edited while it computes; upstream locks only the nodes being computed | Simpler; the computation works on a copy of the project | `meshroom/src/app.rs` |
-| Some steps have a name but no progress of their own, so the percentage stands still in them: reading and writing scenes and meshes, dividing the space and cutting the surface out in `meshing`, unwrapping the mesh in `texturing`. While `sfmExpanding` places cameras, it moves on with each group of them | One call without items to count, or into a crate that tells nothing | `crates/alicevision/src/programs` |
+| Some steps have a name but no progress of their own, so the percentage stands still in them: reading and writing scenes and meshes, dividing the space and cutting the surface out in `meshing`, unwrapping the mesh in `texturing`. While `sfmExpanding` places cameras, it moves on with each group of them | One call without items to count, or into a crate that tells nothing | `plugins/alicevision/src/programs` |
 | The Task Manager can stop the computation and open a node's folder, but has not upstream's Restart Task, Skip Task, Pause, Resume, Interrupt and Restart All Error Tasks | The port computes one queue on its own; no pausing or skipping in it yet | `meshroom/src/tasks.rs` |
 | The statistics have no GPU memory total (CubeCL does not say), no GPU temperature, and no GPU at all for programs sampled from outside (upstream's, plugins'); the statistics tab does not draw the process's own curves | CubeCL reports no device memory size; a program's GPUs are known only inside it | `av-telemetry`, `av-depthmap/src/backend.rs` |
 | GPU utilization was read only on an Apple M4 Pro (Metal); NVML, AMD's and Intel's files and Windows' counters are CubeCL's and untested here | No such hardware here | `av-depthmap/src/backend.rs` |

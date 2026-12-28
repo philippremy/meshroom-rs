@@ -71,7 +71,7 @@ fn the_plugins_masks_are_used() {
         std::env::set_var("MESHROOM_WORKER", tmp.join("target").join(worker));
         std::env::set_var(
             "ALICEVISION_OCIO",
-            tmp.join("../tools/bundler/data/config.ocio"),
+            tmp.join("../plugins/alicevision/data/config.ocio"),
         );
     }
     assert_eq!(plugins::installed().failed, []);
