@@ -259,6 +259,25 @@ impl Context {
         Ok(folders.into())
     }
 
+    /// The commit that is built, as `139-4534ad9`: how many there are up to it,
+    /// so that later ones are higher, and its hash, with `-dirty` if files
+    /// differ from it. None outside a repository.
+    fn revision(&self) -> Option<String> {
+        let git = |arguments: &[&str]| {
+            let output = Command::new("git")
+                .current_dir(&self.root)
+                .args(arguments)
+                .output()
+                .ok()?;
+            let text = String::from_utf8(output.stdout).ok()?.trim().to_owned();
+            (output.status.success() && !text.is_empty()).then_some(text)
+        };
+        let count = git(&["rev-list", "--count", "HEAD"])?;
+        // Never a tag's name.
+        let commit = git(&["describe", "--always", "--dirty", "--exclude", "*"])?;
+        Some(format!("{count}-{commit}"))
+    }
+
     /// The ported programs and their versions, from
     /// `plugins/alicevision/programs.list`.
     fn programs(&self) -> Result<Vec<(String, String)>> {

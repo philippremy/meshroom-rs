@@ -6509,7 +6509,7 @@ checksum = "442047e34b8a2b5bde280628982846bb867daafd034257a8bf12f83d3f64bacb"
 
 [[package]]
 name = "meshroom"
-version = "0.1.0"
+version = "2026.1.0-develop"
 dependencies = [
  "av-core",
  "av-features",
@@ -6541,7 +6541,7 @@ dependencies = [
 
 [[package]]
 name = "meshroom-core"
-version = "0.1.0"
+version = "2026.1.0-develop"
 dependencies = [
  "av-camera",
  "av-core",
@@ -6564,11 +6564,11 @@ dependencies = [
 
 [[package]]
 name = "meshroom-plugin"
-version = "0.1.0"
+version = "2026.1.0-develop"
 
 [[package]]
 name = "meshroom-worker"
-version = "0.1.0"
+version = "2026.1.0-develop"
 dependencies = [
  "av-telemetry",
  "libloading 0.9.1",
@@ -9187,7 +9187,7 @@ dependencies = [
 
 [[package]]
 name = "scene-preview"
-version = "0.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "av-camera",
@@ -9259,7 +9259,7 @@ dependencies = [
 
 [[package]]
 name = "segmentation"
-version = "0.1.0"
+version = "1.7.2"
 dependencies = [
  "anyhow",
  "av-cli",

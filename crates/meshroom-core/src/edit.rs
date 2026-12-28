@@ -18,7 +18,8 @@ use crate::{
     python,
 };
 
-/// The Meshroom release whose files are written: the one the port follows.
+/// The Meshroom release whose files are written: the one the port follows, and is called after
+/// (`Cargo.toml`, with a `-`).
 pub const RELEASE_VERSION: &str = "2026.1.0+develop";
 /// The version of the file format written.
 pub const FILE_VERSION: &str = "2.2";
@@ -886,6 +887,11 @@ fn relink(value: &mut Value, renamed: &HashMap<String, String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn files_name_this_version() {
+        assert_eq!(RELEASE_VERSION, env!("CARGO_PKG_VERSION").replace('-', "+"));
+    }
 
     #[test]
     fn paths() {

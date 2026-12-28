@@ -69,10 +69,29 @@ pub fn bundle(context: &Context, target: &str, p12: Option<&Path>) -> Result<()>
     put(&built.join("meshroom-worker"), &helpers.join(WORKER))?;
     let plugins = contents.join("PlugIns");
     context.stage_plugins(target, &plugins, true)?;
+    add_revision(context, &app)?;
     add_icon(context, &app)?;
     remove_metadata(&app)?;
     sign(&app, p12)?;
     tracing::info!("made {}", app.display());
+    Ok(())
+}
+
+/// Gives the commit as the build's version, which the About window has in
+/// brackets after Meshroom's own; the packager's is the time. Apple documents
+/// both as numbers only, which its App Store insists on and macOS does not: of
+/// several copies it opens the one whose number, before any text, is highest.
+fn add_revision(context: &Context, app: &Path) -> Result<()> {
+    let Some(revision) = context.revision() else {
+        tracing::warn!("no commit found: the build's version is the time");
+        return Ok(());
+    };
+    let path = app.join("Contents/Info.plist");
+    let mut info = plist::Value::from_file(&path)?;
+    info.as_dictionary_mut()
+        .context("Info.plist is not a dictionary")?
+        .insert("CFBundleVersion".into(), revision.into());
+    info.to_file_xml(&path)?;
     Ok(())
 }
 

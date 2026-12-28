@@ -174,8 +174,8 @@ pub fn executable_suffix(target: &str) -> &'static str {
 fn information(name: &str, version: &str, executable: Option<&str>) -> plist::Value {
     let mut information = plist::Dictionary::new();
     let identifier = format!("{IDENTIFIER}.{name}");
-    // Apple's are numbers only: without `-develop`.
-    let version = version.split('-').next().unwrap_or(version);
+    // Without `-develop`: numbers only, by which macOS compares versions.
+    let numbers = version.split('-').next().unwrap_or(version);
     for (key, value) in [
         ("CFBundleDevelopmentRegion", "en"),
         ("CFBundleIdentifier", &identifier),
@@ -183,7 +183,7 @@ fn information(name: &str, version: &str, executable: Option<&str>) -> plist::Va
         ("CFBundleName", name),
         ("CFBundlePackageType", "BNDL"),
         ("CFBundleShortVersionString", version),
-        ("CFBundleVersion", version),
+        ("CFBundleVersion", numbers),
         ("LSMinimumSystemVersion", MINIMUM_SYSTEM),
     ] {
         information.insert(key.into(), value.into());
@@ -224,6 +224,7 @@ mod tests {
         let entry = |key: &str| information.as_dictionary()?.get(key)?.as_string();
         assert_eq!(entry("CFBundlePackageType"), Some("BNDL"));
         assert_eq!(entry("CFBundleExecutable"), Some("Mine"));
+        assert_eq!(entry("CFBundleShortVersionString"), Some("1.0-develop"));
         assert_eq!(entry("CFBundleVersion"), Some("1.0"));
         assert!(entry("CFBundleIdentifier").unwrap().ends_with(".Mine"));
     }

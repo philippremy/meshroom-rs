@@ -39,7 +39,7 @@ The Downloads window lists the plugins found, and why one could not be loaded. T
 ```json
 {
  "name": "ImageSegmentation",
- "version": "0.1.0",
+ "version": "1.7.2",
  "description": "Masks of what a text names, with Meta's SAM 3.",
  "license": "MPL-2.0",
  "library": "ImageSegmentation",
@@ -58,7 +58,7 @@ The Downloads window lists the plugins found, and why one could not be loaded. T
 }
 ```
 
-Only `name` and `version` are required.
+Only `name` and `version` are required. The version of a plugin ported from upstream is upstream's at the ported nodes: AliceVision's, 1.7.2 of [mrSegmentation](https://github.com/meshroomHub/mrSegmentation) and 1.1.1 of [mrBlenderSfmRenderer](https://github.com/meshroomHub/mrBlenderSfmRenderer). A test compares `plugin.json` with `Cargo.toml`.
 
 - `library` names the plugin's library, without the prefix and extension that the system gives it.
 - `programs` is what the names of programs begin with that the plugin has for any node, not only its own. AliceVision's is `aliceVision_`.

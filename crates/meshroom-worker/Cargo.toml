@@ -1,7 +1,7 @@
 [package]
 name = "meshroom-worker"
 description = "Runs a program from a plugin's library, in a process of its own"
-version = "0.1.0"
+version = "2026.1.0-develop"
 edition.workspace = true
 license.workspace = true
 publish = false

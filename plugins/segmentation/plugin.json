@@ -1,6 +1,6 @@
 {
  "name": "ImageSegmentation",
- "version": "0.1.0",
+ "version": "1.7.2",
  "description": "Masks of what a text names, with Meta's SAM 3.",
  "license": "MPL-2.0",
  "library": "ImageSegmentation",

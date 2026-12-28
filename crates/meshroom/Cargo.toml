@@ -1,6 +1,6 @@
 [package]
 name = "meshroom"
-version = "0.1.0"
+version = "2026.1.0-develop"
 edition.workspace = true
 license.workspace = true
 
