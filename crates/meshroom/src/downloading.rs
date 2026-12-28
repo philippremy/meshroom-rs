@@ -557,7 +557,7 @@ fn plugins_table(ui: &mut egui::Ui, found: &plugins::Plugins) {
                 let text = "Its programs are those on the path.";
                 let cells = [
                     RichText::new("AliceVision").strong(),
-                    RichText::new("–"),
+                    RichText::new("n/a").color(theme::weak()),
                     RichText::new(nodes.len().to_string()),
                     RichText::new(text).color(theme::weak()),
                 ];

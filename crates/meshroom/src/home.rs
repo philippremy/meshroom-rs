@@ -919,12 +919,12 @@ impl Card<'_> {
         let info = self.entry.info();
         match (shown, info) {
             (Shown::Status(recent::Status::Running), Some(info)) => format!(
-                "{} · {}%",
+                "{} {}%",
                 if info.on_farm { "On farm" } else { "Running" },
                 (info.progress * 100.0).floor()
             ),
             (Shown::Status(recent::Status::Scheduled), Some(info)) if info.on_farm => {
-                "Scheduled · Farm".into()
+                "Scheduled on farm".into()
             }
             _ => status_label(shown).into(),
         }
@@ -1120,28 +1120,22 @@ impl Card<'_> {
         let date = entry
             .info()
             .map_or(String::new(), |i| recent::date_text(i.modified, self.now));
-        let details: Vec<&str> = [
-            self.pipeline.as_ref().map_or("", |(l, _)| l.as_str()),
-            date.as_str(),
-        ]
-        .into_iter()
-        .filter(|t| !t.is_empty())
-        .collect();
         let spinner = if reading { 22.0 } else { 0.0 };
         let faint = theme::text().gamma_multiply(0.6);
-        let galley = text(
-            &card,
-            &details.join(" · "),
-            12.0,
-            None,
-            faint,
-            line.right() - x - spinner,
-        );
-        painter.galley(
-            pos2(x, line.center().y - galley.size().y / 2.0),
-            galley,
-            faint,
-        );
+        // The pipeline on the left, the date on the right; a date alone on the left.
+        let mut right = line.right() - spinner;
+        let date = text(&card, &date, 12.0, None, faint, right - x);
+        let middle = |galley: &egui::Galley| line.center().y - galley.size().y / 2.0;
+        let date_x = match &self.pipeline {
+            Some(_) => right - date.size().x,
+            None => x,
+        };
+        painter.galley(pos2(date_x, middle(&date)), date, faint);
+        if let Some((pipeline, _)) = &self.pipeline {
+            right = date_x - 10.0;
+            let pipeline = text(&card, pipeline, 12.0, None, faint, (right - x).max(0.0));
+            painter.galley(pos2(x, middle(&pipeline)), pipeline, faint);
+        }
         if reading {
             let mut faint = card.new_child(UiBuilder::new().max_rect(line));
             faint.multiply_opacity(0.5);
@@ -1157,7 +1151,7 @@ impl Card<'_> {
         };
         let tip = match exists {
             true => entry.path.clone(),
-            false => format!("{} — not found", entry.path),
+            false => format!("Not found: {}", entry.path),
         };
         let response = response.tip(tip);
         let mut action = None;

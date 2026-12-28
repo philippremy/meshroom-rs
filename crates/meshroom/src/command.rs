@@ -339,7 +339,7 @@ fn name_cell(
         _ => None,
     };
     let note = match (note, per_chunk) {
-        (Some(note), true) => Some(format!("{note} · per chunk")),
+        (Some(note), true) => Some(format!("{note} (per chunk)")),
         (None, true) => Some("per chunk".to_owned()),
         (note, false) => note,
     };
