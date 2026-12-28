@@ -13,6 +13,7 @@ av-features.workspace = true
 av-image.workspace = true
 av-sfmdata.workspace = true
 nalgebra.workspace = true
+rayon.workspace = true
 regex.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

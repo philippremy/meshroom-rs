@@ -3,8 +3,11 @@
 
 use std::path::Path;
 
+use av_image::read_exr_map;
 use av_sfmdata::{Landmark, SfmData};
 use nalgebra::{Matrix3, Matrix4, UnitQuaternion, Vector2, Vector3, Vector4};
+
+use rayon::prelude::*;
 
 use crate::cameras::{Camera, Cameras};
 use crate::hexahedron::{self, Hexahedron};
@@ -15,6 +18,10 @@ pub enum Error {
     TooSmall,
     #[error("Failed to estimate space from SfM: there are no landmarks to estimate it from.")]
     NoLandmarks,
+    #[error("Failed to estimate space from depth maps: they have no depths.")]
+    NoDepths,
+    #[error("Failed to estimate space from depth maps: The space bounding box is too small.")]
+    SmallDepths,
     #[error("Invalid number of values for bounding box.")]
     BoundingBoxCount,
     #[error("Invalid value '{0}' for bounding box.")]
@@ -231,6 +238,79 @@ pub fn divide_space_from_sfm(
     Ok(h)
 }
 
+/// Upstream's `divideSpaceFromDepthMaps`: the box around what the depth maps show, along the
+/// directions it spreads in, less the few points that are far out. `cameras` have the depth maps
+/// for their images.
+pub fn divide_space_from_depth_maps(
+    cameras: &Cameras,
+    percentile: f64,
+) -> Result<Hexahedron, Error> {
+    tracing::info!("Estimate space from depth maps.");
+    let read = |camera: &Camera| read_exr_map(&camera.path);
+    // Counted first, so that a million points or two are kept and not all.
+    let counts = (cameras.cameras.par_iter())
+        .map(|camera| Ok(read(camera)?.values.iter().filter(|&&d| d > 0.0).count()))
+        .collect::<Result<Vec<_>, Error>>()?;
+    let step = (counts.iter().sum::<usize>() / 1_000_000).max(1);
+    let points: Vec<Vec<Vector3<f64>>> = (cameras.cameras.par_iter())
+        .map(|camera| {
+            let map = read(camera)?;
+            Ok((0..map.values.len())
+                .step_by(step)
+                .filter(|&k| map.values[k] > 0.0)
+                .map(|k| {
+                    let pixel = Vector2::new((k % map.width) as f64, (k / map.width) as f64);
+                    camera.center + camera.ray(pixel).normalize() * f64::from(map.values[k])
+                })
+                .collect())
+        })
+        .collect::<Result<_, Error>>()?;
+    let h = box_around(&points.concat(), percentile)?;
+    tracing::info!("Estimate space done.");
+    Ok(h)
+}
+
+fn box_around(points: &[Vector3<f64>], percentile: f64) -> Result<Hexahedron, Error> {
+    if points.is_empty() {
+        return Err(Error::NoDepths);
+    }
+    let count = points.len() as f64;
+    let center = points.iter().sum::<Vector3<f64>>() / count;
+    let spread = (points.iter())
+        .map(|p| (p - center) * (p - center).transpose())
+        .sum::<Matrix3<f64>>()
+        / count;
+    let eigen = spread.symmetric_eigen();
+    let mut order = [0, 1, 2];
+    order.sort_by(|&a, &b| eigen.eigenvalues[b].total_cmp(&eigen.eigenvalues[a]));
+    let mut axes = order.map(|k| eigen.eigenvectors.column(k).into_owned());
+    // A mirrored box has no rotation, which its file holds.
+    axes[2] = axes[0].cross(&axes[1]);
+    let limits = axes.map(|axis| {
+        let (mut below, mut above) = (Vec::new(), Vec::new());
+        for point in points {
+            let along = (point - center).dot(&axis);
+            if along < 0.0 {
+                below.push(-along);
+            } else {
+                above.push(along);
+            }
+        }
+        // Each side leaves out its own part.
+        let end = |values: &mut [f64]| tail_quantile(values, percentile, false).unwrap_or(0.0);
+        (-end(&mut below), end(&mut above))
+    });
+    let least = Vector3::from(limits.map(|l| l.0));
+    let most = Vector3::from(limits.map(|l| l.1));
+    let turn = Matrix3::from_columns(&axes);
+    let h = hexahedron::from_limits(least, most).map(|corner| center + turn * corner);
+    let volume = hexahedron::volume(&h);
+    if volume.is_nan() || volume < f64::EPSILON {
+        return Err(Error::SmallDepths);
+    }
+    Ok(h)
+}
+
 /// The box a camera sees between two depths.
 pub fn camera_hexahedron(camera: &Camera, min_depth: f32, max_depth: f32) -> Hexahedron {
     let (w, h) = (
@@ -301,6 +381,28 @@ mod tests {
         for (a, b) in h.iter().zip(&again) {
             assert!((a - b).norm() < 1e-6, "{a} {b}");
         }
+    }
+
+    #[test]
+    fn the_box_lies_along_what_it_holds() {
+        let real = BoundingBox {
+            translation: Vector3::new(1.0, -2.0, 3.0),
+            rotation: Vector3::new(10.0, 20.0, 30.0),
+            scale: Vector3::new(4.0, 2.0, 1.0),
+        };
+        let model = real.model_matrix();
+        let along = |k: usize| f64::from(k as u32) / 10.0 - 1.0;
+        let points: Vec<_> = (0..21usize.pow(3))
+            .map(|k| Vector3::new(along(k % 21), along(k / 21 % 21), along(k / 441)))
+            .map(|p| (model * p.push(1.0)).xyz())
+            .chain([Vector3::new(25.0, 0.0, 0.0)])
+            .collect();
+        let found = BoundingBox::from_hexahedron(&box_around(&points, 0.999).unwrap());
+        assert!((found.translation - real.translation).norm() < 0.2);
+        assert!((found.scale - real.scale).norm() < 0.2, "{}", found.scale);
+        let again = BoundingBox::from_hexahedron(&found.to_hexahedron());
+        assert!((again.scale - found.scale).norm() < 1e-6);
+        assert!(box_around(&points[..1], 0.999).is_err() && box_around(&[], 0.999).is_err());
     }
 
     #[test]

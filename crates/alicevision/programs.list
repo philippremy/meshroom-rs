@@ -1,13 +1,16 @@
 # The ported programs: upstream's name, then the module in src/programs that runs it.
 # build.rs makes the table of programs and a link `aliceVision_<name>` for each from this.
+applyCalibration apply_calibration
 cameraInit camera_init
 featureExtraction feature_extraction
 featureMatching feature_matching
 imageMatching image_matching
 depthMapEstimation depth_map_estimation
 depthMapFiltering depth_map_filtering
+meshDecimate mesh_decimate
 meshing meshing
 convertSfMFormat convert_sfm_format
+sfmTransfer sfm_transfer
 tracksBuilding tracks_building
 tracksMerging tracks_merging
 sfmBootstrapping sfm_bootstrapping
@@ -36,3 +39,7 @@ panoramaSeams panorama_seams
 panoramaCompositing panorama_compositing
 panoramaMerging panorama_merging
 panoramaPostProcessing panorama_post_processing
+sfmTriangulation sfm_triangulation
+exportDistortion export_distortion
+convertDistortion convert_distortion
+keyframeSelection keyframe_selection

@@ -9,7 +9,7 @@ use av_matching::tracks::{self, StoredTracks};
 use av_sfm::bootstrap::Tracks;
 use av_sfm::bundle::BundleOptions;
 use av_sfm::expand::{self, expand};
-use av_sfm::{resection, triangulation};
+use av_sfm::{resection, smoothness, triangulation};
 use av_sfmdata::{Parts, SfmData};
 use clap::{Arg, ArgMatches, Command, value_parser};
 
@@ -79,29 +79,50 @@ fn command() -> Command {
                 .short('l')
                 .help("Past 100 poses, only adjust what is near the new views."),
         )
-        .arg(flag("useTemporalConstraint", false).help("Not ported."));
-    // The weights of the temporal constraint, which is not ported.
+        .arg(flag("useTemporalConstraint", false).help(
+            "Hold the cameras of image sequences to a smooth path, and give frames without a \
+             pose one on it.",
+        ));
     let weights = [
-        "tscPositionWeight",
-        "tscOrientationWeight",
-        "tscC0positionWeight",
-        "tscC1positionWeight",
-        "tscC2positionWeight",
-        "tscC0orientationWeight",
-        "tscC1orientationWeight",
-        "tscC2orientationWeight",
-        "tscLand2ViewsRegWeight",
-        "tscTrajLengthRegWeight",
+        (
+            "tscPositionWeight",
+            "10",
+            "How much smooth positions count.",
+        ),
+        (
+            "tscOrientationWeight",
+            "10",
+            "How much smooth orientations count.",
+        ),
+        (
+            "tscC0positionWeight",
+            "0",
+            "Of that, for small changes of position.",
+        ),
+        ("tscC1positionWeight", "1", "Of that, for an even speed."),
+        (
+            "tscC2positionWeight",
+            "1",
+            "Of that, for an even acceleration.",
+        ),
+        ("tscC0orientationWeight", "0", "Of that, for small turns."),
+        (
+            "tscC1orientationWeight",
+            "1",
+            "Of that, for an even speed of turning.",
+        ),
+        (
+            "tscC2orientationWeight",
+            "1",
+            "Of that, for an even acceleration of turning.",
+        ),
+        ("tscLand2ViewsRegWeight", "0", "Not ported."),
+        ("tscTrajLengthRegWeight", "0", "Not ported."),
     ];
     weights
         .into_iter()
-        .fold(command, |command, name| {
-            command.arg(
-                Arg::new(name)
-                    .long(name)
-                    .value_parser(value_parser!(f64))
-                    .hide(true),
-            )
+        .fold(command, |command, (name, default, help)| {
+            command.arg(number(name, default).help(help))
         })
         .arg(
             integer("localBAGraphDistance", "1")
@@ -193,6 +214,7 @@ fn options(arguments: &ArgMatches) -> expand::Options {
         triangulation: triangulation::Options {
             min_observations: count(arguments, "minNumberOfObservationsForTriangulation"),
             max_error: number("maxTriangulationError"),
+            max_pair_error: number("maxTriangulationError"),
             min_angle: number("minAngleForTriangulation"),
         },
         bundle: BundleOptions {
@@ -204,6 +226,20 @@ fn options(arguments: &ArgMatches) -> expand::Options {
             ))
             .unwrap_or(0),
             refine_structure: flag("enableStructureRefinement"),
+            smoothness: flag("useTemporalConstraint").then(|| smoothness::Weights {
+                positions: number("tscPositionWeight"),
+                orientations: number("tscOrientationWeight"),
+                position_orders: [
+                    number("tscC0positionWeight"),
+                    number("tscC1positionWeight"),
+                    number("tscC2positionWeight"),
+                ],
+                orientation_orders: [
+                    number("tscC0orientationWeight"),
+                    number("tscC1orientationWeight"),
+                    number("tscC2orientationWeight"),
+                ],
+            }),
             ..BundleOptions::default()
         },
         weak_resection: count(arguments, "weakResectionSize"),
@@ -223,7 +259,11 @@ fn check(arguments: &ArgMatches, sfm: &SfmData, tracks: &StoredTracks) -> anyhow
         bail!("taking points from a mesh is not ported yet (--meshFilename)");
     }
     if get(arguments, "useTemporalConstraint") {
-        bail!("the temporal constraint is not ported yet (--useTemporalConstraint)");
+        for name in ["tscLand2ViewsRegWeight", "tscTrajLengthRegWeight"] {
+            if get::<f64>(arguments, name) != 0.0 {
+                bail!("--{name} is not ported yet");
+            }
+        }
     }
     if get(arguments, "enableObservationsWeighting") {
         bail!("weighting observations is not ported yet (--enableObservationsWeighting)");

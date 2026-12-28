@@ -54,6 +54,8 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | Eigen's `JacobiSVD` | `faer`'s, through `av_core::svd`. `nalgebra`'s SVD is wrong in the sixth digit or later for a few matrices in ten thousand |
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
+| OpenMesh, for simplifying meshes | `meshopt-pure`, meshoptimizer in Rust; the triangles differ from OpenMesh's |
+| OpenCV's DeepFlow | our own (`av-ingest/src/flow.rs`), with the same scores for keyframes |
 | Assimp, for PLY point clouds | `ply-rs-bw` |
 | Assimp, for mesh files | `stl_io` (read STL), `gltf` and `gltf-json` (read and write glTF and GLB), `fbxcel` (write FBX) and `fbxcel-dom` (read FBX); PLY by `ply-rs-bw` to read and by hand to write; STL is written by hand (`stl_io` wants the whole list at once) |
 | OpenImageIO, for image sizes | `imagesize`, the same as upstream on JPEG, PNG and TIFF |
@@ -539,6 +541,16 @@ Images stay on disk and are read when a part needs them; merging and post-proces
 `baseline/compare_panorama.py` compares the filling around images, the distances, the first labels, the graph cut and the whole of upstream's `processImage` for its three ways of blending, on three scenes: every number is the same. `baseline/compare_rotation_averaging.py` compares `L2_minimization`: the same to 5e-8 radians when both go on until nothing moves. For what is not compared, see [gaps.md](gaps.md).
 
 USD files hold a prim for each 2D constraint, tens of thousands in a panorama. `openusd` looks through all children of the parent for each new one, which took 170 s for 67,000; `av-sfmdata/src/usd/write.rs` authors each in a layer of its own and tells the parent once, in 2.5 s, with the same file as the result.
+
+## Camera tracking
+
+`keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion` and `meshDecimate` complete Meshroom's template for camera tracking without a calibration, with `sfmExpanding --useTemporalConstraint` and the plugin for [previews](plugins.md#scene-preview).
+
+- `av-ingest` has the keyframes (`keyframes.rs`) and the optical flow they are chosen by (`flow.rs`). Given the same shrunk images, the scores equal OpenCV's in all six digits that are written.
+- `av-sfm/src/smoothness.rs` smooths the camera's path: a cost on the differences of consecutive poses in the bundle adjustment, and poses for frames that have none.
+- `av-sfm` also has `calibration.rs`, `transfer.rs` and `undistortion.rs`, `av-mesh` has `decimate.rs`.
+
+`crates/alicevision/tests/camera_tracking.rs` films a made-up wall, in front of which a masked ball moves, and computes the template through Meshroom's engine (`cargo test --release -p alicevision --test camera_tracking -- --ignored`, four and a half minutes, needs a GPU). All 48 cameras are within 0.0023 of where they were, at a distance of 4, and the middle of the simplified mesh within 0.04 of the wall. Masks it makes itself stand in for the segmentation, and images are matched without the vocabulary tree.
 
 ## Objects from two sides
 

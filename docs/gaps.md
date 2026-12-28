@@ -83,7 +83,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | Camera rigs are refused | Calibrating a rig and adjusting it are not ported | `av-sfm` |
 | `--meshFilename` is refused (Meshroom's camera tracking with LiDAR) | Needs mesh reading and ray casting, as `sfmBootstrapping` | `av-sfm` |
 | Tracks with depths are refused unless `--enableDepthPrior 0` | Depths are not part of the port's adjustment | `av-sfm/src/expand.rs`, `bundle.rs` |
-| `--useTemporalConstraint` and `--enableObservationsWeighting` are refused; both are off by default | Not ported | `av-sfm` |
+| `--enableObservationsWeighting` is refused, and with `--useTemporalConstraint` a `--tscLand2ViewsRegWeight` or `--tscTrajLengthRegWeight` other than 0; all are off by default | Not ported | `programs/sfm_expanding.rs` |
 | The local bundle adjustment, which starts at 100 poses, is not compared with upstream | No test set that large | `av-sfm/src/local.rs` |
 | On macOS the peak memory on 41 views is 2.5 GB, of which about 2 GB was freed and is still held by the system allocator: with `MallocLargeCache=0` it is 0.4 GB (0.8 GB writing `.sfm`), in the same time. Still below upstream's 3.7 to 4.1 GB (2.7 GB with the same setting) | As in `featureExtraction`; the adjustment allocates its arrays anew each time, ever larger | `av-solver`, `av-sfm` |
 
@@ -111,6 +111,16 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | `exportAnimatedCamera` writes only `--undistortedImageType` jpg, png and exr (not tif and the other types), and skips cameras that are not pinhole-like with a warning | Upstream casts every camera to `Pinhole` unchecked | `programs/export_animated_camera.rs` |
 | `exportMeshroomMaya`'s proxies and thumbnails are checked against upstream only on the six Monstree views: the JPEG files differ by the encoder (mean 0.013 on the proxies) | The resampling is upstream's, the JPEG encoder is not | `programs/export_meshroom_maya.rs` |
 
+## Camera tracking
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| `keyframeSelection` reads no videos, only folders of images and SfMData files; a video is an error | A decoder is a large dependency, not yet chosen. Any program that writes a video's frames as images helps | `programs/keyframe_selection.rs` |
+| Keyframes written as jpg or png have no metadata; those written as EXR do | As the images other programs write | `programs/keyframe_selection.rs` |
+| `keyframeSelection`'s scores are compared with OpenCV on made-up frames, not with a run of upstream. OpenCV shrinks images a little differently on some processors, which changes the scores by up to 0.6 % | The port does what OpenCV's own code does, not its variants for one processor | `av-ingest/src/flow.rs`, `keyframes.rs` |
+| `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate` and the smoothing of the camera's path are not compared with upstream | No baseline has them; they are checked by tests and by the whole template on a made-up film | `crates/alicevision/tests/camera_tracking.rs` |
+| `checkerboardDetection` and `distortionCalibration` are missing, so of the camera tracking templates only the one without a calibration works | Not ported | `crates/alicevision` |
+
 ## HDR
 
 | Gap | Why | Where |
@@ -135,7 +145,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating` and `tracksMerging` exist | Work in progress | `crates/alicevision` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating`, `tracksMerging`, `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion` and `meshDecimate` exist | Work in progress | `crates/alicevision` |
 | `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmColorizing` and `imageMatching`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
@@ -219,7 +229,6 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| `--depthMapsFolder` with no bounding box and no landmarks, or `--estimateSpaceFromSfM false` without `--boundingBox`, fails: `divideSpaceFromDepthMaps` is not ported | Rarely used; needs the depth maps' extent | `programs/meshing.rs` |
 | `--exportDebugTetrahedralization` is ignored; `--partitioning auto` fails as upstream's; smoothing (`meshEnergyOpt`) is off and has no option, as upstream | Not on by default | `programs/meshing.rs` |
 | The Delaunay triangulation (`axiolid-tetrahedralize`) uses one thread: 100 000 points take 0.4 s, 1 million 4 s. The six views of Monstree take 0.1 s | Parallel code would mean vendoring the crate | `av-mesh/src/tetra.rs` |
 | The mesh has no colours | Upstream's meshing has none either (see quirks) | `av-mesh/src/clean.rs` |

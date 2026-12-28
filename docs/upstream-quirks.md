@@ -138,6 +138,7 @@ Found while building upstream's backend as the reference and porting it.
 | The first step of the forcing of t-edges reads `geometry.facet.cellIndex` of a geometry that is not a facet (a union holding garbage). The port uses the cell the ray enters | | `GraphFiller::forceTedgesByGradientIJCV` |
 | `MeshClean::cleanMesh` remaps the colours wrongly when it splits vertices. The port's meshes have no colours | | `fuseCut/MeshClean.cpp` |
 | `main_meshing` defaults to 2 iterations of solid angle filtering, the library to 10; `--outputMesh,o` shares its short name with `--output,o`. Kept (the long name only) | | `main_meshing.cpp` |
+| With `--estimateSpaceFromSfM false`, the box can be a mirrored one, whose rotation `boundingBox.txt` cannot hold. The port's never is; it holds the same space | The axes come from an eigenvalue decomposition with any sign | `fuseCut/Fuser.cpp` |
 | The mesh is written through Assimp as `(x, -y, -z)` in single precision, `.obj` without a material file. Kept | | `main_meshing.cpp` |
 
 ### intrinsicsTransforming
@@ -199,7 +200,29 @@ Found while building upstream's backend as the reference and porting it.
 
 - **A track with another feature in a view** that the merged track has already takes the place of the one there.
 
+### keyframeSelection
+
+- **Gray** is made with the weights of red and blue swapped.
+- **The motion of a cell** is summed without the cell's first row and column, but divided by all its pixels.
+- **Windows for the sharpness** do not start at the first pixel, and of the last row of them only the last is looked at.
+
 ## Fixed
+
+### keyframeSelection
+
+- **Masks** spoil the sharpness instead of hiding a part: the sums over the image are masked, not the image. Ours leaves the masked pixels out.
+- **Where the threads' blocks of frames meet**, the first frame's motion can be lost, depending on which thread is faster.
+- **Where no frame of a part is sharp enough to score**, the first frame of the whole film is taken again. Ours takes the one in the part's middle.
+- **Written EXR files** have sRGB values though they say linear. Ours are linear.
+- **Rigs** of an SfMData input are lost.
+- **The CSV file** grows with each run. Ours is written anew.
+
+### applyCalibration, sfmTransfer, convertDistortion, meshDecimate
+
+- **`applyCalibration`** reports success when the calibration has no intrinsic for a camera, and leaves that camera and those after it as they were; it crashes when a distortion that is called calibrated is not there. Ours says so and fails.
+- **`sfmTransfer`** reports success when the file for `--outputViewsAndPoses` cannot be written.
+- **`convertDistortion`** crashes on a distortion that is not `radialk3`, stops at the first camera that has none, and reports success where a conversion failed. Ours passes over cameras without one, and fails if one cannot be converted.
+- **`meshDecimate`** ignores `--flipNormals`, and `--minVertices` if the mesh has no more points than that: it is then made smaller still.
 
 ### sfmMerge
 

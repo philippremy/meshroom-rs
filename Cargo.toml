@@ -56,6 +56,8 @@ exr = "1.74"
 half = "2.7"
 faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
 kamadak-exif = "0.6"
+# Mesh simplification, meshoptimizer's in Rust; stands in for OpenMesh.
+meshopt-pure = "1.3.0"
 nalgebra = "0.35"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }
 imagesize = "0.15"

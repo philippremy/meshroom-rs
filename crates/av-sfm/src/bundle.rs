@@ -1,7 +1,8 @@
 //! One bundle adjustment of a scene, as upstream's `BundleAdjustmentCeres` poses it to Ceres.
 //!
 //! All camera models, reprojection errors, and for panoramas the matches between views that
-//! only turn (`constraints_2d`) and the priors on their rotations. What else upstream's
+//! only turn (`constraints_2d`) and the priors on their rotations; for videos, a smooth path of
+//! the camera. What else upstream's
 //! adjuster knows is refused: rigs, depths, landmarks held in a view's frame, surveys and
 //! constraints of points.
 
@@ -17,6 +18,8 @@ use av_solver::{
     BlockId, CostFunction, Loss, Manifold, Options, Problem, Robust, Summary, Termination,
 };
 use nalgebra::{Matrix2, Matrix3, Vector2, Vector3};
+
+use crate::smoothness::{self, Smoothness, Weights};
 
 /// The largest correction to the focal length's prior, as a part of the longer image side.
 const FOCAL_RANGE: f64 = 0.2;
@@ -404,6 +407,7 @@ enum Cost {
     Reprojection(Reprojection),
     Match(Box<Match>),
     Rotation(Box<RelativeRotation>),
+    Smoothness(Box<Smoothness>),
 }
 
 impl CostFunction for Cost {
@@ -412,6 +416,7 @@ impl CostFunction for Cost {
             Self::Reprojection(cost) => cost.residual_size(),
             Self::Match(cost) => cost.residual_size(),
             Self::Rotation(cost) => cost.residual_size(),
+            Self::Smoothness(cost) => cost.residual_size(),
         }
     }
 
@@ -425,6 +430,7 @@ impl CostFunction for Cost {
             Self::Reprojection(cost) => cost.evaluate(parameters, residuals, jacobians),
             Self::Match(cost) => cost.evaluate(parameters, residuals, jacobians),
             Self::Rotation(cost) => cost.evaluate(parameters, residuals, jacobians),
+            Self::Smoothness(cost) => cost.evaluate(parameters, residuals, jacobians),
         }
     }
 }
@@ -752,12 +758,67 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
         }
     }
 
+    if let Some(weights) = &options.smoothness {
+        add_smoothness(data, weights, &poses, &mut problem);
+    }
+
     Ok(Bundle {
         problem,
         poses,
         intrinsics,
         landmarks,
     })
+}
+
+/// Adds what holds the camera of each video to a smooth path, from its first frame with a pose
+/// to its last.
+fn add_smoothness(
+    data: &SfmData,
+    weights: &Weights,
+    poses: &BTreeMap<IndexT, Part>,
+    problem: &mut Problem<Cost>,
+) {
+    for sequence in smoothness::sequences(data) {
+        let found: Vec<Option<IndexT>> = (sequence.views.iter())
+            .map(|id| {
+                let view = &data.views[id];
+                view.pose
+                    .filter(|pose| view.is_pose_independent() && poses.contains_key(pose))
+            })
+            .collect();
+        let first = found.iter().position(Option::is_some);
+        let last = found.iter().rposition(Option::is_some);
+        let (Some(first), Some(last)) = (first, last) else {
+            continue;
+        };
+        let path: Option<Vec<IndexT>> = found[first..=last].iter().copied().collect();
+        let distinct = path.filter(|path| path.windows(2).all(|w| w[0] != w[1]));
+        let Some(path) = distinct else {
+            tracing::warn!("frames of a video have no pose of their own: its path is not smoothed");
+            continue;
+        };
+        let (mut positions, orientations) = weights.scaled(sequence.focal);
+        // A camera that only turns has no path.
+        let center = |id: &IndexT| data.poses[id].pose.center;
+        if path.windows(2).all(|w| center(&w[0]) == center(&w[1])) {
+            positions = [0.0; 3];
+        }
+        let blocks: Vec<BlockId> = path.iter().map(|id| poses[id].block).collect();
+        let mut add = |blocks: &[BlockId]| {
+            let cost = Smoothness {
+                positions,
+                orientations,
+                count: blocks.len(),
+            };
+            problem.add_residual(Cost::Smoothness(Box::new(cost)), Loss::SQUARED, blocks);
+        };
+        // The first frames have fewer before them.
+        if blocks.len() >= 4 {
+            add(&blocks[..2]);
+            add(&blocks[..3]);
+            blocks.windows(4).for_each(add);
+        }
+    }
 }
 
 /// What to refine, and how. The defaults are what upstream's `sfmExpanding` sets.
@@ -775,6 +836,8 @@ pub struct BundleOptions {
     pub min_views_for_center: usize,
     /// Whether the points move.
     pub refine_structure: bool,
+    /// How much a smooth path of a video's camera counts, if at all.
+    pub smoothness: Option<Weights>,
 }
 
 impl Default for BundleOptions {
@@ -789,6 +852,7 @@ impl Default for BundleOptions {
             focal_prior: true,
             min_views_for_center: 3,
             refine_structure: true,
+            smoothness: None,
         }
     }
 }

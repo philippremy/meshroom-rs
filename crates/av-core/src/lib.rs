@@ -2,12 +2,14 @@
 //!
 //! Ports the upstream modules: system, stl, utils, numeric.
 
+mod format;
 mod hash;
 pub mod progress;
 pub mod svd;
 
 use std::fmt;
 
+pub use format::format_g;
 pub use hash::IdHasher;
 
 /// Identifier of a view, pose, intrinsic, landmark and so on.

@@ -21,6 +21,7 @@ ply-rs-bw.workspace = true
 stl_io.workspace = true
 axiolid-tetrahedralize.workspace = true
 kiddo.workspace = true
+meshopt-pure.workspace = true
 nalgebra.workspace = true
 rayon.workspace = true
 thiserror.workspace = true

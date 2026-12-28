@@ -19,6 +19,8 @@ pub struct Options {
     pub min_observations: usize,
     /// The largest error of an inlier, in pixels.
     pub max_error: f64,
+    /// The same for a point that only two views see.
+    pub max_pair_error: f64,
     /// Seen under a smaller angle than this, in degrees, a point is not taken.
     pub min_angle: f64,
 }
@@ -28,6 +30,7 @@ impl Default for Options {
         Self {
             min_observations: 2,
             max_error: 8.0,
+            max_pair_error: 8.0,
             min_angle: 3.0,
         }
     }
@@ -153,7 +156,12 @@ fn triangulate_track(
             .map(|(_, camera, o)| camera.intrinsic.undistorted_pixel(pixel(o)))
             .collect(),
     };
-    let (model, inliers) = lo_ransac(&kernel, options.max_error, generator);
+    let max_error = if seen.len() == 2 {
+        options.max_pair_error
+    } else {
+        options.max_error
+    };
+    let (model, inliers) = lo_ransac(&kernel, max_error, generator);
     let model = model?;
     if inliers.len() < options.min_observations {
         return None;

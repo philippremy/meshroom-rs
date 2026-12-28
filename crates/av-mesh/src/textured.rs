@@ -5,6 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::io::{self, Write};
 use std::path::Path;
 
+use av_core::format_g;
 use nalgebra::Vector2;
 
 use crate::mesher::Mesh;
@@ -13,35 +14,6 @@ use crate::mesher::Mesh;
 /// digits, no trailing zeros, and the exponent form only below 1e-4 or from 1e9.
 pub fn format_g9(value: f32) -> String {
     format_g(f64::from(value), 9)
-}
-
-fn format_g(value: f64, precision: usize) -> String {
-    if value.is_nan() {
-        return "nan".to_owned();
-    }
-    if value.is_infinite() {
-        return if value < 0.0 { "-inf" } else { "inf" }.to_owned();
-    }
-    if value == 0.0 {
-        return if value.is_sign_negative() { "-0" } else { "0" }.to_owned();
-    }
-    let trim = |s: &str| -> String {
-        if s.contains('.') {
-            s.trim_end_matches('0').trim_end_matches('.').to_owned()
-        } else {
-            s.to_owned()
-        }
-    };
-    let scientific = format!("{:.*e}", precision - 1, value);
-    let (mantissa, exponent) = scientific.split_once('e').expect("has an exponent");
-    let exponent: i32 = exponent.parse().expect("an integer");
-    if exponent < -4 || exponent >= precision as i32 {
-        let sign = if exponent < 0 { '-' } else { '+' };
-        format!("{}e{sign}{:02}", trim(mantissa), exponent.abs())
-    } else {
-        let decimals = (precision as i32 - 1 - exponent) as usize;
-        trim(&format!("{value:.decimals$}"))
-    }
 }
 
 /// The colours of the material every atlas has.

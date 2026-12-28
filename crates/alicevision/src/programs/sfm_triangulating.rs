@@ -86,9 +86,11 @@ fn triangulate(arguments: &ArgMatches) -> anyhow::Result<()> {
         .context("cannot start the threads")?;
 
     let least = get::<u32>(arguments, "minNumberOfObservationsForTriangulation") as usize;
+    let max_error = get(arguments, "maxTriangulationError");
     let options = Options {
         min_observations: least.max(2),
-        max_error: get(arguments, "maxTriangulationError"),
+        max_error,
+        max_pair_error: max_error,
         min_angle: get(arguments, "minAngleForTriangulation"),
     };
     let cameras = cameras(&sfm);

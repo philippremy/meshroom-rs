@@ -11,7 +11,9 @@ use super::{mesh_format, mesh_write_options};
 use anyhow::{Context, bail};
 use av_features::DescriberType;
 use av_image::ColorConfig;
-use av_mesh::space::{BoundingBox, cameras_intersecting, divide_space_from_sfm};
+use av_mesh::space::{
+    BoundingBox, cameras_intersecting, divide_space_from_depth_maps, divide_space_from_sfm,
+};
 use av_mesh::{
     Cameras, CloudSettings, FuseParams, GraphFiller, GraphSettings, HallucinationFilter, Mesher,
     PointCloud, Tetrahedralization, post_process,
@@ -483,10 +485,7 @@ fn mesh_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     let hexahedron = if bounding_box.is_initialized() {
         bounding_box.to_hexahedron()
     } else if from_depth_maps && (!estimate_space_from_sfm || sfm.landmarks.is_empty()) {
-        bail!(
-            "Estimating the space from the depth maps is not ported yet: use a scene with \
-             landmarks and --estimateSpaceFromSfM true, or give a --boundingBox."
-        );
+        divide_space_from_depth_maps(&cameras, value(arguments, "universePercentile"))?
     } else {
         divide_space_from_sfm(
             &sfm,

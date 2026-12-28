@@ -16,7 +16,7 @@ use crate::bundle::{self, BundleOptions, States, adjust};
 use crate::filters::{self, Support};
 use crate::resection::{self, Correspondences, Resection};
 use crate::triangulation::{self, Triangulated, cameras, triangulate_tracks};
-use crate::{coverage_score, local};
+use crate::{coverage_score, local, smoothness};
 
 /// A view is only added along with a better one if it sees this many reconstructed tracks.
 const COMMON_TRACKS: usize = 30;
@@ -415,6 +415,11 @@ impl Expansion<'_> {
             .filter(|view| sfm.camera(&sfm.views[view]).is_some())
             .collect();
         let options = self.options;
+        let smooth = options.bundle.smoothness.is_some();
+        if smooth {
+            let filled = smoothness::fill_missing_poses(sfm);
+            tracing::info!("{filled} frames without a pose got one between the others");
+        }
         loop {
             let states = match options.local_distance {
                 Some(limit) if sfm.poses.len() >= LOCAL_FROM => {
@@ -436,14 +441,17 @@ impl Expansion<'_> {
 
             let far = filters::remove_far_observations(sfm, options.max_reprojection_error, 1);
             let narrow = filters::remove_narrow_landmarks(sfm, options.min_landmark_angle);
-            filters::remove_unsupported_poses(
-                sfm,
-                &Support {
-                    points_per_pose: mode.points_per_pose(),
-                    observations_per_supporting_landmark: 2,
-                    track_length: 1,
-                },
-            );
+            // Poses on a smooth path need no points.
+            if !smooth {
+                filters::remove_unsupported_poses(
+                    sfm,
+                    &Support {
+                        points_per_pose: mode.points_per_pose(),
+                        observations_per_supporting_landmark: 2,
+                        track_length: 1,
+                    },
+                );
+            }
             tracing::debug!("removed {far} far observations and {narrow} narrow landmarks");
             if far + narrow <= options.max_outliers {
                 return Ok(());

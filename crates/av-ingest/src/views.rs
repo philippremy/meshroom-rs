@@ -207,7 +207,7 @@ fn id_from_name(pattern: &Regex, path: &str) -> Result<IndexT, Error> {
 
 /// The number in a file or folder name such as `12`, `left_12` or `IMG_12-preview`: the last
 /// one that is not followed by another after a `-`, `_` or `.` with letters.
-fn number_in_name(name: &str) -> Option<IndexT> {
+pub(crate) fn number_in_name(name: &str) -> Option<IndexT> {
     let pattern = Regex::new(r"^(.*\D)?([0-9]+)([\-_\.].*[[:alpha:]].*)?$").ok()?;
     pattern.captures(name)?.get(2)?.as_str().parse().ok()
 }

@@ -3,5 +3,7 @@
 //! Ports the upstream modules: cameraInit, dataio, featureEngine, imageProcessing, keyframe.
 
 pub mod features;
+pub mod flow;
 pub mod intrinsics;
+pub mod keyframes;
 pub mod views;
