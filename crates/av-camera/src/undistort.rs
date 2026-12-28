@@ -36,6 +36,14 @@ fn solve_radius(target: f64, epsilon: f64, distorted_squared: impl Fn(f64) -> f6
     0.5 * (low + high)
 }
 
+/// Below this, a point is taken to be on the lens's axis.
+pub(crate) const SMALL_RADIUS: f64 = 1e-12;
+
+/// Whether a point of an equidistant image is less than 90 degrees from the axis.
+pub(crate) fn in_front(focal: f64, r: f64) -> bool {
+    focal > 0.0 && r / focal < std::f64::consts::FRAC_PI_2
+}
+
 impl Distortion {
     /// The undistorted position, in the camera plane, of a distorted one.
     pub fn remove(&self, p: Vector2<f64>) -> Vector2<f64> {
@@ -165,6 +173,70 @@ impl Undistortion {
     }
 
     pub(crate) fn undistort_normalized(&self, p: Vector2<f64>) -> Vector2<f64> {
+        let undistorted = self.undistort_polynomial(p);
+        match self.kind {
+            UndistortionKind::Anamorphic4Fisheye => self.to_rectilinear(undistorted),
+            _ => undistorted,
+        }
+    }
+
+    /// The focal length of the step from an equidistant image, for the lens that has one.
+    pub(crate) fn fisheye_focal(&self) -> f64 {
+        self.params.get(13).copied().unwrap_or(0.0)
+    }
+
+    /// From an equidistant to a rectilinear image. What is 90 degrees or more from the axis has no
+    /// place in that, and becomes NaN.
+    fn to_rectilinear(&self, p: Vector2<f64>) -> Vector2<f64> {
+        let focal = self.fisheye_focal();
+        let r = p.norm();
+        if !in_front(focal, r) {
+            return Vector2::repeat(f64::NAN);
+        }
+        if r < SMALL_RADIUS {
+            return p;
+        }
+        p * (focal * (r / focal).tan() / r)
+    }
+
+    /// The inverse of `to_rectilinear`.
+    pub(crate) fn to_equidistant(&self, p: Vector2<f64>) -> Vector2<f64> {
+        let focal = self.fisheye_focal();
+        // A NaN is not above zero either.
+        if focal.is_nan() || focal <= 0.0 {
+            return Vector2::repeat(f64::NAN);
+        }
+        let r = p.norm();
+        if r < SMALL_RADIUS {
+            return p;
+        }
+        p * (focal * (r / focal).atan() / r)
+    }
+
+    /// How much the step to a rectilinear image magnifies there, at an undistorted pixel, along x
+    /// and y as they are in the scene (`y` divided by the pixels' aspect ratio). `None` for lenses
+    /// without that step. A calibration divides its residuals by it, or the edges would count most.
+    pub fn residual_scaling(&self, p: Vector2<f64>) -> Option<Matrix2<f64>> {
+        if self.kind != UndistortionKind::Anamorphic4Fisheye {
+            return None;
+        }
+        let focal = self.fisheye_focal();
+        let (center, ratio) = self.frame();
+        let p = p - center;
+        let p = Vector2::new(p.x / self.diagonal, p.y / (ratio * self.diagonal));
+        let r = p.norm();
+        if r < SMALL_RADIUS || focal <= 0.0 {
+            return Some(Matrix2::identity());
+        }
+        let rho = r / focal;
+        let along = p / r;
+        let across = Vector2::new(-along.y, along.x);
+        let (radial, tangential) = (1.0 + rho * rho, rho / rho.atan());
+        Some(along * along.transpose() * radial + across * across.transpose() * tangential)
+    }
+
+    /// The model's polynomial, which all have.
+    pub(crate) fn undistort_polynomial(&self, p: Vector2<f64>) -> Vector2<f64> {
         let k = |i: usize| self.params.get(i).copied().unwrap_or(0.0);
         let (x, y) = (p.x, p.y);
         let (x2, y2) = (x * x, y * y);
@@ -172,7 +244,7 @@ impl Undistortion {
         let r4 = r2 * r2;
         match self.kind {
             UndistortionKind::RadialK3 => p * (1.0 + k(0) * r2 + k(1) * r4 + k(2) * (r4 * r2)),
-            UndistortionKind::Anamorphic4 => {
+            UndistortionKind::Anamorphic4 | UndistortionKind::Anamorphic4Fisheye => {
                 let (phi, squeeze_x, squeeze_y) = (k(10), k(11), k(12));
                 let ratio = self.pixel_aspect_ratio();
                 let (sin, cos) = phi.sin_cos();

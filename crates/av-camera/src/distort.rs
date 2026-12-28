@@ -3,6 +3,7 @@
 
 use nalgebra::{Matrix2, Vector2, Vector3};
 
+use crate::undistort::{SMALL_RADIUS, in_front};
 use crate::{Distortion, DistortionKind, Intrinsic, Projection, Undistortion, UndistortionKind};
 
 impl Distortion {
@@ -77,17 +78,20 @@ impl Undistortion {
 
     /// The models only go from distorted to undistorted, so this is solved by Newton's method.
     /// Upstream's stops there too, converged or not.
-    fn distort_normalized(&self, target: Vector2<f64>) -> Vector2<f64> {
+    fn distort_normalized(&self, mut target: Vector2<f64>) -> Vector2<f64> {
+        if self.kind == UndistortionKind::Anamorphic4Fisheye {
+            target = self.to_equidistant(target);
+        }
         let mut p = target;
-        let mut difference = self.undistort_normalized(p) - target;
+        let mut difference = self.undistort_polynomial(p) - target;
         let mut steps = 0;
         // A NaN is not above the limit and stops it.
         while difference.norm() > 1e-8 && steps <= 100 {
-            let j = self.undistort_jacobian(p);
+            let j = self.polynomial_jacobian(p);
             let scale = 1.0 / (j.m11 * j.m22 - j.m12 * j.m21);
             let inverse = Matrix2::new(j.m22, -j.m12, -j.m21, j.m11) * scale;
             p -= inverse * difference;
-            difference = self.undistort_normalized(p) - target;
+            difference = self.undistort_polynomial(p) - target;
             steps += 1;
         }
         p
@@ -95,6 +99,33 @@ impl Undistortion {
 
     /// The derivative of `undistort_normalized` with respect to its point.
     pub(crate) fn undistort_jacobian(&self, p: Vector2<f64>) -> Matrix2<f64> {
+        let polynomial = self.polynomial_jacobian(p);
+        match self.kind {
+            UndistortionKind::Anamorphic4Fisheye => {
+                self.rectilinear_jacobian(self.undistort_polynomial(p)) * polynomial
+            }
+            _ => polynomial,
+        }
+    }
+
+    /// The derivative of `to_rectilinear`.
+    pub(crate) fn rectilinear_jacobian(&self, p: Vector2<f64>) -> Matrix2<f64> {
+        let focal = self.fisheye_focal();
+        let r = p.norm();
+        if !in_front(focal, r) {
+            return Matrix2::repeat(f64::NAN);
+        }
+        if r < SMALL_RADIUS {
+            return Matrix2::identity();
+        }
+        let (sin, cos) = (r / focal).sin_cos();
+        let factor = focal * (sin / cos) / r;
+        let slope = (1.0 / (cos * cos) - factor) / r;
+        Matrix2::identity() * factor + p * p.transpose() * (slope / r)
+    }
+
+    /// The derivative of `undistort_polynomial`.
+    fn polynomial_jacobian(&self, p: Vector2<f64>) -> Matrix2<f64> {
         let k = |i: usize| self.params.get(i).copied().unwrap_or(0.0);
         let (x, y) = (p.x, p.y);
         let (x2, y2) = (x * x, y * y);
@@ -114,7 +145,7 @@ impl Undistortion {
                     factor + y * slope * y,
                 )
             }
-            UndistortionKind::Anamorphic4 => {
+            UndistortionKind::Anamorphic4 | UndistortionKind::Anamorphic4Fisheye => {
                 let (phi, squeeze_x, squeeze_y) = (k(10), k(11), k(12));
                 let ratio = self.pixel_aspect_ratio();
                 let (sin, cos) = phi.sin_cos();
@@ -288,6 +319,10 @@ pub(crate) mod tests {
                 0.03, -0.02, 0.01, 0.015, -0.008, 0.006, 0.004, -0.003, 0.002, 0.001, 0.2, 1.02,
                 0.98,
             ],
+            UndistortionKind::Anamorphic4Fisheye => vec![
+                0.03, -0.02, 0.01, 0.015, -0.008, 0.006, 0.004, -0.003, 0.002, 0.001, 0.2, 1.02,
+                0.98, 1.5,
+            ],
             UndistortionKind::ClassicLd => vec![0.05, 1.1, 0.01, -0.02, 0.004],
             UndistortionKind::Radial4 => {
                 vec![0.05, 0.004, -0.003, -0.01, 0.002, 0.001, 0.3, 0.02]
@@ -327,11 +362,12 @@ pub(crate) mod tests {
         }
     }
 
-    pub(crate) const UNDISTORTIONS: [UndistortionKind; 4] = [
+    pub(crate) const UNDISTORTIONS: [UndistortionKind; 5] = [
         UndistortionKind::RadialK3,
         UndistortionKind::Anamorphic4,
         UndistortionKind::ClassicLd,
         UndistortionKind::Radial4,
+        UndistortionKind::Anamorphic4Fisheye,
     ];
 
     #[test]
@@ -367,6 +403,63 @@ pub(crate) mod tests {
                 );
             }
         }
+    }
+
+    fn fisheye_step(focal: f64) -> Undistortion {
+        let mut undistortion = Undistortion::new(UndistortionKind::Anamorphic4Fisheye, 1920, 1080);
+        undistortion.params[13] = focal;
+        undistortion
+    }
+
+    #[test]
+    fn a_very_long_fisheye_is_the_anamorphic_lens() {
+        let plain = undistortion(UndistortionKind::Anamorphic4);
+        let mut fisheye = undistortion(UndistortionKind::Anamorphic4Fisheye);
+        fisheye.params[13] = 1e8;
+        for p in [[100.0, 200.0], [2000.0, 1500.0], [3900.0, 2800.0]].map(Vector2::from) {
+            assert!((fisheye.undistort(p) - plain.undistort(p)).norm() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn the_fisheye_step_is_that_from_an_angle_to_its_tangent() {
+        let found = fisheye_step(1.0).undistort_normalized(Vector2::new(0.3, 0.4));
+        let expected = Vector2::new(0.3, 0.4) * (0.5f64.tan() / 0.5);
+        assert!((found - expected).norm() < 1e-12);
+        // The same in every direction of the scene, on squeezed pixels too.
+        let mut squeezed = fisheye_step(0.8);
+        squeezed.set_pixel_aspect_ratio(2.0);
+        let (center, _) = squeezed.frame();
+        let right = squeezed.undistort(center + Vector2::new(300.0, 0.0)) - center;
+        let down = squeezed.undistort(center + Vector2::new(0.0, 600.0)) - center;
+        assert!(right.x > 303.0 && (right.x - down.y / 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_fisheye_has_no_place_for_what_is_beside_the_camera() {
+        let nan = |p: Vector2<f64>| p.x.is_nan() && p.y.is_nan();
+        assert!(nan(
+            fisheye_step(0.5).undistort_normalized(Vector2::new(0.8, 0.0))
+        ));
+        for focal in [0.0, -1.0] {
+            for p in [Vector2::new(0.3, 0.1), Vector2::zeros()] {
+                let lens = fisheye_step(focal);
+                assert!(nan(lens.undistort_normalized(p)) && nan(lens.distort_normalized(p)));
+                assert!(lens.undistort_jacobian(p).iter().all(|v| v.is_nan()));
+            }
+        }
+    }
+
+    #[test]
+    fn the_residual_scaling_is_what_the_fisheye_step_magnifies() {
+        let lens = fisheye_step(1.0);
+        let (center, _) = lens.frame();
+        let found = lens.residual_scaling(center + Vector2::new(0.5 * lens.diagonal, 0.0));
+        let expected = Matrix2::new(1.25, 0.0, 0.0, 0.5 / 0.5f64.atan());
+        assert!((found.unwrap() - expected).abs().max() < 1e-12);
+        assert_eq!(lens.residual_scaling(center), Some(Matrix2::identity()));
+        let plain = undistortion(UndistortionKind::Anamorphic4);
+        assert_eq!(plain.residual_scaling(center), None);
     }
 
     #[test]

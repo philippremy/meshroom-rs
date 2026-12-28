@@ -8,7 +8,7 @@
  "commandLine": "aliceVision_prepareDenseScene {allParams}",
  "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
  "size": {
-  "dynamic": "input"
+  "views": "input"
  },
  "parallelization": {
   "blockSize": 40,

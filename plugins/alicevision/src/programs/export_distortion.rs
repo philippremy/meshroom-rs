@@ -81,6 +81,9 @@ struct Lens {
     center: [f64; 2],
     relative_center: [f64; 2],
     params: Vec<f64>,
+    /// The focal length of the step to a rectilinear image, for the lens that has one, in
+    /// centimetres.
+    fisheye_focal: f64,
 }
 
 fn lens(camera: &Intrinsic, undistortion: &Undistortion) -> Lens {
@@ -99,7 +102,7 @@ fn lens(camera: &Intrinsic, undistortion: &Undistortion) -> Lens {
     let mut params = undistortion.params.clone();
     // Angles are in degrees there.
     let angle = match undistortion.kind {
-        UndistortionKind::Anamorphic4 => Some(10),
+        UndistortionKind::Anamorphic4 | UndistortionKind::Anamorphic4Fisheye => Some(10),
         UndistortionKind::Radial4 => Some(6),
         UndistortionKind::RadialK3 | UndistortionKind::ClassicLd => None,
     };
@@ -120,15 +123,108 @@ fn lens(camera: &Intrinsic, undistortion: &Undistortion) -> Lens {
             offset.x / undistortion.diagonal,
             -offset.y / undistortion.diagonal,
         ],
+        fisheye_focal: params.get(13).copied().unwrap_or(0.0) * undistortion.diagonal * filmback[0]
+            / f64::from(width),
         params,
     }
 }
 
-/// The node of Nuke for a lens. `value` writes a number of it that may be animated, and `pair`
-/// two that belong together.
+/// The node of Nuke for a lens, or a group of nodes. `value` writes a number of it that may be
+/// animated, and `pair` two that belong together.
 fn nuke_node(
     lens: &Lens,
     value: impl Fn(&dyn Fn(&Lens) -> f64) -> String,
+    pair: impl Fn(&dyn Fn(&Lens) -> [f64; 2]) -> String,
+) -> String {
+    let node = lens_node(lens, &value, pair);
+    if lens.kind != UndistortionKind::Anamorphic4Fisheye {
+        return node;
+    }
+    let mut fisheye = lens_lines(
+        lens,
+        "LD_3DE4_Radial_Fisheye_Equidistant_Degree_8",
+        value(&|lens| lens.fisheye_focal),
+        &value,
+    );
+    fisheye.push("}\n".to_owned());
+    fisheye_group(&node, &fisheye.join("\n"))
+}
+
+const UNDISTORT: &str = "direction undistort \n";
+
+/// A group that applies the anamorphic node and then the fisheye's, or their inverses in the
+/// other order, as its knob `direction` says: as that of one of 3DEqualizer's nodes does.
+fn fisheye_group(anamorphic: &str, fisheye: &str) -> String {
+    let named = |node: &str, direction: &str, name: &str| {
+        node.replacen(
+            UNDISTORT,
+            &format!("direction {direction} \nname {name} \n"),
+            1,
+        )
+    };
+    // A node takes its inputs from a stack, the last first, so what the switch has as its first
+    // input is written last.
+    [
+        "Group {\n\
+         name AV_3deanamorphic4fisheye\n\
+         addUserKnob {20 AliceVision}\n\
+         addUserKnob {4 direction M {undistort distort}}\n\
+         }\n\
+         Input {\n\
+         inputs 0\n\
+         name Input1\n\
+         }\n\
+         set AV_input [stack 0]\n",
+        &named(fisheye, "distort", "Distort_Fisheye"),
+        &named(anamorphic, "distort", "Distort_Anamorphic"),
+        "push $AV_input\n",
+        &named(anamorphic, "undistort", "Undistort_Anamorphic"),
+        &named(fisheye, "undistort", "Undistort_Fisheye"),
+        "Switch {\n\
+         inputs 2\n\
+         which {{parent.direction}}\n\
+         name Direction\n\
+         }\n\
+         Output {\n\
+         name Output1\n\
+         }\n\
+         end_group\n",
+    ]
+    .concat()
+}
+
+/// The start of a node of 3DEqualizer, with what all have.
+fn lens_lines(
+    lens: &Lens,
+    name: &str,
+    focal: String,
+    value: &impl Fn(&dyn Fn(&Lens) -> f64) -> String,
+) -> Vec<String> {
+    vec![
+        format!("{name} {{\n{}", UNDISTORT.trim_end_matches('\n')),
+        format!("tde4_focal_length_cm {focal} "),
+        "tde4_custom_focus_distance_cm 1.0 ".to_owned(),
+        format!("tde4_filmback_width_cm {} ", full(lens.filmback[0])),
+        format!("tde4_filmback_height_cm {} ", full(lens.filmback[1])),
+        format!(
+            "tde4_lens_center_offset_x_cm {} ",
+            value(&|lens| lens.center[0])
+        ),
+        format!(
+            "tde4_lens_center_offset_y_cm {} ",
+            value(&|lens| lens.center[1])
+        ),
+        format!("tde4_pixel_aspect {} ", full(lens.pixel_aspect)),
+        "field_of_view_xa_unit 0.0000000 ".to_owned(),
+        "field_of_view_xb_unit 1.0000000 ".to_owned(),
+        "field_of_view_ya_unit 0.0000000 ".to_owned(),
+        "field_of_view_yb_unit 1.0000000 ".to_owned(),
+    ]
+}
+
+fn lens_node(
+    lens: &Lens,
+    value: &impl Fn(&dyn Fn(&Lens) -> f64) -> String,
     pair: impl Fn(&dyn Fn(&Lens) -> [f64; 2]) -> String,
 ) -> String {
     let param = |k: usize| value(&|lens: &Lens| lens.params[k]);
@@ -155,7 +251,7 @@ fn nuke_node(
                 pair(&|lens| lens.relative_center),
             );
         }
-        UndistortionKind::Anamorphic4 => (
+        UndistortionKind::Anamorphic4 | UndistortionKind::Anamorphic4Fisheye => (
             "LD_3DE4_Anamorphic_Standard_Degree_4",
             &[
                 "Cx02_Degree_2",
@@ -197,27 +293,7 @@ fn nuke_node(
             ],
         ),
     };
-    let mut lines = vec![
-        format!("{name} {{"),
-        "direction undistort ".to_owned(),
-        format!("tde4_focal_length_cm {} ", value(&|lens| lens.focal)),
-        "tde4_custom_focus_distance_cm 1.0 ".to_owned(),
-        format!("tde4_filmback_width_cm {} ", full(lens.filmback[0])),
-        format!("tde4_filmback_height_cm {} ", full(lens.filmback[1])),
-        format!(
-            "tde4_lens_center_offset_x_cm {} ",
-            value(&|lens| lens.center[0])
-        ),
-        format!(
-            "tde4_lens_center_offset_y_cm {} ",
-            value(&|lens| lens.center[1])
-        ),
-        format!("tde4_pixel_aspect {} ", full(lens.pixel_aspect)),
-        "field_of_view_xa_unit 0.0000000 ".to_owned(),
-        "field_of_view_xb_unit 1.0000000 ".to_owned(),
-        "field_of_view_ya_unit 0.0000000 ".to_owned(),
-        "field_of_view_yb_unit 1.0000000 ".to_owned(),
-    ];
+    let mut lines = lens_lines(lens, name, value(&|lens| lens.focal), value);
     lines.extend((names.iter().enumerate()).map(|(k, name)| {
         // As upstream has them.
         let end = if name.starts_with("Squeeze") { "" } else { " " };
@@ -265,6 +341,7 @@ fn sequence_name(camera: &Intrinsic, undistortion: &Undistortion, view: &View) -
         UndistortionKind::Anamorphic4 => "3deanamorphic4",
         UndistortionKind::ClassicLd => "3declassicld",
         UndistortionKind::Radial4 => "3deradial4",
+        UndistortionKind::Anamorphic4Fisheye => "3deanamorphic4fisheye",
     };
     let (width, height) = undistortion.size();
     let mut name = format!("animated_{kind}");
@@ -427,18 +504,29 @@ fn export(arguments: &ArgMatches) -> anyhow::Result<()> {
     }
 
     nodes.then(&maps);
+    let mut undefined = false;
     if flag("exportSTMaps") {
         maps.set_total(2 * cameras.len() as u64);
         for &(id, camera, _) in &cameras {
             let size = (camera.width, camera.height);
-            let write = |name: &str, pixels: Vec<[f32; 4]>| {
+            let mut write = |name: &str, pixels: Vec<[f32; 4]>| {
                 let path = folder.join(format!("stmap_{id}_{name}.exr"));
+                maps.add(1);
+                let nowhere = pixels.iter().flatten().any(|v| !v.is_finite());
+                if nowhere {
+                    tracing::error!(
+                        "'{}' is not written: the lens has no place for some of the pixels, as \
+                         they are 90 degrees or more from its axis; check the calibration",
+                        path.display()
+                    );
+                    undefined = true;
+                    return Ok(());
+                }
                 let size = (size.0 as usize, size.1 as usize);
                 let attributes = BTreeMap::new();
                 tracing::info!("writing '{}'", path.display());
                 write_exr_rgba(&path, size, &pixels, Storage::Float, &attributes, None)
                     .with_context(|| format!("cannot write '{}'", path.display()))?;
-                maps.add(1);
                 anyhow::Ok(())
             };
             write("distort", st_map(size, |p| camera.undistorted_pixel(p)))?;
@@ -463,6 +551,9 @@ fn export(arguments: &ArgMatches) -> anyhow::Result<()> {
             undistort_image(camera, Path::new(&view.image.path), &output, &colors)?;
             grids.add(1);
         }
+    }
+    if undefined {
+        bail!("some maps are not written");
     }
     Ok(())
 }
@@ -508,6 +599,33 @@ mod tests {
             "LensDistortion2 {\n\n distortionModelPreset Custom\n distortionNumerator0 0.25\n\n "
         ));
         assert!(node.contains(" \"200 100 0 0 200 100 1 AV_undist_fmt \"\n\n distortionOrder"));
+    }
+
+    #[test]
+    fn a_fisheye_is_two_nodes_and_their_inverses() {
+        let mut camera = camera(UndistortionKind::Anamorphic4Fisheye);
+        let undistortion = camera.undistortion.as_mut().unwrap();
+        undistortion.params[13] = 1.5;
+        let focal = full(1.5 * undistortion.diagonal * 3.6 / 200.0);
+        let node = still_node(&lens_of(&camera));
+        assert!(node.starts_with("Group {\nname AV_3deanamorphic4fisheye\n"));
+        assert!(node.ends_with("name Output1\n}\nend_group\n"));
+        let order: Vec<_> = [
+            "name Distort_Fisheye",
+            "name Distort_Anamorphic",
+            "push $AV_input",
+            "name Undistort_Anamorphic",
+            "name Undistort_Fisheye",
+            "Switch {",
+        ]
+        .map(|part| node.find(part).unwrap())
+        .to_vec();
+        assert!(order.is_sorted());
+        assert!(node.contains(&format!(
+            "LD_3DE4_Radial_Fisheye_Equidistant_Degree_8 {{\ndirection distort \n\
+             name Distort_Fisheye \ntde4_focal_length_cm {focal} \n"
+        )));
+        assert_eq!(node.matches("Cx02_Degree_2 0.25 \n").count(), 2);
     }
 
     #[test]

@@ -486,7 +486,7 @@
         },
         "CheckerboardDetection_1": {
             "nodeType": "CheckerboardDetection",
-            "version": "2.0",
+            "version": "2.1",
             "position": [
                 0,
                 0
@@ -496,15 +496,16 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "fd8ddb2fdee3c057953c6267ed4fb0d296216b5f",
+            "uid": "f69f39b79dd669bb7e6448ade999616f1f19dc53",
             "inputs": {
                 "input": "",
                 "useNestedGrids": false,
                 "doubleSize": false,
                 "ignorePixelAspectRatio": false,
-                "useAllSeeds": false,
+                "useAllSeeds": true,
                 "maxLevels": 2,
                 "minConsensus": 5,
+                "cornerPeakRadius": 7,
                 "exportDebugImages": false,
                 "verboseLevel": "info"
             },
@@ -522,7 +523,7 @@
         },
         "CheckerboardDetection_2": {
             "nodeType": "CheckerboardDetection",
-            "version": "2.0",
+            "version": "2.1",
             "position": [
                 0,
                 0
@@ -532,17 +533,18 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "7da4edb7679eef2e14837909048388844ced4554",
+            "uid": "8797fc8956c996139380b47f7b0a1e5bf4ac9032",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "useNestedGrids": true,
                 "doubleSize": true,
                 "ignorePixelAspectRatio": true,
-                "useAllSeeds": true,
+                "useAllSeeds": false,
                 "maxLevels": 22,
                 "minConsensus": 29,
+                "cornerPeakRadius": 36,
                 "exportDebugImages": true,
-                "verboseLevel": "info"
+                "verboseLevel": "debug"
             },
             "internalInputs": {
                 "invalidation": "",
@@ -558,7 +560,7 @@
         },
         "CheckerboardDetection_3": {
             "nodeType": "CheckerboardDetection",
-            "version": "2.0",
+            "version": "2.1",
             "position": [
                 0,
                 0
@@ -568,7 +570,7 @@
                 "size": 0,
                 "split": 0
             },
-            "uid": "de4749277735a95955820f9c1aa6eba6eb5b62a0",
+            "uid": "8b835844243b0691deb40b3dd9f3c83bae1219e6",
             "inputs": {
                 "input": "{ApplyCalibration_2.input}",
                 "useNestedGrids": "{ApplyCalibration_2.useJson}",
@@ -577,6 +579,7 @@
                 "useAllSeeds": "{CameraInit_2.isSequence}",
                 "maxLevels": "{CheckerboardCalibration_2.randomSeed}",
                 "minConsensus": 5,
+                "cornerPeakRadius": 7,
                 "exportDebugImages": false,
                 "verboseLevel": "{ApplyCalibration_2.verboseLevel}"
             },
@@ -780,7 +783,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "60c810c331c1037db9f7d7ade23ef8387fdb1ef9",
+            "uid": "71b150c1abfe077eb9dc47e9f59904d78a0404d0",
             "inputs": {
                 "input": "{CheckerboardCalibration_2.input}",
                 "ccType": "{CheckerboardCalibration_2.verboseLevel}",
@@ -874,7 +877,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "0c55300a2778e8852204f34b7bd039cc558b2a70",
+            "uid": "c7eabeb9ec988770f88fd053661767dd26476bc1",
             "inputs": {
                 "input": "{CheckerboardDetection_2.input}",
                 "from": "{CheckerboardDetection_2.verboseLevel}",
@@ -1717,7 +1720,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "1961fbb27ce297d66b281ee77e6e160c74a220e7",
+            "uid": "ebd932256983c017e046c89c1c8592903421b274",
             "inputs": {
                 "input": "",
                 "checkerboards": "",
@@ -1726,6 +1729,7 @@
                 "handleSqueeze": true,
                 "isDesqueezed": false,
                 "forcedPixelAspectRatio": 0.0,
+                "lockOpticalCenter": true,
                 "verboseLevel": "info"
             },
             "internalInputs": {
@@ -1751,16 +1755,17 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "0408efc812789466a80e942a2b6b5aeb21c8ea6c",
+            "uid": "4d5d09117c5d8ada3e163c68e4096a8b509478a2",
             "inputs": {
                 "input": "rel/\u00e91.json",
                 "checkerboards": "",
-                "undistortionModelName": "3deanamorphic4",
+                "undistortionModelName": "3deanamorphic4fisheye",
                 "bestOnly": true,
                 "handleSqueeze": false,
                 "isDesqueezed": true,
                 "forcedPixelAspectRatio": 0.30000000000000004,
-                "verboseLevel": "warning"
+                "lockOpticalCenter": false,
+                "verboseLevel": "info"
             },
             "internalInputs": {
                 "invalidation": "",
@@ -1785,7 +1790,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "c31f496319e3bf1f7ed1caef819e59fa01a897d2",
+            "uid": "b91451a8d18916a3b5ded25d84add5db797fcf57",
             "inputs": {
                 "input": "{DepthMapFilter_2.input}",
                 "checkerboards": "{DepthMapFilter_2.depthMapsFolder}",
@@ -1794,6 +1799,7 @@
                 "handleSqueeze": true,
                 "isDesqueezed": false,
                 "forcedPixelAspectRatio": "{DepthMapFilter_2.minViewAngle}",
+                "lockOpticalCenter": true,
                 "verboseLevel": "{DepthMapRendering_2.verboseLevel}"
             },
             "internalInputs": {
@@ -1987,7 +1993,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "f25e187b79f39b2ad9b7a8a55d7cc03dba3a86f3",
+            "uid": "5d878d99b7a7e003ed9af4c356de7a70d001c04e",
             "inputs": {
                 "input": "{DepthMapTracksInjecting_2.input}",
                 "sfmDataFilter": "{DepthMapTracksInjecting_2.tracksFilename}",
@@ -1996,7 +2002,7 @@
                 "exportUndistortedImages": "{DistortionCalibration_2.handleSqueeze}",
                 "undistortedImageType": "{DepthMapTracksInjecting_2.verboseLevel}",
                 "exportFullROD": "{DistortionCalibration_2.isDesqueezed}",
-                "correctPrincipalPoint": "{ExportAlembic_2.exportLandmarks}",
+                "correctPrincipalPoint": "{DistortionCalibration_2.lockOpticalCenter}",
                 "frameRate": "{DistortionCalibration_2.forcedPixelAspectRatio}",
                 "verboseLevel": "{DistortionCalibration_2.undistortionModelName}"
             },
@@ -2084,7 +2090,7 @@
                 "size": 0,
                 "split": 1
             },
-            "uid": "bf5f8d49948d27dc331b507bbe64abbaa9803663",
+            "uid": "f80629ea7432dde5f7bc3c8561c57f8a669b0fd9",
             "inputs": {
                 "input": "{DistortionCalibration_2.input}",
                 "copyImages": "{DistortionCalibration_2.bestOnly}",

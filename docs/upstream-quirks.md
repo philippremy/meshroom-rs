@@ -302,7 +302,7 @@ Found while building upstream's backend as the reference and porting it.
 
 - **Intrinsics.** Upstream gives views one intrinsic if a 32-bit hash of their camera is equal. On macOS it is equal for focal lengths such as 24, 35, 50 and 70 mm, and for pixel aspect ratios such as 0.5, 1 and 2. The port compares the values.
 - **Equal view IDs.** Upstream silently keeps one of the images. The port gives the second another ID and warns.
-- **Sensor database.** For an image with a make and no model, upstream takes the first sensor of that make. The port finds none.
+- **Sensor database.** For an image with a make and no model, upstream takes the first sensor of that make. The port finds none. For names that are only similar, the port does what the release 3.4.0 does.
 
 ### imageMatching
 

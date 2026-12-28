@@ -101,4 +101,4 @@ python3 -I baseline/compare_chain.py             # Meshroom's chain, upstream on
 
 The VLFeat port and the decoded gray values are bit-exact against this build; elsewhere exact equality should not be assumed: AppleClang fuses `a*b+c` into one instruction on arm64 and Rust doesn't, upstream tunes for the build machine's CPU, and OpenMP and randomised estimators can change the order of operations. Tolerances still have to be agreed.
 
-For `meshroom-core`, `meshroom.sh export crates/meshroom-core/nodes` writes the node descriptions and `meshroom.sh reference crates/meshroom-core/tests/data` what upstream computes for them.
+For `meshroom-core`, `meshroom.sh export crates/meshroom-core/nodes` writes the node descriptions and `meshroom.sh reference crates/meshroom-core/tests/data` what upstream computes for them. Three nodes and six templates are those of the release 3.4.0, which are newer than the pinned commit's; `meshroom.sh setup` puts them together.

@@ -30,12 +30,13 @@
    "type": "ChoiceParam",
    "name": "undistortionModelName",
    "label": "Undistortion Model",
-   "description": "model used to estimate undistortion.",
+   "description": "model used to estimate undistortion.\n3deanamorphic4fisheye is for very wide anamorphic lenses (about 30mm and below with a 2x squeeze): 3deanamorphic4 followed by an equidistant to rectilinear step.",
    "value": "3deanamorphic4",
    "values": [
     "3deanamorphic4",
     "3declassicld",
-    "3deradial4"
+    "3deradial4",
+    "3deanamorphic4fisheye"
    ]
   },
   {
@@ -71,6 +72,14 @@
     2.0,
     0.1
    ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "lockOpticalCenter",
+   "label": "Lock Optical Center",
+   "description": "Keep the optical center (distortion center) at the image center.\nIf disabled, it is estimated in the last line estimation step and in the squeeze estimation.",
+   "advanced": true,
+   "value": true
   },
   {
    "type": "ChoiceParam",
@@ -114,7 +123,8 @@
     "values": [
      "3deanamorphic4",
      "3declassicld",
-     "3deradial4"
+     "3deradial4",
+     "3deanamorphic4fisheye"
     ]
    },
    "bestOnly": {
@@ -132,6 +142,10 @@
    "forcedPixelAspectRatio": {
     "type": "FloatParam",
     "value": 0.0
+   },
+   "lockOpticalCenter": {
+    "type": "BoolParam",
+    "value": true
    },
    "verboseLevel": {
     "type": "ChoiceParam",

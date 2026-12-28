@@ -1,6 +1,6 @@
 {
  "name": "CheckerboardDetection",
- "version": "2.0",
+ "version": "2.1",
  "category": "Calibration/Lens",
  "documentation": "Detect checkerboard structures in a set of images.\nThe detection method also supports nested calibration grids.",
  "kind": "aliceVision",
@@ -49,7 +49,7 @@
    "name": "useAllSeeds",
    "label": "Use all seeds",
    "description": "False will ignore seed corner point if it is already part of a detected potential checkerboard.",
-   "value": false
+   "value": true
   },
   {
    "type": "IntParam",
@@ -74,6 +74,19 @@
    "range": [
     1,
     10,
+    1
+   ]
+  },
+  {
+   "type": "IntParam",
+   "name": "cornerPeakRadius",
+   "label": "Corner Peak Radius",
+   "description": "Radius in pixels of the window in which a corner must be the maximum Hessian response.\nLower it to detect corners closer than this radius, e.g. on very compressed checkerboard areas.",
+   "advanced": true,
+   "value": 7,
+   "range": [
+    1,
+    15,
     1
    ]
   },
@@ -141,7 +154,7 @@
    },
    "useAllSeeds": {
     "type": "BoolParam",
-    "value": false
+    "value": true
    },
    "maxLevels": {
     "type": "IntParam",
@@ -150,6 +163,10 @@
    "minConsensus": {
     "type": "IntParam",
     "value": 5
+   },
+   "cornerPeakRadius": {
+    "type": "IntParam",
+    "value": 7
    },
    "exportDebugImages": {
     "type": "BoolParam",

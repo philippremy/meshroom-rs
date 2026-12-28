@@ -25,8 +25,8 @@
             "command": "aliceVision_checkerboardCalibration  --input \"\" --checkerboards \"\" --squareSize 10.0 --randomSeed 5489 --verboseLevel \"info\" --output \"/CheckerboardCalibration/a196064dc49d5eeefe92c93e5942919490d32dbb/sfmData.sfm\""
         },
         "CheckerboardDetection_1": {
-            "uid": "fd8ddb2fdee3c057953c6267ed4fb0d296216b5f",
-            "command": "aliceVision_checkerboardDetection  --input \"\" --useNestedGrids False --doubleSize False --ignorePixelAspectRatio False --useAllSeeds False --maxLevels 2 --minConsensus 5 --exportDebugImages False --verboseLevel \"info\" --output \"/CheckerboardDetection/fd8ddb2fdee3c057953c6267ed4fb0d296216b5f\""
+            "uid": "f69f39b79dd669bb7e6448ade999616f1f19dc53",
+            "command": "aliceVision_checkerboardDetection  --input \"\" --useNestedGrids False --doubleSize False --ignorePixelAspectRatio False --useAllSeeds True --maxLevels 2 --minConsensus 5 --cornerPeakRadius 7 --exportDebugImages False --verboseLevel \"info\" --output \"/CheckerboardDetection/f69f39b79dd669bb7e6448ade999616f1f19dc53\""
         },
         "ColorCheckerCorrection_1": {
             "uid": "5e85ffb1a25b8c2d802599071854cc943bed20c8",
@@ -65,8 +65,8 @@
             "command": "aliceVision_depthMapEstimation  --input \"\" --imagesFolder \"\" --downscale \"2\" --minViewAngle 2.0 --maxViewAngle 70.0 --tileBufferWidth 1024 --tileBufferHeight 1024 --tilePadding 64 --autoAdjustSmallImage True --chooseTCamsPerTile True --maxTCams 10 --sgmScale 2 --sgmStepXY 2 --sgmStepZ -1 --sgmMaxTCamsPerTile 4 --sgmWSH 4 --sgmUseSfmSeeds True --sgmSeedsRangeInflate 0.2 --sgmDepthThicknessInflate 0.0 --sgmMaxSimilarity 1.0 --sgmGammaC 5.5 --sgmGammaP 8.0 --sgmP1 10.0 --sgmP2Weighting 100.0 --sgmMaxDepths 1500 --sgmDepthListPerTile True --sgmUseConsistentScale False --refineEnabled True --refineScale 1 --refineStepXY 1 --refineMaxTCamsPerTile 4 --refineSubsampling 10 --refineHalfNbDepths 15 --refineWSH 3 --refineSigma 15.0 --refineGammaC 15.5 --refineGammaP 8.0 --refineInterpolateMiddleDepth False --refineUseConsistentScale False --colorOptimizationEnabled True --colorOptimizationNbIterations 100 --sgmUseCustomPatchPattern False --refineUseCustomPatchPattern False --exportIntermediateDepthSimMaps False --exportIntermediateNormalMaps False --exportIntermediateVolumes False --exportIntermediateCrossVolumes False --exportIntermediateTopographicCutVolumes False --exportIntermediateVolume9pCsv False --exportTilePattern False --nbGPUs 0 --verboseLevel \"info\" --output \"/DepthMap/559d1f983de56447bd25095d9ffacadbbdac7712\""
         },
         "DistortionCalibration_1": {
-            "uid": "1961fbb27ce297d66b281ee77e6e160c74a220e7",
-            "command": "aliceVision_distortionCalibration  --input \"\" --checkerboards \"\" --undistortionModelName \"3deanamorphic4\" --bestOnly False --handleSqueeze True --isDesqueezed False --forcedPixelAspectRatio 0.0 --verboseLevel \"info\" --output \"/DistortionCalibration/1961fbb27ce297d66b281ee77e6e160c74a220e7/sfmData.sfm\""
+            "uid": "ebd932256983c017e046c89c1c8592903421b274",
+            "command": "aliceVision_distortionCalibration  --input \"\" --checkerboards \"\" --undistortionModelName \"3deanamorphic4\" --bestOnly False --handleSqueeze True --isDesqueezed False --forcedPixelAspectRatio 0.0 --lockOpticalCenter True --verboseLevel \"info\" --output \"/DistortionCalibration/ebd932256983c017e046c89c1c8592903421b274/sfmData.sfm\""
         },
         "ExportAlembic_1": {
             "uid": "7536901a6a85a37fa3c6a0f521f5c4da68f0dd9f",
@@ -473,8 +473,8 @@
             "command": "aliceVision_checkerboardCalibration  --input \"rel/\u00e91.json\" --checkerboards \"\" --squareSize 1e+16 --randomSeed 8 --verboseLevel \"trace\" --output \"/CheckerboardCalibration/b0aca06fe9029cf2b6ea18bb3f9519fc0d915006/sfmData.sfm\""
         },
         "CheckerboardDetection_2": {
-            "uid": "7da4edb7679eef2e14837909048388844ced4554",
-            "command": "aliceVision_checkerboardDetection  --input \"rel/\u00e91.json\" --useNestedGrids True --doubleSize True --ignorePixelAspectRatio True --useAllSeeds True --maxLevels 22 --minConsensus 29 --exportDebugImages True --verboseLevel \"info\" --output \"/CheckerboardDetection/7da4edb7679eef2e14837909048388844ced4554\""
+            "uid": "8797fc8956c996139380b47f7b0a1e5bf4ac9032",
+            "command": "aliceVision_checkerboardDetection  --input \"rel/\u00e91.json\" --useNestedGrids True --doubleSize True --ignorePixelAspectRatio True --useAllSeeds False --maxLevels 22 --minConsensus 29 --cornerPeakRadius 36 --exportDebugImages True --verboseLevel \"debug\" --output \"/CheckerboardDetection/8797fc8956c996139380b47f7b0a1e5bf4ac9032\""
         },
         "ColorCheckerCorrection_2": {
             "uid": "e9e5948874ff463c864b74912aaac9a03e3bb0a9",
@@ -513,8 +513,8 @@
             "command": "aliceVision_depthMapEstimation  --input \"rel/\u00e91.json\" --imagesFolder \"\" --downscale \"8\" --minViewAngle 4.5 --maxViewAngle -1.5 --tileBufferWidth 22 --tileBufferHeight 29 --tilePadding 36 --autoAdjustSmallImage False --chooseTCamsPerTile False --maxTCams 57 --sgmScale 64 --sgmStepXY 71 --sgmStepZ 78 --sgmMaxTCamsPerTile 85 --sgmWSH 92 --sgmUseSfmSeeds False --sgmSeedsRangeInflate 18.5 --sgmDepthThicknessInflate 0.30000000000000004 --sgmMaxSimilarity 20.5 --sgmGammaC 123456.789 --sgmGammaP 22.5 --sgmP1 2.5e-07 --sgmP2Weighting 24.5 --sgmMaxDepths 155 --sgmDepthListPerTile False --sgmUseConsistentScale True --refineEnabled False --colorOptimizationEnabled False --sgmUseCustomPatchPattern True --refineUseCustomPatchPattern True --customPatchPatternGroupSubpartsPerLevel True --exportIntermediateDepthSimMaps True --exportIntermediateNormalMaps True --exportIntermediateVolumes True --exportIntermediateCrossVolumes True --exportIntermediateTopographicCutVolumes True --exportIntermediateVolume9pCsv True --exportTilePattern True --nbGPUs 344 --verboseLevel \"trace\" --output \"/DepthMap/5882a154afd837058877277ee13ec8f2764d9d43\""
         },
         "DistortionCalibration_2": {
-            "uid": "0408efc812789466a80e942a2b6b5aeb21c8ea6c",
-            "command": "aliceVision_distortionCalibration  --input \"rel/\u00e91.json\" --checkerboards \"\" --undistortionModelName \"3deanamorphic4\" --bestOnly True --handleSqueeze False --isDesqueezed True --forcedPixelAspectRatio 0.30000000000000004 --verboseLevel \"warning\" --output \"/DistortionCalibration/0408efc812789466a80e942a2b6b5aeb21c8ea6c/sfmData.sfm\""
+            "uid": "4d5d09117c5d8ada3e163c68e4096a8b509478a2",
+            "command": "aliceVision_distortionCalibration  --input \"rel/\u00e91.json\" --checkerboards \"\" --undistortionModelName \"3deanamorphic4fisheye\" --bestOnly True --handleSqueeze False --isDesqueezed True --forcedPixelAspectRatio 0.30000000000000004 --lockOpticalCenter False --verboseLevel \"info\" --output \"/DistortionCalibration/4d5d09117c5d8ada3e163c68e4096a8b509478a2/sfmData.sfm\""
         },
         "ExportAlembic_2": {
             "uid": "8d7492ee3eec974036da1ff13fd507d9746f10c9",
@@ -921,20 +921,20 @@
             "command": "aliceVision_checkerboardCalibration  --input \"rel/\u00e91.json\" --checkerboards \"/AddPoseNoise/6d05c4de1dfd6fa84546627ac5ceec0914c3d090/sfmFiltered.usda\" --squareSize 2.5 --randomSeed 8 --verboseLevel \"trace\" --output \"/CheckerboardCalibration/11a760da55d6bbd93c765fdac7d2aa55ed206ad5/sfmData.sfm\""
         },
         "CheckerboardDetection_3": {
-            "uid": "de4749277735a95955820f9c1aa6eba6eb5b62a0",
-            "command": "aliceVision_checkerboardDetection  --input \"rel/\u00e91.json\" --useNestedGrids True --doubleSize False --ignorePixelAspectRatio False --useAllSeeds True --maxLevels 8 --minConsensus 5 --exportDebugImages False --verboseLevel \"debug\" --output \"/CheckerboardDetection/de4749277735a95955820f9c1aa6eba6eb5b62a0\""
+            "uid": "8b835844243b0691deb40b3dd9f3c83bae1219e6",
+            "command": "aliceVision_checkerboardDetection  --input \"rel/\u00e91.json\" --useNestedGrids True --doubleSize False --ignorePixelAspectRatio False --useAllSeeds True --maxLevels 8 --minConsensus 5 --cornerPeakRadius 7 --exportDebugImages False --verboseLevel \"debug\" --output \"/CheckerboardDetection/8b835844243b0691deb40b3dd9f3c83bae1219e6\""
         },
         "ColorCheckerCorrection_3": {
             "uid": "5ffb37fb0cceef25826867016db8cb63208b0e70",
             "command": "aliceVision_colorCheckerCorrection  --inputData \"/data/x59\" --input \"/data/a b/d60.sfm\" --correctionMethod \"global\" --useBestColorCheckerOnly False --keepImageName False --extension \"DCPMetadata\" --storageDataType \"filename\" --verboseLevel \"debug\" --output \"/ColorCheckerCorrection/5ffb37fb0cceef25826867016db8cb63208b0e70\""
         },
         "ColorCheckerDetection_3": {
-            "uid": "60c810c331c1037db9f7d7ade23ef8387fdb1ef9",
-            "command": "aliceVision_colorCheckerDetection  --input \"rel/\u00e91.json\" --ccType \"trace\" --modelFolder \"\" --maxCount 8 --debug True --processAllImages True --verboseLevel \"info\" --outputData \"/ColorCheckerDetection/60c810c331c1037db9f7d7ade23ef8387fdb1ef9/ccheckers.json\""
+            "uid": "71b150c1abfe077eb9dc47e9f59904d78a0404d0",
+            "command": "aliceVision_colorCheckerDetection  --input \"rel/\u00e91.json\" --ccType \"trace\" --modelFolder \"\" --maxCount 8 --debug True --processAllImages True --verboseLevel \"debug\" --outputData \"/ColorCheckerDetection/71b150c1abfe077eb9dc47e9f59904d78a0404d0/ccheckers.json\""
         },
         "ConvertDistortion_3": {
-            "uid": "0c55300a2778e8852204f34b7bd039cc558b2a70",
-            "command": "aliceVision_convertDistortion  --input \"rel/\u00e91.json\" --from \"info\" --to \"bypass\" --verboseLevel \"exr\" --output \"/ConvertDistortion/0c55300a2778e8852204f34b7bd039cc558b2a70/sfm.usda\""
+            "uid": "c7eabeb9ec988770f88fd053661767dd26476bc1",
+            "command": "aliceVision_convertDistortion  --input \"rel/\u00e91.json\" --from \"debug\" --to \"bypass\" --verboseLevel \"exr\" --output \"/ConvertDistortion/c7eabeb9ec988770f88fd053661767dd26476bc1/sfm.usda\""
         },
         "ConvertMesh_3": {
             "uid": "1c3d77944c7bf7b3eb692b296761a7a6feda8c8c",
@@ -961,20 +961,20 @@
             "command": "aliceVision_depthMapEstimation  --input \"rel/\u00e91.json\" --imagesFolder \"/ConvertDistortion/063bc27732d84532eae6a3a7c1ece4a30056b73a/sfm.usda\" --downscale \"distortion\" --minViewAngle 2.0 --maxViewAngle 70.0 --tileBufferWidth 1024 --tileBufferHeight 1024 --tilePadding 64 --autoAdjustSmallImage True --chooseTCamsPerTile True --maxTCams 10 --sgmScale 2 --sgmStepXY 2 --sgmStepZ -1 --sgmMaxTCamsPerTile 4 --sgmWSH 4 --sgmUseSfmSeeds True --sgmSeedsRangeInflate 0.2 --sgmDepthThicknessInflate 0.0 --sgmMaxSimilarity 1.0 --sgmGammaC 5.5 --sgmGammaP 8.0 --sgmP1 10.0 --sgmP2Weighting 100.0 --sgmMaxDepths 1500 --sgmDepthListPerTile True --sgmUseConsistentScale False --refineEnabled True --refineScale 1 --refineStepXY 1 --refineMaxTCamsPerTile 4 --refineSubsampling 10 --refineHalfNbDepths 15 --refineWSH 3 --refineSigma 15.0 --refineGammaC 15.5 --refineGammaP 8.0 --refineInterpolateMiddleDepth False --refineUseConsistentScale False --colorOptimizationEnabled True --colorOptimizationNbIterations 100 --sgmUseCustomPatchPattern False --refineUseCustomPatchPattern False --exportIntermediateDepthSimMaps False --exportIntermediateNormalMaps False --exportIntermediateVolumes False --exportIntermediateCrossVolumes False --exportIntermediateTopographicCutVolumes False --exportIntermediateVolume9pCsv False --exportTilePattern False --nbGPUs 0 --verboseLevel \"undistortion\" --output \"/DepthMap/87d360b3fe7faa1eac6877c61c090deee6c9e0f3\""
         },
         "DistortionCalibration_3": {
-            "uid": "c31f496319e3bf1f7ed1caef819e59fa01a897d2",
-            "command": "aliceVision_distortionCalibration  --input \"rel/\u00e91.json\" --checkerboards \"\" --undistortionModelName \"fatal\" --bestOnly True --handleSqueeze True --isDesqueezed False --forcedPixelAspectRatio 1e+16 --verboseLevel \"info\" --output \"/DistortionCalibration/c31f496319e3bf1f7ed1caef819e59fa01a897d2/sfmData.sfm\""
+            "uid": "b91451a8d18916a3b5ded25d84add5db797fcf57",
+            "command": "aliceVision_distortionCalibration  --input \"rel/\u00e91.json\" --checkerboards \"\" --undistortionModelName \"fatal\" --bestOnly True --handleSqueeze True --isDesqueezed False --forcedPixelAspectRatio 1e+16 --lockOpticalCenter True --verboseLevel \"info\" --output \"/DistortionCalibration/b91451a8d18916a3b5ded25d84add5db797fcf57/sfmData.sfm\""
         },
         "ExportAlembic_3": {
             "uid": "6caaca813d964443685e4fd4ed20ec0183ed0b4d",
             "command": "aliceVision_exportAlembic  --input \"rel/\u00e91.json\" --frameRate 0.30000000000000004 --exportLandmarks True --verboseLevel \"info\" --output \"/ExportAlembic/6caaca813d964443685e4fd4ed20ec0183ed0b4d/animated.abc\""
         },
         "ExportAnimatedCamera_3": {
-            "uid": "f25e187b79f39b2ad9b7a8a55d7cc03dba3a86f3",
-            "command": "aliceVision_exportAnimatedCamera  --input \"rel/\u00e91.json\" --sfmDataFilter \"\" --viewFilter \"/data/x3\" --exportSTMaps True --exportUndistortedImages False --correctPrincipalPoint True --frameRate 0.30000000000000004 --verboseLevel \"3deanamorphic4\" --output \"/ExportAnimatedCamera/f25e187b79f39b2ad9b7a8a55d7cc03dba3a86f3\""
+            "uid": "5d878d99b7a7e003ed9af4c356de7a70d001c04e",
+            "command": "aliceVision_exportAnimatedCamera  --input \"rel/\u00e91.json\" --sfmDataFilter \"\" --viewFilter \"/data/x3\" --exportSTMaps True --exportUndistortedImages False --correctPrincipalPoint False --frameRate 0.30000000000000004 --verboseLevel \"3deanamorphic4fisheye\" --output \"/ExportAnimatedCamera/5d878d99b7a7e003ed9af4c356de7a70d001c04e\""
         },
         "ExportColmap_3": {
-            "uid": "bf5f8d49948d27dc331b507bbe64abbaa9803663",
-            "command": "aliceVision_exportColmap  --input \"rel/\u00e91.json\" --copyImages True --verboseLevel \"3deanamorphic4\" --output \"/ExportColmap/bf5f8d49948d27dc331b507bbe64abbaa9803663\""
+            "uid": "f80629ea7432dde5f7bc3c8561c57f8a669b0fd9",
+            "command": "aliceVision_exportColmap  --input \"rel/\u00e91.json\" --copyImages True --verboseLevel \"3deanamorphic4fisheye\" --output \"/ExportColmap/f80629ea7432dde5f7bc3c8561c57f8a669b0fd9\""
         },
         "ExportColoredPointCloud_3": {
             "uid": "2966d65b1140780029dd75ab401a42307a612415",

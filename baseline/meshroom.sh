@@ -16,15 +16,33 @@ MESHROOM_COMMIT=32a9247235a62e9bab3d874cd04553e0ff3b5ca1 # develop, 2026-12-18
 QTAV_URL=https://github.com/alicevision/QtAliceVision.git
 QTAV_COMMIT=145b6c6dc485567039e8b2e9a15ddcb2c0e7db16 # 2026-12-09
 PYSIDE=6.12.0
+# AliceVision's release has newer versions of these nodes and templates than the pinned commit.
+AV_RELEASE=v3.4.0
+RELEASE_NODES=(CheckerboardDetection DistortionCalibration PrepareDenseScene)
+RELEASE_TEMPLATES=(cameraTracking cameraTrackingDepth cameraTrackingLidarWithMeshResection
+    distortionCalibration nodalCameraTracking photogrammetryAndCameraTracking)
 
 MR="$TMP/meshroom"
 MRSRC="$TMP/upstream/Meshroom"
 VENV="$MR/venv"
+NODES="$MR/share/meshroom"
 
 fetch() { # url commit dir
     [ -d "$3/.git" ] && return
     git clone "$1" "$3"
     git -C "$3" checkout --detach "$2"
+}
+
+# AliceVision's nodes and templates, those of the release in place of the older ones.
+nodes() {
+    git -C "$SRC" rev-parse -q --verify "refs/tags/$AV_RELEASE" >/dev/null ||
+        git -C "$SRC" fetch --depth 1 origin tag "$AV_RELEASE"
+    mkdir -p "$MR/share"
+    git -C "$SRC" archive "$UPSTREAM_COMMIT" meshroom | tar -x -C "$MR/share"
+    local name files=()
+    for name in "${RELEASE_NODES[@]}"; do files+=("meshroom/aliceVision/$name.py"); done
+    for name in "${RELEASE_TEMPLATES[@]}"; do files+=("meshroom/$name.mgt"); done
+    git -C "$SRC" archive "$AV_RELEASE" "${files[@]}" | tar -x -C "$MR/share"
 }
 
 setup() {
@@ -40,6 +58,7 @@ setup() {
     mkdir -p "$MR/shim"
     cp -R "$ROOT/baseline/meshroom_shim/pyalicevision" "$MR/shim/"
     cp "$SRC/src/aliceVision/python/parallelization.py" "$MR/shim/pyalicevision/"
+    nodes
 }
 
 meshroom_env() {
@@ -51,8 +70,8 @@ meshroom_env() {
         ALICEVISION_SENSOR_DB="$INSTALL/share/aliceVision/cameraSensors.db" \
         ALICEVISION_VOCTREE="$INSTALL/share/aliceVision/vlfeat_K80L3.SIFT.tree" \
         ALICEVISION_LENS_PROFILE_INFO= \
-        MESHROOM_NODES_PATH="$INSTALL/share/meshroom" \
-        MESHROOM_PIPELINE_TEMPLATES_PATH="$INSTALL/share/meshroom" \
+        MESHROOM_NODES_PATH="$NODES" \
+        MESHROOM_PIPELINE_TEMPLATES_PATH="$NODES" \
         MESHROOM_OUTPUT_QML_WARNINGS=1 "$@"
 }
 

@@ -1003,7 +1003,7 @@ pub(crate) mod tests {
     pub(crate) fn cameras() -> Vec<Intrinsic> {
         use CameraModel::{Equidistant, Equirectangular, Pinhole};
         use DistortionKind::{Brown, Fisheye, Fisheye1, RadialK1, RadialK3, RadialK3Pt};
-        use UndistortionKind::{Anamorphic4, ClassicLd, Radial4};
+        use UndistortionKind::{Anamorphic4, Anamorphic4Fisheye, ClassicLd, Radial4};
         let distortions = [
             (None, vec![]),
             (Some(RadialK1), vec![-0.1]),
@@ -1027,6 +1027,13 @@ pub(crate) mod tests {
             (
                 Some(Radial4),
                 vec![0.05, 0.004, -0.003, -0.01, 0.002, 0.001, 0.3, 0.02],
+            ),
+            (
+                Some(Anamorphic4Fisheye),
+                vec![
+                    0.03, -0.02, 0.01, 0.015, -0.008, 0.006, 0.004, -0.003, 0.002, 0.001, 0.2,
+                    1.02, 0.98, 1.5,
+                ],
             ),
         ];
         let mut cameras = Vec::new();
@@ -1056,7 +1063,7 @@ pub(crate) mod tests {
                 }
             }
         }
-        assert_eq!(cameras.len(), 7 * 5 + 7 + 1);
+        assert_eq!(cameras.len(), 7 * 6 + 7 + 1);
         cameras
     }
 

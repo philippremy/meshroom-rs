@@ -13,12 +13,15 @@ av_core::named_enum! {
 }
 
 av_core::named_enum! {
-    /// Models mapping distorted to undistorted coordinates.
+    /// Models mapping distorted to undistorted coordinates. `Anamorphic4Fisheye`, for very wide
+    /// lenses, is `Anamorphic4` and then a step from an equidistant to a rectilinear image, with
+    /// the focal length of that in half diagonals as its last parameter.
     UndistortionKind as "undistortion type" {
         RadialK3 = "radialk3",
         Anamorphic4 = "3deanamorphic4",
         ClassicLd = "3declassicld",
         Radial4 = "3deradial4",
+        Anamorphic4Fisheye = "3deanamorphic4fisheye",
     }
 }
 
@@ -70,6 +73,13 @@ impl Undistortion {
             UndistortionKind::Anamorphic4 => {
                 let mut params = vec![0.0; 13];
                 params[11..].fill(1.0);
+                params
+            }
+            UndistortionKind::Anamorphic4Fisheye => {
+                let mut params = vec![0.0; 14];
+                params[11..13].fill(1.0);
+                // So long that the step does nothing.
+                params[13] = 1e6;
                 params
             }
             UndistortionKind::ClassicLd => vec![0.0, 1.0, 0.0, 0.0, 0.0],
