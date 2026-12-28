@@ -34,8 +34,8 @@
   {
    "type": "File",
    "name": "model",
-   "label": "Mesh",
-   "description": "Mesh to draw. If it is empty, the landmarks of the SfMData file are drawn, without Blender.",
+   "label": "Model",
+   "description": "Mesh to draw, or an SfMData file whose landmarks are drawn. If it is empty, the landmarks of the file with the cameras are. Landmarks do not need Blender.",
    "exposed": true,
    "value": ""
   },
@@ -60,7 +60,7 @@
    "name": "pointCloudParams",
    "label": "Point Cloud Settings",
    "description": "How the landmarks are drawn.",
-   "enabledExpr": "model == ''",
+   "enabledExpr": "lower(extension(model)) in ['', '.sfm', '.json', '.usda', '.usdc', '.usd', '.abc']",
    "commandLineGroup": null,
    "items": [
     {
@@ -96,7 +96,7 @@
    "name": "meshParams",
    "label": "Mesh Settings",
    "description": "How the mesh is drawn.",
-   "enabledExpr": "model != ''",
+   "enabledExpr": "lower(extension(model)) not in ['', '.sfm', '.json', '.usda', '.usdc', '.usd', '.abc']",
    "commandLineGroup": null,
    "items": [
     {

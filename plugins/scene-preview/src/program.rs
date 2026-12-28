@@ -43,11 +43,10 @@ fn command() -> Command {
                 .required(true)
                 .help("Output folder for the pictures."),
         )
-        .arg(
-            text("model")
-                .default_value("")
-                .help("Mesh to draw, with Blender. Without, the landmarks are drawn."),
-        )
+        .arg(text("model").default_value("").help(
+            "Mesh to draw, with Blender, or SfMData file whose landmarks are drawn. \
+                     Without, the landmarks of the file with the cameras are.",
+        ))
         .arg(
             text("blenderCmd")
                 .default_value("blender")
@@ -107,6 +106,14 @@ fn color(arguments: &ArgMatches, name: &str) -> [u8; 3] {
     let wanted = text(arguments, name);
     let found = COLORS.iter().find(|(name, _)| *name == wanted);
     found.expect("is one of them").1
+}
+
+/// Whether a file is a scene, whose landmarks are to be drawn, and not a mesh.
+fn is_scene(file: &str) -> bool {
+    let extension = Path::new(file).extension().unwrap_or_default();
+    ["sfm", "json", "usda", "usdc", "usd", "abc"]
+        .iter()
+        .any(|scene| extension.eq_ignore_ascii_case(scene))
 }
 
 struct Output<'a> {
@@ -191,7 +198,8 @@ fn preview(arguments: &ArgMatches) -> Result<()> {
     let model = text(arguments, "model");
     let masks = Path::new(text(arguments, "masks"));
     let use_masks = arguments.get_one("useMasks") == Some(&true) && !masks.as_os_str().is_empty();
-    let edges = if model.is_empty() {
+    let has_points = model.is_empty() || is_scene(model);
+    let edges = if has_points {
         "particleColor"
     } else {
         "edgeColor"
@@ -214,12 +222,23 @@ fn preview(arguments: &ArgMatches) -> Result<()> {
     let views: Vec<&View> = scene.views.values().skip(skip).take(take).collect();
     drawing.set_total(views.len() as u64);
 
-    if model.is_empty() {
+    if has_points {
+        let own;
+        let landmarks = if model.is_empty() {
+            &scene.landmarks
+        } else {
+            own = av_sfmdata::load(Path::new(model))
+                .with_context(|| format!("the SfMData file '{model}' cannot be read"))?;
+            &own.landmarks
+        };
+        if landmarks.is_empty() {
+            tracing::warn!("there are no landmarks to draw");
+        }
         reading.then(&drawing);
         let size = *arguments.get_one::<f64>("particleSize").unwrap();
         for view in views {
             let drawn = scene.camera(view).map(|(camera, pose)| {
-                let points = scene.landmarks.values().map(|landmark| landmark.position);
+                let points = landmarks.values().map(|landmark| landmark.position);
                 draw_points(camera, &pose, points, size)
             });
             output.write(view, drawn)?;
@@ -276,4 +295,15 @@ fn preview(arguments: &ArgMatches) -> Result<()> {
             Ok(())
         },
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_scene;
+
+    #[test]
+    fn scenes_are_told_from_meshes() {
+        assert!(is_scene("/cache/NodalSfM/sfm.usda") && is_scene("points.ABC"));
+        assert!(!is_scene("mesh.obj") && !is_scene("mesh.ply") && !is_scene(""));
+    }
 }

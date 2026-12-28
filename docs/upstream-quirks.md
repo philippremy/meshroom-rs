@@ -257,6 +257,7 @@ Found while building upstream's backend as the reference and porting it.
 ### ScenePreview
 
 - **Lens distortion** is ignored, so on photos that have some, as in the templates, the mesh is drawn beside what it shows. Ours is drawn where the lens puts it.
+- **A point cloud given as the model**, as in the templates for nodal camera tracking, is not drawn: the landmarks of the file with the cameras are, and in these templates it has none. Ours draws those of the model.
 
 ### sfmMerge
 
