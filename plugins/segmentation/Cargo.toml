@@ -1,14 +1,10 @@
 [package]
 name = "segmentation"
 version = "0.1.0"
-edition = "2024"
-license = "MPL-2.0"
+edition.workspace = true
+license.workspace = true
 publish = false
 description = "Meshroom plugin: image segmentation with SAM 3"
-
-# A workspace of its own, as every plugin: `burn` and what it brings stay out of the port's
-# lock file and of Meshroom.
-[workspace]
 
 [lib]
 path = "src/lib.rs"
@@ -18,20 +14,19 @@ name = "imageSegmentationSam3"
 path = "src/main.rs"
 
 [dependencies]
-anyhow = "1"
-av-cli = { path = "../../crates/av-cli" }
-av-image = { path = "../../crates/av-image", default-features = false }
-av-sfmdata = { path = "../../crates/av-sfmdata" }
-av-telemetry = { path = "../../crates/av-telemetry" }
+anyhow.workspace = true
+av-cli.workspace = true
+av-image.workspace = true
+av-sfmdata.workspace = true
+av-telemetry.workspace = true
 burn = { version = "0.22.1", default-features = false, features = ["std", "cubecl", "fusion", "autotune", "persistence"] }
 burn-store = "0.22.1"
-meshroom-plugin = { path = "../../crates/meshroom-plugin" }
-clap = { version = "4", features = ["string"] }
-half = "2.7"
-rayon = "1"
-# The text prompt's tokens. Only what reads SAM 3's tokenizer.json, in pure Rust.
-tokenizers = { version = "1.0.1", default-features = false, features = ["bpe", "convert", "normalizers", "regex"] }
-tracing = "0.1"
+meshroom-plugin.workspace = true
+clap.workspace = true
+half.workspace = true
+rayon.workspace = true
+tokenizers.workspace = true
+tracing.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 burn = { version = "0.22.1", default-features = false, features = ["metal"] }
@@ -43,14 +38,3 @@ burn = { version = "0.22.1", default-features = false, features = ["vulkan"] }
 default = ["lgpl"]
 # Camera RAW images, through rawler (LGPL-2.1).
 lgpl = ["av-image/lgpl"]
-
-[profile.release]
-strip = true
-opt-level = 3
-lto = "fat"
-codegen-units = 1
-panic = "abort"
-incremental = false
-debug = false
-debug-assertions = false
-overflow-checks = false

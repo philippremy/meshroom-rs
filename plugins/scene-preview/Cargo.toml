@@ -1,12 +1,10 @@
 [package]
 name = "scene-preview"
 version = "0.1.0"
-edition = "2024"
-license = "MPL-2.0"
+edition.workspace = true
+license.workspace = true
 publish = false
 description = "Meshroom plugin: a reconstruction drawn over its photos, with Blender"
-
-[workspace]
 
 [lib]
 path = "src/lib.rs"
@@ -16,31 +14,20 @@ name = "scenePreview"
 path = "src/main.rs"
 
 [dependencies]
-anyhow = "1"
-av-camera = { path = "../../crates/av-camera" }
-av-cli = { path = "../../crates/av-cli" }
-av-image = { path = "../../crates/av-image", default-features = false }
-av-mesh = { path = "../../crates/av-mesh" }
-av-sfmdata = { path = "../../crates/av-sfmdata" }
-av-telemetry = { path = "../../crates/av-telemetry" }
-meshroom-plugin = { path = "../../crates/meshroom-plugin" }
-clap = { version = "4", features = ["string"] }
-nalgebra = "0.35"
-serde_json = "1"
-tracing = "0.1"
+anyhow.workspace = true
+av-camera.workspace = true
+av-cli.workspace = true
+av-image.workspace = true
+av-mesh.workspace = true
+av-sfmdata.workspace = true
+av-telemetry.workspace = true
+meshroom-plugin.workspace = true
+clap.workspace = true
+nalgebra.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
 
 [features]
 default = ["lgpl"]
 # Camera RAW images, through rawler (LGPL-2.1).
 lgpl = ["av-image/lgpl"]
-
-[profile.release]
-strip = true
-opt-level = 3
-lto = "fat"
-codegen-units = 1
-panic = "abort"
-incremental = false
-debug = false
-debug-assertions = false
-overflow-checks = false
