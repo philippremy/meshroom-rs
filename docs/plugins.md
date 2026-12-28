@@ -104,3 +104,12 @@ It runs the named program and returns its exit code; 126 if it does not know `ve
 - **Checked** against ONNX Runtime running that export in full precision, on three photos: the same instances are found, with scores within 0.002, and the masks overlap by 99.9 % or more. The prompt's tokens equal those of Hugging Face's Python library.
 - **Cost** on an Apple M4 Pro: about 2 s per image of 6 to 8 megapixels plus reading it, some 6 s more to load the model, and 7 GB of memory at the peak. The first run ever takes 45 s longer, in which `burn` finds out which of its GPU programs are fastest; that is kept in the system's cache folder (`MESHROOM_SEGMENTATION_CACHE` chooses another).
 - **Prompts** are English: `hand` finds hands, the French `main` finds nothing.
+
+## Scene preview
+
+`plugins/scene-preview` is a plugin that comes with Meshroom: `ScenePreview`, the last node of the camera tracking templates, draws a reconstruction over its photos to show whether the cameras are right. It is our own program with the inputs of upstream's node, whose repository names no licence.
+
+- **A mesh** is drawn as lines by [Blender](https://www.blender.org), which has to be installed: found by the node's Blender Command, on `PATH`, or where its installers put it. The program hands Blender the mesh and the cameras and a script (`src/render.py`), gets white lines on black, and puts them over the photos itself. So every photo and mesh format of the port works, masks apply, and the lens's distortion is allowed for.
+- **The landmarks** are drawn when there is no mesh, without Blender.
+- **Blender ends with the program**, also when that is stopped: the script waits for the end of its standard input.
+- **Cost** on an Apple M4 Pro: 3 to 4 s per photo of 12 megapixels, by the CPU, as only that works without a screen.

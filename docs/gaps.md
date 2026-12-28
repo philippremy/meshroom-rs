@@ -207,6 +207,15 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | It has only run on an Apple M4 Pro, with Metal. For Windows and Linux, with Vulkan, the code was type-checked, nothing more | No such machine here | `plugins/segmentation/src/sam3.rs` |
 | mrSegmentation's other nodes (BiRefNet, detection, tracking in video and more) are missing | Not looked at; `burn` ran BiRefNet in a trial | `plugins/segmentation` |
 
+## Scene preview plugin
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Drawing a mesh needs Blender installed; the landmarks are drawn without it | Decided: Blender is not included | `plugins/scene-preview` |
+| A mesh is not drawn on photos of cameras that are not pinholes; they are written as they are, with a warning | Blender renders flat pictures | `plugins/scene-preview/src/overlay.rs` |
+| Tried with Blender 5.2 on macOS only | No other here | `plugins/scene-preview/src/blender.rs` |
+| Without a masks folder nothing is masked; upstream takes the photos' transparency | Photos have none | `plugins/scene-preview/src/program.rs` |
+
 ## depthMapEstimation, depthMapFiltering
 
 | Gap | Why | Where |

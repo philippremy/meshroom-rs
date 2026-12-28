@@ -224,6 +224,10 @@ Found while building upstream's backend as the reference and porting it.
 - **`convertDistortion`** crashes on a distortion that is not `radialk3`, stops at the first camera that has none, and reports success where a conversion failed. Ours passes over cameras without one, and fails if one cannot be converted.
 - **`meshDecimate`** ignores `--flipNormals`, and `--minVertices` if the mesh has no more points than that: it is then made smaller still.
 
+### ScenePreview
+
+- **Lens distortion** is ignored, so on photos that have some, as in the templates, the mesh is drawn beside what it shows. Ours is drawn where the lens puts it.
+
 ### sfmMerge
 
 - **`from_landmarks` mixes up cameras:** the same camera has the same intrinsic in both scenes, each with its own refinement. Upstream keeps the first scene's for all views, though the poses and points of the second only fit its own. The port gives the second's a new identifier where they differ.

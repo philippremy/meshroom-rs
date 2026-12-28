@@ -1,0 +1,7 @@
+{
+ "name": "ScenePreview",
+ "version": "0.1.0",
+ "description": "A reconstruction drawn over its photos. Meshes need Blender, which is not included.",
+ "license": "MPL-2.0",
+ "library": "ScenePreview"
+}
