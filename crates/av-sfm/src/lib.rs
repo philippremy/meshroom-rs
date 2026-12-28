@@ -14,6 +14,7 @@ pub mod filters;
 pub mod lens;
 pub mod local;
 pub mod merge;
+pub mod nodal;
 pub mod panorama;
 pub mod relative_pose;
 pub mod resection;

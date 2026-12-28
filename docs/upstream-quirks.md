@@ -57,6 +57,14 @@ Behaviour of upstream AliceVision that can give surprising results. **Kept** mea
 | With one view whose pose is known, a pair holding it is taken, and the pose is then replaced | The first camera is always put at the origin | `av-sfm/src/bootstrap.rs` |
 | Rigs are not taken into account: each view's pose is set as if it were alone, and two views sharing a pose overwrite each other | Sub-poses are not looked at | `av-sfm/src/bootstrap.rs` |
 
+### nodalSfM
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| A view that fits too few points when its turn comes stays without a pose, even if more points are found later | It is not tried again | `av-sfm/src/nodal.rs` |
+| An observation that the robust estimation of a view's rotation leaves out does not come back, so many good ones of noisy features are lost | Only its inliers are added | `av-sfm/src/nodal.rs` |
+| The estimation's threshold does not follow from a probability: as between equidistant cameras, π is used as the logarithm of one | No value was derived | `av-multiview/src/kernels.rs` (`RotationKernel`) |
+
 ### sfmExpanding
 
 | What happens | Cause | Where |
@@ -376,7 +384,7 @@ Found while building upstream's backend as the reference and porting it.
 
 ### relativePoseEstimating
 
-- **Score.** The spread of the points is measured in the reference image twice and in the next image never. The port takes both, so its scores differ. `sfmBootstrapping` does not read them; `nodalSfM`, in Meshroom's nodal camera tracking, takes pairs in their order, and `globalRotationEstimating` weighs rotations by them.
+- **Score.** The spread of the points is measured in the reference image twice and in the next image never. The port takes both, so its scores differ. `sfmBootstrapping` does not read them; `nodalSfM` starts from the pair with the highest, and `globalRotationEstimating` weighs rotations by them.
 - **Pixel probability** of a pinhole camera, which the estimation uses to judge chance fits: upstream divides one over the focal length in pixels by the focal length in millimetres, so it is too small by a factor equal to the focal length in millimetres (4 for an iPhone 7). The port takes the angle of one pixel. It matters when the estimation chooses the threshold.
 - **A rotation that fits a point all but exactly** can give it an error that is not a number (the arc cosine of a number just past 1). Such a point is never an inlier, and can upset the ordering of the others. The port clamps the cosine.
 - **The pairs file** is several JSON lists one after another once there are more than 1000 pairs, which is not JSON. The port writes one list; upstream reads either.
@@ -389,6 +397,16 @@ Found while building upstream's backend as the reference and porting it.
 - **The weight of the coarsest grid** in a pair's score wraps around to infinity. It only shows for points outside the image.
 - **An unknown `--method`** ends in a crash.
 - **A scene that cannot be written** is reported as a success.
+
+### nodalSfM
+
+- **Observations of a new point** by several views replace each other: only that by the view with the highest id is left, which may be the new view's own. How well views are tied together depends on their ids. The port keeps all that agree.
+- **Points behind a camera** are taken for seen if their mirror image is where the camera saw something. The port takes only those in front.
+- **Fisheye cameras** are treated as pinholes where the distance to an observation is measured, so good points are refused away from the middle. The port projects as the camera does.
+- **Points seen by one view only** go into the first bundle adjustment, where they change nothing. The port drops them before.
+- **Poses that are not at the origin**, in a scene that has some already, are kept in the adjustment, though the points are made as if they were. The port moves them to the origin and warns.
+- **The bundle adjustment's option for points on a sphere** (`REFINE_STRUCTURE_AS_NORMALS`) is read nowhere: points may leave the sphere, which does no harm. The same in the port.
+- **Files of pairs** as in `sfmBootstrapping`, and **a scene that cannot be written** is reported as a success. The port fails.
 
 ### convertSfMFormat
 

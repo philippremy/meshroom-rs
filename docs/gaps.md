@@ -95,6 +95,13 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | The local bundle adjustment, which starts at 100 poses, is not compared with upstream | No test set that large | `av-sfm/src/local.rs` |
 | On macOS the peak memory on 41 views is 2.5 GB, of which about 2 GB was freed and is still held by the system allocator: with `MallocLargeCache=0` it is 0.4 GB (0.8 GB writing `.sfm`), in the same time. Still below upstream's 3.7 to 4.1 GB (2.7 GB with the same setting) | As in `featureExtraction`; the adjustment allocates its arrays anew each time, ever larger | `av-solver`, `av-sfm` |
 
+## nodalSfM
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Camera rigs are refused | As in `sfmExpanding` | `av-sfm` |
+| Tried only on made-up scenes, and not compared with upstream's program. Fisheye cameras only in a test of the library | No nodal footage here, and no baseline where it was ported | `av-sfm/src/nodal.rs` |
+
 ## sfmTransform
 
 | Gap | Why | Where |
@@ -149,7 +156,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| `panoramaRefining`, `panoramaRigging` and `nodalSfM` are missing | Not ported; Meshroom's panorama templates do not use them | `plugins/alicevision` |
+| `panoramaRefining` and `panoramaRigging` are missing | Not ported; Meshroom's panorama templates do not use them | `plugins/alicevision` |
 | Panoramas are written as EXR by rows, not by tiles, and only as EXR (`PanoramaMerging` also offers jpg, png and tif) | The `exr` crate writes only what it has whole in tiles. The port reads either; upstream's `panoramaPostProcessing` needs tiles | `av-image/src/strips.rs` |
 | `--compressionMethod dwaa` and `dwab` write zip, with a warning; `--compressionLevel` has no effect | The `exr` crate cannot write them | `programs/panorama_post_processing.rs` |
 | A panorama in the camera's own colors (`no_conversion`) is refused by `panoramaPostProcessing` | Needs DCP profiles, see `cameraInit` | `programs/panorama_post_processing.rs` |
@@ -161,7 +168,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating`, `tracksMerging`, `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate`, `checkerboardDetection` and `distortionCalibration` exist | Work in progress | `plugins/alicevision` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating`, `tracksMerging`, `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate`, `checkerboardDetection`, `distortionCalibration` and `nodalSfM` exist | Work in progress | `plugins/alicevision` |
 | `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmColorizing` and `imageMatching`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |

@@ -558,6 +558,14 @@ USD files hold a prim for each 2D constraint, tens of thousands in a panorama. `
 
 `plugins/alicevision/tests/camera_tracking.rs` films a made-up wall, in front of which a masked ball moves, and computes the template through Meshroom's engine (`cargo test --release -p alicevision --test camera_tracking -- --ignored`, four and a half minutes, needs a GPU). All 48 cameras are within 0.0023 of where they were, at a distance of 4, and the middle of the simplified mesh within 0.04 of the wall. A second test films it through a lens that distorts and gives the template with a calibration four pictures of a checkerboard (six minutes): the lens is found to 0.03 pixels, the cameras to 0.0025. A third computes only the template `distortionCalibration`, in seconds. Masks it makes itself stand in for the segmentation, and images are matched without the vocabulary tree.
 
+### A camera that only turns
+
+`nodalSfM` completes Meshroom's two templates for nodal camera tracking. Without translation there is nothing to triangulate, so points are directions, at a distance of 1 from a camera that stays at the origin (`av-sfm/src/nodal.rs`). It starts from the pair with the best score, finds one view after the other from the directions known so far, the one that sees the most first, and adds what each view sees. Then the bundle adjustment refines rotations, camera and directions until no outlier is left. The robust rotation is that of the panoramas, the adjustment that of `sfmExpanding` with the camera's position held.
+
+The templates also needed `exportImages` to write JPEG (`write_rgba` in `av-image/src/write.rs`, with PNG and TIFF), and the preview plugin to draw the landmarks of a scene given as its model.
+
+Two tests in `camera_tracking.rs` film something far away with a camera that turns by 86 degrees, past which a masked ball moves (`cargo test --release -p alicevision --test camera_tracking -- --ignored nodal`, a minute for both). All 24 cameras are within 0.001 degrees of where they were relative to the first, 0.007 through a lens that distorts and is calibrated, and the focal length is right to 0.02 pixels of 875. `nodalSfM` itself takes 1.7 s there, for 41,000 landmarks.
+
 ## Objects from two sides
 
 `tracksMerging`, `sfmMerge` and `sfmTriangulating` complete Meshroom's template for an object that is turned over between two sets of photos. Joining tracks is in `av-matching/src/tracks.rs`, scenes in `av-sfm/src/merge.rs`; the similarity between two scenes and the triangulation were there already, for `sfmTransform` and `sfmExpanding`.

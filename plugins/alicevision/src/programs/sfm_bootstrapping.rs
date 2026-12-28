@@ -145,7 +145,7 @@ fn is_pairs_file(name: &str) -> bool {
 }
 
 /// The pairs of all pairs files in a folder, by their views.
-fn read_pairs(folder: &Path, filters: &Filters) -> anyhow::Result<Vec<RelativePose>> {
+pub(super) fn read_pairs(folder: &Path) -> anyhow::Result<Vec<RelativePose>> {
     let cannot_list = || format!("cannot list the pairs folder '{}'", folder.display());
     let mut files: Vec<PathBuf> = Vec::new();
     for entry in fs::read_dir(folder).with_context(cannot_list)? {
@@ -164,7 +164,7 @@ fn read_pairs(folder: &Path, filters: &Filters) -> anyhow::Result<Vec<RelativePo
     for file in files {
         let read = fs::read(&file).and_then(|data| relative_pose::read(&data));
         let read = read.with_context(|| format!("cannot read '{}'", file.display()))?;
-        pairs.extend(read.into_iter().filter(|pair| filters.pass(pair)));
+        pairs.extend(read);
     }
     pairs.sort_by_key(|pair| (pair.reference, pair.next));
     Ok(pairs)
@@ -203,7 +203,8 @@ fn bootstrap_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     if folder.is_empty() {
         bail!("no pairs folder is given (--pairs)");
     }
-    let pairs = read_pairs(Path::new(folder), &filters)?;
+    let mut pairs = read_pairs(Path::new(folder))?;
+    pairs.retain(|pair| filters.pass(pair));
     tracing::info!("{} pairs to choose from", pairs.len());
     if posed(&sfm).len() >= 2 {
         bail!("the scene is started already: two of its views have poses");

@@ -25,6 +25,7 @@ pub mod ldr_to_hdr_sampling;
 pub mod mesh_decimate;
 pub mod mesh_filtering;
 pub mod meshing;
+pub mod nodal_sfm;
 pub mod panorama_compositing;
 pub mod panorama_estimation;
 pub mod panorama_init;

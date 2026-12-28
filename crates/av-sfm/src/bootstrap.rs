@@ -41,7 +41,7 @@ pub struct Tracks<'a> {
 
 impl<'a> Tracks<'a> {
     /// The tracks both views see, with their numbers, in order.
-    fn common(
+    pub(crate) fn common(
         &self,
         first: IndexT,
         second: IndexT,
@@ -55,15 +55,15 @@ impl<'a> Tracks<'a> {
 }
 
 /// One view of a pair, ready to have its pixels turned into rays.
-struct Side<'a> {
+pub(crate) struct Side<'a> {
     id: IndexT,
     view: &'a View,
-    camera: &'a av_camera::Intrinsic,
-    pose_id: IndexT,
+    pub camera: &'a av_camera::Intrinsic,
+    pub pose_id: IndexT,
 }
 
 impl<'a> Side<'a> {
-    fn new(sfm: &'a SfmData, id: IndexT) -> Result<Self, Error> {
+    pub fn new(sfm: &'a SfmData, id: IndexT) -> Result<Self, Error> {
         let incomplete = Error::IncompleteView(id);
         let side = sfm.views.get(&id).and_then(|view| {
             Some(Side {
@@ -76,11 +76,11 @@ impl<'a> Side<'a> {
         side.ok_or(incomplete)
     }
 
-    fn position(&self, track: &StoredTrack) -> Option<Vector2<f64>> {
+    pub fn position(&self, track: &StoredTrack) -> Option<Vector2<f64>> {
         track.observation(self.id).map(|o| o.coords.into())
     }
 
-    fn ray(&self, track: &StoredTrack) -> Option<Vector3<f64>> {
+    pub fn ray(&self, track: &StoredTrack) -> Option<Vector3<f64>> {
         self.position(track).map(|p| self.camera.back_project(p))
     }
 

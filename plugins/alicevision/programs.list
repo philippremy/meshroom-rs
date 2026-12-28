@@ -38,6 +38,7 @@ panoramaInit panorama_init 2.1
 panoramaEstimation panorama_estimation 1.1
 panoramaWarping panorama_warping 1.1
 panoramaSeams panorama_seams 1.0
+nodalSfM nodal_sfm 2.2
 panoramaCompositing panorama_compositing 1.0
 panoramaMerging panorama_merging 1.0
 panoramaPostProcessing panorama_post_processing 2.0
