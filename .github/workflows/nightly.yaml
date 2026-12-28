@@ -1,0 +1,236 @@
+# This workflow builds the nightly bundles
+
+name: Build Nightly
+
+on:
+    schedule:
+        # Every day at 20:00 UTC
+        - cron: 0 20 * * *
+
+    # Allow manual dispatches for now
+    workflow_dispatch:
+
+jobs:
+    # Get the last and the current SHA for main
+    gather-sha-values:
+        name: Gather the last and the current SHA
+        runs-on: ubuntu-slim
+        outputs:
+            last-sha: ${{ steps.gather-sha-values.outputs.last-nightly-sha }}
+            current-sha: ${{ steps.gather-sha-values.outputs.current-nightly-sha }}
+        steps:
+            - id: checkout-repository
+              name: Checkout the repository (with tags)
+              uses: actions/checkout@v7
+              with:
+                fetch-depth: 1
+                fetch-tags: true
+                show-progress: true
+                submodules: false
+            
+            # Gather the SHA values and provide them as step output
+            - id: gather-sha-values
+              name: Determine if the SHA values match
+              env:
+                GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                LAST_NIGHTLY_SHA=$(git rev-parse nightly^{commit} 2>/dev/null || true)
+                CURRENT_NIGHTLY_SHA=$(git rev-parse HEAD)
+                echo "last-nightly-sha=${LAST_NIGHTLY_SHA}" >> "$GITHUB_OUTPUT"
+                echo "current-nightly-sha=${CURRENT_NIGHTLY_SHA}" >> "$GITHUB_OUTPUT"
+        
+    # Rebuild the bundles if main has a different SHA
+    build-nightly-bundles:
+        name: Build the nightly bundles
+        needs: gather-sha-values
+        if: ${{ needs.gather-sha-values.outputs.current-sha != needs.gather-sha-values.outputs.last-sha }}
+        runs-on: ${{ matrix.runner }}
+        env:
+            # The current LLVM-MinGW build which shall be used
+            llvm-mingw-version: '20261215'
+        strategy:
+            matrix:
+              include:
+                    # aarch64-apple-darwin
+                    - runner: xcode-27
+                      target: aarch64-apple-darwin
+                      os: macos
+                    # x86_64-apple-darwin
+                    - runner: xcode-27
+                      target: x86_64-apple-darwin
+                      os: macos
+                    # aarch64-pc-windows-gnullvm
+                    - runner: ubuntu-26.04
+                      target: aarch64-pc-windows-gnullvm
+                      os: windows
+                    # x86_64-pc-windows-gnullvm
+                    - runner: ubuntu-26.04
+                      target: x86_64-pc-windows-gnullvm
+                      os: windows
+        steps:
+            - id: checkout-repository
+              name: Checkout the repository (shallow)
+              uses: actions/checkout@v7
+              with:
+                ref: ${{ needs.gather-sha-values.outputs.current-sha }}
+                fetch-depth: 1
+                fetch-tags: false
+                show-progress: true
+                submodules: false
+            
+            # Create tmp directory
+            - id: create-tmp-dir
+              name: Create tmp directory
+              if: ${{ matrix.os == 'windows' }}
+              run: mkdir -p tmp
+
+            # Attempt to restore the LLVM-MinGW installation from cache
+            - id: try-llvm-mingw-cache
+              name: Try cache for LLVM-MinGW on Ubuntu
+              if: ${{ matrix.os == 'windows' }}
+              uses: actions/cache/restore@v4
+              with:
+                path: tmp/llvm-mingw
+                key: ${{ runner.os }}-${{ runner.arch }}-LLVM-MinGW-${{ env.llvm-mingw-version }}
+
+            # Install LLVM-MinGW if the cache was not hit
+            - id: install-llvm-mingw
+              name: Install LLVM-MinGW on Ubuntu
+              if: ${{ matrix.os == 'windows' && steps.try-llvm-mingw-cache.outputs.cache-hit != 'true' }}
+              working-directory: tmp
+              run: |
+                curl -L -# "https://github.com/mstorsjo/llvm-mingw/releases/download/${{ env.llvm-mingw-version }}/llvm-mingw-${{ env.llvm-mingw-version }}-ucrt-ubuntu-22.04-x86_64.tar.xz" -o LLVM-MinGW.tar.xz
+                tar -xJf LLVM-MinGW.tar.xz
+                mv $(ls -d llvm-mingw-${{ env.llvm-mingw-version }}*/ | head -1) llvm-mingw
+
+            # Cache LLVM-MinGW if the cache was not hit
+            - id: cache-llvm-mingw
+              name: Cache LLVM-MinGW on Ubuntu
+              if: ${{ matrix.os == 'windows' && steps.try-llvm-mingw-cache.outputs.cache-hit != 'true' }}
+              uses: actions/cache/save@v4
+              with:
+                path: tmp/llvm-mingw
+                key: ${{ runner.os }}-${{ runner.arch }}-LLVM-MinGW-${{ env.llvm-mingw-version }}
+
+            # Install NSIS on Ubuntu
+            - id: install-nsis
+              name: Install NSIS on Ubuntu
+              if: ${{ matrix.os == 'windows' }}
+              run: |
+                sudo apt-get update
+                sudo apt-get install -y nsis
+                echo "Installed NSIS $(makensis -VERSION)"
+
+            # Install Rust target
+            - id: install-rust-target
+              name: Install Rust target
+              run: rustup target add ${{ matrix.target }}
+
+            # Build the actual bundles
+            - id: build-bundles
+              name: Build Meshroom bundle for ${{ matrix.target }}
+              run: |
+                if [[ "${{ matrix.os == 'windows' }}" == "true" ]]; then
+                    export PATH="$(pwd)/tmp/llvm-mingw/bin:${PATH}"
+                fi
+                cargo bundler ${{ matrix.os }} --target ${{ matrix.target }}
+
+            # Compress the built bundles (macOS-only)
+            - id: compress-bundles
+              name: Compress Meshroom bundle
+              if: ${{ matrix.os == 'macos' }}
+              working-directory: tmp/bundle/${{ matrix.os }}
+              run: |
+                tar -cJf MeshroomNightly-${{ matrix.target }}.tar.xz --options xz:compression-level=9 Meshroom.app
+
+            # Rename the built bundles (Windows-only)
+            - id: rename-bundles
+              name: Rename Meshroom bundle
+              if: ${{ matrix.os == 'windows' }}
+              working-directory: tmp/bundle/${{ matrix.os }}
+              run: |
+                mv $(ls -f Meshroom*.exe | head -1) MeshroomNightly-${{ matrix.target }}.exe
+            
+            # Upload the artifact
+            - id: upload-bundles
+              name: Upload Meshroom bundle
+              uses: actions/upload-artifact@v7
+              with:
+                name: MeshroomNightly-${{ matrix.target }}-${{ needs.gather-sha-values.outputs.current-sha }}
+                path: tmp/bundle/${{ matrix.os }}/MeshroomNightly-${{ matrix.target }}.${{ matrix.os == 'windows' && 'exe' || 'tar.xz' }}
+                if-no-files-found: error
+                retention-days: 1
+                overwrite: false
+                archive: false
+
+    # Handle the pre-release
+    update-prerelease:
+        name: Update the Meshroom prerelease
+        runs-on: ubuntu-slim
+        needs: [gather-sha-values, build-nightly-bundles]
+        if: ${{ needs.gather-sha-values.outputs.current-sha != needs.gather-sha-values.outputs.last-sha }}
+        env:
+            GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        permissions:
+          contents: write
+        steps:
+            - id: checkout-repository
+              name: Checkout the repository (full)
+              uses: actions/checkout@v7
+              with:
+                ref: ${{ needs.gather-sha-values.outputs.current-sha }}
+                fetch-depth: 0
+                fetch-tags: true
+                show-progress: true
+                submodules: false
+
+            # Create tmp directory
+            - id: create-tmp-dir
+              name: Create tmp directory
+              run: |
+                mkdir -p tmp
+                mkdir -p tmp/nightly
+                mkdir -p tmp/nightly/artifacts
+
+            # Download the generated artifacts
+            - id: download-artifacts
+              name: Download Meshroom artifacts
+              uses: actions/download-artifact@v8
+              with:
+                path: tmp/nightly/artifacts
+                merge-multiple: true
+                skip-decompress: true
+
+            # Remove any prior prerelease
+            - id: remove-release
+              name: Remove existing Prerelease
+              run: |
+                gh release delete nightly -y --cleanup-tag || true
+
+            # Create a new prerelease
+            - id: create-release
+              name: Create new Prerelease
+              run: |
+                cp .github/NIGHTLY_RELEASE.md tmp/nightly/NIGHTLY_RELEASE.md
+                sed "s/__CURRENT_VERSION__/$(sed -n 's/^version = "\(.*\)"/\1/p' crates/meshroom/Cargo.toml | head -1)/g" -i tmp/nightly/NIGHTLY_RELEASE.md
+                sed "s/__BUILD_DATE__/$(date +%Y-%m-%d)/g" -i tmp/nightly/NIGHTLY_RELEASE.md
+                sed "s/__BUILD_TIME__/$(date +%H:%M)/g" -i tmp/nightly/NIGHTLY_RELEASE.md
+                sed "s/__BUILD_COMMIT__/${{ needs.gather-sha-values.outputs.current-sha }}/g" -i tmp/nightly/NIGHTLY_RELEASE.md
+                if git rev-parse -q --verify "refs/tags/release" > /dev/null; then
+                    git log release^..${{ needs.gather-sha-values.outputs.current-sha }} --format="%as %H %s (authored by %aN)" >> tmp/nightly/COMMITS.tmp
+                    if [[ $(wc -l < tmp/nightly/COMMITS.tmp) -gt 50 ]]; then
+                        cat tmp/nightly/COMMITS.tmp | head -50 >> tmp/nightly/NIGHTLY_RELEASE.md
+                        printf '\n--- Truncated at 50 entries ---\n' >> tmp/nightly/NIGHTLY_RELEASE.md
+                    else
+                        cat tmp/nightly/COMMITS.tmp >> tmp/nightly/NIGHTLY_RELEASE.md
+                    fi
+                else
+                    git log -n 51 --format="%as %H %s (authored by %aN)" >> tmp/nightly/COMMITS.tmp
+                    if [[ $(wc -l < tmp/nightly/COMMITS.tmp) -gt 50 ]]; then
+                        cat tmp/nightly/COMMITS.tmp | head -50 >> tmp/nightly/NIGHTLY_RELEASE.md
+                        printf '\n--- Truncated at 50 entries ---\n' >> tmp/nightly/NIGHTLY_RELEASE.md
+                    else
+                        cat tmp/nightly/COMMITS.tmp >> tmp/nightly/NIGHTLY_RELEASE.md
+                    fi
+                fi
+                gh release create nightly -F tmp/nightly/NIGHTLY_RELEASE.md -p -t "Meshroom Nightly" --target ${{ needs.gather-sha-values.outputs.current-sha }} tmp/nightly/artifacts/*.exe tmp/nightly/artifacts/*.tar.xz
