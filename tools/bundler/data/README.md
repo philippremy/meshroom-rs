@@ -9,7 +9,7 @@ Copied from [AliceVision](https://github.com/alicevision/AliceVision) (MPL-2.0) 
 
 `licenses/LICENSE-LGPL-2.1-rawler.txt` is that of [rawler](https://github.com/dnglab/dnglab), which reads camera RAW files and is linked into Meshroom and all plugins (the Cargo feature `lgpl`). The plugins have their own copies.
 
-Unchanged but for the object templates (`photogrammetryObject*.mgt`), whose segmentation asked for `main`, which finds nothing: their `prompt` is empty, and the turntable's `FeatureExtraction` has the `maskExtension` of its masks, `exr`. The one for two sides had 120 of its author's photos in the second `CameraInit`; they are removed. See `docs/upstream-quirks.md`.
+Unchanged but for `cameraTracking.mgt` and the object templates (`photogrammetryObject*.mgt`), whose segmentation asked for `main`, which finds nothing: their `prompt` is empty, and the turntable's `FeatureExtraction` has the `maskExtension` of its masks, `exr`. The one for two sides had 120 of its author's photos in the second `CameraInit`; they are removed. In `cameraTracking.mgt`, `SfMTriangulation` took the input of `SfMTransfer`, which has no poses, instead of its output. See `docs/upstream-quirks.md`.
 
 The templates `cameraTracking`, `cameraTrackingDepth`, `cameraTrackingLidarWithMeshResection`, `distortionCalibration`, `nodalCameraTracking` and `photogrammetryAndCameraTracking` are those of the release 3.4.0, as are the nodes `CheckerboardDetection`, `DistortionCalibration` and `PrepareDenseScene`: they are newer than the commit's.
 

@@ -11,6 +11,7 @@ pub mod checkerboard;
 pub mod colorize;
 pub mod expand;
 pub mod filters;
+pub mod lens;
 pub mod local;
 pub mod merge;
 pub mod panorama;

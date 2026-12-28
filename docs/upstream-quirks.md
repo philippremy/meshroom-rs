@@ -222,6 +222,15 @@ Found while building upstream's backend as the reference and porting it.
 - **Nested boards**: the areas compared are those of crossed quadrilaterals, about 0, and one vote too few is counted.
 - **The blurred image** is off by one pixel at its right border.
 
+### distortionCalibration (release 3.4.0)
+
+- **Several boards in one image** make it fail. In ours each has its own place.
+- **The squeeze** is found for each image alone, and the last one's is written. Ours is one for all images. How far a board's image may be shifted is nearly free, which leaves the squeeze open as soon as corners are not exact (0.43 in place of 1.03 with 0.1 pixels of noise); ours prefers small shifts.
+- **Images without a pixel aspect ratio** in their metadata count as -1. Ours as 1.
+- **Corners found in the full image** weigh less than those found only in the smaller ones, though they are more exact. Ours weigh more.
+- **Lines** all start from 45 degrees, wherever they are, and the boards' main diagonals count twice.
+- **Cameras without a checkerboard** are left as they are without a word. Ours warns, and fails if there is no board at all.
+
 ### keyframeSelection
 
 - **Masks** spoil the sharpness instead of hiding a part: the sums over the image are masked, not the image. Ours leaves the masked pixels out.
@@ -492,6 +501,7 @@ Found while building upstream's backend as the reference and porting it.
 | The home page can show a project's status from another cache folder than the one the project uses when opened, when its header names only one of `absoluteCacheDir` and `relativeCacheDir` | `projectInfo.cacheDirectory` takes either alone; `Graph._deserializeCacheDir` needs both | Fixed: the home page reads the folder that opening uses |
 | `CopyFiles` leaves out inputs that do not exist without a word, and so files whose path has `[` in it | Every input is read as a pattern by `glob`, which finds nothing | Fixed: a path that exists is taken as it is, and an input nothing is found for is a warning in the log |
 | `CopyFiles` keeps only the last of several input files with the same name | All are copied to the same place | Fixed: it fails, naming both |
+| The template `cameraTracking` makes no mesh: `SfMTriangulation` gets keyframes without poses, so finds no points | It is linked to the input of `SfMTransfer`, not to its output as in the other templates | Fixed: linked to the output |
 
 ### ImageSegmentationSam3 (mrSegmentation)
 

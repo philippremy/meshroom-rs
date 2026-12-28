@@ -6,6 +6,7 @@ pub mod convert_distortion;
 pub mod convert_sfm_format;
 pub mod depth_map_estimation;
 pub mod depth_map_filtering;
+pub mod distortion_calibration;
 pub mod export_alembic;
 pub mod export_animated_camera;
 pub mod export_distortion;

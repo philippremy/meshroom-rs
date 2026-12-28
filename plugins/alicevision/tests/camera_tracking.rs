@@ -1,6 +1,7 @@
-//! Computes Meshroom's template for camera tracking without a calibration, through its engine,
-//! from a made-up film, and compares the cameras and the mesh with what was filmed: a wall with
-//! a relief, in front of which a ball moves that a mask hides.
+//! Computes Meshroom's templates for camera tracking, without and with a calibration, through its
+//! engine, from a made-up film, and compares the cameras and the mesh with what was filmed: a wall
+//! with a relief, in front of which a ball moves that a mask hides. With a calibration the film,
+//! and pictures of a checkerboard, are taken through a lens that distorts.
 //!
 //! Takes minutes and a GPU, so it is only run when asked for:
 //! `cargo test --release -p alicevision --test camera_tracking -- --ignored --nocapture`. Needs
@@ -12,16 +13,94 @@ mod common;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use av_camera::{Undistortion, UndistortionKind};
 use av_sfm::similarity;
 use common::{ONE, add_images, compute, noise, open, prepare, save_photo};
 use meshroom_core::registry;
-use nalgebra::Vector3;
+use nalgebra::{Rotation3, Vector2, Vector3};
 use rayon::prelude::*;
 
 const SIZE: (usize, usize) = (900, 600);
 const FOCAL_MM: f64 = 35.0;
 const FRAMES: usize = 48;
 const NAME: &str = "test-camera-tracking";
+const LENS_NAME: &str = "test-lens";
+
+/// A lens that bends lines by some 30 pixels at the corners.
+fn lens() -> Undistortion {
+    let mut lens = Undistortion::new(UndistortionKind::Anamorphic4, SIZE.0 as u32, SIZE.1 as u32);
+    lens.params[..6].copy_from_slice(&[-0.10, -0.09, 0.01, -0.01, 0.01, 0.012]);
+    lens
+}
+
+/// Where in the camera plane a pixel looks.
+fn look(lens: Option<&Undistortion>, pixel: Vector2<f64>) -> Vector2<f64> {
+    let pixel = lens.map_or(pixel, |lens| lens.undistort(pixel));
+    let middle = Vector2::new(SIZE.0 as f64, SIZE.1 as f64) * 0.5;
+    (pixel - middle) / (FOCAL_MM / 36.0 * SIZE.0 as f64)
+}
+
+/// Takes pictures of a checkerboard through a lens.
+fn take_grids(work: &Path, lens: &Undistortion) -> Vec<PathBuf> {
+    const SQUARES: Vector2<f64> = Vector2::new(18.0, 13.0);
+    let places = [
+        ([0.05, -0.05, 0.02], [0.0, 0.0, 16.0]),
+        ([-0.35, 0.1, -0.05], [0.3, 0.2, 16.0]),
+        ([0.1, 0.4, 0.05], [-0.3, 0.1, 15.0]),
+        ([0.3, -0.3, 0.8], [0.1, 0.0, 15.0]),
+    ];
+    let take = |(number, (turn, position)): (usize, ([f64; 3], [f64; 3]))| {
+        // From the camera to the board, whose plane is where the last coordinate is 0.
+        let back = Rotation3::new(Vector3::from(turn)).inverse();
+        let eye = back * -Vector3::from(position);
+        let shade = |x: f64, y: f64| {
+            let p = look(Some(lens), Vector2::new(x, y));
+            let ray = back * Vector3::new(p.x, p.y, 1.0);
+            let hit = (eye - ray * (eye.z / ray.z)).xy() + SQUARES * 0.5;
+            let inside = hit.x >= 0.0 && hit.y >= 0.0 && hit.x < SQUARES.x && hit.y < SQUARES.y;
+            let is_dark = inside && (hit.x as usize + hit.y as usize).is_multiple_of(2);
+            if is_dark { 30.0 } else { 220.0 }
+        };
+        let pixels: Vec<u8> = (0..SIZE.0 * SIZE.1)
+            .into_par_iter()
+            .flat_map_iter(|k| {
+                let (x, y) = ((k % SIZE.0) as f64, (k / SIZE.0) as f64);
+                let part = |n: usize| (n as f64 + 0.5) / 4.0;
+                let sum: f64 = (0..16)
+                    .map(|n| shade(x + part(n % 4), y + part(n / 4)))
+                    .sum();
+                [(sum / 16.0).round() as u8; 3]
+            })
+            .collect();
+        let path = work.join("grids").join(format!("grid_{number}.jpg"));
+        save_photo(&path, &pixels, SIZE, FOCAL_MM, (1, 100));
+        path
+    };
+    places.into_iter().enumerate().map(take).collect()
+}
+
+/// Checks that a scene has the lens.
+fn has_lens(scene: &Path, lens: &Undistortion) {
+    let sfm = av_sfmdata::load(scene).unwrap();
+    assert_eq!(sfm.intrinsics.len(), 1);
+    let found = sfm.intrinsics.values().next().unwrap();
+    let found = found.undistortion.as_ref().unwrap();
+    let (width, height) = (SIZE.0 as f64, SIZE.1 as f64);
+    let worst = (0..=100)
+        .map(|k| {
+            let p = Vector2::new(
+                (k % 11) as f64 / 10.0 * width,
+                (k / 11) as f64 / 9.0 * height,
+            );
+            (found.undistort(p) - lens.undistort(p)).norm()
+        })
+        .fold(0.0, f64::max);
+    println!(
+        "the lens is at most {worst:.3} pixels off: {:?}",
+        found.params
+    );
+    assert!(worst < 0.5);
+}
 
 /// How far the wall comes forward; the cameras look along +Z.
 fn wall(x: f64, y: f64) -> f64 {
@@ -51,9 +130,8 @@ fn center(frame: usize) -> Vector3<f64> {
 }
 
 /// Films it, and writes the masks.
-fn film(work: &Path) -> Vec<PathBuf> {
+fn film(work: &Path, lens: Option<&Undistortion>) -> Vec<PathBuf> {
     let (width, height) = SIZE;
-    let focal = FOCAL_MM / 36.0 * width as f64;
     let take = |frame: usize| {
         let eye = center(frame);
         let forward = -eye.normalize();
@@ -63,9 +141,8 @@ fn film(work: &Path) -> Vec<PathBuf> {
         let pixels: Vec<([f64; 3], bool)> = (0..width * height)
             .into_par_iter()
             .map(|k| {
-                let x = ((k % width) as f64 - width as f64 / 2.0) / focal;
-                let y = ((k / width) as f64 - height as f64 / 2.0) / focal;
-                let ray = (forward + right * x + down * y).normalize();
+                let p = look(lens, Vector2::new((k % width) as f64, (k / width) as f64));
+                let ray = (forward + right * p.x + down * p.y).normalize();
                 let nearest = (ball - eye).dot(&ray);
                 let inside = 0.3f64.powi(2) - (eye + ray * nearest - ball).norm_squared();
                 if inside > 0.0 {
@@ -101,10 +178,22 @@ fn film(work: &Path) -> Vec<PathBuf> {
 }
 
 /// The template with the film, and its masks in place of the segmentation, which needs networks
-/// to download. All images are matched with each other, which needs no vocabulary tree.
-fn compute_template(work: &Path, images: &[PathBuf]) -> HashMap<String, PathBuf> {
-    let (mut project, context) = open(NAME, "cameraTrackingWithoutCalibration.mgt");
+/// to download. All images are matched with each other, which needs no vocabulary tree. With
+/// pictures of a checkerboard it is the template that has a calibration.
+fn compute_template(
+    work: &Path,
+    images: &[PathBuf],
+    grids: Option<&[PathBuf]>,
+) -> HashMap<String, PathBuf> {
+    let template = match grids {
+        Some(_) => "cameraTracking.mgt",
+        None => "cameraTrackingWithoutCalibration.mgt",
+    };
+    let (mut project, context) = open(NAME, template);
     add_images(&mut project, &context, NAME, "CameraInit_1", images);
+    if let Some(grids) = grids {
+        add_images(&mut project, &context, NAME, "CameraInit_2", grids);
+    }
     let mut removed = vec!["ImageSegmentationSam3_1"];
     let preview = registry().get("ScenePreview").is_some();
     if !preview {
@@ -145,11 +234,48 @@ fn files(folder: &Path, end: &str) -> Vec<PathBuf> {
 #[test]
 #[ignore = "takes minutes and a GPU"]
 fn the_template_follows_the_camera() {
+    follow(None);
+}
+
+#[test]
+#[ignore = "takes minutes and a GPU"]
+fn the_template_with_a_calibration_follows_the_camera() {
+    follow(Some(&lens()));
+}
+
+#[test]
+#[ignore = "needs the port's programs built"]
+fn the_template_calibrates_a_lens() {
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let work = prepare(LENS_NAME);
+    std::fs::create_dir_all(work.join("grids")).unwrap();
+    let lens = lens();
+    let grids = take_grids(&work, &lens);
+    let (mut project, context) = open(LENS_NAME, "distortionCalibration.mgt");
+    add_images(&mut project, &context, LENS_NAME, "CameraInit_1", &grids);
+    let folders = compute(LENS_NAME, &project, &context);
+    has_lens(
+        &files(&folders["DistortionCalibration_1"], ".sfm")[0],
+        &lens,
+    );
+    let drawn = files(&folders["CheckerboardDetection_1"], ".png");
+    assert_eq!(drawn.len(), grids.len());
+    let exported = &folders["ExportDistortion_1"];
+    assert!(!files(exported, ".nk").is_empty() && !files(exported, ".exr").is_empty());
+}
+
+fn follow(lens: Option<&Undistortion>) {
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let work = prepare(NAME);
-    std::fs::create_dir_all(work.join("masks")).unwrap();
-    let images = film(&work);
-    let folders = compute_template(&work, &images);
+    for folder in ["masks", "grids"] {
+        std::fs::create_dir_all(work.join(folder)).unwrap();
+    }
+    let images = film(&work, lens);
+    let grids = lens.map(|lens| take_grids(&work, lens));
+    let folders = compute_template(&work, &images, grids.as_deref());
+    if let Some(lens) = lens {
+        has_lens(&files(&folders["DistortionCalibration_1"], ".sfm")[0], lens);
+    }
 
     let keyframes = files(&folders["KeyframeSelection_1"], "yframes.sfm");
     let keyframes = av_sfmdata::load(&keyframes[0]).unwrap().views.len();

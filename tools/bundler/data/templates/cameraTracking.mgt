@@ -4229,7 +4229,7 @@
                 27
             ],
             "inputs": {
-                "input": "{SfMTransfer_1.input}",
+                "input": "{SfMTransfer_1.output}",
                 "featuresFolders": "{TracksBuilding_1.featuresFolders}",
                 "matchesFolders": "{TracksBuilding_1.matchesFolders}",
                 "minAngleForTriangulation": 1.0,
