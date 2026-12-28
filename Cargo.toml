@@ -77,6 +77,8 @@ imagesize = "0.15"
 # Meshroom only: local dates on the home page.
 jiff = "1.1"
 kiddo = "6.4"
+# Plugins' libraries, and on Windows the system's video decoder.
+libloading = "0.9.1"
 uvunwrap = "0.3.0"
 ocio = "=0.3.1"
 openusd = "0.9"
@@ -106,6 +108,8 @@ tracing-subscriber = "0.3"
 # The system's TLS (Security.framework on macOS), nothing compiled; the
 # certificates are chosen in code (meshroom-core/src/downloads.rs).
 ureq = { version = "3.6", default-features = false, features = ["native-tls-no-default"] }
+# av-video on Windows only: bindings to Media Foundation.
+windows = { version = "0.62", default-features = false, features = ["std", "Win32_Media_MediaFoundation", "Win32_System_Com_StructuredStorage", "Win32_System_Variant"] }
 xxhash-rust = { version = "0.8", features = ["xxh64"] }
 
 # Its X-Trans demosaicing counts on indices that wrap around, which a debug build would stop at.

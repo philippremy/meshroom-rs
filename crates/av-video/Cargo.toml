@@ -17,3 +17,8 @@ objc2-core-media.workspace = true
 objc2-core-video.workspace = true
 objc2-foundation.workspace = true
 tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+libloading.workspace = true
+tracing.workspace = true
+windows.workspace = true

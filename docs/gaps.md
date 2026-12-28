@@ -123,8 +123,10 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Videos can only be read on macOS; elsewhere they are an error | Planned: GStreamer from the distribution on Linux; Media Foundation on Windows, with GStreamer to download where it does not work | `av-video/src/none.rs` |
-| On macOS, only videos that AVFoundation reads: mostly `.mov`, `.mp4` and `.m4v`, not `.mkv`, `.webm`, `.wmv` or `.flv` | The system has nothing else | `av-video/src/macos.rs` |
+| Videos cannot be read on Linux; they are an error | Planned: GStreamer from the distribution | `av-video/src/none.rs` |
+| Only videos that the system reads: on macOS mostly `.mov`, `.mp4` and `.m4v`, not `.mkv`, `.webm`, `.wmv` or `.flv`; on Windows HEVC only with the "HEVC Video Extensions" from the Microsoft Store, and none on the N editions without the Media Feature Pack | Planned for Windows: GStreamer, to download where Media Foundation does not work | `av-video/src/macos.rs`, `windows.rs` |
+| Videos on Windows were only tried with CrossOver, which has a Media Foundation of its own. The tests pass there; with an iPhone's HEVC film, it starts at a random frame at times and hangs when jumping past the first second, in its own decoder | No Windows at hand; to be tried on a real one | `av-video/src/windows.rs` |
+| On Windows, HDR colors are 1.4 of 255 levels off what macOS makes of the same frame, by the mean, and about 10 at most | The rule macOS uses for HLG is not published; ours is fitted to measurements | `av-video/src/yuv.rs` |
 | The frames of a video are not compared with upstream's. Decoders make colors of brightness and color differences a little differently | No baseline has OpenCV with videos | `av-video` |
 | Masks for a video have to be as many images as it has frames, in the same order; upstream also takes a video of masks | Rare | `av-ingest/src/keyframes.rs` |
 | The pixels' shape of anamorphic videos is ignored, as upstream does | No such video at hand | `av-video` |

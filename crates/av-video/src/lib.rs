@@ -1,15 +1,20 @@
-//! Reading the frames of videos with the system's own decoder: AVFoundation on macOS. None is
-//! linked in for the other systems, which cannot read videos yet.
+//! Reading the frames of videos with the system's own decoder: AVFoundation on macOS and Media
+//! Foundation on Windows. Other systems cannot read videos yet.
 
 use std::path::{Path, PathBuf};
 
+mod quicktime;
 #[cfg(target_os = "macos")]
 #[path = "macos.rs"]
 mod system;
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+#[path = "windows.rs"]
+mod system;
+#[cfg(not(any(target_os = "macos", windows)))]
 #[path = "none.rs"]
 mod system;
 mod turn;
+mod yuv;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -185,7 +190,7 @@ mod tests {
     /// 30 frames with a key frame every 10, some decoded in another order than shown and one
     /// late. Frame k is gray by 20 + 7 k, with a white square at the top left as it is stored;
     /// it is to be shown turned clockwise by 90 degrees.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     #[test]
     fn frames_are_found_by_number() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/turned.mov");

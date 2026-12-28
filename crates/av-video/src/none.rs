@@ -4,7 +4,7 @@ use std::path::Path;
 
 use crate::{Frame, Info};
 
-const REASON: &str = "videos can only be read on macOS so far";
+const REASON: &str = "videos can only be read on macOS and Windows so far";
 
 #[derive(Clone, Debug)]
 pub enum Source {}

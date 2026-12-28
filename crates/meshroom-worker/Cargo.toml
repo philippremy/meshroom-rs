@@ -7,7 +7,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
-libloading = "0.9.1"
+libloading.workspace = true
 meshroom-plugin.workspace = true
 
 [dev-dependencies]

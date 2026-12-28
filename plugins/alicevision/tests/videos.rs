@@ -1,6 +1,6 @@
 //! Chooses keyframes of a video. Its frame k is gray by 20 + 7 k, with a white square at the top
 //! right once it is upright (see `av-video`).
-#![cfg(target_os = "macos")]
+#![cfg(any(target_os = "macos", windows))]
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
