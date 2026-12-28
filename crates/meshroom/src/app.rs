@@ -306,7 +306,8 @@ impl App {
         let mut parts = drawing.split(',');
         let shading = match parts.next() {
             Some("normal") => Shading::Normal,
-            _ => Shading::Shaded,
+            Some("shaded") => Shading::Shaded,
+            _ => Shading::Textured,
         };
         let wireframe = match parts.next() {
             Some("both") => Wireframe::SolidAndWireframe,

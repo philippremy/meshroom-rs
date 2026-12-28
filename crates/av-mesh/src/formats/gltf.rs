@@ -12,6 +12,8 @@ use gltf_json as json;
 use gltf_json::validation::{Checked, USize64};
 use json::Index;
 
+use crate::colored::{NONE, Surface, TextureSource, byte, texture_file, to_srgb};
+
 use super::{Polygons, Scene, face_normal};
 
 /// The buffer of a file, and the views of it so far.
@@ -324,7 +326,32 @@ pub(super) fn write(path: &Path, scene: &Scene, binary: bool) -> std::io::Result
     fs::write(path, out)
 }
 
-pub(super) fn read(path: &Path) -> Result<Polygons, String> {
+/// A material, whose image is a file next to the mesh or a part of a buffer.
+fn surface(path: &Path, material: &gltf::Material, blobs: &[Vec<u8>]) -> Surface {
+    use gltf::image::Source;
+    let pbr = material.pbr_metallic_roughness();
+    let texture =
+        pbr.base_color_texture()
+            .and_then(|info| match info.texture().source().source() {
+                Source::Uri { uri, .. } if uri.starts_with("data:") => {
+                    tracing::warn!("images inside the JSON (data URIs) are not read");
+                    None
+                }
+                Source::Uri { uri, .. } => Some(texture_file(path, &uri.replace("%20", " "))),
+                Source::View { view, .. } => {
+                    let bytes = blobs.get(view.buffer().index())?;
+                    let bytes = bytes.get(view.offset()..view.offset() + view.length())?;
+                    Some(TextureSource::Embedded(bytes.to_vec()))
+                }
+            });
+    let [r, g, b, _] = pbr.base_color_factor();
+    Surface {
+        color: [r, g, b].map(to_srgb),
+        texture,
+    }
+}
+
+pub(super) fn read(path: &Path, with_look: bool) -> Result<Polygons, String> {
     let document = gltf::Gltf::open(path).map_err(|e| e.to_string())?;
     let directory = path.parent().unwrap_or(Path::new("."));
     let mut blobs: Vec<Vec<u8>> = Vec::new();
@@ -344,6 +371,11 @@ pub(super) fn read(path: &Path) -> Result<Polygons, String> {
         });
     }
     let mut polygons = Polygons::default();
+    if with_look {
+        let materials = document.materials().map(|m| surface(path, &m, &blobs));
+        polygons.look.materials = materials.collect();
+        polygons.look.materials.push(Surface::default());
+    }
     for mesh in document.meshes() {
         for primitive in mesh.primitives() {
             let reader = primitive.reader(|buffer| blobs.get(buffer.index()).map(Vec::as_slice));
@@ -378,6 +410,33 @@ pub(super) fn read(path: &Path) -> Result<Polygons, String> {
                 // Points and lines are no faces.
                 _ => continue,
             };
+            if with_look {
+                let look = &mut polygons.look;
+                let material = primitive.material();
+                let index = material.index().unwrap_or(look.materials.len() - 1);
+                let faces = look.face_materials.len() + corners.len();
+                look.face_materials.resize(faces, index as u32);
+                let set = (material.pbr_metallic_roughness().base_color_texture())
+                    .map_or(0, |texture| texture.tex_coord());
+                let corner = |values: usize, before: usize, into: &mut Vec<u32>| {
+                    into.extend(corners.iter().flatten().map(|&i| match i < values {
+                        true => (before + i) as u32,
+                        false => NONE,
+                    }));
+                };
+                let before = look.uvs.len();
+                if let Some(uvs) = reader.read_tex_coords(set) {
+                    // From the top in glTF.
+                    look.uvs.extend(uvs.into_f32().map(|[u, v]| [u, 1.0 - v]));
+                }
+                corner(look.uvs.len() - before, before, &mut look.corner_uvs);
+                let before = look.colors.len();
+                if let Some(colors) = reader.read_colors(0) {
+                    let colors = colors.into_rgb_f32().map(|c| c.map(|v| byte(to_srgb(v))));
+                    look.colors.extend(colors);
+                }
+                corner(look.colors.len() - before, before, &mut look.corner_colors);
+            }
             polygons.faces.extend(
                 corners
                     .into_iter()

@@ -11,6 +11,8 @@ use std::path::Path;
 use ply_rs_bw::parser::Parser;
 use ply_rs_bw::ply::{DefaultElement, Property};
 
+use crate::colored::{Look, Surface, byte, texture_file};
+
 use super::{Polygons, Scene, WriteOptions, text_number};
 
 pub(super) fn write(path: &Path, scene: &Scene, options: WriteOptions) -> io::Result<()> {
@@ -103,6 +105,17 @@ fn number(property: &Property) -> Option<f64> {
     })
 }
 
+/// A vertex's colour: bytes, or numbers from 0 to 1.
+fn color(element: &DefaultElement) -> Option<[u8; 3]> {
+    let channel = |name: &str| match element.get(name)? {
+        Property::UChar(v) => Some(*v),
+        Property::Float(v) => Some(byte(*v)),
+        Property::Double(v) => Some(byte(*v as f32)),
+        _ => None,
+    };
+    Some([channel("red")?, channel("green")?, channel("blue")?])
+}
+
 fn indices(property: &Property) -> Option<Vec<usize>> {
     let list: Vec<i64> = match property {
         Property::ListChar(v) => v.iter().map(|&i| i64::from(i)).collect(),
@@ -118,7 +131,7 @@ fn indices(property: &Property) -> Option<Vec<usize>> {
         .collect::<Option<Vec<_>>>()
 }
 
-pub(super) fn read(path: &Path) -> Result<Polygons, String> {
+pub(super) fn read(path: &Path, with_look: bool) -> Result<Polygons, String> {
     let mut file = io::BufReader::new(File::open(path).map_err(|e| e.to_string())?);
     let ply = Parser::<DefaultElement>::new()
         .read_ply(&mut file)
@@ -150,5 +163,41 @@ pub(super) fn read(path: &Path) -> Result<Polygons, String> {
             faces.push(list);
         }
     }
-    Ok(Polygons { vertices, faces })
+    let mut look = Look::default();
+    if with_look {
+        let pair = |element: &DefaultElement, names: [&str; 2]| {
+            let [u, v] = names.map(|n| element.get(n).and_then(number));
+            Some([u? as f32, v? as f32])
+        };
+        let names = [["s", "t"], ["u", "v"], ["texture_u", "texture_v"]];
+        look.uvs = vertex
+            .iter()
+            .map_while(|e| names.iter().find_map(|n| pair(e, *n)))
+            .collect();
+        look.colors = vertex.iter().map_while(color).collect();
+        let corners = || faces.iter().flatten().map(|&i| i as u32);
+        if look.uvs.len() == vertices.len() {
+            look.corner_uvs = corners().collect();
+        }
+        if look.colors.len() == vertices.len() {
+            look.corner_colors = corners().collect();
+        }
+        // Nothing says which face has which texture, so only one can be shown.
+        let textures: Vec<&str> = (ply.header.comments.iter())
+            .filter_map(|c| c.trim().strip_prefix("TextureFile "))
+            .collect();
+        let texture = match textures[..] {
+            [name] if !look.corner_uvs.is_empty() => Some(texture_file(path, name.trim())),
+            _ => None,
+        };
+        look.materials = vec![Surface {
+            texture,
+            ..Default::default()
+        }];
+    }
+    Ok(Polygons {
+        vertices,
+        faces,
+        look,
+    })
 }

@@ -69,5 +69,6 @@ pub(super) fn read(path: &Path) -> Result<Polygons, String> {
     Ok(Polygons {
         vertices: mesh.vertices.iter().map(|v| [v[0], v[1], v[2]]).collect(),
         faces: mesh.faces.iter().map(|f| f.vertices.to_vec()).collect(),
+        look: Default::default(),
     })
 }

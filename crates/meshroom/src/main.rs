@@ -97,8 +97,8 @@ fn window_icon() -> IconData {
 }
 
 /// egui's device, asking also for what the 3D viewer uses when the GPU has it: wireframes
-/// drawn as lines, and buffers as large as the GPU allows, for meshes of many millions of
-/// triangles.
+/// drawn as lines, and buffers and textures as large as the GPU allows, for meshes of many
+/// millions of triangles and `texturing`'s largest atlases.
 fn wgpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
     use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, wgpu};
     let mut options = WgpuConfiguration::default();
@@ -107,7 +107,9 @@ fn wgpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
         setup.device_descriptor = std::sync::Arc::new(move |adapter| {
             let mut descriptor = base(adapter);
             descriptor.required_features |= adapter.features() & wgpu::Features::POLYGON_MODE_LINE;
-            descriptor.required_limits.max_buffer_size = adapter.limits().max_buffer_size;
+            let (limits, allowed) = (&mut descriptor.required_limits, adapter.limits());
+            limits.max_buffer_size = allowed.max_buffer_size;
+            limits.max_texture_dimension_2d = allowed.max_texture_dimension_2d;
             descriptor
         });
     }

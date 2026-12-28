@@ -11,6 +11,7 @@
 use std::io;
 use std::path::Path;
 
+use crate::colored::Look;
 use crate::mesher::Mesh;
 use crate::textured::{Material, TexturedMesh, format_g9};
 
@@ -207,21 +208,27 @@ pub fn write_scene(
     }
 }
 
-/// The polygons of a mesh file: its points, and for each face the points it joins.
+/// The polygons of a mesh file: its points, for each face the points it joins, and their
+/// colours.
 #[derive(Debug, Default)]
 pub(crate) struct Polygons {
     pub vertices: Vec<[f32; 3]>,
     pub faces: Vec<Vec<usize>>,
+    pub look: Look,
 }
 
 /// Reads the polygons of a file in a format other than OBJ.
-pub(crate) fn read_polygons(path: &Path, format: MeshFormat) -> Result<Polygons, String> {
+pub(crate) fn read_polygons(
+    path: &Path,
+    format: MeshFormat,
+    with_look: bool,
+) -> Result<Polygons, String> {
     match format {
         MeshFormat::Obj => Err("an OBJ file is read by its own reader".into()),
         MeshFormat::Stl => stl::read(path),
-        MeshFormat::Ply => ply::read(path),
-        MeshFormat::Gltf | MeshFormat::Glb => gltf::read(path),
-        MeshFormat::Fbx => fbx::read(path),
+        MeshFormat::Ply => ply::read(path, with_look),
+        MeshFormat::Gltf | MeshFormat::Glb => gltf::read(path, with_look),
+        MeshFormat::Fbx => fbx::read(path, with_look),
     }
 }
 

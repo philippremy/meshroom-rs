@@ -10,17 +10,24 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+use av_mesh::TextureSource;
 use eframe::egui::{self, Color32, RichText};
 use eframe::egui_wgpu::{RenderState, wgpu};
 use nalgebra::{Matrix4, Perspective3, Point3, Vector3, Vector4};
 
 use crate::{
-    icons,
+    icons, images,
     scene::{self, Camera, Content, MeshScene, Vertex},
     theme::{self, Tip},
 };
 
 const STRIDE: u64 = 16;
+/// Bytes of a vertex's colours: texture coordinates and RGBA8.
+const LOOK_STRIDE: u64 = 12;
+/// The most a mesh's textures take on the GPU; larger ones are made smaller.
+const TEXTURE_MEMORY: u64 = 2 << 30;
+/// Rows of a texture sent at once.
+const BAND: u32 = 1024;
 const UNIFORM_SIZE: u64 = 96;
 const MESH_UNIFORM_SIZE: u64 = 48;
 const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -38,12 +45,29 @@ const PICKED: [u8; 4] = [0x03, 0xa9, 0xf4, 255];
 /// A mesh's colour when shaded, a light grey as upstream's default material.
 const MESH: [f32; 3] = [0.7, 0.7, 0.7];
 
-/// How a mesh is coloured: upstream's first two shading modes. Its "Material" and "PBR" need
-/// the materials, which are not read yet.
+/// How a mesh is coloured: upstream's first two shading modes, and its own colours, without
+/// light where they are of photos.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Shading {
+    Textured,
     Shaded,
     Normal,
+}
+
+impl Shading {
+    const ALL: [(Shading, &'static str); 3] = [
+        (Shading::Textured, "Textured"),
+        (Shading::Shaded, "Shaded"),
+        (Shading::Normal, "Normal"),
+    ];
+
+    /// This, if the mesh has what it needs.
+    fn for_mesh(self, has_colors: bool) -> Self {
+        match self {
+            Shading::Textured if !has_colors => Shading::Shaded,
+            shading => shading,
+        }
+    }
 }
 
 /// Whether a mesh's triangles are filled, outlined or both, as upstream's wireframe mode.
@@ -72,11 +96,29 @@ struct Sfm {
     camera_lines: Counted,
 }
 
+/// Triangles of a mesh, and the number of their material.
+struct Part {
+    indices: wgpu::Buffer,
+    count: u32,
+    material: usize,
+}
+
+/// A mesh's colours on the GPU.
+struct Looks {
+    vertices: wgpu::Buffer,
+    /// Each material's texture; none if it cannot be read, and the part is drawn shaded.
+    textures: Vec<Option<wgpu::BindGroup>>,
+    /// What went wrong with them.
+    problems: Vec<String>,
+}
+
 /// A mesh on the GPU: its points, and its triangles in parts small enough for a buffer.
 struct Mesh {
     vertices: wgpu::Buffer,
-    parts: Vec<Counted>,
-    vertex_count: usize,
+    /// What it is when textured, if it has colours.
+    looks: Option<Looks>,
+    parts: Vec<Part>,
+    point_count: usize,
     triangle_count: usize,
     shading: Shading,
     wireframe: WireframeMode,
@@ -110,8 +152,9 @@ enum Made {
     },
     Mesh {
         vertices: wgpu::Buffer,
-        parts: Vec<Counted>,
-        vertex_count: usize,
+        looks: Option<Looks>,
+        parts: Vec<Part>,
+        point_count: usize,
         triangle_count: usize,
     },
 }
@@ -148,6 +191,17 @@ struct Pipelines {
     /// Their edges, where the GPU draws triangles as lines.
     edges: Option<wgpu::RenderPipeline>,
     mesh_layout: wgpu::BindGroupLayout,
+    /// Filled in the mesh's own colours.
+    look: wgpu::RenderPipeline,
+    look_blend: wgpu::RenderPipeline,
+    texturing: Texturing,
+}
+
+/// How a texture is bound.
+#[derive(Clone)]
+struct Texturing {
+    layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
 }
 
 pub struct View3d {
@@ -265,7 +319,8 @@ fn buffer(device: &wgpu::Device, vertices: &[Vertex]) -> Counted {
 }
 
 /// A mesh's buffers: its points, and its triangles in parts no larger than the GPU allows.
-fn mesh_buffers(device: &wgpu::Device, mesh: &MeshScene) -> Result<Made, String> {
+fn mesh_buffers(rs: &RenderState, texturing: &Texturing, mesh: MeshScene) -> Result<Made, String> {
+    let device = &rs.device;
     let limit = device.limits().max_buffer_size;
     let size = mesh.vertices.len() as u64 * STRIDE;
     if size > limit {
@@ -282,29 +337,208 @@ fn mesh_buffers(device: &wgpu::Device, mesh: &MeshScene) -> Result<Made, String>
         }
     });
     let per_part = ((limit / 12) as usize).clamp(1, 1 << 24);
-    let parts = mesh
-        .triangles
-        .chunks(per_part)
-        .map(|part| {
+    let parts = (mesh.parts.iter().enumerate())
+        .flat_map(|(material, triangles)| triangles.chunks(per_part).map(move |p| (material, p)))
+        .map(|(material, part)| {
             let size = part.len() as u64 * 12;
             let indices = mapped(device, wgpu::BufferUsages::INDEX, size, |out| {
                 for i in part.iter().flatten() {
                     out.put(&i.to_le_bytes());
                 }
             });
-            (indices, part.len() as u32 * 3)
+            Part {
+                indices,
+                count: part.len() as u32 * 3,
+                material,
+            }
         })
         .collect();
+    let looks = (!mesh.looks.is_empty()).then(|| {
+        let size = mesh.looks.len() as u64 * LOOK_STRIDE;
+        let vertices = mapped(device, wgpu::BufferUsages::VERTEX, size, |out| {
+            for look in &mesh.looks {
+                let [u, v] = look.uv.map(f32::to_le_bytes);
+                let [r, g, b] = look.color;
+                out.put(&u);
+                out.put(&v);
+                out.put(&[r, g, b, if look.lit { 255 } else { 0 }]);
+            }
+        });
+        let mut problems = Vec::new();
+        Looks {
+            textures: textures(rs, texturing, &mesh.textures, &mut problems),
+            vertices,
+            problems,
+        }
+    });
     Ok(Made::Mesh {
         vertices,
+        looks,
         parts,
-        vertex_count: mesh.vertices.len(),
-        triangle_count: mesh.triangles.len(),
+        point_count: mesh.point_count,
+        triangle_count: mesh.parts.iter().map(Vec::len).sum(),
     })
 }
 
+/// The largest side the textures of a mesh may have, so that they fit in `TEXTURE_MEMORY` with
+/// their smaller copies.
+fn texture_side(count: usize, largest: u32) -> u32 {
+    let mut side = largest;
+    while side > 256 && count as u64 * u64::from(side).pow(2) * 4 * 4 / 3 > TEXTURE_MEMORY {
+        side /= 2;
+    }
+    side
+}
+
+/// The textures of the materials, white for one that has none; nothing where it cannot be read.
+fn textures(
+    rs: &RenderState,
+    texturing: &Texturing,
+    sources: &[Option<TextureSource>],
+    problems: &mut Vec<String>,
+) -> Vec<Option<wgpu::BindGroup>> {
+    let mut different: Vec<&TextureSource> = Vec::new();
+    for source in sources.iter().flatten() {
+        if !different.contains(&source) {
+            different.push(source);
+        }
+    }
+    let largest = rs.device.limits().max_texture_dimension_2d;
+    let side = texture_side(different.len(), largest);
+    let white = texture(
+        rs,
+        texturing,
+        image::RgbaImage::from_pixel(1, 1, image::Rgba([255; 4])),
+    );
+    let made: Vec<Option<wgpu::BindGroup>> = different
+        .iter()
+        .map(|source| {
+            let pixels = match source {
+                TextureSource::File(file) => images::pixels(file, side)
+                    .map(|(pixels, _)| pixels)
+                    .map_err(|error| format!("{}: {error}", file.display())),
+                TextureSource::Embedded(bytes) => images::pixels_of(bytes, side)
+                    .map_err(|error| format!("a texture in the file: {error}")),
+            };
+            match pixels {
+                Ok(pixels) if pixels.width() > 0 && pixels.height() > 0 => {
+                    Some(texture(rs, texturing, pixels))
+                }
+                Ok(_) => None,
+                Err(problem) => {
+                    tracing::warn!("cannot read a mesh's texture: {problem}");
+                    problems.push(problem);
+                    None
+                }
+            }
+        })
+        .collect();
+    let of = |source: &Option<TextureSource>| {
+        let at = different.iter().position(|d| Some(*d) == source.as_ref());
+        at.map_or(Some(white.clone()), |at| made[at].clone())
+    };
+    sources.iter().map(of).collect()
+}
+
+/// A texture and its smaller copies, each half the size, that it is drawn with from afar.
+fn texture(rs: &RenderState, texturing: &Texturing, image: image::RgbaImage) -> wgpu::BindGroup {
+    let (width, height) = image.dimensions();
+    let levels = width.max(height).ilog2() + 1;
+    let texture = rs.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("meshroom mesh texture"),
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: levels,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let mut image = image;
+    for level in 0..levels {
+        if level > 0 {
+            image = halved(&image);
+        }
+        let (width, height) = image.dimensions();
+        let row = width as usize * 4;
+        // A band at a time: each is copied once more on its way.
+        for (band, rows) in image.as_raw().chunks(row * BAND as usize).enumerate() {
+            rs.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &texture,
+                    mip_level: level,
+                    origin: wgpu::Origin3d {
+                        x: 0,
+                        y: band as u32 * BAND,
+                        z: 0,
+                    },
+                    aspect: wgpu::TextureAspect::All,
+                },
+                rows,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row as u32),
+                    rows_per_image: None,
+                },
+                wgpu::Extent3d {
+                    width,
+                    height: (rows.len() / row) as u32,
+                    depth_or_array_layers: 1,
+                },
+            );
+            if height > BAND {
+                rs.queue.submit([]);
+            }
+        }
+    }
+    rs.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: None,
+        layout: &texturing.layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(
+                    &texture.create_view(&Default::default()),
+                ),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(&texturing.sampler),
+            },
+        ],
+    })
+}
+
+/// An image of half the size, each pixel the mean of four.
+fn halved(image: &image::RgbaImage) -> image::RgbaImage {
+    let (width, height) = image.dimensions();
+    let (w, h) = ((width / 2).max(1), (height / 2).max(1));
+    let from = image.as_raw();
+    let row = width as usize * 4;
+    let mut out = Vec::with_capacity(w as usize * h as usize * 4);
+    for y in 0..h {
+        let upper = 2 * y as usize * row;
+        let lower = (2 * y + 1).min(height - 1) as usize * row;
+        for x in 0..w {
+            let left = 2 * x as usize * 4;
+            let right = (2 * x + 1).min(width - 1) as usize * 4;
+            for c in 0..4 {
+                let four = [upper + left, upper + right, lower + left, lower + right];
+                let sum: u32 = four.iter().map(|at| u32::from(from[at + c])).sum();
+                out.push(((sum + 2) / 4) as u8);
+            }
+        }
+    }
+    image::RgbaImage::from_raw(w, h, out).expect("four bytes a pixel")
+}
+
 /// Reads a file and makes its buffers.
-fn make(device: &wgpu::Device, file: &Path) -> Result<Ready, String> {
+fn make(rs: &RenderState, texturing: &Texturing, file: &Path) -> Result<Ready, String> {
+    let device = &rs.device;
     let content = scene::load(file)?;
     let (center, radius) = content.extent();
     let made = match content {
@@ -312,7 +546,7 @@ fn make(device: &wgpu::Device, file: &Path) -> Result<Ready, String> {
             points: buffer(device, &scene.points),
             cameras: scene.cameras,
         },
-        Content::Mesh(mesh) => mesh_buffers(device, &mesh)?,
+        Content::Mesh(mesh) => mesh_buffers(rs, texturing, mesh)?,
     };
     Ok(Ready {
         made,
@@ -380,6 +614,43 @@ impl View3d {
             bind_group_layouts: &[Some(&layout), Some(&mesh_layout)],
             immediate_size: 0,
         });
+        let texturing = Texturing {
+            layout: device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: None,
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 1,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                        count: None,
+                    },
+                ],
+            }),
+            sampler: device.create_sampler(&wgpu::SamplerDescriptor {
+                address_mode_u: wgpu::AddressMode::Repeat,
+                address_mode_v: wgpu::AddressMode::Repeat,
+                mag_filter: wgpu::FilterMode::Linear,
+                min_filter: wgpu::FilterMode::Linear,
+                mipmap_filter: wgpu::MipmapFilterMode::Linear,
+                ..Default::default()
+            }),
+        };
+        let look_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(&layout), Some(&mesh_layout), Some(&texturing.layout)],
+            immediate_size: 0,
+        });
+        let look_attributes = wgpu::vertex_attr_array![2 => Float32x2, 3 => Unorm8x4];
         let colored = wgpu::vertex_attr_array![0 => Float32x3, 1 => Unorm8x4];
         let normals = wgpu::vertex_attr_array![0 => Float32x3, 1 => Snorm8x4];
         let blend = Some(wgpu::BlendState::ALPHA_BLENDING);
@@ -395,8 +666,22 @@ impl View3d {
             depth_compare: wgpu::CompareFunction,
             bias: wgpu::DepthBiasState,
             blend: Option<wgpu::BlendState>,
+            /// Those of a second buffer.
+            looks: Option<&'a [wgpu::VertexAttribute]>,
         }
         let pipeline = |spec: Spec| {
+            let mut buffers = vec![Some(wgpu::VertexBufferLayout {
+                array_stride: STRIDE,
+                step_mode: spec.step_mode,
+                attributes: spec.attributes,
+            })];
+            buffers.extend(spec.looks.map(|attributes| {
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: LOOK_STRIDE,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes,
+                })
+            }));
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: None,
                 layout: Some(spec.layout),
@@ -404,11 +689,7 @@ impl View3d {
                     module: &shader,
                     entry_point: Some(spec.vertex),
                     compilation_options: Default::default(),
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: STRIDE,
-                        step_mode: spec.step_mode,
-                        attributes: spec.attributes,
-                    })],
+                    buffers: &buffers,
                 },
                 primitive: spec.primitive,
                 depth_stencil: Some(wgpu::DepthStencilState {
@@ -447,6 +728,7 @@ impl View3d {
             depth_compare: wgpu::CompareFunction::Less,
             bias: Default::default(),
             blend: None,
+            looks: None,
         };
         let points = pipeline(Spec {
             step_mode: wgpu::VertexStepMode::Instance,
@@ -467,6 +749,13 @@ impl View3d {
         };
         let fill = pipeline(mesh("mesh_fs", wgpu::PolygonMode::Fill, true, None));
         let fill_blend = pipeline(mesh("mesh_fs", wgpu::PolygonMode::Fill, false, blend));
+        let look = |depth_write, blend| Spec {
+            layout: &look_layout,
+            vertex: "look_vs",
+            looks: Some(&look_attributes),
+            ..mesh("look_fs", wgpu::PolygonMode::Fill, depth_write, blend)
+        };
+        let (look, look_blend) = (pipeline(look(true, None)), pipeline(look(false, blend)));
         // Edges over their own triangles: drawn where the depth is equal, pulled forward.
         let edges = device
             .features()
@@ -490,6 +779,9 @@ impl View3d {
                 fill_blend,
                 edges,
                 mesh_layout,
+                look,
+                look_blend,
+                texturing,
             },
             uniform,
             bind,
@@ -509,7 +801,7 @@ impl View3d {
             show_cameras: true,
             show_grid: true,
             show_layers: true,
-            drawing: (Shading::Shaded, WireframeMode::Solid, 1.0),
+            drawing: (Shading::Textured, WireframeMode::Solid, 1.0),
             asked: 0,
             dirty: true,
             rs,
@@ -528,6 +820,7 @@ impl View3d {
         self.drawing = (shading, wireframe, opacity);
         for layer in &mut self.layers {
             if let Kind::Mesh(mesh) = &mut layer.kind {
+                let shading = shading.for_mesh(mesh.looks.is_some());
                 (mesh.shading, mesh.wireframe, mesh.opacity) = (shading, wireframe, opacity);
             }
         }
@@ -560,9 +853,9 @@ impl View3d {
         }
         let pending: Pending = Arc::default();
         let (into, ctx, path) = (pending.clone(), ctx.clone(), file.to_owned());
-        let device = self.rs.device.clone();
+        let (rs, texturing) = (self.rs.clone(), self.pipelines.texturing.clone());
         std::thread::spawn(move || {
-            let result = make(&device, &path);
+            let result = make(&rs, &texturing, &path);
             *into.lock().expect("scene") = Some(result);
             ctx.request_repaint();
         });
@@ -641,8 +934,9 @@ impl View3d {
             }
             Made::Mesh {
                 vertices,
+                looks,
                 parts,
-                vertex_count,
+                point_count,
                 triangle_count,
             } => {
                 let uniform = self.rs.device.create_buffer(&wgpu::BufferDescriptor {
@@ -668,10 +962,12 @@ impl View3d {
                     _ => None,
                 });
                 let (shading, wireframe, opacity) = before.unwrap_or(self.drawing);
+                let shading = shading.for_mesh(looks.is_some());
                 Kind::Mesh(Mesh {
                     vertices,
+                    looks,
                     parts,
-                    vertex_count,
+                    point_count,
                     triangle_count,
                     shading,
                     wireframe,
@@ -862,7 +1158,8 @@ impl View3d {
                     data.extend_from_slice(&v.to_le_bytes());
                 }
                 let mode: u32 = match mesh.shading {
-                    Shading::Shaded => 0,
+                    // Textured, it is drawn otherwise.
+                    Shading::Shaded | Shading::Textured => 0,
                     Shading::Normal => 1,
                 };
                 for v in [mode, 0, 0, 0] {
@@ -938,16 +1235,37 @@ impl View3d {
             let draw_mesh = |pass: &mut wgpu::RenderPass, mesh: &Mesh| {
                 pass.set_bind_group(1, &mesh.bind, &[]);
                 pass.set_vertex_buffer(0, mesh.vertices.slice(..));
-                for (indices, count) in &mesh.parts {
-                    pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..*count, 0, 0..1);
+                for part in &mesh.parts {
+                    pass.set_index_buffer(part.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..part.count, 0, 0..1);
                 }
             };
+            let fill = |pass: &mut wgpu::RenderPass, mesh: &Mesh, plain, textured| {
+                let looks = mesh.looks.as_ref();
+                let Some(looks) = looks.filter(|_| mesh.shading == Shading::Textured) else {
+                    pass.set_pipeline(plain);
+                    return draw_mesh(pass, mesh);
+                };
+                pass.set_bind_group(1, &mesh.bind, &[]);
+                pass.set_vertex_buffer(0, mesh.vertices.slice(..));
+                pass.set_vertex_buffer(1, looks.vertices.slice(..));
+                for part in &mesh.parts {
+                    match &looks.textures[part.material] {
+                        Some(texture) => {
+                            pass.set_pipeline(textured);
+                            pass.set_bind_group(2, texture, &[]);
+                        }
+                        None => pass.set_pipeline(plain),
+                    }
+                    pass.set_index_buffer(part.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..part.count, 0, 0..1);
+                }
+            };
+            let pipelines = &self.pipelines;
             // The opaque first, then the edges over them, then what is seen through.
             let filled = |mesh: &&Mesh| mesh.wireframe != WireframeMode::Wireframe;
-            pass.set_pipeline(&self.pipelines.fill);
             for mesh in meshes().filter(filled).filter(|m| m.opacity >= 1.0) {
-                draw_mesh(&mut pass, mesh);
+                fill(&mut pass, mesh, &pipelines.fill, &pipelines.look);
             }
             if let Some(edges) = &self.pipelines.edges {
                 pass.set_pipeline(edges);
@@ -955,9 +1273,13 @@ impl View3d {
                     draw_mesh(&mut pass, mesh);
                 }
             }
-            pass.set_pipeline(&self.pipelines.fill_blend);
             for mesh in meshes().filter(filled).filter(|m| m.opacity < 1.0) {
-                draw_mesh(&mut pass, mesh);
+                fill(
+                    &mut pass,
+                    mesh,
+                    &pipelines.fill_blend,
+                    &pipelines.look_blend,
+                );
             }
         }
         self.rs.queue.submit([encoder.finish()]);
@@ -1115,7 +1437,7 @@ impl View3d {
                             }
                             ui.horizontal(|ui| {
                                 changed |= ui.checkbox(&mut layer.visible, "").changed();
-                                let counts = match &layer.kind {
+                                let mut counts = match &layer.kind {
                                     Kind::Sfm(sfm) => format!(
                                         "{} points, {} cameras",
                                         sfm.points.1,
@@ -1123,9 +1445,16 @@ impl View3d {
                                     ),
                                     Kind::Mesh(mesh) => format!(
                                         "{} points, {} triangles",
-                                        mesh.vertex_count, mesh.triangle_count
+                                        mesh.point_count, mesh.triangle_count
                                     ),
                                 };
+                                let looks = match &layer.kind {
+                                    Kind::Mesh(mesh) => mesh.looks.as_ref(),
+                                    Kind::Sfm(_) => None,
+                                };
+                                for problem in looks.iter().flat_map(|l| &l.problems) {
+                                    counts += &format!("\nCannot read {problem}");
+                                }
                                 // The name fills the row, up to the button.
                                 let height = ui.spacing().interact_size.y;
                                 let width = ui.available_width() - height - 4.0;
@@ -1218,15 +1547,14 @@ fn mesh_settings(ui: &mut egui::Ui, index: usize, mesh: &mut Mesh, lines: bool) 
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.add_space(24.0);
-        let shading = match mesh.shading {
-            Shading::Shaded => "Shaded",
-            Shading::Normal => "Normal",
-        };
+        let has_colors = mesh.looks.is_some();
+        let names = Shading::ALL.iter();
+        let shading = (names.clone().find(|(s, _)| *s == mesh.shading)).map_or("", |(_, n)| n);
         egui::ComboBox::from_id_salt(("shading", index))
             .selected_text(shading)
             .width(80.0)
             .show_ui(ui, |ui| {
-                for (value, name) in [(Shading::Shaded, "Shaded"), (Shading::Normal, "Normal")] {
+                for &(value, name) in names.filter(|(s, _)| s.for_mesh(has_colors) == *s) {
                     changed |= ui
                         .selectable_value(&mut mesh.shading, value, name)
                         .changed();
@@ -1281,6 +1609,28 @@ fn camera_lines(cameras: &[Camera], picked: Option<i64>, scale: f32) -> Vec<Vert
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn textures_fit_in_memory() {
+        assert_eq!(texture_side(1, 16384), 16384);
+        assert_eq!(texture_side(6, 16384), 8192);
+        assert_eq!(texture_side(7, 16384), 4096);
+        assert_eq!(texture_side(0, 8192), 8192);
+    }
+
+    #[test]
+    fn halved_images() {
+        let image = image::RgbaImage::from_fn(5, 2, |x, y| image::Rgba([(x * 10 + y) as u8; 4]));
+        let half = halved(&image);
+        assert_eq!(half.dimensions(), (2, 1));
+        // The mean of 0, 10, 1 and 11, rounded.
+        assert_eq!(half.get_pixel(0, 0).0, [6; 4]);
+        assert_eq!(halved(&half).dimensions(), (1, 1));
+        assert_eq!(
+            halved(&halved(&half)).get_pixel(0, 0),
+            halved(&half).get_pixel(0, 0)
+        );
+    }
 
     #[test]
     fn spheres_merged() {

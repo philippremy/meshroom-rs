@@ -86,6 +86,39 @@ fn mesh_fs(input: MeshOut, @builtin(front_facing) front: bool) -> @location(0) v
     return vec4(mesh.color.rgb * (0.25 + 0.75 * diffuse), mesh.color.a);
 }
 
+// A mesh's own colours: those of its texture, times those of its points.
+@group(2) @binding(0) var photo: texture_2d<f32>;
+@group(2) @binding(1) var photo_sampler: sampler;
+
+struct LookOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    // Lit where `a` is 1.
+    @location(3) color: vec4<f32>,
+}
+
+@vertex
+fn look_vs(
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec4<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) color: vec4<f32>,
+) -> LookOut {
+    return LookOut(view.view_proj * vec4(position, 1.0), position, normal.xyz, uv, color);
+}
+
+@fragment
+fn look_fs(input: LookOut) -> @location(0) vec4<f32> {
+    let light = normalize(view.eye.xyz - input.world);
+    // From either side.
+    let diffuse = abs(dot(normalize(input.normal), light));
+    let lit = mix(1.0, 0.25 + 0.75 * diffuse, input.color.a);
+    let color = textureSample(photo, photo_sampler, input.uv).rgb * input.color.rgb;
+    return vec4(color * lit, mesh.color.a);
+}
+
 @fragment
 fn wire_fs(input: MeshOut) -> @location(0) vec4<f32> {
     return mesh.edge;

@@ -10,6 +10,9 @@ use std::{
 use eframe::egui::{self, ColorImage, TextureHandle, TextureOptions};
 use image::{DynamicImage, ImageDecoder, ImageReader, metadata::Orientation};
 
+/// The largest side of an image in the 2D viewer: the GPU may allow more, for the textures of
+/// meshes.
+const LARGEST: u32 = 8192;
 /// Side of the thumbnails, in pixels.
 pub const THUMBNAIL: u32 = 256;
 /// Thumbnails kept, the least recently shown dropped first: a few hundred MB.
@@ -151,7 +154,7 @@ fn work(shared: &(Mutex<Store>, Condvar), ctx: &egui::Context) {
             }
         };
         let side = match key.side {
-            0 => ctx.input(|i| i.max_texture_side) as u32,
+            0 => (ctx.input(|i| i.max_texture_side) as u32).min(LARGEST),
             side => side,
         };
         let entry = match decode(&key.path, side) {
@@ -192,11 +195,18 @@ pub fn decode(path: &Path, side: u32) -> Result<(ColorImage, [usize; 2]), String
     if av_image::is_raw(path) {
         return raw(path, side);
     }
+    let (pixels, size) = pixels(path, side)?;
+    let shown = [pixels.width() as usize, pixels.height() as usize];
+    Ok((ColorImage::from_rgba_unmultiplied(shown, &pixels), size))
+}
+
+/// As `decode`, for all but RAW images: the pixels as they are in the file.
+pub fn pixels(path: &Path, side: u32) -> Result<(image::RgbaImage, [usize; 2]), String> {
     let extension = path
         .extension()
         .and_then(|e| e.to_str())
         .unwrap_or_default();
-    let mut image = if extension.eq_ignore_ascii_case("exr") {
+    let image = if extension.eq_ignore_ascii_case("exr") {
         exr(path)?
     } else {
         let reader = ImageReader::open(path)
@@ -209,12 +219,20 @@ pub fn decode(path: &Path, side: u32) -> Result<(ColorImage, [usize; 2]), String
         image
     };
     let size = [image.width() as usize, image.height() as usize];
+    Ok((at_most(image, side), size))
+}
+
+/// An image file in memory, at most `side` pixels wide and high.
+pub fn pixels_of(bytes: &[u8], side: u32) -> Result<image::RgbaImage, String> {
+    let image = image::load_from_memory(bytes).map_err(|e| e.to_string())?;
+    Ok(at_most(image, side))
+}
+
+fn at_most(mut image: DynamicImage, side: u32) -> image::RgbaImage {
     if image.width().max(image.height()) > side {
         image = image.thumbnail(side, side);
     }
-    let pixels = image.into_rgba8();
-    let shown = [pixels.width() as usize, pixels.height() as usize];
-    Ok((ColorImage::from_rgba_unmultiplied(shown, &pixels), size))
+    image.into_rgba8()
 }
 
 /// A camera RAW image; a thumbnail is of the picture the camera stored in it, which is

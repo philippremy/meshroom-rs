@@ -166,7 +166,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 | No status or files tabs, and the statistics tab has no summary of all chunks (time, cumulated time). Charts have no "ALL" box to hide and show every line at once: the legend hides them one by one | Not built yet | `meshroom` |
 | The home page has no plugin manager (the Downloads window lists plugins), no news of a newer release, no sponsors' logos and no recent templates; its logo is drawn still, not animated | Plugins are installed by hand; the release check needs network access, not yet discussed; the logos are upstream's to show; the animation is a GIF, which needs another decoder | `meshroom/src/home.rs` |
 | On Windows the recent projects are not shared with upstream: they are kept in `%APPDATA%\AliceVision\Meshroom.ini`, in Qt's INI format | Upstream's `QSettings` uses the registry there: not read | `meshroom/src/recent.rs` |
-| The 3D viewer shows SfMData only (`.sfm`, `.usda`, `.usdc`, `.ply`): no meshes, Alembic or textures, no depth maps | `av-mesh` reads the meshes, but only their positions and triangles (no texture coordinates, normals, materials or colours), and the viewer has no pipeline for triangles nor more than one file at a time; Alembic is not read by the port yet | `meshroom/src/scene.rs`, `meshroom/src/view3d.rs`, `av-mesh/src/formats` |
+| The 3D viewer reads no Alembic and shows no depth maps; of a mesh's materials it shows only the colour and its texture (no PBR, normal or roughness maps), of a PLY with several textures none, and images inside an FBX or as data URIs in a glTF are not read | Not built yet; `texturing` makes only a colour texture | `meshroom/src/scene.rs`, `meshroom/src/view3d.rs`, `av-mesh/src/colored.rs` |
 | No text viewer: opening a node whose only outputs are text, such as `TracksBuilding`'s `tracksFile.json`, shows nothing | Not built yet | `meshroom/src/app.rs` |
 | Shapes are only shown: they cannot be placed, moved or selected, the node editor has no shape editor to hide them, and survey points are not picked in 3D | Not built yet | `meshroom/src/shapes.rs` |
 | Over a node's output images, features and shapes are not turned by an Exif orientation | Only the gallery's images have their metadata read | `meshroom/src/app.rs` |
@@ -244,7 +244,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| FBX is read only as binary 7.4/7.5 (not ASCII FBX or older versions), glTF buffers must be files or the GLB chunk (no data URIs), node transforms are ignored as upstream does, and normals, colours and texture coordinates of input meshes are dropped | `fbxcel-dom` is binary-only; upstream's Assimp reads many more formats than Meshroom produces | `av-mesh/src/formats/` |
+| FBX is read only as binary 7.4/7.5 (not ASCII FBX or older versions), glTF buffers must be files or the GLB chunk (no data URIs), node transforms are ignored as upstream does, and programs drop normals, colours and texture coordinates of input meshes (only the 3D viewer takes the colours, `ColoredMesh`) | `fbxcel-dom` is binary-only; upstream's Assimp reads many more formats than Meshroom produces | `av-mesh/src/formats/` |
 | The OBJ reader keeps positions only (no normals, texture coordinates, materials or colours), joins all objects into one and splits polygons as a fan | Meshing's output has none; texturing will need them | `av-mesh/src/filtering.rs` |
 
 ## texturing

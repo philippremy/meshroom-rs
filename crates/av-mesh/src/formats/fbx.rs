@@ -13,10 +13,13 @@ use std::io::{self, BufReader, BufWriter, Cursor, Seek, Write};
 use std::path::Path;
 
 use fbxcel::low::FbxVersion;
+use fbxcel::tree::v7400::NodeHandle;
 use fbxcel::writer::v7400::binary::{AttributesWriter, FbxFooter, Result as FbxResult, Writer};
 use fbxcel_dom::any::AnyDocument;
 use fbxcel_dom::v7400::object::TypedObjectHandle;
-use fbxcel_dom::v7400::object::geometry::TypedGeometryHandle;
+use fbxcel_dom::v7400::object::geometry::{MeshHandle, TypedGeometryHandle};
+
+use crate::colored::{Look, NONE, Surface, byte, texture_file};
 
 use super::{Polygons, Scene};
 
@@ -487,7 +490,108 @@ pub(super) fn write(path: &Path, scene: &Scene) -> io::Result<()> {
     file.flush()
 }
 
-pub(super) fn read(path: &Path) -> Result<Polygons, String> {
+/// A layer of a geometry, as `UV` and `Colors`: values of `N` numbers, and which of them each
+/// corner of the geometry's polygons has.
+fn layer<const N: usize>(
+    geometry: NodeHandle,
+    [layer, values, index]: [&str; 3],
+    corners: &[i32],
+) -> Option<(Vec<[f64; N]>, Vec<u32>)> {
+    let layer = geometry.first_child_by_name(layer)?;
+    let attribute = |name| layer.first_child_by_name(name)?.attributes().first();
+    let values = attribute(values)?
+        .get_arr_f64()?
+        .as_chunks::<N>()
+        .0
+        .to_vec();
+    let indices = attribute(index).and_then(|a| a.get_arr_i32());
+    let by_point = matches!(
+        attribute("MappingInformationType")?.get_string()?,
+        "ByVertice" | "ByVertex"
+    );
+    let of = |(at, &raw): (usize, &i32)| {
+        let point = if raw < 0 { !raw } else { raw };
+        let at = if by_point { point as usize } else { at };
+        let at = match indices {
+            Some(indices) => usize::try_from(*indices.get(at)?).ok()?,
+            None => at,
+        };
+        (at < values.len()).then_some(at as u32)
+    };
+    let of_corners = corners.iter().enumerate();
+    let of_corners = of_corners.map(|c| of(c).unwrap_or(NONE)).collect();
+    Some((values, of_corners))
+}
+
+/// Adds the colours of a geometry. `kept` says which of its corners are of a polygon that was
+/// taken, and `polygons` are the numbers of those polygons.
+fn add_look(
+    look: &mut Look,
+    path: &Path,
+    mesh: &MeshHandle,
+    corners: &[i32],
+    kept: &[bool],
+    polygons: &[usize],
+) {
+    let first_material = look.materials.len() as u32;
+    let model = mesh.models().next();
+    for material in model.iter().flat_map(|m| m.materials()) {
+        let properties = material.properties();
+        let color = (properties.diffuse_color().ok().flatten())
+            .map_or([0.6; 3], |c| [c.r, c.g, c.b].map(|v| v as f32));
+        let texture = material.diffuse_texture().and_then(|texture| {
+            let name = |key| {
+                let node = texture.node().first_child_by_name(key)?;
+                let name = node.attributes().first()?.get_string()?;
+                (!name.is_empty()).then_some(name)
+            };
+            let name = name("RelativeFilename").or_else(|| name("FileName"))?;
+            Some(texture_file(path, name))
+        });
+        look.materials.push(Surface { color, texture });
+    }
+    let count = look.materials.len() as u32 - first_material;
+    if count == 0 {
+        look.materials.push(Surface::default());
+    }
+    // One for each polygon, or the first for all.
+    let of_polygons = (|| {
+        let layer = mesh.node().first_child_by_name("LayerElementMaterial")?;
+        let attribute = |name| layer.first_child_by_name(name)?.attributes().first();
+        let mapping = attribute("MappingInformationType")?.get_string()?;
+        (mapping == "ByPolygon").then_some(())?;
+        attribute("Materials")?.get_arr_i32()
+    })();
+    look.face_materials.extend(polygons.iter().map(|&polygon| {
+        let index = of_polygons.and_then(|m| m.get(polygon)).copied();
+        let index = index.and_then(|i| u32::try_from(i).ok()).unwrap_or(0);
+        first_material + index.min(count.saturating_sub(1))
+    }));
+    let add = |found: Option<Vec<u32>>, before: usize, into: &mut Vec<u32>| {
+        let found = found.unwrap_or_else(|| vec![NONE; corners.len()]);
+        let found = found.iter().zip(kept).filter(|(_, kept)| **kept);
+        into.extend(found.map(|(&i, _)| if i == NONE { i } else { i + before as u32 }));
+    };
+    let before = look.uvs.len();
+    let uvs = layer::<2>(mesh.node(), ["LayerElementUV", "UV", "UVIndex"], corners);
+    let uvs = uvs.map(|(values, corners)| {
+        look.uvs.extend(values.iter().map(|v| v.map(|v| v as f32)));
+        corners
+    });
+    add(uvs, before, &mut look.corner_uvs);
+    let before = look.colors.len();
+    let names = ["LayerElementColor", "Colors", "ColorIndex"];
+    let colors = layer::<4>(mesh.node(), names, corners).map(|(values, corners)| {
+        let bytes = values
+            .iter()
+            .map(|&[r, g, b, _]| [r, g, b].map(|v| byte(v as f32)));
+        look.colors.extend(bytes);
+        corners
+    });
+    add(colors, before, &mut look.corner_colors);
+}
+
+pub(super) fn read(path: &Path, with_look: bool) -> Result<Polygons, String> {
     let file = BufReader::new(File::open(path).map_err(|e| e.to_string())?);
     let document = match AnyDocument::from_seekable_reader(file).map_err(|e| e.to_string())? {
         AnyDocument::V7400(_, document) => document,
@@ -516,7 +620,9 @@ pub(super) fn read(path: &Path) -> Result<Polygons, String> {
         let count = polygons.vertices.len() - base;
         // The last index of a polygon is stored as its bitwise complement.
         let mut face = Vec::new();
-        for &raw in vertices.raw_polygon_vertices() {
+        let corners = vertices.raw_polygon_vertices();
+        let (mut kept, mut taken, mut polygon) = (vec![false; corners.len()], Vec::new(), 0);
+        for (at, &raw) in corners.iter().enumerate() {
             let (index, last) = if raw < 0 { (!raw, true) } else { (raw, false) };
             if index as usize >= count {
                 return Err("a polygon names a vertex that does not exist".into());
@@ -524,11 +630,17 @@ pub(super) fn read(path: &Path) -> Result<Polygons, String> {
             face.push(base + index as usize);
             if last {
                 if face.len() >= 3 {
+                    kept[at + 1 - face.len()..=at].fill(true);
+                    taken.push(polygon);
                     polygons.faces.push(std::mem::take(&mut face));
                 } else {
                     face.clear();
                 }
+                polygon += 1;
             }
+        }
+        if with_look {
+            add_look(&mut polygons.look, path, &mesh, corners, &kept, &taken);
         }
     }
     Ok(polygons)

@@ -8,6 +8,8 @@ use av_core::progress::Progress;
 use nalgebra::Vector3;
 use rayon::prelude::*;
 
+use crate::colored::{Look, NONE, byte, read_mtl};
+use crate::formats::{self, MeshFormat, Polygons};
 use crate::mesher::Mesh;
 
 #[derive(Debug, thiserror::Error)]
@@ -95,28 +97,168 @@ fn assimp_float(text: &str) -> Option<f32> {
     Some(if negative { -value } else { value })
 }
 
+/// What follows a line's first word: a name, which may have spaces.
+fn rest_of<'a>(line: &'a str, key: &str) -> &'a str {
+    line.trim_start().strip_prefix(key).unwrap_or("").trim()
+}
+
+/// The polygons of a mesh file in any format, with their colours if asked for.
+pub(crate) fn read_polygons(path: &Path, with_look: bool) -> Result<Polygons, ReadError> {
+    let name = path.display().to_string();
+    let format = MeshFormat::of_path(path).ok_or_else(|| ReadError::Format {
+        path: name.clone(),
+        reason: "its extension is not one of obj, fbx, gltf, glb, stl and ply".into(),
+    })?;
+    if format == MeshFormat::Obj {
+        return read_obj_polygons(path, with_look);
+    }
+    if !path.exists() {
+        return Err(ReadError::Io {
+            path: name,
+            source: std::io::ErrorKind::NotFound.into(),
+        });
+    }
+    formats::read_polygons(path, format, with_look)
+        .map_err(|reason| ReadError::Format { path: name, reason })
+}
+
+fn read_obj_polygons(path: &Path, with_look: bool) -> Result<Polygons, ReadError> {
+    let name = path.display().to_string();
+    let text = std::fs::read_to_string(path).map_err(|source| ReadError::Io {
+        path: name.clone(),
+        source,
+    })?;
+    let format = |reason: String| ReadError::Format {
+        path: name.clone(),
+        reason,
+    };
+    let mut vertices: Vec<[f32; 3]> = Vec::new();
+    let mut faces: Vec<Vec<usize>> = Vec::new();
+    let mut look = Look::default();
+    let mut names = vec![String::new()];
+    let mut material = 0u32;
+    let mut libraries = Vec::new();
+    for (number, line) in text.lines().enumerate() {
+        let mut words = line.split_whitespace();
+        match words.next() {
+            Some("v") => {
+                let mut v = [0.0f32; 3];
+                for slot in &mut v {
+                    let word = words.next().ok_or_else(|| {
+                        format(format!("line {}: a vertex needs three numbers", number + 1))
+                    })?;
+                    *slot = assimp_float(word).ok_or_else(|| {
+                        format(format!("line {}: '{word}' is not a number", number + 1))
+                    })?;
+                }
+                vertices.push(v);
+                // Three more numbers are its colour; one more is a weight.
+                if with_look {
+                    let color: Vec<f32> = words.map_while(|w| w.parse().ok()).collect();
+                    if let [r, g, b] = color[..] {
+                        // Points before the first with a colour are white.
+                        look.colors.resize(vertices.len() - 1, [255; 3]);
+                        look.colors.push([r, g, b].map(byte));
+                    }
+                }
+            }
+            Some("f") => {
+                let mut face = Vec::new();
+                let first_corner = look.corner_uvs.len();
+                for word in words {
+                    let mut parts = word.split('/');
+                    let index = parts.next().unwrap_or("");
+                    let index: i64 = index.parse().map_err(|_| {
+                        format(format!("line {}: '{word}' is not an index", number + 1))
+                    })?;
+                    let resolved = if index < 0 {
+                        vertices.len() as i64 + index
+                    } else {
+                        index - 1
+                    };
+                    if resolved < 0 || resolved as usize >= vertices.len() {
+                        return Err(format(format!(
+                            "line {}: the vertex {index} does not exist",
+                            number + 1
+                        )));
+                    }
+                    face.push(resolved as usize);
+                    if with_look {
+                        let count = look.uvs.len() as i64;
+                        let uv = match parts.next().and_then(|w| w.parse::<i64>().ok()) {
+                            Some(index) if index < 0 => count + index,
+                            Some(index) => index - 1,
+                            None => -1,
+                        };
+                        let known = (0..count).contains(&uv);
+                        look.corner_uvs.push(if known { uv as u32 } else { NONE });
+                        look.corner_colors.push(resolved as u32);
+                    }
+                }
+                if face.len() >= 3 {
+                    faces.push(face);
+                    if with_look {
+                        look.face_materials.push(material);
+                    }
+                } else {
+                    look.corner_uvs.truncate(first_corner);
+                    look.corner_colors.truncate(first_corner);
+                }
+            }
+            Some("vt") if with_look => {
+                let mut uv = [0.0f32; 2];
+                for (slot, word) in uv.iter_mut().zip(words) {
+                    *slot = word.parse().unwrap_or(0.0);
+                }
+                look.uvs.push(uv);
+            }
+            Some("usemtl") if with_look => {
+                let name = rest_of(line, "usemtl");
+                let known = names.iter().position(|n| n == name);
+                material = known.unwrap_or(names.len()) as u32;
+                if known.is_none() {
+                    names.push(name.to_owned());
+                }
+            }
+            Some("mtllib") if with_look => {
+                libraries.push(rest_of(line, "mtllib").to_owned());
+            }
+            _ => {}
+        }
+    }
+
+    if with_look {
+        if !look.colors.is_empty() {
+            look.colors.resize(vertices.len(), [255; 3]);
+        } else {
+            look.corner_colors.clear();
+        }
+        let directory = path.parent().unwrap_or(Path::new("."));
+        let mut known = HashMap::new();
+        for library in libraries {
+            match read_mtl(&directory.join(&library)) {
+                Ok(materials) => known.extend(materials),
+                Err(error) => tracing::warn!("cannot read the materials '{library}': {error}"),
+            }
+        }
+        look.materials = names
+            .iter()
+            .map(|name| known.remove(name).unwrap_or_default())
+            .collect();
+    }
+    Ok(Polygons {
+        vertices,
+        faces,
+        look,
+    })
+}
+
 impl Mesh {
     /// The triangles of a mesh file in any format, as `from_polygons` makes them; the format is
     /// the extension's. As upstream, it takes the meshes of the file one after the other and
-    /// ignores where the file places them.
+    /// ignores where the file places them. For its colours too, see `ColoredMesh`.
     pub fn read(path: &Path) -> Result<Self, ReadError> {
-        use crate::formats::{MeshFormat, read_polygons};
-        let name = path.display().to_string();
-        let format = MeshFormat::of_path(path).ok_or_else(|| ReadError::Format {
-            path: name.clone(),
-            reason: "its extension is not one of obj, fbx, gltf, glb, stl and ply".into(),
-        })?;
-        if format == MeshFormat::Obj {
-            return Self::read_obj(path);
-        }
-        if !path.exists() {
-            return Err(ReadError::Io {
-                path: name,
-                source: std::io::ErrorKind::NotFound.into(),
-            });
-        }
-        let polygons = read_polygons(path, format)
-            .map_err(|reason| ReadError::Format { path: name, reason })?;
+        let polygons = read_polygons(path, false)?;
         Ok(Self::from_polygons(&polygons.vertices, &polygons.faces))
     }
 
@@ -124,64 +266,10 @@ impl Mesh {
     /// triangles, points equal in position joined (numbered by first use in the faces),
     /// triangles with a point twice dropped, and `y` and `z` negated into AliceVision's frame.
     ///
-    /// Normals, texture coordinates, materials and colours are not read; neither are several
-    /// objects kept apart.
+    /// Several objects are not kept apart.
     pub fn read_obj(path: &Path) -> Result<Self, ReadError> {
-        let name = path.display().to_string();
-        let text = std::fs::read_to_string(path).map_err(|source| ReadError::Io {
-            path: name.clone(),
-            source,
-        })?;
-        let format = |reason: String| ReadError::Format {
-            path: name.clone(),
-            reason,
-        };
-        let mut vertices: Vec<[f32; 3]> = Vec::new();
-        let mut faces: Vec<Vec<usize>> = Vec::new();
-        for (number, line) in text.lines().enumerate() {
-            let mut words = line.split_whitespace();
-            match words.next() {
-                Some("v") => {
-                    let mut v = [0.0f32; 3];
-                    for slot in &mut v {
-                        let word = words.next().ok_or_else(|| {
-                            format(format!("line {}: a vertex needs three numbers", number + 1))
-                        })?;
-                        *slot = assimp_float(word).ok_or_else(|| {
-                            format(format!("line {}: '{word}' is not a number", number + 1))
-                        })?;
-                    }
-                    vertices.push(v);
-                }
-                Some("f") => {
-                    let mut face = Vec::new();
-                    for word in words {
-                        let index = word.split('/').next().unwrap_or("");
-                        let index: i64 = index.parse().map_err(|_| {
-                            format(format!("line {}: '{word}' is not an index", number + 1))
-                        })?;
-                        let resolved = if index < 0 {
-                            vertices.len() as i64 + index
-                        } else {
-                            index - 1
-                        };
-                        if resolved < 0 || resolved as usize >= vertices.len() {
-                            return Err(format(format!(
-                                "line {}: the vertex {index} does not exist",
-                                number + 1
-                            )));
-                        }
-                        face.push(resolved as usize);
-                    }
-                    if face.len() >= 3 {
-                        faces.push(face);
-                    }
-                }
-                _ => {}
-            }
-        }
-
-        Ok(Self::from_polygons(&vertices, &faces))
+        let polygons = read_obj_polygons(path, false)?;
+        Ok(Self::from_polygons(&polygons.vertices, &polygons.faces))
     }
 
     /// The triangles of polygons, as upstream gets them from Assimp whatever the file format:
