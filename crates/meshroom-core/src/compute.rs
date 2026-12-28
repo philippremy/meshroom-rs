@@ -28,7 +28,6 @@ use serde_json::{Map, Value, json};
 use crate::{
     Context, Project, Status,
     desc::{Kind, MrNodeType, Registry},
-    downloads,
     evaluate::{ChunkSetup, Node, evaluate},
     node_status,
     plugins::{self, Launch},
@@ -840,7 +839,7 @@ impl Worker {
             .stdin(Stdio::null())
             .stdout(stdout)
             .stderr(stderr);
-        downloads::pass_on(&self.context.environment, &mut command);
+        crate::gstreamer::pass_on(&self.context.environment, &mut command);
         // Its own process group, so that Meshroom is not killed with it.
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);

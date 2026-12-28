@@ -403,15 +403,6 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Gives a program started for a node the variables of downloads that it reads
-/// itself.
-pub fn pass_on(environment: &HashMap<String, String>, command: &mut std::process::Command) {
-    let name = &*crate::gstreamer::GSTREAMER.variable;
-    if let Some(value) = environment.get(name) {
-        command.env(name, value);
-    }
-}
-
 /// Sets the variables of those `downloads` that are in `folder` and that
 /// `environment` does not set already.
 pub fn fill<'a>(
@@ -438,7 +429,6 @@ pub fn fill<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gstreamer::GSTREAMER;
 
     fn scratch(name: &str) -> PathBuf {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -540,26 +530,6 @@ mod tests {
         assert_eq!(VOCABULARY_TREE.find(&folder), Some(path));
         assert_eq!(received.load(Ordering::Relaxed), VOCABULARY_TREE.size());
         let _ = fs::remove_dir_all(&folder);
-    }
-
-    /// Downloads GStreamer (107 MB): set `MESHROOM_DOWNLOAD_CHECK=1`.
-    #[test]
-    #[ignore]
-    fn gstreamer_downloads() {
-        if env::var_os("MESHROOM_DOWNLOAD_CHECK").is_none() {
-            return;
-        }
-        let folder = scratch("gstreamer");
-        let received = AtomicU64::new(0);
-        let path = GSTREAMER
-            .fetch(&folder, &received, &AtomicBool::new(false))
-            .unwrap();
-        assert_eq!(GSTREAMER.find(&folder), Some(path.clone()));
-        assert_eq!(received.load(Ordering::Relaxed), GSTREAMER.size());
-        // No archive is left.
-        assert_eq!(fs::read_dir(&path).unwrap().count(), 2);
-        GSTREAMER.remove(&folder).unwrap();
-        assert!(!path.exists());
     }
 
     #[test]

@@ -8,7 +8,8 @@
 //! (an alias in `.cargo/config.toml`). The result is in `tmp/bundle`.
 
 // Meshroom's own downloader. By path, as `meshroom-core` would bring the
-// port's dependencies into this workspace.
+// port's dependencies into this workspace. So it may use nothing else of that
+// crate.
 #[allow(dead_code)]
 #[path = "../../../crates/meshroom-core/src/downloads.rs"]
 mod downloads;

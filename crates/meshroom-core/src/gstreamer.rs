@@ -6,7 +6,9 @@
 //! `vcruntime140*.dll` is Microsoft's runtime for C++.
 
 use std::borrow::Cow::Borrowed;
+use std::collections::HashMap;
 use std::path::Path;
+use std::process::Command;
 
 use crate::downloads::{Download, DownloadFile, Unpack};
 
@@ -162,4 +164,43 @@ pub fn is_needed_by(command: &str) -> bool {
     let words = crate::compute::split_command(command).unwrap_or_default();
     let mut paths = words.iter().map(Path::new);
     is_offered() && paths.any(|path| av_video::is_video(path) && !av_video::system_reads(path))
+}
+
+/// Gives a program started for a node the variable that `av-video` reads.
+pub fn pass_on(environment: &HashMap<String, String>, command: &mut Command) {
+    let name = &*GSTREAMER.variable;
+    if let Some(value) = environment.get(name) {
+        command.env(name, value);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    use std::{env, fs};
+
+    use super::*;
+
+    /// Downloads GStreamer (107 MB): set `MESHROOM_DOWNLOAD_CHECK=1`.
+    #[test]
+    #[ignore]
+    fn gstreamer_downloads() {
+        if env::var_os("MESHROOM_DOWNLOAD_CHECK").is_none() {
+            return;
+        }
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tmp/meshroom-test/downloads/gstreamer");
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).unwrap();
+        let received = AtomicU64::new(0);
+        let path = GSTREAMER
+            .fetch(&folder, &received, &AtomicBool::new(false))
+            .unwrap();
+        assert_eq!(GSTREAMER.find(&folder), Some(path.clone()));
+        assert_eq!(received.load(Ordering::Relaxed), GSTREAMER.size());
+        // No archive is left.
+        assert_eq!(fs::read_dir(&path).unwrap().count(), 2);
+        GSTREAMER.remove(&folder).unwrap();
+        assert!(!path.exists());
+    }
 }
