@@ -1,7 +1,7 @@
 //! Boards that are parts of the same one, and those that are none.
 
 use std::collections::{HashMap, HashSet};
-use std::f64::consts::FRAC_PI_4;
+use std::f64::consts::{FRAC_PI_4, PI};
 
 use av_core::IndexT;
 use nalgebra::Vector2;
@@ -102,6 +102,57 @@ fn join(
     }
     out.paste(other, other_at.0, other_at.1);
     Some(out)
+}
+
+/// The board without the corners whose edges do not run along its own. Where a black square touches
+/// the edge of what the board is printed on there may be one that is as evenly spaced as the rest.
+pub(super) fn without_strangers(board: &Board, corners: &[Corner]) -> Board {
+    let at = |corner: IndexT| corners[corner as usize].position;
+    // How far the edges are off, if the first direction is that along the row, or the other one.
+    let off = |(row, column, corner): (usize, usize, IndexT)| {
+        let edge = |down: usize, right: usize| {
+            let next = board.get(row + down, column + right);
+            let before = (row.checked_sub(down).zip(column.checked_sub(right)))
+                .and_then(|(row, column)| board.get(row, column));
+            (next.is_some() || before.is_some())
+                .then(|| at(next.unwrap_or(corner)) - at(before.unwrap_or(corner)))
+        };
+        let edges = [edge(0, 1), edge(1, 0)];
+        let directions = corners[corner as usize].directions;
+        [0, 1].map(|first| {
+            (edges.iter().enumerate())
+                .filter_map(|(i, edge)| {
+                    let direction = directions[(i + first) % 2];
+                    Some(edge.as_ref()?.angle(&direction))
+                })
+                // A direction has no sign.
+                .map(|angle| angle.min(PI - angle))
+                .fold(0.0, f64::max)
+        })
+    };
+    // Which direction is which changes from one corner to the next.
+    let found: Vec<(usize, usize, [f64; 2])> = (board.corners())
+        .map(|(row, column, corner)| {
+            let mut off = off((row, column, corner));
+            if (row + column) % 2 == 1 {
+                off.reverse();
+            }
+            (row, column, off)
+        })
+        .collect();
+    let strangers = |way: usize| {
+        (found.iter())
+            .filter(|(.., off)| off[way] > FRAC_PI_4)
+            .map(|&(row, column, _)| (row, column))
+            .collect::<Vec<_>>()
+    };
+    let (even, odd) = (strangers(0), strangers(1));
+    let strangers = if even.len() <= odd.len() { even } else { odd };
+    let mut board = board.clone();
+    for (row, column) in strangers {
+        board.set(row, column, None);
+    }
+    board.trimmed()
 }
 
 /// Whether the squares' angles and the lines' bends are those of a real board.

@@ -221,11 +221,14 @@ Found while building upstream's backend as the reference and porting it.
 - **Angles** just below and just above a full turn count as far apart when the next corner of a board is looked for, and one candidate's rating stays that of the one before.
 - **Nested boards**: the areas compared are those of crossed quadrilaterals, about 0, and one vote too few is counted.
 - **The blurred image** is off by one pixel at its right border.
+- **Corners beside the board** can become part of it if they are as evenly spaced, as where a black square touches the edge of the sheet. Ours drops those whose edges do not run along the board's.
 
 ### distortionCalibration (release 3.4.0)
 
 - **Several boards in one image** make it fail. In ours each has its own place.
-- **The squeeze** is found for each image alone, and the last one's is written. Ours is one for all images. How far a board's image may be shifted is nearly free, which leaves the squeeze open as soon as corners are not exact (0.43 in place of 1.03 with 0.1 pixels of noise); ours prefers small shifts.
+- **The squeeze** is found for each image alone, and the last one's is written. Ours is one for all images. How far a board's image may be shifted is nearly free, which leaves the squeeze open as soon as corners are not exact; ours prefers small shifts.
+- **A small squeeze makes any fit look good**, as the distances of the corners are measured after it: from two real photos it became 0. Ours measures them before it.
+- **The turn of the lens** is free, and one of 90 degrees with other coefficients may do as well. Ours avoids large turns.
 - **Images without a pixel aspect ratio** in their metadata count as -1. Ours as 1.
 - **Corners found in the full image** weigh less than those found only in the smaller ones, though they are more exact. Ours weigh more.
 - **Lines** all start from 45 degrees, wherever they are, and the boards' main diagonals count twice.

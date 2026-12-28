@@ -11,6 +11,8 @@ struct Lens {
     aspect: f64,
     desqueezed: bool,
     offset: Vector2<f64>,
+    /// The rows and columns of corners of the board, which is always as large.
+    corners: (usize, usize),
 }
 
 impl Lens {
@@ -21,6 +23,7 @@ impl Lens {
             aspect,
             desqueezed,
             offset: Vector2::zeros(),
+            corners: (17, 21),
         }
     }
 
@@ -33,7 +36,7 @@ impl Lens {
         model
     }
 
-    /// A board of 21 by 17 corners as this lens shows it, each corner off by up to `noise` pixels.
+    /// A board as this lens shows it, each corner off by up to `noise` pixels.
     fn see(&self, turn: [f64; 3], position: [f64; 3], noise: f64) -> Checkerboards {
         let model = self.model();
         let ratio = if self.desqueezed { 1.0 } else { self.aspect };
@@ -41,9 +44,12 @@ impl Lens {
         let turn = Rotation3::new(Vector3::from(turn));
         let mut found = Checkerboards::default();
         let mut board = Vec::new();
-        for i in 0..17 * 21 {
-            let (row, column) = (i / 21, i % 21);
-            let on_board = Vector3::new(column as f64 - 10.0, row as f64 - 8.0, 0.0) / 20.0;
+        let (rows, columns) = self.corners;
+        let middle = Vector3::new((columns - 1) as f64, (rows - 1) as f64, 0.0) * 0.5;
+        for i in 0..rows * columns {
+            let (row, column) = (i / columns, i % columns);
+            let on_board =
+                (Vector3::new(column as f64, row as f64, 0.0) - middle) / (columns - 1) as f64;
             let p = turn * on_board + Vector3::from(position);
             // The squeeze narrows the image, or an image already widened is made as high.
             let ideal = Vector2::new(p.x / p.z / ratio, p.y / p.z) * focal
@@ -67,7 +73,7 @@ impl Lens {
                 board.push(u32::MAX);
             }
         }
-        found.boards.push(Board::from_cells(17, 21, board));
+        found.boards.push(Board::from_cells(rows, columns, board));
         found
     }
 
@@ -160,7 +166,7 @@ fn boards_give_the_squeeze() {
         for noise in [0.0, 0.1] {
             let (found, _) = lens.calibrate(&lens.views(noise), true).unwrap();
             assert!(
-                (found.params[11] - 1.03).abs() < 1e-3 + 0.05 * noise,
+                (found.params[11] - 1.03).abs() < 1e-4 + 0.002 * noise,
                 "{:?}",
                 found.params
             );
@@ -174,7 +180,9 @@ fn a_fisheye_is_fitted() {
     params.push(1.0);
     for (aspect, desqueezed) in SENSORS {
         let kind = UndistortionKind::Anamorphic4Fisheye;
-        let lens = Lens::new(kind, &params, aspect, desqueezed);
+        let mut lens = Lens::new(kind, &params, aspect, desqueezed);
+        // Fewer than for the others, as this takes much longer.
+        lens.corners = (7, 9);
         for squeeze in [false, true] {
             // The focal length and the polynomial can stand in for each other.
             let (_, statistics) = lens.calibrate(&lens.views(0.0), squeeze).unwrap();
@@ -188,4 +196,59 @@ fn nothing_comes_of_nothing() {
     let lens = Lens::new(UndistortionKind::Anamorphic4, &ANAMORPHIC, 1.0, false);
     let result = lens.calibrate(&[Checkerboards::default()], true);
     assert!(matches!(result, Err(Error::NoLines)));
+}
+
+/// Two pictures of a board that is nearly parallel to the image say little about the squeeze, but
+/// must not make it vanish.
+#[test]
+fn few_boards_do_not_squeeze_the_image_away() {
+    for aspect in [1.0, 2.0] {
+        let lens = Lens::new(UndistortionKind::Anamorphic4, &ANAMORPHIC, aspect, false);
+        let views = [
+            lens.see([0.1, -0.12, 0.02], [0.02, -0.01, 1.0], 0.3),
+            lens.see([-0.1, 0.05, -0.05], [-0.03, 0.02, 1.05], 0.3),
+        ];
+        let (found, _) = lens.calibrate(&views, true).unwrap();
+        assert!((found.params[11] - 1.0).abs() < 0.1, "{:?}", found.params);
+    }
+}
+
+/// The derivatives a solver is told, against differences.
+#[test]
+fn derivatives_with_a_squeeze() {
+    use av_solver::CostFunction;
+    let mut params = ANAMORPHIC;
+    (params[10], params[11]) = (0.05, 1.1);
+    let model = Lens::new(UndistortionKind::Anamorphic4, &params, 2.0, false).model();
+    let cost = boards::example(model);
+    let place = [0.1, -0.2, 0.05, 0.02, -0.03, 1.1, 1500.0, 3.0, -4.0];
+    let mut blocks = [place.to_vec(), vec![2.0, -5.0], params.to_vec()];
+    let at = |blocks: &[Vec<f64>; 3]| {
+        let mut r = [0.0; 2];
+        let parameters: Vec<&[f64]> = blocks.iter().map(Vec::as_slice).collect();
+        cost.evaluate(&parameters, &mut r, None);
+        Vector2::from(r)
+    };
+    let mut jacobians = blocks.clone().map(|block| vec![0.0; 2 * block.len()]);
+    {
+        let parameters: Vec<&[f64]> = blocks.iter().map(Vec::as_slice).collect();
+        let mut told: Vec<&mut [f64]> = jacobians.iter_mut().map(Vec::as_mut_slice).collect();
+        cost.evaluate(&parameters, &mut [0.0; 2], Some(&mut told));
+    }
+    for b in 0..3 {
+        for k in 0..blocks[b].len() {
+            let value = blocks[b][k];
+            let step = 1e-6 * value.abs().max(1.0);
+            blocks[b][k] = value + step;
+            let after = at(&blocks);
+            blocks[b][k] = value - step;
+            let change = (after - at(&blocks)) / (2.0 * step);
+            blocks[b][k] = value;
+            let told = Vector2::new(jacobians[b][k], jacobians[b][blocks[b].len() + k]);
+            assert!(
+                (told - change).norm() < 1e-4 * (1.0 + change.norm()),
+                "{b} {k}: {told} {change}"
+            );
+        }
+    }
 }

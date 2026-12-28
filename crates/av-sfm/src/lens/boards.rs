@@ -4,7 +4,7 @@ use av_camera::{Undistortion, left_jacobian, rotation_exp, rotation_log};
 use av_solver::{CostFunction, Loss, Problem, solve};
 use nalgebra::{Matrix2, Matrix2x3, Matrix3, Rotation3, SMatrix, Vector2, Vector3};
 
-use super::{Error, Point, Statistics, Subset, check, options, with_scaling};
+use super::{Error, Point, SQUEEZE, Statistics, Subset, TURN, Wish, check, options, with_scaling};
 use crate::checkerboard::Checkerboards;
 
 /// How far, in pixels, the axis of a view may well be from the middle of the image. One flat board
@@ -80,12 +80,38 @@ fn project(
     (plane * focal + Vector2::new(place[7], place[8]), by_place)
 }
 
+/// Takes the squeeze out of a distance, so that it is in pixels as the lens sees them: a small
+/// squeeze would make all distances small, and fit anything. Returns how the result changes with
+/// the distance, with the turn and with the squeeze too.
+fn unsqueeze(
+    model: &Undistortion,
+    distance: Vector2<f64>,
+) -> (Vector2<f64>, Matrix2<f64>, Vector2<f64>, Vector2<f64>) {
+    let (_, ratio) = frame(model);
+    let (sin, cos) = model.params[TURN].sin_cos();
+    let along = Vector2::new(cos, -sin);
+    let across = Vector2::new(sin, cos);
+    let inverse = 1.0 / model.params[SQUEEZE];
+    let pixels = Matrix2::new(1.0, 0.0, 0.0, ratio);
+    let square = Matrix2::new(1.0, 0.0, 0.0, 1.0 / ratio);
+    let d = square * distance;
+    let (part, rest) = (along.dot(&d), across.dot(&d));
+    let by_distance =
+        pixels * (Matrix2::identity() + along * along.transpose() * (inverse - 1.0)) * square;
+    let by_turn = pixels * (across * part + along * rest) * (1.0 - inverse);
+    let by_squeeze = pixels * along * (-part * inverse * inverse);
+    (by_distance * distance, by_distance, by_turn, by_squeeze)
+}
+
 enum Cost {
-    /// How far a corner, without the distortion, is from where the board has it: by the board's
-    /// place, the offset of the distortion's centre and the model's parameters.
+    /// How far a corner is from where the board has it, in pixels without the distortion and
+    /// before the squeeze: by the board's place, the offset of the distortion's centre and the
+    /// model's parameters.
     Corner {
         pair: Pair,
-        weight: Matrix2<f64>,
+        weight: f64,
+        /// See `unstretch`.
+        stretch: Matrix2<f64>,
         model: Undistortion,
     },
     /// That the axis is close to the middle of the image: by the board's place.
@@ -121,6 +147,7 @@ impl CostFunction for Cost {
         let Self::Corner {
             pair,
             weight,
+            stretch,
             model,
         } = self
         else {
@@ -137,23 +164,30 @@ impl CostFunction for Cost {
         model.params.copy_from_slice(parameters[2]);
         let (middle, ratio) = frame(&model);
         let (projected, by_place) = project(place, ratio, pair.board);
-        let residual = |p: Vector2<f64>| weight * (p - middle - projected);
+        let distance = |p: Vector2<f64>| stretch * (p - middle - projected);
         let Some(jacobians) = jacobians else {
-            let r = residual(model.undistort(pair.image.position));
-            residuals.copy_from_slice(r.as_slice());
+            let r = unsqueeze(&model, distance(model.undistort(pair.image.position))).0;
+            residuals.copy_from_slice((r * *weight).as_slice());
             return;
         };
         let Some(there) = model.undistort_with_derivatives(pair.image.position) else {
             residuals.fill(f64::NAN);
             return;
         };
-        residuals.copy_from_slice(residual(there.position).as_slice());
+        let (r, by_distance, by_turn, by_squeeze) = unsqueeze(&model, distance(there.position));
+        residuals.copy_from_slice((r * *weight).as_slice());
+        let by_position = by_distance * stretch * *weight;
         // Row by row.
-        let by_place = (weight * -by_place).transpose();
+        let by_place = (by_position * -by_place).transpose();
         jacobians[0].copy_from_slice(by_place.as_slice());
-        let by_offset = (weight * there.by_offset).transpose();
+        let by_offset = (by_position * there.by_offset).transpose();
         jacobians[1].copy_from_slice(by_offset.as_slice());
-        let by_parameters = (weight * there.by_parameters).transpose();
+        let mut by_parameters = by_position * there.by_parameters;
+        for (k, by) in [(TURN, by_turn), (SQUEEZE, by_squeeze)] {
+            let mut column = by_parameters.column_mut(k);
+            column += by * *weight;
+        }
+        let by_parameters = by_parameters.transpose();
         jacobians[2].copy_from_slice(by_parameters.as_slice());
     }
 }
@@ -237,22 +271,23 @@ pub(super) fn fit(
                     free: free.to_vec(),
                 }),
             );
+            problem.add_residual(Wish::Upright, Loss::SQUARED, &[params]);
             let mut stretches = stretches.iter();
             let mut blocks = Vec::new();
             for (points, place) in boards.iter().zip(&places) {
                 let place = problem.add_block(place);
                 problem.set_eliminated(place);
                 blocks.push(place);
-                problem.add_residual(Cost::Axis, Loss::SQUARED, &[place]);
+                problem.add_residual(Wish::Fit(Cost::Axis), Loss::SQUARED, &[place]);
                 for (pair, stretch) in points.iter().zip(&mut stretches) {
                     // The outer corners count more.
-                    let weight = pair.image.weight * (1.0 + pair.board.norm());
                     let cost = Cost::Corner {
                         pair: *pair,
-                        weight: stretch * weight,
+                        weight: pair.image.weight * (1.0 + pair.board.norm()),
+                        stretch: *stretch,
                         model: model.clone(),
                     };
-                    problem.add_residual(cost, Loss::SQUARED, &[place, offset, params]);
+                    problem.add_residual(Wish::Fit(cost), Loss::SQUARED, &[place, offset, params]);
                 }
             }
             check(&solve(&mut problem, &options()))?;
@@ -271,7 +306,8 @@ pub(super) fn fit(
         points.iter().map(move |pair| {
             let p = model.undistort(pair.image.position);
             let error = p - middle - project(place, ratio, pair.board).0;
-            let error = (unstretch(model, p) * error).norm() * pair.image.weight;
+            let error = unsqueeze(model, unstretch(model, p) * error).0;
+            let error = error.norm() * pair.image.weight;
             if error.is_finite() {
                 error
             } else {
@@ -280,4 +316,21 @@ pub(super) fn fit(
         })
     });
     Ok(Statistics::of(errors.collect()))
+}
+
+/// What the solver sees of one corner.
+#[cfg(test)]
+pub(super) fn example(model: Undistortion) -> impl CostFunction {
+    Cost::Corner {
+        pair: Pair {
+            image: Point {
+                position: Vector2::new(1300.0, 200.0),
+                weight: 1.0,
+            },
+            board: Vector2::new(0.3, -0.2),
+        },
+        weight: 1.3,
+        stretch: Matrix2::new(0.9, 0.1, 0.05, 0.8),
+        model,
+    }
 }

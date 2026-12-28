@@ -12,7 +12,7 @@ mod lines;
 use std::f64::consts::FRAC_PI_2;
 
 use av_camera::{InitMode, Intrinsic, Projection, Undistortion, UndistortionKind};
-use av_solver::{Manifold, Options, Summary, Termination};
+use av_solver::{CostFunction, Manifold, Options, Summary, Termination};
 use nalgebra::Vector2;
 
 use crate::checkerboard::Checkerboards;
@@ -131,15 +131,14 @@ pub fn calibrate(
         statistics.log();
     }
 
-    let is_anamorphic = is_fisheye || settings.kind == UndistortionKind::Anamorphic4;
-    if settings.squeeze && is_anamorphic {
+    if settings.squeeze && is_anamorphic(settings.kind) {
         let boards: Vec<boards::Points> = views.iter().flat_map(|view| boards::of(view)).collect();
         let mut everything = polynomial(12);
         if is_fisheye {
             everything.push(FISHEYE_FOCAL);
         }
         // The turn of the lens and the squeeze first.
-        for free in [vec![10, 11], everything] {
+        for free in [vec![TURN, SQUEEZE], everything] {
             statistics = boards::fit(&mut model, &boards, &free, settings.lock_center)?;
             statistics.log();
         }
@@ -150,6 +149,13 @@ pub fn calibrate(
     camera.distortion_initialization_mode = InitMode::Calibrated;
     camera.undistortion = Some(model);
     Ok((camera, statistics))
+}
+
+fn is_anamorphic(kind: UndistortionKind) -> bool {
+    matches!(
+        kind,
+        UndistortionKind::Anamorphic4 | UndistortionKind::Anamorphic4Fisheye
+    )
 }
 
 /// Which parameter of the fisheye model is its focal length.
@@ -171,6 +177,11 @@ pub fn equivalent_focal(camera: &Intrinsic) -> Option<f64> {
     let pixels = model.params.get(FISHEYE_FOCAL)? * model.diagonal;
     let size = f64::from(camera.width.max(camera.height));
     (camera.sensor_width > 0.0).then(|| pixels / size * filmback(camera, model))
+}
+
+/// How much an anamorphic model widens the image besides its pixels' aspect ratio.
+pub fn squeeze(model: &Undistortion) -> Option<f64> {
+    is_anamorphic(model.kind).then(|| model.params[SQUEEZE])
 }
 
 /// Where to start looking for the fisheye's focal length: at the one the images say, but with
@@ -215,6 +226,47 @@ fn first_focal(camera: &Intrinsic, model: &Undistortion, lines: &[lines::Line]) 
 struct Point {
     position: Vector2<f64>,
     weight: f64,
+}
+
+/// Which parameters of the anamorphic models are the turn of the lens and its squeeze.
+const TURN: usize = 10;
+const SQUEEZE: usize = 11;
+
+/// How far, in radians, a lens may well be turned: less costs next to nothing, more a lot.
+const LIKELY_TURN: f64 = 0.3;
+
+/// What a fit wants, and with it a lens that is hardly turned: if little is seen of its image, one
+/// turned by 90 degrees, with other coefficients and squeeze, does as well.
+enum Wish<C> {
+    Fit(C),
+    /// By the model's parameters.
+    Upright,
+}
+
+impl<C: CostFunction> CostFunction for Wish<C> {
+    fn residual_size(&self) -> usize {
+        match self {
+            Self::Fit(cost) => cost.residual_size(),
+            Self::Upright => 1,
+        }
+    }
+
+    fn evaluate(
+        &self,
+        parameters: &[&[f64]],
+        residuals: &mut [f64],
+        jacobians: Option<&mut [&mut [f64]]>,
+    ) {
+        if let Self::Fit(cost) = self {
+            cost.evaluate(parameters, residuals, jacobians);
+            return;
+        }
+        let turn = parameters[0][TURN] / LIKELY_TURN;
+        residuals[0] = turn.powi(3);
+        if let Some(jacobians) = jacobians {
+            jacobians[0][TURN] = 3.0 * turn * turn / LIKELY_TURN;
+        }
+    }
 }
 
 /// Lets only some of a block's numbers change.

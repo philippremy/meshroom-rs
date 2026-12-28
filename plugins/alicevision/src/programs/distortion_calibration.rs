@@ -10,7 +10,7 @@ use anyhow::{Context, bail, ensure};
 use av_camera::UndistortionKind;
 use av_core::IndexT;
 use av_sfm::checkerboard::Checkerboards;
-use av_sfm::lens::{Settings, calibrate, equivalent_focal};
+use av_sfm::lens::{Settings, calibrate, equivalent_focal, squeeze};
 use av_sfmdata::{Parts, SfmData, View};
 use clap::{Arg, ArgMatches, Command, value_parser};
 
@@ -162,6 +162,15 @@ fn calibrate_all(arguments: &ArgMatches) -> anyhow::Result<()> {
         }
         if let Some(model) = &result.undistortion {
             tracing::info!("Parameters of {kind}: {:?}", model.params);
+            if let Some(squeeze) = squeeze(model)
+                && !(0.8..1.25).contains(&squeeze)
+            {
+                tracing::warn!(
+                    "A squeeze of {squeeze:.3} besides that of the pixels is unlikely: the \
+                     boards may show too little of it. Use more images, from different angles, or \
+                     check the pixel aspect ratio."
+                );
+            }
             let off = model.offset.norm();
             if off > 0.0 {
                 tracing::info!(

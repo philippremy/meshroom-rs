@@ -102,6 +102,11 @@ impl Checkerboards {
         let mut boards = merge::merge(boards, &corners);
         tracing::debug!("{} checkerboards after merging", boards.len());
         boards.retain(|board| merge::is_plausible(board, &corners));
+        // Only now, as without them a board that is none may look like one.
+        for board in &mut boards {
+            *board = merge::without_strangers(board, &corners);
+        }
+        boards.retain(|board| board.corners().count() >= grow::SMALLEST);
         tracing::debug!("{} checkerboards after filtering", boards.len());
 
         if settings.nested {

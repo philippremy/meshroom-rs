@@ -6,7 +6,9 @@ use av_camera::Undistortion;
 use av_solver::{CostFunction, Loss, Problem, solve};
 use nalgebra::{Matrix2, RowVector2, Vector2};
 
-use super::{Error, Point, Statistics, Subset, check, options, with_scaling};
+use super::{
+    Error, Point, Statistics, Subset, TURN, Wish, check, is_anamorphic, options, with_scaling,
+};
 use crate::checkerboard::Checkerboards;
 
 /// The fewest corners of a line.
@@ -157,6 +159,9 @@ pub(super) fn fit(
                     free: free.to_vec(),
                 }),
             );
+            if free.contains(&TURN) && is_anamorphic(model.kind) {
+                problem.add_residual(Wish::Upright, Loss::SQUARED, &[params]);
+            }
             let mut stretches = stretches.iter();
             for line in lines {
                 let place = problem.add_block(&nearest_line(model, line));
@@ -169,7 +174,7 @@ pub(super) fn fit(
                         },
                         model: model.clone(),
                     };
-                    problem.add_residual(cost, Loss::SQUARED, &[place, offset, params]);
+                    problem.add_residual(Wish::Fit(cost), Loss::SQUARED, &[place, offset, params]);
                 }
             }
             check(&solve(&mut problem, &options()))?;

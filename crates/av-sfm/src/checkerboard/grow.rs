@@ -11,7 +11,7 @@ use rayon::prelude::*;
 use super::{Board, Corner};
 
 /// The fewest corners of a board.
-const SMALLEST: usize = 10;
+pub(super) const SMALLEST: usize = 10;
 /// The energy per corner a board must stay below.
 const WORST_ENERGY: f64 = -0.8;
 

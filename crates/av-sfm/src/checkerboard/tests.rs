@@ -1,6 +1,7 @@
 use std::f64::consts::PI;
 
 use nalgebra::Rotation2;
+use rayon::prelude::*;
 
 use super::*;
 
@@ -105,21 +106,23 @@ const PLAIN: Scene = Scene {
 
 #[test]
 fn a_board_is_found_at_any_angle() {
-    for all_seeds in [false, true] {
-        let settings = Settings {
-            all_seeds,
-            ..Settings::default()
-        };
-        for degrees in [
-            -170.0, -90.0, -45.0, -44.0, 0.0, 5.0, 30.0, 45.0, 90.0, 180.0,
-        ] {
+    let angles = [
+        -170.0, -90.0, -45.0, -44.0, 0.0, 5.0, 30.0, 45.0, 90.0, 180.0f64,
+    ];
+    angles.into_par_iter().for_each(|degrees| {
+        for all_seeds in [false, true] {
+            let settings = Settings {
+                all_seeds,
+                ..Settings::default()
+            };
             let scene = Scene {
-                angle: degrees * PI / 180.0,
+                size: (480, 480),
+                angle: degrees.to_radians(),
                 ..PLAIN
             };
             scene.check(&settings, 0.05);
         }
-    }
+    });
 }
 
 #[test]
@@ -240,4 +243,45 @@ fn files_are_read_back() {
     )
     .unwrap();
     assert!(Checkerboards::read(&path).is_err());
+}
+
+/// A corner next to a board, evenly spaced but with edges across the board's squares.
+#[test]
+fn a_stranger_is_dropped() {
+    let (rows, columns) = (4, 5);
+    let mut corners: Vec<Corner> = (0..rows * columns)
+        .map(|i| {
+            let (row, column) = (i / columns, i % columns);
+            let mut directions = [Vector2::x(), Vector2::y()];
+            if (row + column) % 2 == 1 {
+                directions.reverse();
+            }
+            Corner {
+                position: Vector2::new(column as f64, row as f64) * 30.0,
+                directions,
+                scale: 1.0,
+            }
+        })
+        .collect();
+    let cells = (0..rows * columns).map(|i| i as u32).collect();
+    let board = Board::from_cells(rows, columns, cells);
+    assert_eq!(merge::without_strangers(&board, &corners), board);
+
+    let mut wider = Board::empty(rows, columns + 1);
+    wider.paste(&board, 0, 0);
+    for row in [1, 2] {
+        // Of the two, the colours alternate as well.
+        let turn = Rotation2::new(1.0);
+        let mut directions = [turn * Vector2::x(), turn * Vector2::y()];
+        if (row + columns) % 2 == 1 {
+            directions.reverse();
+        }
+        wider.set(row, columns, Some(corners.len() as u32));
+        corners.push(Corner {
+            position: Vector2::new(columns as f64, row as f64) * 30.0,
+            directions,
+            scale: 1.0,
+        });
+    }
+    assert_eq!(merge::without_strangers(&wider, &corners), board);
 }
