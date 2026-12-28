@@ -242,6 +242,9 @@ Found while building upstream's backend as the reference and porting it.
 - **Written EXR files** have sRGB values though they say linear. Ours are linear.
 - **Rigs** of an SfMData input are lost.
 - **The CSV file** grows with each run. Ours is written anew.
+- **HDR videos**, as iPhones make them, are read as if they were ordinary ones, which gives pale colors. Ours are converted.
+- **The frame numbers of a video's keyframes** come from the number in the video's own name, so those of `IMG_0048.MOV` are all 48. Ours are the frames' numbers in the video.
+- **What a video says of its camera and lens** is not used. Ours takes the maker, model and focal length from it if none are given.
 
 ### applyCalibration, sfmTransfer, convertDistortion, meshDecimate
 

@@ -18,12 +18,13 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-cli` | cmdline (and logging setup) | core, telemetry |
 | `av-telemetry` | none: Meshroom's `core/stats.py`, and the channel described under [Telemetry](#telemetry) | core |
 | `av-image` | image, lensCorrectionProfile, sensorDB, imageMasking | core |
+| `av-video` | none: what upstream reads videos with OpenCV for | |
 | `av-robust` | robustEstimation, graph | core |
 | `av-features` | feature | core, image |
 | `av-camera` | camera, geometry | core, image, robust |
 | `av-multiview` | multiview, linearProgramming | core, robust, camera |
 | `av-sfmdata` | sfmData, sfmDataIO | core, image, camera, features |
-| `av-ingest` | cameraInit, dataio, featureEngine, imageProcessing, keyframe | sfmdata and below |
+| `av-ingest` | cameraInit, dataio, featureEngine, imageProcessing, keyframe | video, sfmdata and below |
 | `av-mesh` | mesh, mvsData, mvsUtils, fuseCut, sfmMvsUtils | sfmdata and below |
 | `av-depthmap` | depthMap | mesh and below |
 | `av-hdr` | hdr | sfmdata and below, solver |
@@ -55,6 +56,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
 | OpenMesh, for simplifying meshes | `meshopt-pure`, meshoptimizer in Rust; the triangles differ from OpenMesh's |
+| OpenCV's `VideoCapture`, that is FFmpeg | the system's decoder (`av-video`): AVFoundation on macOS through `objc2-av-foundation`, `objc2-core-media` and `objc2-core-video`. Decided for the others: GStreamer on Linux and Media Foundation on Windows (`windows`), both loaded when a video is opened |
 | OpenCV's DeepFlow | our own (`av-ingest/src/flow.rs`), with the same scores for keyframes |
 | Assimp, for PLY point clouds | `ply-rs-bw` |
 | Assimp, for mesh files | `stl_io` (read STL), `gltf` and `gltf-json` (read and write glTF and GLB), `fbxcel` (write FBX) and `fbxcel-dom` (read FBX); PLY by `ply-rs-bw` to read and by hand to write; STL is written by hand (`stl_io` wants the whole list at once) |
@@ -546,6 +548,7 @@ USD files hold a prim for each 2D constraint, tens of thousands in a panorama. `
 
 `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion` and `meshDecimate` complete Meshroom's template for camera tracking without a calibration, with `sfmExpanding --useTemporalConstraint` and the plugin for [previews](plugins.md#scene-preview). `checkerboardDetection` and `distortionCalibration`, ported from the release 3.4.0, add the one with a calibration.
 
+- `av-video` reads videos. `Video` knows the time of every frame, which AVFoundation lists without decoding, so frames are found by their number even if they are not evenly spaced. Each thread decodes a part of its own with `Frames`. The frames come upright and with the colors of ordinary images; those of HDR and wide-gamut videos are converted by the system.
 - `av-ingest` has the keyframes (`keyframes.rs`) and the optical flow they are chosen by (`flow.rs`). Given the same shrunk images, the scores equal OpenCV's in all six digits that are written.
 - `av-sfm/src/smoothness.rs` smooths the camera's path: a cost on the differences of consecutive poses in the bundle adjustment, and poses for frames that have none.
 - `av-sfm/src/checkerboard` finds checkerboards: corners at several sizes of the image, boards grown from them, then boards merged and nested ones joined. `av-sfm/src/lens` finds a lens's distortion from them: first what makes the boards' lines straight, in steps that free more and more parameters, then, for anamorphic lenses, the squeeze that makes them views of a flat board, with errors measured before the squeeze, or a small one would fit anything. The derivatives by the models' parameters are in `av-camera/src/undistort_parameters.rs`.

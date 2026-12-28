@@ -33,6 +33,7 @@ av-sfm = { path = "crates/av-sfm" }
 av-sfmdata = { path = "crates/av-sfmdata" }
 av-solver = { path = "crates/av-solver" }
 av-telemetry = { path = "crates/av-telemetry" }
+av-video = { path = "crates/av-video" }
 meshroom-core = { path = "crates/meshroom-core" }
 meshroom-plugin = { path = "crates/meshroom-plugin" }
 
@@ -51,6 +52,12 @@ rfd = "0.18"
 # Meshroom on macOS only: the unified toolbar. As rfd has them.
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false }
+# av-video on macOS only: bindings to the system's video decoder.
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVAsset", "AVAssetReader", "AVAssetReaderOutput", "AVAssetTrack", "AVMediaFormat", "AVMetadataIdentifiers", "AVMetadataItem", "AVVideoSettings", "objc2-core-foundation", "objc2-core-media"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes", "CFString"] }
+objc2-core-media = { version = "0.3", default-features = false, features = ["std", "CMFormatDescription", "CMSampleBuffer", "CMTime", "CMTimeRange", "objc2-core-video"] }
+objc2-core-video = { version = "0.3", default-features = false, features = ["std", "CVBase", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSEnumerator", "NSError", "NSString", "NSURL", "NSValue", "objc2-core-foundation"] }
 # GPU kernels written in Rust. Backends are chosen per platform by av-depthmap.
 cubecl = { version = "0.11.4", default-features = false, features = ["std", "stdlib"] }
 exr = "1.74"

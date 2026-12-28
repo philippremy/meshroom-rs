@@ -1,4 +1,4 @@
-//! `aliceVision_keyframeSelection`: chooses the frames of an image sequence to start a
+//! `aliceVision_keyframeSelection`: chooses the frames of a video or an image sequence to start a
 //! reconstruction from.
 
 use std::collections::BTreeMap;
@@ -7,30 +7,25 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use anyhow::{Context, bail, ensure};
+use anyhow::{Context, ensure};
 use av_core::format_g;
 use av_core::progress::Progress;
 use av_image::{
-    Attribute, ColorConfig, SensorDatabase, exr_attributes, read_linear_rgba, read_rgb, read_spec,
+    Attribute, ColorConfig, SensorDatabase, exr_attributes, read_linear_rgba, read_spec, to_linear,
     write_exr_rgb, write_rgb8,
 };
 use av_ingest::flow::Plane;
 use av_ingest::keyframes::{
-    CameraHint, Error, Media, ScoreOptions, Scores, list_frames, match_masks, ordered_views,
-    scenes_from_images, score, select_by_motion, select_evenly, split_scene,
+    CameraHint, Error, Frames, Media, ScoreOptions, Scores, list_frames, match_masks,
+    ordered_views, scenes_from_images, score, select_by_motion, select_evenly, split_scene,
 };
 use av_robust::random::Mt19937;
 use av_sfmdata::{Parts, SfmData};
+use av_video::Video;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 use rayon::prelude::*;
 
 use super::storage::StorageType;
-
-/// What upstream takes for a video by its name.
-const VIDEOS: &[&str] = &[
-    "avi", "mov", "qt", "flv", "swf", "mp4", "mpeg", "mpg", "mkv", "mxf", "m2ts", "m2v", "m4p",
-    "m4v", "ogv", "webm", "wmv",
-];
 
 fn command() -> Command {
     let file = |name: &'static str| Arg::new(name).long(name).required(true);
@@ -54,7 +49,7 @@ fn command() -> Command {
         .arg(
             list("inputPaths")
                 .required(true)
-                .help("Image sequence folders or SfMData files; several are the cameras of a rig."),
+                .help("Videos, image sequence folders or SfMData files; several are the cameras of a rig."),
         )
         .arg(file("sensorDbPath").help("Camera sensor width database."))
         .arg(file("outputFolder").help("Folder for the keyframes that are written."))
@@ -80,7 +75,7 @@ fn command() -> Command {
                 .default_value("exr")
                 .ignore_case(true)
                 .value_parser(["none", "exr", "jpg", "png"])
-                .help("Format of the written keyframes. none: write only the SfMData files."),
+                .help("Format of the written keyframes. none: write only the SfMData files; not for videos."),
         )
         .arg(
             Arg::new("storageDataType")
@@ -186,16 +181,9 @@ struct Input {
 }
 
 fn read_input(path: &Path, masks: Option<&Path>) -> anyhow::Result<Input> {
-    let extension = path.extension().unwrap_or_default().to_string_lossy();
-    let extension = extension.to_ascii_lowercase();
-    if VIDEOS.contains(&extension.as_str()) {
-        bail!(
-            "'{}' is a video; only folders of images and SfMData files can be read so far",
-            path.display()
-        );
-    }
     ensure!(path.exists(), "'{}' does not exist", path.display());
-    let scene = if path.is_dir() || av_image::is_image(path) {
+    let is_video = path.is_file() && av_video::is_video(path);
+    let scene = if is_video || path.is_dir() || av_image::is_image(path) {
         None
     } else {
         let scene = av_sfmdata::load(path)
@@ -203,10 +191,23 @@ fn read_input(path: &Path, masks: Option<&Path>) -> anyhow::Result<Input> {
         Some(scene)
     };
     let frames = match &scene {
-        Some(sfm) => (ordered_views(sfm).iter())
-            .map(|id| PathBuf::from(&sfm.views[id].image.path))
-            .collect(),
-        None => list_frames(path)?,
+        Some(sfm) => Frames::Images(
+            (ordered_views(sfm).iter())
+                .map(|id| PathBuf::from(&sfm.views[id].image.path))
+                .collect(),
+        ),
+        None if is_video => {
+            let video = Video::open(path)?;
+            let info = video.info();
+            tracing::info!(
+                "'{}': {} frames, {:.2} per second",
+                path.display(),
+                info.frames,
+                info.rate
+            );
+            Frames::Video(video)
+        }
+        None => Frames::Images(list_frames(path)?),
     };
     ensure!(!frames.is_empty(), "'{}' has no images", path.display());
     let masks = match masks {
@@ -282,7 +283,7 @@ struct Writing {
     colors: ColorConfig,
 }
 
-/// Writes a camera's keyframes, each with an identifier of its own.
+/// Writes a camera's keyframes, each with an identifier of its own. Returns their files.
 fn write_keyframes(
     writing: &Writing,
     folder: &Path,
@@ -290,51 +291,83 @@ fn write_keyframes(
     hint: &CameraHint,
     keyframes: &[(usize, u32)],
     progress: &Progress,
-) -> anyhow::Result<()> {
-    (keyframes.par_iter().enumerate()).try_for_each(|(number, &(index, unique))| {
-        let number = if writing.rename { number } else { index };
-        let source = &media.frames[index];
-        let output = folder.join(format!("{number:05}.{}", writing.extension));
-        let unread = || format!("cannot read the image '{}'", source.display());
-        let unwritten = || format!("cannot write '{}'", output.display());
-        if writing.extension == "exr" {
-            let spec = read_spec(source).with_context(unread)?;
-            let mut attributes = exr_attributes(&BTreeMap::from([(
-                "AliceVision:ColorSpace".to_owned(),
-                "linear".to_owned(),
-            )]));
-            let kept = |name: &str| spec.metadata.get(name).cloned();
-            for (name, value) in [
-                ("Make", Some(hint.make.clone())),
-                ("Model", Some(hint.model.clone())),
-                ("Exif:ImageUniqueID", Some(unique.to_string())),
-                ("Orientation", kept("Orientation").or(Some("1".to_owned()))),
-            ] {
-                if let Some(value) = value.filter(|value| !value.is_empty()) {
-                    attributes.insert(name.to_owned(), Attribute::Text(value));
+) -> anyhow::Result<Vec<PathBuf>> {
+    let files: Vec<PathBuf> = (keyframes.iter().enumerate())
+        .map(|(number, &(index, _))| {
+            let number = if writing.rename { number } else { index };
+            folder.join(format!("{number:05}.{}", writing.extension))
+        })
+        .collect();
+    let work: Vec<_> = keyframes.iter().zip(&files).collect();
+    // A thread goes through its part of a video once.
+    let part = match media.frames {
+        Frames::Images(_) => 1,
+        Frames::Video(_) => work.len().div_ceil(rayon::current_num_threads()).max(1),
+    };
+    work.par_chunks(part).try_for_each(|work| {
+        let mut reader = media.frames.reader();
+        for &(&(index, unique), output) in work {
+            let unwritten = || format!("cannot write '{}'", output.display());
+            if writing.extension == "exr" {
+                let (kept, size, mut pixels) = match &media.frames {
+                    Frames::Images(images) => {
+                        let source = &images[index];
+                        let unread = || format!("cannot read the image '{}'", source.display());
+                        let kept = read_spec(source).with_context(unread)?.metadata;
+                        let image =
+                            read_linear_rgba(source, &writing.colors).with_context(unread)?;
+                        let pixels: Vec<f32> = (image.pixels.iter())
+                            .flat_map(|&[r, g, b, _]| [r, g, b])
+                            .collect();
+                        (kept, (image.width, image.height), pixels)
+                    }
+                    Frames::Video(_) => {
+                        let image = reader.read(index, &writing.colors)?;
+                        let pixels = (image.pixels.iter().flatten())
+                            .map(|&v| to_linear(f32::from(v) / 255.0))
+                            .collect();
+                        (BTreeMap::new(), (image.width, image.height), pixels)
+                    }
+                };
+                let mut attributes = exr_attributes(&BTreeMap::from([(
+                    "AliceVision:ColorSpace".to_owned(),
+                    "linear".to_owned(),
+                )]));
+                let orientation = kept.get("Orientation").cloned();
+                for (name, value) in [
+                    ("Make", hint.make.clone()),
+                    ("Model", hint.model.clone()),
+                    ("Exif:ImageUniqueID", unique.to_string()),
+                    ("Orientation", orientation.unwrap_or("1".to_owned())),
+                ] {
+                    if !value.is_empty() {
+                        attributes.insert(name.to_owned(), Attribute::Text(value));
+                    }
                 }
+                for (name, focal) in [
+                    ("Exif:FocalLength", hint.focal_length),
+                    ("Exif:FocalLengthIn35mmFilm", hint.focal_length_in_35mm),
+                ] {
+                    if let Some(focal) = focal {
+                        let value = Attribute::Text(format_g(focal, 6));
+                        attributes.insert(name.to_owned(), value);
+                    }
+                }
+                let storage = writing.storage.prepare(&mut pixels);
+                write_exr_rgb(output, size, &pixels, storage, &attributes)
+                    .with_context(unwritten)?;
+            } else {
+                let image = reader.read(index, &writing.colors)?;
+                let pixels: Vec<f32> = (image.pixels.iter().flatten())
+                    .map(|&v| f32::from(v) / 255.0)
+                    .collect();
+                write_rgb8(output, (image.width, image.height), &pixels).with_context(unwritten)?;
             }
-            if let Some(focal) = hint.focal_length {
-                let value = Attribute::Text(format_g(focal, 6));
-                attributes.insert("Exif:FocalLength".to_owned(), value);
-            }
-            let image = read_linear_rgba(source, &writing.colors).with_context(unread)?;
-            let mut pixels: Vec<f32> = (image.pixels.iter())
-                .flat_map(|&[r, g, b, _]| [r, g, b])
-                .collect();
-            let storage = writing.storage.prepare(&mut pixels);
-            let size = (image.width, image.height);
-            write_exr_rgb(&output, size, &pixels, storage, &attributes).with_context(unwritten)?;
-        } else {
-            let image = read_rgb(source, &writing.colors).with_context(unread)?;
-            let pixels: Vec<f32> = (image.pixels.iter().flatten())
-                .map(|&v| f32::from(v) / 255.0)
-                .collect();
-            write_rgb8(&output, (image.width, image.height), &pixels).with_context(unwritten)?;
+            progress.add(1);
         }
-        progress.add(1);
-        Ok(())
-    })
+        anyhow::Ok(())
+    })?;
+    Ok(files)
 }
 
 fn select(arguments: &ArgMatches) -> anyhow::Result<()> {
@@ -389,7 +422,17 @@ fn select(arguments: &ArgMatches) -> anyhow::Result<()> {
     let with_scene = inputs.iter().filter(|input| input.scene.is_some()).count();
     ensure!(
         with_scene == 0 || with_scene == inputs.len(),
-        "--inputPaths must be either all folders or all SfMData files"
+        "--inputPaths must be either all videos and folders or all SfMData files"
+    );
+    let only_flow = flag("flowVisualisationOnly");
+    let skip_selection = flag("skipSelection");
+    let extension = get::<String>(arguments, "outputExtension").to_ascii_lowercase();
+    ensure!(
+        extension != "none"
+            || only_flow
+            || skip_selection
+            || !inputs.iter().any(|input| input.media.frames.is_video()),
+        "the keyframes of a video have to be written: --outputExtension must not be 'none'"
     );
     let media: Vec<Media> = inputs.iter().map(|input| input.media.clone()).collect();
     let frames = media.iter().map(|m| m.frames.len()).min().unwrap_or(0);
@@ -398,8 +441,6 @@ fn select(arguments: &ArgMatches) -> anyhow::Result<()> {
         .collect::<Result<_, _>>()?;
 
     reading.then(&scoring);
-    let only_flow = flag("flowVisualisationOnly");
-    let skip_selection = flag("skipSelection");
     let smart = flag("useSmartSelection");
     let draw = only_flow || flag("exportFlowVisualisation");
     let export_scores = flag("exportScores") && !only_flow;
@@ -453,13 +494,26 @@ fn select(arguments: &ArgMatches) -> anyhow::Result<()> {
         .copied()
         .collect();
     let hints: Vec<CameraHint> = (0..media.len())
-        .map(|k| CameraHint {
-            make: brands.get(k).cloned().unwrap_or_default(),
-            model: models.get(k).cloned().unwrap_or_default(),
-            focal_length: focals.get(k).map(|&f| f64::from(f)).filter(|&f| f > 0.0),
+        .map(|k| {
+            // What a video says itself, unless it is given.
+            let video = match &media[k].frames {
+                Frames::Video(video) => video.info().clone(),
+                Frames::Images(_) => av_video::Info::default(),
+            };
+            let given = |texts: &[String], own: &str| {
+                let given = texts.get(k).filter(|text| !text.is_empty());
+                given.cloned().unwrap_or(own.to_owned())
+            };
+            let focal = focals.get(k).map(|&f| f64::from(f)).filter(|&f| f > 0.0);
+            CameraHint {
+                make: given(&brands, &video.make),
+                model: given(&models, &video.model),
+                focal_length: focal.or(video.focal_length),
+                focal_length_in_35mm: (video.focal_length_in_35mm).filter(|_| focal.is_none()),
+            }
         })
         .collect();
-    let extension = get::<String>(arguments, "outputExtension").to_ascii_lowercase();
+    let mut written = vec![Vec::new(); media.len()];
     if extension != "none" {
         let settings = Writing {
             extension,
@@ -469,11 +523,18 @@ fn select(arguments: &ArgMatches) -> anyhow::Result<()> {
         };
         let mut random = Mt19937::new(super::seed(arguments));
         writing.set_total((keyframes.len() * media.len()) as u64);
-        for ((media, hint), folder) in media.iter().zip(&hints).zip(&folders) {
+        for (camera, media) in media.iter().enumerate() {
             let numbered: Vec<(usize, u32)> = (keyframes.iter())
                 .map(|&k| (k, random.next_u32() >> 1))
                 .collect();
-            write_keyframes(&settings, folder, media, hint, &numbered, &writing)?;
+            written[camera] = write_keyframes(
+                &settings,
+                &folders[camera],
+                media,
+                &hints[camera],
+                &numbered,
+                &writing,
+            )?;
         }
     }
 
@@ -503,7 +564,7 @@ fn select(arguments: &ArgMatches) -> anyhow::Result<()> {
                 SensorDatabase::read(Path::new(&database))
                     .with_context(|| format!("cannot read the sensor database '{database}'"))?
             };
-            scenes_from_images(&media, &hints, &selected, &database, &saving)?
+            scenes_from_images(&media, &written, &hints, &selected, &database, &saving)?
         }
     };
     for (scene, name) in (scenes.iter()).zip(["outputSfMDataKeyframes", "outputSfMDataFrames"]) {

@@ -181,7 +181,7 @@ pub fn read_mask(path: &Path, colors: &ColorConfig) -> Result<Mask, Error> {
 }
 
 /// The inverse of the sRGB transfer function.
-pub(crate) fn to_linear(v: f32) -> f32 {
+pub fn to_linear(v: f32) -> f32 {
     if v <= 0.040_45 {
         v / 12.92
     } else {

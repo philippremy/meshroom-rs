@@ -9,6 +9,7 @@ use av_core::IndexT;
 use av_core::progress::Progress;
 use av_image::{ColorConfig, RgbImage, SensorDatabase, read_rgb};
 use av_sfmdata::{ImageGroupKind, Rig, RigMember, SfmData, SubPose, SubPoseStatus};
+use av_video::Video;
 use rayon::prelude::*;
 
 use crate::flow::{Plane, dense_flow};
@@ -19,6 +20,10 @@ use crate::views::{self, ViewIds, add_views, new_view, number_in_name};
 pub enum Error {
     #[error(transparent)]
     Views(#[from] views::Error),
+    #[error(transparent)]
+    Image(#[from] av_image::Error),
+    #[error(transparent)]
+    Video(#[from] av_video::Error),
     #[error("a sharpness window needs at least 4 pixels")]
     SmallWindow,
     #[error("the sharpness window of {window} pixels is larger than the frames' {width}x{height}")]
@@ -277,10 +282,81 @@ fn motion([u, v]: &[Plane; 2], cell: usize, mask: Option<&Gray>) -> f64 {
     }
 }
 
-/// The frames of one camera, in their order.
-#[derive(Clone, Debug, Default)]
+/// Where the frames of a camera are, in their order.
+#[derive(Clone, Debug)]
+pub enum Frames {
+    Images(Vec<PathBuf>),
+    Video(Video),
+}
+
+impl Frames {
+    pub fn len(&self) -> usize {
+        match self {
+            Self::Images(images) => images.len(),
+            Self::Video(video) => video.info().frames,
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    pub fn is_video(&self) -> bool {
+        matches!(self, Self::Video(_))
+    }
+
+    /// Reads them, best in their order.
+    pub fn reader(&self) -> FrameReader<'_> {
+        FrameReader {
+            frames: self,
+            open: None,
+        }
+    }
+}
+
+/// Reads the frames of a camera, for one thread.
+pub struct FrameReader<'a> {
+    frames: &'a Frames,
+    open: Option<av_video::Frames<'a>>,
+}
+
+impl FrameReader<'_> {
+    pub fn read(&mut self, index: usize, colors: &ColorConfig) -> Result<RgbImage, Error> {
+        /// As many frames of a video are rather passed over than jumped, which starts anew at
+        /// the last frame that is stored whole.
+        const PASSED: usize = 30;
+        let video = match self.frames {
+            Frames::Images(images) => return Ok(read_rgb(&images[index], colors)?),
+            Frames::Video(video) => video,
+        };
+        let frames = match self.open.take() {
+            Some(open) if (open.number()..=open.number() + PASSED).contains(&index) => open,
+            _ => video.frames(index)?,
+        };
+        let frames = self.open.insert(frames);
+        while frames.number() < index {
+            // One that cannot be read is no loss here.
+            let _ = frames.skip_frame();
+        }
+        let frame = (frames.next()).unwrap_or_else(|| {
+            Err(av_video::Error::Frame {
+                path: video.path().to_owned(),
+                frame: index,
+                reason: "there are fewer frames".to_owned(),
+            })
+        })?;
+        Ok(RgbImage {
+            width: frame.width,
+            height: frame.height,
+            pixels: frame.pixels,
+        })
+    }
+}
+
+/// The frames of one camera.
+#[derive(Clone, Debug)]
 pub struct Media {
-    pub frames: Vec<PathBuf>,
+    pub frames: Frames,
     /// One for each frame, or none: where it is black, a frame is not looked at.
     pub masks: Vec<PathBuf>,
 }
@@ -307,14 +383,17 @@ pub fn list_frames(path: &Path) -> Result<Vec<PathBuf>, Error> {
 }
 
 /// The masks for frames, of a folder's: those named like them, or else as many as there are
-/// frames, in the same order.
-pub fn match_masks(frames: &[PathBuf], masks: Vec<PathBuf>) -> Result<Vec<PathBuf>, Error> {
+/// frames, in the same order. The frames of a video have no names.
+pub fn match_masks(frames: &Frames, masks: Vec<PathBuf>) -> Result<Vec<PathBuf>, Error> {
     let named: BTreeMap<_, _> = (masks.iter())
         .filter_map(|mask| Some((mask.file_stem()?, mask)))
         .collect();
-    let same: Option<Vec<PathBuf>> = (frames.iter())
-        .map(|frame| named.get(frame.file_stem()?).map(|&mask| mask.clone()))
-        .collect();
+    let same: Option<Vec<PathBuf>> = match frames {
+        Frames::Images(images) => (images.iter())
+            .map(|image| named.get(image.file_stem()?).map(|&mask| mask.clone()))
+            .collect(),
+        Frames::Video(_) => None,
+    };
     match same {
         Some(same) => Ok(same),
         None if masks.len() == frames.len() => Ok(masks),
@@ -361,13 +440,13 @@ struct Frame {
 
 fn read_frame(
     media: &Media,
+    reader: &mut FrameReader,
     index: usize,
     options: &ScoreOptions,
     with_sharpness: bool,
     colors: &ColorConfig,
 ) -> Result<Option<Frame>, Error> {
-    let path = &media.frames[index];
-    let image = match read_rgb(path, colors) {
+    let image = match reader.read(index, colors) {
         Ok(image) => image,
         Err(error) => {
             tracing::warn!("a frame is left out: {error}");
@@ -376,7 +455,7 @@ fn read_frame(
     };
     let mask = match media.masks.get(index) {
         Some(path) => {
-            let mask = read_rgb(path, colors).map_err(views::Error::from)?;
+            let mask = read_rgb(path, colors)?;
             if (mask.width, mask.height) != (image.width, image.height) {
                 return Err(Error::MaskSize(path.clone()));
             }
@@ -429,7 +508,10 @@ pub fn score(
     let scored: Vec<Vec<(f64, f64, usize)>> = blocks
         .par_iter()
         .map(|&(camera, first)| {
-            let read = |index, sharp| read_frame(&media[camera], index, options, sharp, colors);
+            let media = &media[camera];
+            let mut reader = media.frames.reader();
+            let mut read =
+                |index, sharp| read_frame(media, &mut reader, index, options, sharp, colors);
             // The last one before the block that can be read.
             let mut before = None;
             for index in (0..first).rev() {
@@ -643,20 +725,70 @@ pub struct CameraHint {
     pub model: String,
     /// In millimetres.
     pub focal_length: Option<f64>,
+    /// What it is equivalent to on 35 mm film.
+    pub focal_length_in_35mm: Option<f64>,
+}
+
+/// A frame that is there as an image.
+struct Entry<'a> {
+    path: &'a Path,
+    /// Its number in a video.
+    frame: Option<usize>,
+    chosen: bool,
 }
 
 /// Makes the scenes of the keyframes and of the others from images. Several `media` are a rig.
+/// `written` has the files that each camera's keyframes were written to; of a video, only those
+/// are in the scenes.
 pub fn scenes_from_images(
     media: &[Media],
+    written: &[Vec<PathBuf>],
     hints: &[CameraHint],
     selected: &[bool],
     database: &SensorDatabase,
     progress: &Progress,
 ) -> Result<[SfmData; 2], Error> {
+    let chosen = |k: usize| selected.get(k).copied().unwrap_or(false);
+    let entries: Vec<Vec<Entry>> = (media.iter().zip(written))
+        .map(|(media, written)| match &media.frames {
+            Frames::Images(images) => (images.iter().enumerate())
+                .map(|(k, path)| Entry {
+                    path,
+                    frame: None,
+                    chosen: chosen(k),
+                })
+                .collect(),
+            Frames::Video(video) => ((0..video.info().frames).filter(|&k| chosen(k)))
+                .zip(written)
+                .map(|(k, path)| Entry {
+                    path,
+                    frame: Some(k),
+                    chosen: true,
+                })
+                .collect(),
+        })
+        .collect();
     let mut all = SfmData::default();
-    let views = (media.iter().flat_map(|media| &media.frames))
-        .map(|frame| new_view(frame))
-        .collect::<Result<_, _>>()?;
+    let mut views = Vec::new();
+    for (camera, (media, entries)) in media.iter().zip(&entries).enumerate() {
+        let identity = match &media.frames {
+            Frames::Images(_) => None,
+            // Not by the written images, which are new each time.
+            Frames::Video(video) => Some(new_view(video.path())?.image.view_identity()),
+        };
+        for entry in entries {
+            let mut view = new_view(entry.path)?;
+            if let (Some(identity), Some(frame)) = (&identity, entry.frame) {
+                let mut identity = identity.clone();
+                identity.integer(camera as u64);
+                identity.integer(frame as u64);
+                view.id = identity.finish_unused(|id| {
+                    views.iter().any(|other: &av_sfmdata::View| other.id == id)
+                });
+            }
+            views.push(view);
+        }
+    }
     add_views(&mut all, views, &ViewIds::Metadata, progress)?;
     let by_path: BTreeMap<String, IndexT> = (all.views.values())
         .map(|view| (view.image.path.clone(), view.id))
@@ -676,16 +808,19 @@ pub fn scenes_from_images(
         }
     }
     let mut next = 0;
-    for (index, (media, hint)) in media.iter().zip(hints).enumerate() {
+    for (index, ((media, entries), hint)) in media.iter().zip(&entries).zip(hints).enumerate() {
         let mut cameras: Vec<(IndexT, Intrinsic)> = Vec::new();
         let mut last = None;
-        for (k, path) in media.frames.iter().enumerate() {
+        for entry in entries {
+            let path = entry.path;
             let id = by_path.get(&*path.to_string_lossy());
             let Some(mut view) = id.and_then(|id| all.views.remove(id)) else {
                 continue;
             };
             let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-            view.frame = number_in_name(&stem).or(Some(last.map_or(1, |last| last + 1)));
+            view.frame = (entry.frame.map(|frame| frame as IndexT))
+                .or_else(|| number_in_name(&stem))
+                .or(Some(last.map_or(1, |last| last + 1)));
             last = view.frame;
             if scenes[0].rigs.contains_key(&0) {
                 view.rig = Some(RigMember {
@@ -701,6 +836,17 @@ pub fn scenes_from_images(
                     view.image.metadata.insert(name.to_owned(), given.clone());
                 }
             }
+            if let (Some(focal), Some(equivalent)) = (hint.focal_length, hint.focal_length_in_35mm)
+                && view.image.focal_length_in_35mm().is_none()
+            {
+                // Both together tell the size of the sensor.
+                for (name, value) in [
+                    ("Exif:FocalLength", focal),
+                    ("Exif:FocalLengthIn35mmFilm", equivalent),
+                ] {
+                    (view.image.metadata).insert(name.to_owned(), av_core::format_g(value, 6));
+                }
+            }
             let options = intrinsics::Options {
                 focal_length: (hint.focal_length).filter(|_| view.image.focal_length().is_none()),
                 ..intrinsics::Options::default()
@@ -708,7 +854,11 @@ pub fn scenes_from_images(
             let found = intrinsics::initialize(&view, &options, database);
             let mut camera = found.intrinsic;
             if found.serial_is_fallback {
-                let folder = path.parent().unwrap_or(Path::new("")).to_string_lossy();
+                let source = match &media.frames {
+                    Frames::Images(_) => path,
+                    Frames::Video(video) => video.path(),
+                };
+                let folder = source.parent().unwrap_or(Path::new("")).to_string_lossy();
                 camera.serial_number = format!("{folder}{index}");
             }
             let known = cameras.iter().find(|(_, known)| *known == camera);
@@ -718,8 +868,7 @@ pub fn scenes_from_images(
                 next += 1;
             }
             view.intrinsic = Some(camera_id);
-            let chosen = selected.get(k).copied().unwrap_or(false);
-            let scene = &mut scenes[usize::from(!chosen)];
+            let scene = &mut scenes[usize::from(!entry.chosen)];
             scene.intrinsics.insert(camera_id, camera);
             scene.views.insert(view.id, view);
         }
@@ -811,7 +960,7 @@ mod tests {
     #[test]
     fn masks_belong_to_frames_by_name_or_order() {
         let paths = |names: &[&str]| names.iter().map(PathBuf::from).collect::<Vec<_>>();
-        let frames = paths(&["a/2.jpg", "a/1.jpg"]);
+        let frames = Frames::Images(paths(&["a/2.jpg", "a/1.jpg"]));
         let named = match_masks(&frames, paths(&["m/1.exr", "m/2.exr", "m/3.exr"])).unwrap();
         assert_eq!(named, paths(&["m/2.exr", "m/1.exr"]));
         let ordered = match_masks(&frames, paths(&["m/x.exr", "m/y.exr"])).unwrap();

@@ -123,7 +123,11 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| `keyframeSelection` reads no videos, only folders of images and SfMData files; a video is an error | A decoder is a large dependency, not yet chosen. Any program that writes a video's frames as images helps | `programs/keyframe_selection.rs` |
+| Videos can only be read on macOS; elsewhere they are an error | Planned: GStreamer from the distribution on Linux; Media Foundation on Windows, with GStreamer to download where it does not work | `av-video/src/none.rs` |
+| On macOS, only videos that AVFoundation reads: mostly `.mov`, `.mp4` and `.m4v`, not `.mkv`, `.webm`, `.wmv` or `.flv` | The system has nothing else | `av-video/src/macos.rs` |
+| The frames of a video are not compared with upstream's. Decoders make colors of brightness and color differences a little differently | No baseline has OpenCV with videos | `av-video` |
+| Masks for a video have to be as many images as it has frames, in the same order; upstream also takes a video of masks | Rare | `av-ingest/src/keyframes.rs` |
+| The pixels' shape of anamorphic videos is ignored, as upstream does | No such video at hand | `av-video` |
 | Keyframes written as jpg or png have no metadata; those written as EXR do | As the images other programs write | `programs/keyframe_selection.rs` |
 | `keyframeSelection`'s scores are compared with OpenCV on made-up frames, not with a run of upstream. OpenCV shrinks images a little differently on some processors, which changes the scores by up to 0.6 % | The port does what OpenCV's own code does, not its variants for one processor | `av-ingest/src/flow.rs`, `keyframes.rs` |
 | `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate` and the smoothing of the camera's path are not compared with upstream | No baseline has them; they are checked by tests and by the whole template on a made-up film | `plugins/alicevision/tests/camera_tracking.rs` |

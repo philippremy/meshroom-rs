@@ -26,7 +26,7 @@ pub use map::{Map, Map8, read_exr_labels, read_exr_map, read_png_gray, write_png
 pub use metadata::{
     ImageSpec, is_image, is_raw, is_unread_image, read as read_spec, read_exr_doubles,
 };
-pub use pixels::{GrayImage, Mask, RgbImage, read_gray, read_mask, read_rgb};
+pub use pixels::{GrayImage, Mask, RgbImage, read_gray, read_mask, read_rgb, to_linear};
 pub use raw::read_raw_preview;
 pub use remap::{contains, remap, remap_by, sample_linear};
 pub use resize::{Filter, Taps, downscale, downscale_with, resize_with};

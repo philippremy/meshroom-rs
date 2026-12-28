@@ -33,6 +33,7 @@ av-robust.workspace = true
 av-sfm.workspace = true
 av-sfmdata.workspace = true
 av-telemetry.workspace = true
+av-video.workspace = true
 clap.workspace = true
 meshroom-plugin.workspace = true
 rayon.workspace = true
