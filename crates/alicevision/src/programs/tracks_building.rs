@@ -7,6 +7,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context, ensure};
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_features::{DescriberType, read_features};
 use av_matching::regions::folder_with;
 use av_matching::{matches, tracks};
@@ -87,13 +88,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match build_tracks(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(build_tracks(&matches))
 }
 
 fn get<T: Clone + Send + Sync + 'static>(matches: &ArgMatches, name: &str) -> T {
@@ -125,12 +120,14 @@ pub(super) fn load_features(
     views: &BTreeSet<IndexT>,
     folders: &[PathBuf],
     kinds: &[DescriberType],
+    progress: &Progress,
 ) -> anyhow::Result<tracks::Features> {
     let folders: Vec<&Path> = folders.iter().map(PathBuf::as_path).collect();
     let wanted: Vec<(IndexT, DescriberType)> = views
         .iter()
         .flat_map(|&view| kinds.iter().map(move |&kind| (view, kind)))
         .collect();
+    progress.start().set_total(wanted.len() as u64);
     wanted
         .into_par_iter()
         .map(|(view, kind)| {
@@ -139,6 +136,7 @@ pub(super) fn load_features(
                 .join(format!("{view}.{kind}.feat"));
             let features = read_features(&file)
                 .with_context(|| format!("cannot read '{}'", file.display()))?;
+            progress.add(1);
             Ok(((view, kind), features))
         })
         .collect()
@@ -154,6 +152,13 @@ fn build_tracks(arguments: &ArgMatches) -> anyhow::Result<()> {
         "--minNumberOfMatches is larger than --maxNumberOfMatches"
     );
 
+    let [reading, loading, building, writing] = av_cli::progress().steps([
+        ("Read the features", 4.0),
+        ("Read the matches", 1.0),
+        ("Build the tracks", 2.0),
+        ("Write the tracks", 3.0),
+    ]);
+    reading.start();
     let input: String = get(arguments, "input");
     let sfm = av_sfmdata::load(Path::new(&input))
         .with_context(|| format!("cannot read the SfMData file '{input}'"))?;
@@ -167,7 +172,8 @@ fn build_tracks(arguments: &ArgMatches) -> anyhow::Result<()> {
 
     let mut folders = sfm.features_folders.clone();
     folders.extend(paths(arguments, "featuresFolders"));
-    let features = load_features(&views, &folders, &kinds)?;
+    let features = load_features(&views, &folders, &kinds, &reading)?;
+    reading.then(&loading);
 
     let mut folders = if get::<bool>(arguments, "useOnlyMatchesFromInputFolder") {
         Vec::new()
@@ -184,12 +190,14 @@ fn build_tracks(arguments: &ArgMatches) -> anyhow::Result<()> {
         pairwise.values().map(matches::count).sum::<usize>()
     );
 
+    loading.then(&building);
     let found = tracks::build(
         &pairwise,
         get(arguments, "filterTrackForks"),
         get::<u32>(arguments, "minInputTrackLength") as usize,
     );
     drop(pairwise);
+    building.then(&writing);
     tracks::save(&found.tracks, &features, Path::new(&output))
         .with_context(|| format!("cannot write the tracks file '{output}'"))?;
 

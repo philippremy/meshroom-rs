@@ -45,13 +45,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match export(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(export(&matches))
 }
 
 fn export(matches: &ArgMatches) -> anyhow::Result<()> {
@@ -60,6 +54,9 @@ fn export(matches: &ArgMatches) -> anyhow::Result<()> {
     let frame_rate = *matches.get_one::<f64>("frameRate").expect("has a default");
     let landmarks = matches.get_one::<bool>("exportLandmarks") == Some(&true);
 
+    let [reading, writing] =
+        av_cli::progress().steps([("Read the scene", 1.0), ("Write the Alembic file", 1.0)]);
+    reading.start();
     let data = av_sfmdata::load(input).with_context(|| {
         format!(
             "The input SfMData file '{}' cannot be read.",
@@ -70,6 +67,7 @@ fn export(matches: &ArgMatches) -> anyhow::Result<()> {
         bail!("The input SfMData file '{}' is empty.", input.display());
     }
 
+    reading.then(&writing);
     let cameras = Cameras::of(&data, |_| true);
     let animated = cameras.animated(&data, frame_rate, |view| view.image.path.clone());
     av_sfmdata::write_animated(&animated, landmarks.then_some(&data), output)

@@ -155,7 +155,7 @@ fn run(folder: &Path, output: &Path) {
             let (Ok(colors), Ok(mask)) = (files.colors(k), files.mask(k));
             graph.add((region.left, region.top), &colors, &mask);
         }
-        let labels = graph.run();
+        let labels = graph.run(&av_core::progress::Progress::new(""));
         write(
             &output.join(format!("labels_cut{count}")),
             &labels,

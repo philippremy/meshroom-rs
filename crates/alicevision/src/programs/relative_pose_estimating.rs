@@ -87,13 +87,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match estimate_poses(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(estimate_poses(&matches))
 }
 
 fn get<T: Clone + Send + Sync + 'static>(matches: &ArgMatches, name: &str) -> T {
@@ -145,6 +139,12 @@ fn side<'a>(
 }
 
 fn estimate_poses(arguments: &ArgMatches) -> anyhow::Result<()> {
+    let [reading, estimating, writing] = av_cli::progress().steps([
+        ("Read the tracks", 1.0),
+        ("Estimate the relative poses", 10.0),
+        ("Write the poses", 1.0),
+    ]);
+    reading.start();
     let input: String = get(arguments, "input");
     let sfm = av_sfmdata::load(Path::new(&input))
         .with_context(|| format!("cannot read the SfMData file '{input}'"))?;
@@ -181,8 +181,11 @@ fn estimate_poses(arguments: &ArgMatches) -> anyhow::Result<()> {
     // Views of listed pairs that see no track have nothing in common.
     let seen: BTreeSet<IndexT> = per_view.keys().copied().collect();
 
+    reading.then(&estimating);
+    estimating.set_total(chunk.len() as u64);
     let poses: Vec<_> = chunk
         .par_iter()
+        .inspect(|_| estimating.add(1))
         .filter(|(a, b)| seen.contains(a) && seen.contains(b))
         .map(|&(reference, next)| {
             let common = tracks::common(&per_view[&reference], &per_view[&next]);
@@ -203,6 +206,7 @@ fn estimate_poses(arguments: &ArgMatches) -> anyhow::Result<()> {
         .flatten()
         .collect();
 
+    estimating.then(&writing);
     let folder: String = get(arguments, "output");
     let path = Path::new(&folder).join(format!("pairs_{iteration}.json"));
     let temporary = path.with_extension(format!("{}.tmp", std::process::id()));

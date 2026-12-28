@@ -36,27 +36,30 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match merge(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(merge(&matches))
 }
 
 fn merge(arguments: &ArgMatches) -> anyhow::Result<()> {
     let inputs = paths(arguments, "inputs");
     ensure!(!inputs.is_empty(), "at least one tracks file is needed");
+    let [reading, merging, writing] = av_cli::progress().steps([
+        ("Read the tracks", 4.0),
+        ("Merge the tracks", 1.0),
+        ("Write the tracks", 2.0),
+    ]);
+    reading.start().set_total(inputs.len() as u64);
     let mut merger = Merger::default();
     for path in &inputs {
         let tracks = tracks::load(path)
             .with_context(|| format!("cannot read the tracks file '{}'", path.display()))?;
         tracing::info!("'{}' has {} tracks", path.display(), tracks.len());
         merger.add(tracks);
+        reading.add(1);
     }
+    reading.then(&merging);
     let merged = merger.finish();
     tracing::info!("{} tracks after merging", merged.len());
+    merging.then(&writing);
     let output = arguments.get_one::<String>("output").expect("is required");
     tracks::save_stored(&merged, Path::new(output))
         .with_context(|| format!("cannot write the tracks file '{output}'"))

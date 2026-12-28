@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use av_camera::Intrinsic;
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_matching::tracks::{StoredTrack, StoredTracks};
 use av_multiview::point_from_rays;
 use av_robust::random::Mt19937;
@@ -221,11 +222,14 @@ pub fn triangulate_tracks(
     tracks: &StoredTracks,
     numbers: &[usize],
     generator: &mut Mt19937,
+    progress: &Progress,
 ) -> Vec<Triangulated> {
+    progress.start().set_total(numbers.len() as u64);
     let base = generator.next_u32();
     numbers
         .par_iter()
         .filter_map(|&number| {
+            progress.add(1);
             let track = tracks.get(&number)?;
             let seen: Vec<_> = track
                 .observations

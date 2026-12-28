@@ -35,17 +35,17 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match color_scene(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(color_scene(&matches))
 }
 
 fn color_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     let path = |name| arguments.get_one::<String>(name).expect("is required");
+    let [reading, coloring, writing] = av_cli::progress().steps([
+        ("Read the scene", 1.0),
+        ("Color the points", 8.0),
+        ("Write the scene", 1.0),
+    ]);
+    reading.start();
     let input = path("input");
     let mut sfm = av_sfmdata::load(Path::new(input))
         .with_context(|| format!("the input SfMData file '{input}' cannot be read"))?;
@@ -55,7 +55,9 @@ fn color_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         .build_global()
         .context("cannot start the threads")?;
     let colors = ColorConfig::from_environment()?;
-    colorize(&mut sfm, &colors)?;
+    reading.then(&coloring);
+    colorize(&mut sfm, &colors, &coloring)?;
+    coloring.then(&writing);
 
     let output = path("output");
     av_sfmdata::save(&sfm, Path::new(output), Parts::ALL)

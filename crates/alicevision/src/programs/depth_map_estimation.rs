@@ -13,6 +13,7 @@ use std::str::FromStr;
 use std::time::Instant;
 
 use anyhow::{Context, bail, ensure};
+use av_core::progress::Progress;
 use av_depthmap::{
     Client, DepthList, DepthListSettings, Image, OptimizeSettings, Pyramid, RefineSettings,
     RetrieveSettings, SgmSettings, SimilaritySettings, depth_list, image_pyramid, refine,
@@ -254,13 +255,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match estimate(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(estimate(&matches))
 }
 
 fn int(arguments: &ArgMatches, name: &str) -> i32 {
@@ -520,45 +515,49 @@ impl Tile {
     }
 }
 
-/// The tiles of one view.
-fn plan_view(cameras: &Cameras, sfm: &SfmData, rc: usize, settings: &Settings) -> Vec<Tile> {
-    let camera = &cameras.cameras[rc];
-    let candidates = nearest_cameras(cameras, sfm, rc, settings.angles, settings.max_views);
+fn tiles_of(camera: &av_mesh::Camera, settings: &Settings) -> Vec<Region> {
     tile_regions(
         &settings.tiles,
         settings.largest,
         (camera.width, camera.height),
         settings.tile_grid,
     )
-    .into_iter()
-    .map(|region| {
-        let choose = |count: usize| {
-            if settings.choose_per_tile {
-                nearest_cameras_in_image(cameras, sfm, rc, region, &candidates, count)
-            } else {
-                candidates.clone()
-            }
-        };
-        let chosen = choose(settings.max_views_per_tile);
-        let refine_views = choose(settings.refine_views_per_tile);
-        if chosen.is_empty() || refine_views.is_empty() {
-            return Tile {
-                region,
-                depths: None,
-                refine_views,
+}
+
+/// The tiles of one view.
+fn plan_view(cameras: &Cameras, sfm: &SfmData, rc: usize, settings: &Settings) -> Vec<Tile> {
+    let camera = &cameras.cameras[rc];
+    let candidates = nearest_cameras(cameras, sfm, rc, settings.angles, settings.max_views);
+    tiles_of(camera, settings)
+        .into_iter()
+        .map(|region| {
+            let choose = |count: usize| {
+                if settings.choose_per_tile {
+                    nearest_cameras_in_image(cameras, sfm, rc, region, &candidates, count)
+                } else {
+                    candidates.clone()
+                }
             };
-        }
-        let depths = DepthListSettings {
-            region: settings.depths_per_tile.then_some(region),
-            ..settings.depths
-        };
-        Tile {
-            region,
-            depths: depth_list(cameras, sfm, rc, &chosen, &depths),
-            refine_views,
-        }
-    })
-    .collect()
+            let chosen = choose(settings.max_views_per_tile);
+            let refine_views = choose(settings.refine_views_per_tile);
+            if chosen.is_empty() || refine_views.is_empty() {
+                return Tile {
+                    region,
+                    depths: None,
+                    refine_views,
+                };
+            }
+            let depths = DepthListSettings {
+                region: settings.depths_per_tile.then_some(region),
+                ..settings.depths
+            };
+            Tile {
+                region,
+                depths: depth_list(cameras, sfm, rc, &chosen, &depths),
+                refine_views,
+            }
+        })
+        .collect()
 }
 
 fn report(planned: &[Tile]) {
@@ -640,6 +639,7 @@ fn match_view(
     rc: usize,
     settings: &Settings,
     pyramids: &mut BTreeMap<usize, Pyramid>,
+    progress: &Progress,
 ) -> anyhow::Result<ViewMaps> {
     let planned = plan_view(cameras, sfm, rc, settings);
     report(&planned);
@@ -684,6 +684,7 @@ fn match_view(
             for merged in [&mut sgm, &mut upscaled, &mut fused, &mut refined] {
                 merged.add(region, None);
             }
+            progress.add(1);
             continue;
         };
         let others: Vec<_> = list
@@ -710,6 +711,7 @@ fn match_view(
             upscaled.add(region, Some((&maps.upscaled_depth, &maps.upscaled_step)));
             fused.add(region, Some((&maps.fused_depth, &maps.fused_similarity)));
         }
+        progress.add(1);
     }
     Ok(ViewMaps {
         refined: refined.merge.finish(),
@@ -740,6 +742,9 @@ fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
     let path = |name| Path::new(arguments.get_one::<String>(name).expect("is required"));
     let downscale = positive(arguments, "downscale")?;
     let (input, images, output) = (path("input"), path("imagesFolder"), path("output"));
+    let [reading, matching] =
+        av_cli::progress().steps([("Read the scene", 1.0), ("Compute the depth maps", 50.0)]);
+    reading.start();
     let sfm = av_sfmdata::load(input).with_context(|| {
         format!(
             "the input SfMData file '{}' cannot be read",
@@ -789,13 +794,18 @@ fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
     let clients = super::gpus(arguments)?;
     fs::create_dir_all(output)
         .with_context(|| format!("cannot create the folder '{}'", output.display()))?;
+    reading.then(&matching);
+    let tiles = cameras.cameras[range.clone()]
+        .iter()
+        .map(|camera| tiles_of(camera, &settings).len());
+    matching.set_total(tiles.sum::<usize>() as u64);
     super::on_gpus(&clients, range, BTreeMap::new, |client, pyramids, rc| {
         let camera = &cameras.cameras[rc];
         let view = camera.view;
         tracing::info!("depth map of view {view} ({} / {count})", rc + 1);
         let start = Instant::now();
         // A view that cannot be matched still gets its maps, without any depth.
-        let computed = match_view(client, &cameras, &sfm, rc, &settings, pyramids)?;
+        let computed = match_view(client, &cameras, &sfm, rc, &settings, pyramids, &matching)?;
         let metadata = &sfm.views[&view].image.metadata;
         let maps = |map, step| maps_of(camera, metadata, settings.tiles, map, step);
         maps(&computed.refined, refine_apart).write(output, "")?;

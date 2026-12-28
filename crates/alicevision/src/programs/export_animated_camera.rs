@@ -98,13 +98,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match export(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(export(&matches))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -424,6 +418,14 @@ fn export(matches: &ArgMatches) -> anyhow::Result<()> {
         );
     }
 
+    let share = |asked: bool, weight: f64| if asked { weight } else { 0.0 };
+    let [reading, mapping, undistorting, writing] = av_cli::progress().steps([
+        ("Read the scene", 1.0),
+        ("Write the distortion maps", share(st_maps, 5.0)),
+        ("Undistort the images", share(undistorted, 30.0)),
+        ("Write the cameras", 1.0),
+    ]);
+    reading.start();
     let data = av_sfmdata::load(input).with_context(|| {
         format!(
             "The input SfMData file '{}' cannot be read.",
@@ -478,7 +480,9 @@ fn export(matches: &ArgMatches) -> anyhow::Result<()> {
             .with_context(|| format!("cannot create '{}'", undistort_folder.display()))?;
     }
 
+    reading.then(&mapping);
     if st_maps {
+        mapping.set_total(intrinsics.len() as u64);
         for &id in &intrinsics {
             write_st_maps(
                 &undistort_folder,
@@ -486,8 +490,10 @@ fn export(matches: &ArgMatches) -> anyhow::Result<()> {
                 &data.intrinsics[&id],
                 correct_principal_point,
             )?;
+            mapping.add(1);
         }
     }
+    mapping.then(&undistorting);
 
     let colors = ColorConfig::from_environment()?;
     let output = Output {
@@ -499,6 +505,7 @@ fn export(matches: &ArgMatches) -> anyhow::Result<()> {
     };
     if undistorted {
         tracing::info!("Build animated camera(s)...");
+        undistorting.set_total(exported.len() as u64);
         for &id in &exported {
             let view = &data.views[&id];
             write_undistorted(
@@ -506,8 +513,10 @@ fn export(matches: &ArgMatches) -> anyhow::Result<()> {
                 view,
                 view.intrinsic.and_then(|i| data.intrinsics.get(&i)),
             )?;
+            undistorting.add(1);
         }
     }
+    undistorting.then(&writing);
 
     let exported: BTreeSet<IndexT> = exported.into_iter().collect();
     // Equidistant cameras have no animated form: upstream does not look before it casts.

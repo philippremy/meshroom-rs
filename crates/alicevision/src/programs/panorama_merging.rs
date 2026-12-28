@@ -40,16 +40,13 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match merge(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(merge(&matches))
 }
 
 fn merge(arguments: &ArgMatches) -> anyhow::Result<()> {
+    let [reading, progress] =
+        av_cli::progress().steps([("Read the scene", 1.0), ("Merge the parts", 20.0)]);
+    reading.start();
     let sfm = warped::load(text(arguments, "input"))?;
     let folder = Path::new(text(arguments, "compositingFolder"));
     let output = Path::new(text(arguments, "outputPanorama"));
@@ -103,7 +100,7 @@ fn merge(arguments: &ArgMatches) -> anyhow::Result<()> {
     // Rows on their own are quick to read again.
     let kept = storage.in_strips();
     let mut writer = StripWriter::create(output, panorama, kept, Packing::Zips, &attributes);
-    let progress = av_cli::progress();
+    reading.then(&progress);
     progress.set_total(panorama.1 as u64);
     assemble(&parts, panorama, |mut rows| {
         storage.prepare(rows.as_flattened_mut());

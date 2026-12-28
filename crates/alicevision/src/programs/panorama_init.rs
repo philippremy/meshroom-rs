@@ -9,6 +9,7 @@ use std::process::ExitCode;
 use anyhow::{Context, bail, ensure};
 use av_camera::{CameraModel, DistortionKind, FisheyeCircle, Intrinsic, Projection};
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_image::{ColorConfig, read_gray, read_rgb, write_rgb8};
 use av_panorama::circle::Detector;
 use av_panorama::contact_sheet::{self, Picture, Turn};
@@ -123,13 +124,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match initialize(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(initialize(&matches))
 }
 
 fn get<T: Clone + Send + Sync + 'static>(matches: &ArgMatches, name: &str) -> T {
@@ -222,7 +217,9 @@ fn write_contact_sheet(
     shots: &[Shot],
     path: &Path,
     colors: &ColorConfig,
+    progress: &Progress,
 ) -> anyhow::Result<()> {
+    progress.set_total(order.len().min(shots.len()) as u64);
     // Rows from the highest pitch down, each by its yaw.
     let mut rows: BTreeMap<i64, Vec<(f64, IndexT)>> = BTreeMap::new();
     for (&view, shot) in order.iter().zip(shots) {
@@ -246,7 +243,11 @@ fn write_contact_sheet(
                 .collect()
         })
         .collect();
-    let read = |path: &&str| read_rgb(Path::new(path), colors);
+    let read = |path: &&str| {
+        let image = read_rgb(Path::new(path), colors);
+        progress.add(1);
+        image
+    };
     if let Some(sheet) = contact_sheet::build(&rows, THUMBNAIL, read)? {
         let values: Vec<f32> = sheet
             .pixels
@@ -308,6 +309,7 @@ fn find_circle(
     camera: &Intrinsic,
     debug: Option<&Path>,
     colors: &ColorConfig,
+    progress: &Progress,
 ) -> anyhow::Result<FisheyeCircle> {
     let mut detector = Detector::new(camera.width as usize, camera.height as usize);
     // A few at a time, as each is read in full.
@@ -318,6 +320,7 @@ fn find_circle(
             .collect::<Result<_, _>>()?;
         for image in read {
             detector.add(image)?;
+            progress.add(1);
         }
     }
     let circle = detector.find(super::hdr::seed(arguments), debug)?;
@@ -340,6 +343,16 @@ fn initialize(arguments: &ArgMatches) -> anyhow::Result<()> {
     let output: String = get(arguments, "outSfMData");
     let output = Path::new(&output);
     let folder = output.parent().unwrap_or(Path::new(""));
+    let sheet: bool = get(arguments, "buildContactSheet");
+    let circle = get::<bool>(arguments, "useFisheye") && get(arguments, "estimateFisheyeCircle");
+    let share = |asked: bool, weight: f64| if asked { weight } else { 0.0 };
+    let [reading, drawing, finding, writing] = av_cli::progress().steps([
+        ("Read the scene", 1.0),
+        ("Draw the contact sheet", share(sheet, 20.0)),
+        ("Find the fisheye circle", share(circle, 20.0)),
+        ("Write the scene", 1.0),
+    ]);
+    reading.start();
     let mut sfm = av_sfmdata::load(Path::new(&input))
         .with_context(|| format!("the input SfMData file '{input}' cannot be read"))?;
 
@@ -351,10 +364,13 @@ fn initialize(arguments: &ArgMatches) -> anyhow::Result<()> {
 
     let (rotations, shots) = rotations(arguments, sfm.views.len())?;
     let order = by_name(&sfm);
-    if get(arguments, "buildContactSheet") && !shots.is_empty() {
+    reading.then(&drawing);
+    if sheet && !shots.is_empty() {
         let path = folder.join("contactSheetImage.jpg");
-        write_contact_sheet(&sfm, &order, &shots, &path, &colors)?;
+        write_contact_sheet(&sfm, &order, &shots, &path, &colors, &drawing)?;
     }
+    drawing.then(&finding);
+    finding.set_total(sfm.views.len() as u64);
     set_poses(&mut sfm, &order, &rotations);
 
     if get(arguments, "useFisheye") {
@@ -378,7 +394,7 @@ fn initialize(arguments: &ArgMatches) -> anyhow::Result<()> {
                 if images.is_empty() {
                     continue;
                 }
-                find_circle(arguments, &images, camera, debug, &colors)
+                find_circle(arguments, &images, camera, debug, &colors, &finding)
                     .with_context(|| format!("no fisheye circle for the camera {id}"))?
             } else {
                 let (width, height) = (f64::from(camera.width), f64::from(camera.height));
@@ -404,6 +420,7 @@ fn initialize(arguments: &ArgMatches) -> anyhow::Result<()> {
         }
     }
 
+    finding.then(&writing);
     av_sfmdata::save(&sfm, output, Parts::ALL)
         .with_context(|| format!("cannot write '{}'", output.display()))
 }

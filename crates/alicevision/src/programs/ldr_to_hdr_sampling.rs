@@ -57,17 +57,14 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match hdr::on_threads(&matches, || sample(&matches)) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(hdr::on_threads(&matches, || sample(&matches)))
 }
 
 fn sample(arguments: &ArgMatches) -> anyhow::Result<()> {
     let output = hdr::path(arguments, "output");
+    let [reading, sampling] =
+        av_cli::progress().steps([("Read the scene", 1.0), ("Sample the images", 30.0)]);
+    reading.start();
     let groups = Groups::load(arguments)?;
     if groups.size == 1 {
         tracing::info!("No multi-bracketing.");
@@ -85,6 +82,8 @@ fn sample(arguments: &ArgMatches) -> anyhow::Result<()> {
         seed: hdr::seed(arguments),
         grid: false,
     };
+    reading.then(&sampling);
+    sampling.set_total(range.len() as u64);
     for (&intrinsic, members) in &groups.by_intrinsic {
         let method = method.of(groups.is_raw(intrinsic));
         let space = groups.color_space(arguments, intrinsic);
@@ -123,6 +122,7 @@ fn sample(arguments: &ArgMatches) -> anyhow::Result<()> {
                 write_places(&name("selectedPixels.png"), &samples, &images, &colors)?;
             }
             write(&name("samples.dat"), &samples)?;
+            sampling.add(1);
         }
     }
     Ok(())

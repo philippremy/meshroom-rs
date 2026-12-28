@@ -103,13 +103,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match filter_maps(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(filter_maps(&matches))
 }
 
 fn int(arguments: &ArgMatches, name: &str) -> i32 {
@@ -119,6 +113,9 @@ fn int(arguments: &ArgMatches, name: &str) -> i32 {
 fn filter_maps(arguments: &ArgMatches) -> anyhow::Result<()> {
     let path = |name| Path::new(arguments.get_one::<String>(name).expect("is required"));
     let (input, folder, output) = (path("input"), path("depthMapsFolder"), path("output"));
+    let [reading, filtering] =
+        av_cli::progress().steps([("Read the scene", 1.0), ("Filter the depth maps", 20.0)]);
+    reading.start();
     let sfm = av_sfmdata::load(input).with_context(|| {
         format!(
             "the input SfMData file '{}' cannot be read",
@@ -174,6 +171,8 @@ fn filter_maps(arguments: &ArgMatches) -> anyhow::Result<()> {
         .with_context(|| format!("cannot create the folder '{}'", output.display()))?;
 
     tracing::info!("Filter depth maps.");
+    reading.then(&filtering);
+    filtering.set_total(range.len() as u64);
     let read = |index: usize| {
         let camera = &cameras.cameras[index];
         let path = folder.join(format!("{}_depthMap.exr", camera.view));
@@ -246,6 +245,7 @@ fn filter_maps(arguments: &ArgMatches) -> anyhow::Result<()> {
                 av_depthmap::normal_map(client, gpu, &depth, size.0 as u32, size.1 as u32);
             maps.write_normals(output, &normals)?;
         }
+        filtering.add(1);
         tracing::info!("view {view} done in {:.2} s", start.elapsed().as_secs_f64());
         Ok(())
     };

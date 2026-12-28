@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_image::{ColorConfig, read_rgb};
 use av_sfmdata::SfmData;
 use rayon::prelude::*;
@@ -20,7 +21,7 @@ pub enum Error {
 
 /// Gives every landmark the color of the pixel at which one view sees it: of the views that
 /// see it, the one that sees the most landmarks, so that few images are read.
-pub fn colorize(sfm: &mut SfmData, colors: &ColorConfig) -> Result<(), Error> {
+pub fn colorize(sfm: &mut SfmData, colors: &ColorConfig, progress: &Progress) -> Result<(), Error> {
     let mut seen: BTreeMap<IndexT, usize> = BTreeMap::new();
     for landmark in sfm.landmarks.values() {
         for &view in landmark.observations.keys() {
@@ -45,6 +46,7 @@ pub fn colorize(sfm: &mut SfmData, colors: &ColorConfig) -> Result<(), Error> {
         }
     }
 
+    progress.start().set_total(tasks.len() as u64);
     let found: Vec<Vec<(IndexT, [u8; 3])>> = tasks
         .into_par_iter()
         .map(|(view, landmarks)| {
@@ -55,6 +57,7 @@ pub fn colorize(sfm: &mut SfmData, colors: &ColorConfig) -> Result<(), Error> {
             }
             // A marker's center may lie outside the image.
             let inside = |value: f64, size: usize| value.clamp(0.0, (size - 1) as f64) as usize;
+            progress.add(1);
             Ok(landmarks
                 .into_iter()
                 .map(|(id, [x, y])| {

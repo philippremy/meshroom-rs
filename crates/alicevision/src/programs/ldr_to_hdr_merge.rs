@@ -111,18 +111,15 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match hdr::on_threads(&matches, || merge_groups(&matches)) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(hdr::on_threads(&matches, || merge_groups(&matches)))
 }
 
 fn merge_groups(arguments: &ArgMatches) -> anyhow::Result<()> {
     let output = hdr::path(arguments, "outSfMData");
     let folder = output.parent().unwrap_or(Path::new(""));
+    let [reading, merging] =
+        av_cli::progress().steps([("Read the scene", 1.0), ("Merge the images", 30.0)]);
+    reading.start();
     let groups = Groups::load(arguments)?;
     let by_pass = get(arguments, "byPass") || groups.size == 1;
     let references = groups
@@ -183,6 +180,8 @@ fn merge_groups(arguments: &ArgMatches) -> anyhow::Result<()> {
     }
 
     let colors = ColorConfig::from_environment()?;
+    reading.then(&merging);
+    merging.set_total(range.len() as u64);
     let mut responses: BTreeMap<IndexT, Curve> = BTreeMap::new();
     for (position, job) in merged.iter().enumerate() {
         if !range.contains(&position) {
@@ -197,6 +196,7 @@ fn merge_groups(arguments: &ArgMatches) -> anyhow::Result<()> {
             }
         };
         write_merged(arguments, &groups, job, position, response, &colors)?;
+        merging.add(1);
     }
     Ok(())
 }

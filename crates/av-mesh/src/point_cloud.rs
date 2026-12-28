@@ -6,6 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
+use av_core::progress::Progress;
 use av_image::{Map, read_exr_map, read_png_gray};
 use av_sfmdata::SfmData;
 use kiddo::{ImmutableKdTree, SquaredEuclidean};
@@ -313,13 +314,16 @@ fn create_vertices_with_visibilities(
     sim_score: &[f32],
     attrs: &mut [VertexInfo],
     params: &FuseParams,
+    progress: &Progress,
 ) -> Result<(), Error> {
+    progress.start().set_total(cams.len() as u64);
     let tree = PointTree::new(coords)?;
     tracing::info!("KdTree created.");
 
     let mut sums = vec![Vector3::<f64>::zeros(); coords.len()];
     let mut counts = vec![0i32; coords.len()];
-    for &c in cams {
+    for (k, &c) in cams.iter().enumerate() {
+        progress.set(k as u64);
         let camera = &cameras.cameras[c];
         let depth = match read_exr_map(&folder.path(camera.view, "depthMap.exr")) {
             Ok(map) if !map.values.is_empty() => map,
@@ -420,6 +424,7 @@ impl PointCloud {
         landmarks: bool,
         fuse: Option<&FuseParams>,
         settings: &CloudSettings,
+        progress: &Progress,
     ) -> Result<(), Error> {
         tracing::info!("Creating dense point cloud.");
         let h = hexahedron;
@@ -431,7 +436,7 @@ impl PointCloud {
         } as f32;
 
         if let (Some(params), Some(folder)) = (fuse, folder) {
-            self.fuse_from_depth_maps(cameras, folder, cams, Some(h), params)?;
+            self.fuse_from_depth_maps(cameras, folder, cams, Some(h), params, progress)?;
         }
         if landmarks {
             self.add_points_from_sfm(cameras, sfm, h);
@@ -467,7 +472,18 @@ impl PointCloud {
         cams: &[usize],
         hexahedron: Option<&Hexahedron>,
         params: &FuseParams,
+        progress: &Progress,
     ) -> Result<(), Error> {
+        let [reading, seeing, filtering, refining] = progress.steps([
+            ("Read the depth maps", 4.0),
+            ("Find the views that see each point", 1.0),
+            ("Filter the points", 0.5),
+            (
+                "Move the points",
+                if params.refine_fuse { 1.0 } else { 0.0 },
+            ),
+        ]);
+        reading.start().set_total(cams.len() as u64);
         tracing::info!("fuseFromDepthMaps, maxVertices: {}", params.max_points);
         let folder = MapFolder { folder };
 
@@ -496,7 +512,8 @@ impl PointCloud {
         tracing::info!("minVis: {}", params.min_vis);
 
         tracing::info!("Load depth maps and add points.");
-        for &c in cams {
+        for (k, &c) in cams.iter().enumerate() {
+            reading.set(k as u64);
             let camera = &cameras.cameras[c];
             let depth = match read_exr_map(&folder.path(camera.view, "depthMap.exr")) {
                 Ok(map) if !map.values.is_empty() => map,
@@ -606,6 +623,7 @@ impl PointCloud {
         remove_invalid(&mut coords, &mut pix_size, &mut sim_score, None);
         tracing::info!("3D points loaded and filtered to {} points.", coords.len());
 
+        reading.finish();
         tracing::info!("Init visibilities to compute angle scores");
         let mut attrs = vec![VertexInfo::default(); coords.len()];
         create_vertices_with_visibilities(
@@ -617,7 +635,10 @@ impl PointCloud {
             &sim_score,
             &mut attrs,
             params,
+            &seeing,
         )?;
+        seeing.finish();
+        filtering.start();
 
         tracing::info!("Compute max angle per point");
         tracing::info!("angleFactor: {}", params.angle_factor);
@@ -701,6 +722,7 @@ impl PointCloud {
             params.max_points
         );
 
+        filtering.finish();
         if params.refine_fuse {
             tracing::info!("Create final visibilities");
             create_vertices_with_visibilities(
@@ -712,8 +734,10 @@ impl PointCloud {
                 &sim_score,
                 &mut attrs,
                 params,
+                &refining,
             )?;
         }
+        refining.finish();
         if coords.is_empty() {
             return Err(Error::Empty);
         }

@@ -132,13 +132,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match estimate(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(estimate(&matches))
 }
 
 fn get<T: Clone + Send + Sync + 'static>(matches: &ArgMatches, name: &str) -> T {
@@ -171,6 +165,15 @@ fn options(arguments: &ArgMatches) -> Options {
 }
 
 fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
+    let [reading, loading, orienting, refining, coloring, writing] = av_cli::progress().steps([
+        ("Read the features", 1.0),
+        ("Read the matches", 0.5),
+        ("Find the rotations", 1.0),
+        ("Refine the cameras", 1.0),
+        ("Color the points", 1.0),
+        ("Write the scene", 6.0),
+    ]);
+    reading.start();
     let input: String = get(arguments, "input");
     let mut sfm = av_sfmdata::load(Path::new(&input))
         .with_context(|| format!("the input SfMData file '{input}' cannot be read"))?;
@@ -185,13 +188,6 @@ fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
         .build_global()
         .context("cannot start the threads")?;
 
-    let [reading, orienting, refining, coloring] = av_cli::progress().steps([
-        ("Read the matches", 1.0),
-        ("Find the rotations", 2.0),
-        ("Refine the cameras", 4.0),
-        ("Color the points", 2.0),
-    ]);
-    reading.start();
     let feature_folders = paths(arguments, "featuresFolders");
     let match_folders = paths(arguments, "matchesFolders");
     let views: BTreeSet<IndexT> = sfm.views.keys().copied().collect();
@@ -202,7 +198,9 @@ fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
         &views,
         &all(&sfm.features_folders, &feature_folders),
         &kinds,
+        &reading,
     )?;
+    reading.then(&loading);
     let folders = all(&sfm.matches_folders, &match_folders);
     let folders: Vec<&Path> = folders.iter().map(PathBuf::as_path).collect();
     let mut pairwise = matches::load(&folders)?;
@@ -211,17 +209,15 @@ fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
         panorama::filter_matches(&mut pairwise);
     }
     tracing::info!("{} pairs of views are matched", pairwise.len());
-    reading.finish();
+    loading.then(&orienting);
 
-    orienting.start();
     let priors = sfm.poses.clone();
-    panorama::orient(&mut sfm, &features, &pairwise, &options)?;
-    orienting.finish();
-    refining.start();
+    panorama::orient(&mut sfm, &features, &pairwise, &options, &orienting)?;
+    orienting.then(&refining);
     if get(arguments, "refine") {
-        panorama::adjust(&mut sfm, &priors, &features, &pairwise, &options)?;
+        panorama::adjust(&mut sfm, &priors, &features, &pairwise, &options, &refining)?;
     }
-    refining.finish();
+    refining.then(&coloring);
 
     // To where the given rotations have the first view, or else upright.
     let known = sfm
@@ -239,10 +235,9 @@ fn estimate(arguments: &ArgMatches) -> anyhow::Result<()> {
         turn * about(Vector3::y(), "offsetLongitude") * about(Vector3::x(), "offsetLatitude");
     panorama::turn(&mut sfm, &turn);
 
-    coloring.start();
     panorama::build_landmarks(&mut sfm);
-    colorize(&mut sfm, &ColorConfig::from_environment()?)?;
-    coloring.finish();
+    colorize(&mut sfm, &ColorConfig::from_environment()?, &coloring)?;
+    coloring.then(&writing);
 
     for folder in feature_folders {
         if !sfm.features_folders.contains(&folder) {

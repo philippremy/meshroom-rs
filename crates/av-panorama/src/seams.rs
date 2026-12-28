@@ -5,6 +5,7 @@
 //! where the images look alike, at coarse scales first: each image in turn takes over the
 //! pixels that make the borders better, which is a minimum cut.
 
+use av_core::progress::Progress;
 use av_robust::MaxFlow;
 use rayon::prelude::*;
 
@@ -146,7 +147,13 @@ impl GraphCut {
         }
     }
 
-    pub fn run(self) -> Raster<u32> {
+    pub fn run(self, progress: &Progress) -> Raster<u32> {
+        // The work at a scale grows with its pixels.
+        let pixels = |level: &Level| (level.width * level.height) as u64;
+        progress
+            .start()
+            .set_total(self.levels.iter().map(pixels).sum());
+        let mut done = 0;
         let top = self.levels.len() - 1;
         let size = |level: &Level| (level.width as usize, level.height as usize);
         let (width, height) = size(&self.levels[top]);
@@ -156,7 +163,12 @@ impl GraphCut {
             // Anywhere at first, then near to where they are.
             let share = if k == top { 1.0 } else { 0.2 };
             let (w, h) = (share * level.width as f64, share * level.height as f64);
-            level.improve(&mut labels, w.hypot(h).floor() as f32);
+            let at_scale = |share: f64| {
+                progress.set(done + (pixels(level) as f64 * share) as u64);
+            };
+            level.improve(&mut labels, w.hypot(h).floor() as f32, at_scale);
+            done += pixels(level);
+            progress.set(done);
             if k > 0 {
                 let (width, height) = size(&self.levels[k - 1]);
                 labels = Raster::from_fn(width, height, |x, y| labels.at(x / 2, y / 2));
@@ -190,11 +202,15 @@ impl Level {
         })
     }
 
-    fn improve(&self, labels: &mut Raster<u32>, reach: f32) {
+    /// Tells `report` how much of the rounds is done.
+    fn improve(&self, labels: &mut Raster<u32>, reach: f32, report: impl Fn(f64)) {
         let mut costs = vec![f64::MAX; self.pieces.len()];
-        for _ in 0..ROUNDS {
+        let steps = (ROUNDS * costs.len()) as f64;
+        for round in 0..ROUNDS {
             let mut changed = false;
+            let before = round * costs.len();
             for (label, last) in costs.iter_mut().enumerate() {
+                report((before + label) as f64 / steps);
                 let cost = self.expand(label as u32, labels, reach);
                 changed |= cost != *last;
                 *last = cost;
@@ -564,7 +580,7 @@ mod tests {
         for (left, colors, mask) in &pieces {
             graph.add((*left, 0), colors, mask);
         }
-        graph.run()
+        graph.run(&Progress::new(""))
     }
 
     #[test]

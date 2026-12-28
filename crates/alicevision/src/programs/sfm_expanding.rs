@@ -167,13 +167,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match expand_scene(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(expand_scene(&matches))
 }
 
 fn get<T: Clone + Send + Sync + 'static>(matches: &ArgMatches, name: &str) -> T {
@@ -272,6 +266,12 @@ fn save(sfm: &SfmData, path: &str, parts: Parts) -> anyhow::Result<()> {
 }
 
 fn expand_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
+    let [reading, expanding, writing] = av_cli::progress().steps([
+        ("Read the tracks", 1.0),
+        ("Place the cameras", 20.0),
+        ("Write the scene", 1.0),
+    ]);
+    reading.start();
     let input: String = get(arguments, "input");
     let mut sfm = av_sfmdata::load(Path::new(&input))
         .with_context(|| format!("cannot read the SfMData file '{input}'"))?;
@@ -304,12 +304,14 @@ fn expand_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         .context("cannot start the threads")?;
 
     let output: String = get(arguments, "output");
-    if let Err(error) = expand(&mut sfm, &tracks, &options(arguments)) {
+    reading.then(&expanding);
+    if let Err(error) = expand(&mut sfm, &tracks, &options(arguments), &expanding) {
         // What has been done so far is kept: it can be resumed from.
         tracing::error!("saving the partial scene to '{output}'");
         save(&sfm, &output, Parts::ALL)?;
         return Err(error.into());
     }
+    expanding.then(&writing);
     save(&sfm, &output, Parts::ALL)?;
 
     let cameras: String = get(arguments, "outputViewsAndPoses");

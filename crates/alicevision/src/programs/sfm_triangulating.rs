@@ -59,13 +59,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match triangulate(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(triangulate(&matches))
 }
 
 fn get<T: Clone + Send + Sync + 'static>(matches: &ArgMatches, name: &str) -> T {
@@ -73,6 +67,12 @@ fn get<T: Clone + Send + Sync + 'static>(matches: &ArgMatches, name: &str) -> T 
 }
 
 fn triangulate(arguments: &ArgMatches) -> anyhow::Result<()> {
+    let [reading, triangulating, writing] = av_cli::progress().steps([
+        ("Read the tracks", 3.0),
+        ("Triangulate the points", 3.0),
+        ("Write the scene", 2.0),
+    ]);
+    reading.start();
     let input: String = get(arguments, "input");
     let mut sfm = av_sfmdata::load(Path::new(&input))
         .with_context(|| format!("cannot read the SfMData file '{input}'"))?;
@@ -95,7 +95,15 @@ fn triangulate(arguments: &ArgMatches) -> anyhow::Result<()> {
     ensure!(!cameras.is_empty(), "no view of the scene has a camera");
     let numbers: Vec<usize> = tracks.keys().copied().collect();
     let mut generator = Mt19937::new(seed(arguments));
-    let made = triangulate_tracks(&options, &cameras, &tracks, &numbers, &mut generator);
+    reading.then(&triangulating);
+    let made = triangulate_tracks(
+        &options,
+        &cameras,
+        &tracks,
+        &numbers,
+        &mut generator,
+        &triangulating,
+    );
     tracing::info!(
         "{} of {} tracks are seen by enough of the {} cameras",
         made.len(),
@@ -109,6 +117,7 @@ fn triangulate(arguments: &ArgMatches) -> anyhow::Result<()> {
         .collect();
     tracing::info!("{} landmarks, {before} before", sfm.landmarks.len());
 
+    triangulating.then(&writing);
     let output: String = get(arguments, "output");
     av_sfmdata::save(&sfm, Path::new(&output), Parts::ALL)
         .with_context(|| format!("cannot write '{output}'"))

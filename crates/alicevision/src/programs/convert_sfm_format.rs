@@ -73,13 +73,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match convert(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(convert(&matches))
 }
 
 fn parts(matches: &ArgMatches) -> Parts {
@@ -117,6 +111,9 @@ fn convert(matches: &ArgMatches) -> anyhow::Result<()> {
     };
     let (input, output) = (path("input")?, path("output")?);
 
+    let [reading, writing] =
+        av_cli::progress().steps([("Read the scene", 1.0), ("Write the scene", 1.0)]);
+    reading.start();
     let mut data =
         av_sfmdata::load(input).with_context(|| format!("cannot read '{}'", input.display()))?;
 
@@ -133,6 +130,7 @@ fn convert(matches: &ArgMatches) -> anyhow::Result<()> {
         )?;
     }
 
+    reading.then(&writing);
     av_sfmdata::save(&data, output, parts(matches))
         .with_context(|| format!("cannot save '{}'", output.display()))
 }

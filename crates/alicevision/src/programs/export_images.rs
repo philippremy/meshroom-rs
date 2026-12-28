@@ -134,14 +134,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match export(&matches) {
-        Ok(true) => ExitCode::SUCCESS,
-        Ok(false) => ExitCode::FAILURE,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(export(&matches))
 }
 
 fn get<'a>(arguments: &'a ArgMatches, name: &str) -> &'a str {
@@ -426,7 +419,7 @@ fn zero_padded(value: i32, length: usize) -> String {
     format!("{}{zeros}{}", &text[..sign], &text[sign..])
 }
 
-fn export(arguments: &ArgMatches) -> anyhow::Result<bool> {
+fn export(arguments: &ArgMatches) -> anyhow::Result<()> {
     let input = get(arguments, "input");
     let target = get(arguments, "target");
     let folder = PathBuf::from(get(arguments, "output"));
@@ -458,6 +451,12 @@ fn export(arguments: &ArgMatches) -> anyhow::Result<bool> {
     fs::create_dir_all(&folder)
         .with_context(|| format!("cannot create the folder '{}'", folder.display()))?;
 
+    let [reading, exporting, writing] = av_cli::progress().steps([
+        ("Read the scenes", 1.0),
+        ("Export the images", 30.0),
+        ("Write the scene", 1.0),
+    ]);
+    reading.start();
     let source = av_sfmdata::load(Path::new(input))
         .with_context(|| format!("The input SfMData file '{input}' cannot be read."))?;
     let mut target_scene = av_sfmdata::load(Path::new(target))
@@ -466,7 +465,7 @@ fn export(arguments: &ArgMatches) -> anyhow::Result<bool> {
     let Some((range_start, range_end)) = view_range(range_start, range_size, source.views.len())?
     else {
         tracing::warn!("Nothing to compute.");
-        return Ok(true);
+        return Ok(());
     };
 
     let name_of = |view: &av_sfmdata::View| -> PathBuf {
@@ -554,6 +553,8 @@ fn export(arguments: &ArgMatches) -> anyhow::Result<bool> {
         .num_threads(threads)
         .build()
         .context("cannot start the threads")?;
+    reading.then(&exporting);
+    exporting.set_total(jobs.len() as u64);
     let next = AtomicUsize::new(0);
     let failures = AtomicUsize::new(0);
     pool.scope(|scope| {
@@ -567,11 +568,13 @@ fn export(arguments: &ArgMatches) -> anyhow::Result<bool> {
                         tracing::error!("{error:#}");
                         failures.fetch_add(1, Ordering::Relaxed);
                     }
+                    exporting.add(1);
                 }
             });
         }
     });
 
+    exporting.then(&writing);
     if range_start == 0 && !output_scene.is_empty() {
         av_sfmdata::save(&target_scene, Path::new(output_scene), Parts::ALL).with_context(
             || format!("the output SfMData file '{output_scene}' cannot be written"),
@@ -579,9 +582,9 @@ fn export(arguments: &ArgMatches) -> anyhow::Result<bool> {
     }
     let failed = failures.load(Ordering::Relaxed);
     if failed > 0 {
-        tracing::error!("{failed} images could not be exported.");
+        bail!("{failed} images could not be exported.");
     }
-    Ok(failed == 0)
+    Ok(())
 }
 
 #[cfg(test)]

@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use av_camera::{Intrinsic, Projection, rotation_vector};
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_core::svd::svd;
 use av_features::DescriberType;
 use av_matching::matches::PairwiseMatches;
@@ -214,6 +215,7 @@ fn relations(
     features: &Features,
     matches: &PairwiseMatches,
     options: &Options,
+    progress: &Progress,
 ) -> Result<Vec<Relation>, Error> {
     let posed: Vec<(IndexT, IndexT, Matrix3<f64>)> = sfm
         .views
@@ -259,10 +261,12 @@ fn relations(
             of_poses.entry((a, b)).or_default().push(pair);
         }
     }
+    progress.start().set_total(of_poses.len() as u64);
     let scene: &SfmData = sfm;
     let of_pairs: Vec<Option<(Relation, Vec<Constraint2d>)>> = of_poses
         .into_par_iter()
         .map(|((first, second), pairs)| {
+            progress.add(1);
             let seen = rays_of(scene, features, matches, &pairs)?;
             // Seeded by the pair, so that threads change nothing.
             let mut generator = Mt19937::from_seed_sequence(&[options.seed, first, second]);
@@ -332,8 +336,9 @@ pub fn orient(
     features: &Features,
     matches: &PairwiseMatches,
     options: &Options,
+    progress: &Progress,
 ) -> Result<(), Error> {
-    let relations = relations(sfm, features, matches, options)?;
+    let relations = relations(sfm, features, matches, options, progress)?;
     if relations.is_empty() {
         return Err(Error::NoRotation);
     }
@@ -394,6 +399,7 @@ pub fn adjust(
     features: &Features,
     matches: &PairwiseMatches,
     options: &Options,
+    progress: &Progress,
 ) -> Result<(), Error> {
     let rotation = BundleOptions {
         max_iterations: 300,
@@ -416,6 +422,15 @@ pub fn adjust(
         min_views_for_center: 1,
         ..distortion
     };
+    let again = priors.len() == sfm.views.len();
+    let times = if options.lock_intrinsics {
+        1
+    } else {
+        2 + u64::from(options.refine_with_focal)
+            + u64::from(options.refine_with_focal_and_distortion)
+            + u64::from(again)
+    };
+    progress.start().set_total(times);
     let refine = |sfm: &mut SfmData, what: &'static str, options: &BundleOptions| {
         let summary = bundle::adjust(sfm, options, &States::default())?;
         if summary.termination == av_solver::Termination::Failure {
@@ -427,6 +442,7 @@ pub fn adjust(
             error(summary.initial_cost),
             error(summary.final_cost)
         );
+        progress.add(1);
         Ok(())
     };
 
@@ -445,7 +461,7 @@ pub fn adjust(
         )?;
     }
     refine(sfm, "the rotations and intrinsics", &all)?;
-    if priors.len() == sfm.views.len() {
+    if again {
         // From the given rotations again, with the matches that fit them.
         sfm.poses.clone_from(priors);
         match_to_poses(sfm, features, matches, options.max_angle_to_prior_refined)?;
@@ -644,11 +660,19 @@ mod tests {
             start.offset = Vector2::zeros();
             start.distortion.as_mut().unwrap().params = vec![0.0; 3];
 
-            orient(&mut sfm, &features, &matches, &options).unwrap();
+            orient(&mut sfm, &features, &matches, &options, &Progress::new("")).unwrap();
             assert_eq!(sfm.poses.len(), 12);
             let coarse = error(&sfm, &truth);
             assert!(coarse < 8.0, "{model:?} {relative:?}: {coarse}");
-            adjust(&mut sfm, &BTreeMap::new(), &features, &matches, &options).unwrap();
+            adjust(
+                &mut sfm,
+                &BTreeMap::new(),
+                &features,
+                &matches,
+                &options,
+                &Progress::new(""),
+            )
+            .unwrap();
             let fine = error(&sfm, &truth);
             assert!(fine < 0.02, "{model:?} {relative:?}: {fine}");
             let found = &sfm.intrinsics[&7];
@@ -677,9 +701,17 @@ mod tests {
             camera.pose.rotation = rotation_exp(&off) * camera.pose.rotation;
         }
         let priors = sfm.poses.clone();
-        orient(&mut sfm, &features, &matches, &options).unwrap();
+        orient(&mut sfm, &features, &matches, &options, &Progress::new("")).unwrap();
         assert_eq!(sfm.poses.len(), 12);
-        adjust(&mut sfm, &priors, &features, &matches, &options).unwrap();
+        adjust(
+            &mut sfm,
+            &priors,
+            &features,
+            &matches,
+            &options,
+            &Progress::new(""),
+        )
+        .unwrap();
         assert!(error(&sfm, &truth) < 0.7);
         assert_eq!(sfm.rotation_priors.len(), 12 * 11);
     }

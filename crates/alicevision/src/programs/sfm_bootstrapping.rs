@@ -86,13 +86,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match bootstrap_scene(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(bootstrap_scene(&matches))
 }
 
 fn get<'a>(matches: &'a ArgMatches, name: &str) -> &'a str {
@@ -181,6 +175,13 @@ fn bootstrap_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     if method != "classic" {
         bail!("the method '{method}' is not ported yet");
     }
+    let [reading, choosing, starting, writing] = av_cli::progress().steps([
+        ("Read the tracks", 2.0),
+        ("Choose the pair to start from", 3.0),
+        ("Place the first points", 1.0),
+        ("Write the scene", 1.0),
+    ]);
+    reading.start();
     let input = get(arguments, "input");
     let mut sfm = av_sfmdata::load(Path::new(input))
         .with_context(|| format!("cannot read the SfMData file '{input}'"))?;
@@ -219,8 +220,10 @@ fn bootstrap_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         soft_minimum: angle("minAngleSoftInitialPair"),
         maximum: angle("maxAngleInitialPair"),
     };
-    let choice = bootstrap::best_pair(&sfm, &tracks, &pairs, angles)?
+    reading.then(&choosing);
+    let choice = bootstrap::best_pair(&sfm, &tracks, &pairs, angles, &choosing)?
         .context("no pair is usable to start from")?;
+    choosing.then(&starting);
     bootstrap::start(&mut sfm, &tracks, choice.pair)?;
 
     tracing::info!("starting from the pair with score {}:", choice.score);
@@ -237,6 +240,7 @@ fn bootstrap_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         sfm.views.get_mut(&view).expect("was just listed").resection = Some(0);
     }
 
+    starting.then(&writing);
     let output = get(arguments, "output");
     av_sfmdata::save(&sfm, Path::new(output), Parts::ALL)
         .with_context(|| format!("cannot write '{output}'"))?;

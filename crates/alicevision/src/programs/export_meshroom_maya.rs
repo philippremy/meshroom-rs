@@ -40,13 +40,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match export(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(export(&matches))
 }
 
 /// The image at `size`, each of its pixels the one of the source whose area contains its
@@ -91,6 +85,12 @@ fn export(matches: &ArgMatches) -> anyhow::Result<()> {
             .with_context(|| format!("cannot create '{}'", directory.display()))?;
     }
 
+    let [reading, writing, shrinking] = av_cli::progress().steps([
+        ("Read the scene", 1.0),
+        ("Write the scene", 1.0),
+        ("Write the small images", 20.0),
+    ]);
+    reading.start();
     let data = av_sfmdata::load(input).with_context(|| {
         format!(
             "The input SfMData file '{}' cannot be read.",
@@ -99,11 +99,14 @@ fn export(matches: &ArgMatches) -> anyhow::Result<()> {
     })?;
 
     tracing::info!("Exporting SfM scene for MeshroomMaya ...");
+    reading.then(&writing);
     let scene = folder.join("scene.abc");
     av_sfmdata::save(&data, &scene, Parts::ALL)
         .with_context(|| format!("cannot save '{}'", scene.display()))?;
 
     let colors = ColorConfig::from_environment()?;
+    writing.then(&shrinking);
+    shrinking.set_total(data.views.len() as u64);
     for view in data.views.values() {
         let camera = view.intrinsic.and_then(|i| data.intrinsics.get(&i));
         let Some(camera) = camera else {
@@ -144,6 +147,7 @@ fn export(matches: &ArgMatches) -> anyhow::Result<()> {
             size,
             thumbnail,
         )?;
+        shrinking.add(1);
     }
     Ok(())
 }

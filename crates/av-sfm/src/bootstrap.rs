@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_matching::tracks::{self, StoredTrack, StoredTracks};
 use av_multiview::triangulate_in_front;
 use av_sfmdata::{CameraPose, Landmark, Observation, Pose, SfmData, View};
@@ -161,10 +162,16 @@ pub fn best_pair<'p>(
     tracks: &Tracks,
     pairs: &'p [RelativePose],
     angles: Angles,
+    progress: &Progress,
 ) -> Result<Option<Choice<'p>>, Error> {
+    progress.start().set_total(pairs.len() as u64);
     let scores: Vec<_> = pairs
         .par_iter()
-        .map(|pair| score(sfm, tracks, pair, angles))
+        .map(|pair| {
+            let scored = score(sfm, tracks, pair, angles);
+            progress.add(1);
+            scored
+        })
         .collect::<Result<_, _>>()?;
     let mut best: Option<Choice> = None;
     for (pair, scored) in pairs.iter().zip(scores) {

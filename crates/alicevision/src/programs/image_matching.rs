@@ -10,6 +10,7 @@ use std::str::FromStr;
 use anyhow::{Context, bail, ensure};
 use av_camera::CameraModel;
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_features::{DescriberType, Descriptors, read_descriptors};
 use av_matching::image_matching::{
     between, exhaustive, keyframes_window, mirrored, sequential, similar,
@@ -146,13 +147,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match match_images(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(match_images(&matches))
 }
 
 /// Reads the parts of a scene that upstream reads here, which is what ends up in the combined
@@ -216,6 +211,7 @@ fn documents(
     data: &SfmData,
     folders: &[PathBuf],
     limit: usize,
+    progress: &Progress,
 ) -> anyhow::Result<BTreeMap<IndexT, Document>> {
     let views: Vec<IndexT> = data.views.keys().copied().collect();
     let documents = views
@@ -236,6 +232,7 @@ fn documents(
                 Descriptors::Bytes(values) => tree.document(values),
                 Descriptors::Floats(values) => tree.document(values),
             };
+            progress.add(1);
             Ok((view, document))
         })
         .collect::<anyhow::Result<BTreeMap<_, _>>>()?;
@@ -250,6 +247,7 @@ fn tree_pairs(
     b: Option<&SfmData>,
     mode: Mode,
     pairs: &mut Pairs,
+    progress: &Progress,
 ) -> anyhow::Result<()> {
     let count = |name| *arguments.get_one::<usize>(name).expect("has a default");
     let text = |name| arguments.get_one::<String>(name).map_or("", String::as_str);
@@ -259,6 +257,12 @@ fn tree_pairs(
         !path.is_empty(),
         "the vocabulary tree methods need a tree, given as --tree"
     );
+    let [loading, reading, comparing] = progress.steps([
+        ("Load the vocabulary tree", 1.0),
+        ("Read the descriptors", 4.0),
+        ("Compare the images", 1.0),
+    ]);
+    loading.start();
     let tree = VocabularyTree::load(Path::new(path))
         .with_context(|| format!("cannot read the vocabulary tree '{path}'"))?;
     if !text("weights").is_empty() {
@@ -276,9 +280,11 @@ fn tree_pairs(
         .map(PathBuf::from)
         .collect();
     let limit = count("maxDescriptors");
-    let of_a = documents(&tree, a, &folders, limit)?;
+    loading.then(&reading);
+    reading.set_total((a.views.len() + b.map_or(0, |b| b.views.len())) as u64);
+    let of_a = documents(&tree, a, &folders, limit, &reading)?;
     let of_b = b
-        .map(|b| documents(&tree, b, &folders, limit))
+        .map(|b| documents(&tree, b, &folders, limit, &reading))
         .transpose()?
         .unwrap_or_default();
 
@@ -288,13 +294,15 @@ fn tree_pairs(
         Mode::WithBoth => &[&[&of_a, &of_b]],
         Mode::WithinAndAcross => &[&[&of_a], &[&of_b]],
     };
+    reading.then(&comparing);
+    comparing.set_total((databases.len() * of_a.len()) as u64);
     for parts in databases {
         let images = parts
             .iter()
             .flat_map(|part| part.iter().map(|(&view, document)| (view, document)))
             .collect();
         let database = Database::new(tree.words(), &images);
-        similar(&of_a, &database, count("nbMatches"), pairs);
+        similar(&of_a, &database, count("nbMatches"), pairs, &comparing);
     }
     Ok(())
 }
@@ -319,6 +327,12 @@ fn match_images(matches: &ArgMatches) -> anyhow::Result<()> {
         );
     }
 
+    let [reading, selecting, writing] = av_cli::progress().steps([
+        ("Read the scenes", 1.0),
+        ("Select the pairs", 8.0),
+        ("Write the pairs", 1.0),
+    ]);
+    reading.start();
     let mut a = load(text("input"))?;
     let b = if two {
         load(text("inputB"))?
@@ -330,6 +344,7 @@ fn match_images(matches: &ArgMatches) -> anyhow::Result<()> {
         a.views.retain(|view, _| !b.views.contains_key(view));
     }
 
+    reading.then(&selecting);
     let method = select(method, &a, &b, count("minNbImages"))?;
     tracing::info!("using the {} method", method.name());
     let mut pairs = Pairs::new();
@@ -356,13 +371,14 @@ fn match_images(matches: &ArgMatches) -> anyhow::Result<()> {
             if method == Method::SequentialAndVocabularyTree {
                 sequential(&a, count("nbNeighbors"), &mut pairs);
             }
-            tree_pairs(matches, &a, two.then_some(&b), mode, &mut pairs)?;
+            tree_pairs(matches, &a, two.then_some(&b), mode, &mut pairs, &selecting)?;
         }
         Method::Frustum => bail!("the Frustum method is not ported yet"),
         Method::FrustumOrVocabularyTree => unreachable!("decided by `select`"),
     }
     tracing::info!("selected {} image pairs", pairs.len());
 
+    selecting.then(&writing);
     let output = Path::new(text("output"));
     if let Some(folder) = output.parent().filter(|f| !f.as_os_str().is_empty()) {
         fs::create_dir_all(folder)

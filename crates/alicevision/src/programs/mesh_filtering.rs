@@ -134,13 +134,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match filter(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(filter(&matches))
 }
 
 fn value<T: Clone + Send + Sync + 'static>(arguments: &ArgMatches, name: &str) -> T {
@@ -169,6 +163,14 @@ fn filter(arguments: &ArgMatches) -> anyhow::Result<()> {
             .with_context(|| format!("cannot create '{}'", directory.display()))?;
     }
 
+    let [reading, filtering, cleaning, smoothing, writing] = av_cli::progress().steps([
+        ("Read the mesh", 2.0),
+        ("Filter the triangles", 1.0),
+        ("Clean the mesh", 3.0),
+        ("Smooth the mesh", 2.0),
+        ("Write the mesh", 3.0),
+    ]);
+    reading.start();
     let mut mesh = Mesh::read(input).with_context(|| {
         format!(
             "Unable to read input mesh from the file: {}",
@@ -190,6 +192,7 @@ fn filter(arguments: &ArgMatches) -> anyhow::Result<()> {
         mesh.triangles.len()
     );
 
+    reading.then(&filtering);
     // The points that may move, if not all.
     let mut can_move: Option<Vec<bool>> = match smoothing_subset {
         Subset::All => None,
@@ -199,6 +202,7 @@ fn filter(arguments: &ArgMatches) -> anyhow::Result<()> {
 
     if large_factor != 0.0 || ratio != 0.0 {
         tracing::info!("Start mesh filtering.");
+        filtering.set_total(filtering_iterations as u64);
         for i in 0..filtering_iterations {
             tracing::info!("Mesh filtering: iteration {i}");
             let mut stay = vec![true; mesh.triangles.len()];
@@ -214,6 +218,7 @@ fn filter(arguments: &ArgMatches) -> anyhow::Result<()> {
                 mesh.filter_triangles_by_ratio(ratio, consider.as_deref(), &mut stay);
             }
             mesh.keep_triangles(&stay);
+            filtering.add(1);
         }
         tracing::info!(
             "Mesh filtering done: {} vertices and {} facets.",
@@ -223,6 +228,7 @@ fn filter(arguments: &ArgMatches) -> anyhow::Result<()> {
     }
 
     tracing::info!("Start mesh smoothing.");
+    filtering.then(&cleaning);
     let mut cleaner = Cleaner::new(mesh);
     cleaner.clean(10)?;
     // A point that cleaning split off moves as the one it is a copy of.
@@ -232,7 +238,14 @@ fn filter(arguments: &ArgMatches) -> anyhow::Result<()> {
         }
     }
     let mut mesh = cleaner.mesh;
-    mesh.smooth(lambda, smoothing_iterations, can_move.as_deref());
+    cleaning.then(&smoothing);
+    mesh.smooth(
+        lambda,
+        smoothing_iterations,
+        can_move.as_deref(),
+        &smoothing,
+    );
+    smoothing.then(&writing);
     tracing::info!(
         "Mesh smoothing done: {} vertices and {} facets.",
         mesh.points.len(),

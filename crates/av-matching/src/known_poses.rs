@@ -7,6 +7,7 @@
 
 use av_camera::Intrinsic;
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_sfmdata::{Pose, SfmData};
 use nalgebra::{Matrix3, Vector2};
 use rayon::prelude::*;
@@ -60,6 +61,7 @@ pub fn match_pairs(
     pairs: &Pairs,
     regions: &AllRegions,
     max_error: f64,
+    progress: &Progress,
 ) -> Result<PairwiseMatches, Error> {
     pairs
         .par_iter()
@@ -95,6 +97,7 @@ pub fn match_pairs(
                 });
                 matches.insert(kind, found);
             }
+            progress.add(1);
             Ok((pair, matches))
         })
         .collect()

@@ -255,13 +255,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match texture(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(texture(&matches))
 }
 
 fn value<T: Clone + Send + Sync + 'static>(arguments: &ArgMatches, name: &str) -> T {
@@ -360,6 +354,15 @@ fn texture(arguments: &ArgMatches) -> anyhow::Result<()> {
         use_udim: value(arguments, "useUDIM"),
     };
 
+    let share = |asked: bool, weight: f64| if asked { weight } else { 0.0 };
+    let [reading, unwrapping, dividing, texturing, writing] = av_cli::progress().steps([
+        ("Read the mesh", 1.5),
+        ("Unwrap the mesh", if basic_unwrap { 1.0 } else { 10.0 }),
+        ("Subdivide the mesh", share(ratio > 0.0, 1.0)),
+        ("Make the textures", share(colour_type != "none", 30.0)),
+        ("Write the mesh", 1.0),
+    ]);
+    reading.start();
     tracing::info!("Load dense point cloud.");
     let sfm = av_sfmdata::load(input).with_context(|| {
         format!(
@@ -402,6 +405,7 @@ fn texture(arguments: &ArgMatches) -> anyhow::Result<()> {
         atlas_count: 0,
     };
 
+    reading.then(&unwrapping);
     // The mesh has no texture coordinates: they need to know which cameras see what.
     let mut visibility = remap(method, &reference, &reference_visibility, &textured.mesh)?;
     tracing::info!(
@@ -440,6 +444,7 @@ fn texture(arguments: &ArgMatches) -> anyhow::Result<()> {
         }
     }
     tracing::info!("Unwrapping done.");
+    unwrapping.then(&dividing);
 
     if ratio > 0.0 {
         tracing::info!("Subdivide mesh.");
@@ -452,6 +457,7 @@ fn texture(arguments: &ArgMatches) -> anyhow::Result<()> {
         }
     }
 
+    dividing.then(&texturing);
     let mut names = Vec::new();
     if colour_type != "none" {
         tracing::info!("Generate textures.");
@@ -461,8 +467,10 @@ fn texture(arguments: &ArgMatches) -> anyhow::Result<()> {
             views: &views,
             colors: &colors,
         };
-        names = generate_textures(&inputs, &params, output, av_cli::memory_budget(arguments))?;
+        let memory = av_cli::memory_budget(arguments);
+        names = generate_textures(&inputs, &params, output, memory, &texturing)?;
     }
+    texturing.then(&writing);
 
     tracing::info!("Saving {mesh_type} mesh file.");
     textured

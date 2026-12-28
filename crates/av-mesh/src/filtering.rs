@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use av_core::progress::Progress;
 use nalgebra::Vector3;
 use rayon::prelude::*;
 
@@ -477,7 +478,14 @@ impl Mesh {
     /// points, stay. Returns whether it ran: it does not for four points or fewer.
     ///
     /// Upstream's `MeshEnergyOpt::optimizeSmooth`.
-    pub fn smooth(&mut self, lambda: f32, iterations: usize, can_move: Option<&[bool]>) -> bool {
+    pub fn smooth(
+        &mut self,
+        lambda: f32,
+        iterations: usize,
+        can_move: Option<&[bool]>,
+        progress: &Progress,
+    ) -> bool {
+        progress.start().set_total(iterations as u64);
         if self.points.len() <= 4 {
             return false;
         }
@@ -491,6 +499,7 @@ impl Mesh {
         for i in 0..iterations {
             tracing::info!("Optimizing mesh smooth: iteration {i}");
             self.smooth_step(lambda, &neighbours, low, high, can_move);
+            progress.add(1);
         }
         true
     }
@@ -685,7 +694,7 @@ mod tests {
             .collect::<Vec<_>>();
         let mut mesh = Mesh { points, triangles };
         let rim: Vec<bool> = (0..7).map(|i| i == 0).collect();
-        assert!(mesh.smooth(0.5, 3, Some(&rim)));
+        assert!(mesh.smooth(0.5, 3, Some(&rim), &Progress::new("")));
         assert!(mesh.points[0].z < 1.0);
         assert_eq!(mesh.points[1].z, 0.0);
     }
@@ -693,7 +702,7 @@ mod tests {
     #[test]
     fn a_tiny_mesh_is_not_smoothed() {
         let mut mesh = square();
-        assert!(!mesh.smooth(1.0, 10, None));
+        assert!(!mesh.smooth(1.0, 10, None, &Progress::new("")));
     }
 
     #[test]

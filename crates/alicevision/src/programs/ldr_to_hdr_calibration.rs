@@ -8,6 +8,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context, ensure};
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_hdr::brackets::{Luminance, write_statistics};
 use av_hdr::sampling::{Sample, Selection, read};
 use av_hdr::{Curve, Function, calibration};
@@ -82,13 +83,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match hdr::on_threads(&matches, || calibrate(&matches)) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(hdr::on_threads(&matches, || calibrate(&matches)))
 }
 
 fn calibrate(arguments: &ArgMatches) -> anyhow::Result<()> {
@@ -98,12 +93,21 @@ fn calibrate(arguments: &ArgMatches) -> anyhow::Result<()> {
         "Invalid luminance statistics path '{}': missing required token '<INTRINSIC_ID>'.",
         statistics.display()
     );
+    let [reading, calibrating] =
+        av_cli::progress().steps([("Read the scene", 1.0), ("Calibrate the cameras", 30.0)]);
+    reading.start();
     let groups = Groups::load(arguments)?;
-    for (&intrinsic, members) in &groups.by_intrinsic {
-        let luminances = calibrate_intrinsic(arguments, &groups, intrinsic, members)
+    reading.then(&calibrating);
+    let cameras: Vec<Progress> = (groups.by_intrinsic.iter())
+        .map(|(id, members)| calibrating.step(&format!("Camera {id}"), members.len() as f64))
+        .collect();
+    for ((&intrinsic, members), progress) in groups.by_intrinsic.iter().zip(&cameras) {
+        progress.start();
+        let luminances = calibrate_intrinsic(arguments, &groups, intrinsic, members, progress)
             .with_context(|| format!("cannot calibrate the intrinsic {intrinsic}"))?;
         let file = hdr::intrinsic_file(&statistics, "luminanceStatistics", intrinsic, "txt");
         write_statistics(&file, &luminances)?;
+        progress.finish();
     }
     Ok(())
 }
@@ -115,6 +119,7 @@ fn calibrate_intrinsic(
     groups: &Groups,
     intrinsic: IndexT,
     members: &[usize],
+    progress: &Progress,
 ) -> anyhow::Result<Vec<Vec<Luminance>>> {
     // One image alone says nothing about the response, and none are merged with it.
     let single = groups.size == 1;
@@ -139,6 +144,13 @@ fn calibrate_intrinsic(
     };
 
     let calibrated = !get::<bool>(arguments, "byPass") && method != Method::Linear;
+    let share = if calibrated { 1.0 } else { 0.0 };
+    let [analyzing, extracting, solving] = progress.steps([
+        ("Analyze the samples", 8.0),
+        ("Choose the samples", share),
+        ("Solve for the response", share),
+    ]);
+    analyzing.start().set_total(members.len() as u64);
     let mut selection = Selection::new(quantization, hdr::seed(arguments));
     let mut luminances = Vec::new();
     tracing::info!("Analyzing samples for each group.");
@@ -150,19 +162,27 @@ fn calibrate_intrinsic(
             selection.add(index, &samples);
         }
         luminances.push(luminances_of(&groups.views[group], &samples));
+        analyzing.add(1);
     }
     if get(arguments, "byPass") {
         return Ok(luminances);
     }
     let response = if calibrated {
+        analyzing.then(&extracting);
+        extracting.set_total(members.len() as u64);
         let most: u64 = get(arguments, "maxTotalPoints");
         selection.reduce(most as usize);
         tracing::info!("Extracting samples for each group.");
         let used = members
             .par_iter()
             .enumerate()
-            .map(|(index, &group)| Ok(selection.used(index, &samples_of(group)?)))
+            .map(|(index, &group)| {
+                let used = selection.used(index, &samples_of(group)?);
+                extracting.add(1);
+                Ok(used)
+            })
             .collect::<anyhow::Result<Vec<_>>>()?;
+        extracting.then(&solving);
         tracing::info!("Start calibration with the method {method:?}.");
         match method {
             Method::Grossberg => calibration::grossberg(&used, quantization)?,

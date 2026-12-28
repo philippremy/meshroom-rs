@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_sfmdata::SfmData;
 
 use crate::pairs::Pairs;
@@ -62,6 +63,7 @@ pub fn similar(
     database: &Database,
     count: usize,
     pairs: &mut Pairs,
+    progress: &Progress,
 ) {
     for (&view, document) in queries {
         for other in database.most_similar(document, view, count) {
@@ -71,6 +73,7 @@ pub fn similar(
                 (view, other)
             });
         }
+        progress.add(1);
     }
 }
 

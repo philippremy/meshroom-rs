@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use av_core::progress::Progress;
 use av_image::{ColorConfig, Filter, Storage, downscale_with, read_linear_rgba, write_exr_rgb};
 use nalgebra::{Vector2, Vector3};
 use rayon::prelude::*;
@@ -654,6 +655,7 @@ pub fn generate_textures(
     params: &Params,
     directory: &Path,
     memory: u64,
+    progress: &Progress,
 ) -> Result<Vec<String>, Error> {
     let mut params = params.clone();
     // Contributions of zero are no band, and bands add up.
@@ -703,6 +705,12 @@ pub fn generate_textures(
 
     let mut names = Vec::with_capacity(atlases.len());
     let ids: Vec<usize> = (0..atlases.len()).collect();
+    // Every camera for each group of atlases, and every atlas to finish.
+    let cameras = inputs.views.cameras.cameras.len();
+    let groups = ids.len().div_ceil(chunk);
+    progress
+        .start()
+        .set_total((groups * cameras + ids.len()) as u64);
     for group in ids.chunks(chunk) {
         tracing::info!(
             "Generating texture for atlases {} to {}",
@@ -719,6 +727,7 @@ pub fn generate_textures(
         for (camera, contribution) in contributions.iter().enumerate() {
             let view = cameras[camera].view;
             if contribution.is_empty() {
+                progress.add(1);
                 tracing::info!("- camera {view} ({}/{}) unused.", camera + 1, cameras.len());
                 continue;
             }
@@ -755,12 +764,14 @@ pub fn generate_textures(
                     bands_of_triangles,
                 );
             }
+            progress.add(1);
         }
         for (atlas, mut accumulator) in accumulators {
             tracing::info!("Create texture {}", atlas + 1);
             finish(&mut accumulator, &params);
             let name = write_texture(&accumulator, &params, inputs.colors, directory, atlas)?;
             names.push(name);
+            progress.add(1);
         }
     }
     Ok(names)

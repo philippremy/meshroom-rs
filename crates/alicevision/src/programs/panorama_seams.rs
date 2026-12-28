@@ -41,13 +41,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match find_seams(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(find_seams(&matches))
 }
 
 /// Replaces each view by one for each of its warped images.
@@ -95,6 +89,16 @@ fn split_views(sfm: &mut SfmData, folder: &Path) -> anyhow::Result<()> {
 }
 
 fn find_seams(arguments: &ArgMatches) -> anyhow::Result<()> {
+    let cut: bool = get(arguments, "useGraphCut");
+    let share = |weight: f64| if cut { weight } else { 0.0 };
+    let [splitting, nearest, reading, cutting, writing] = av_cli::progress().steps([
+        ("Read the scene", 4.0),
+        ("Find the nearest images", 1.0),
+        ("Read the images", share(2.0)),
+        ("Move the seams", share(6.0)),
+        ("Write the seams", 1.0),
+    ]);
+    splitting.start();
     let mut sfm = warped::load(text(arguments, "input"))?;
     let folder = Path::new(text(arguments, "warpingFolder"));
     warped::start_threads(arguments, 0)?;
@@ -150,22 +154,19 @@ fn find_seams(arguments: &ArgMatches) -> anyhow::Result<()> {
         (scaled(place.region.left), scaled(place.region.top))
     };
 
-    let [nearest, reading, cutting] = av_cli::progress().steps([
-        ("Find the nearest images", 1.0),
-        ("Read the images", 2.0),
-        ("Move the seams", 6.0),
-    ]);
-    nearest.start();
+    splitting.then(&nearest);
+    nearest.set_total(views.len() as u64);
     let mut strongest = Strongest::new(width, height);
     for (number, ((_, name), place)) in views.iter().zip(&places).enumerate() {
         let weights = smaller(warped::read_map(&warped::file(folder, name, "_weight"))?);
         strongest.add(number as u32, offset(place), &weights, &mask(name)?);
+        nearest.add(1);
     }
     let mut labels = strongest.into_labels();
-    nearest.finish();
+    nearest.then(&reading);
 
-    if get(arguments, "useGraphCut") {
-        reading.start();
+    if cut {
+        reading.set_total(views.len() as u64);
         let colors = ColorConfig::from_environment()?;
         let side = |place: &Place| place.region.width.min(place.region.height) as usize / factor;
         let smallest = places.iter().map(side).min().unwrap_or(0);
@@ -183,12 +184,12 @@ fn find_seams(arguments: &ArgMatches) -> anyhow::Result<()> {
             let image = Raster::new(width, height, values.as_chunks::<3>().0.to_vec());
             let (left, top) = offset(place);
             graph.add((left as i64, top as i64), &image, &mask(name)?);
+            reading.add(1);
         }
-        reading.finish();
-        cutting.start();
-        labels = graph.run();
-        cutting.finish();
+        reading.then(&cutting);
+        labels = graph.run(&cutting);
     }
+    cutting.then(&writing);
 
     // From numbers in the list of views to their identifiers.
     labels.values.par_iter_mut().for_each(|label| {

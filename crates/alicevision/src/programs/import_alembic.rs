@@ -55,13 +55,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match import(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(import(&matches))
 }
 
 fn import(matches: &ArgMatches) -> anyhow::Result<()> {
@@ -70,8 +64,12 @@ fn import(matches: &ArgMatches) -> anyhow::Result<()> {
     let width = *matches.get_one::<u32>("imageWidth").expect("has a default");
     let frame_rate = *matches.get_one::<f64>("framerate").expect("has a default");
 
+    let [reading, writing] =
+        av_cli::progress().steps([("Read the Alembic file", 1.0), ("Write the scene", 1.0)]);
+    reading.start();
     let data = av_sfmdata::load_external_alembic(input, frame_rate, width)
         .with_context(|| format!("Failed to import Alembic file '{}'.", input.display()))?;
+    reading.then(&writing);
     av_sfmdata::save(&data, output, Parts::ALL).with_context(|| {
         format!(
             "The output SfMData file '{}' cannot be write.",

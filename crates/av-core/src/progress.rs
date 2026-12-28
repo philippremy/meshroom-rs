@@ -138,6 +138,12 @@ impl Progress {
         }
     }
 
+    /// Goes on from this task, now finished, to the one after it.
+    pub fn then(&self, next: &Progress) {
+        self.finish();
+        next.start();
+    }
+
     /// The number of items this task counts.
     pub fn set_total(&self, total: u64) {
         self.0.total.store(total, Ordering::Relaxed);
@@ -248,6 +254,15 @@ mod tests {
         assert_eq!(progress.fraction(), 0.5 + 0.5 * 0.25);
         y.finish();
         assert_eq!(progress.fraction(), 0.5 + 0.5 * 0.75);
+    }
+
+    #[test]
+    fn one_step_follows_another() {
+        let progress = Progress::new("p");
+        let [a, b] = progress.steps([("a", 1.0), ("b", 1.0)]);
+        a.start().then(&b);
+        assert_eq!((a.state(), b.state()), (State::Finished, State::Running));
+        assert_eq!(progress.fraction(), 0.5);
     }
 
     #[test]

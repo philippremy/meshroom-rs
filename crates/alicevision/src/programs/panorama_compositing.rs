@@ -69,13 +69,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match compose_all(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(compose_all(&matches))
 }
 
 struct Files<'a> {
@@ -110,6 +104,9 @@ impl Images for Files<'_> {
 }
 
 fn compose_all(arguments: &ArgMatches) -> anyhow::Result<()> {
+    let [reading, progress] =
+        av_cli::progress().steps([("Read the scene", 1.0), ("Compose the parts", 30.0)]);
+    reading.start();
     let sfm = warped::load(text(arguments, "input"))?;
     let folder = Path::new(text(arguments, "warpingFolder"));
     let output = Path::new(text(arguments, "output"));
@@ -194,7 +191,7 @@ fn compose_all(arguments: &ArgMatches) -> anyhow::Result<()> {
         folder,
         colors: &colors,
     };
-    let progress = av_cli::progress();
+    reading.then(&progress);
     progress.set_total(parts.len() as u64);
     for (number, (region, name)) in parts.iter().enumerate() {
         tracing::info!("[{}/{}] {name}", number + 1, parts.len());

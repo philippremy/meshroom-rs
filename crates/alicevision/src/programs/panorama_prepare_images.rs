@@ -40,13 +40,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match prepare(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(prepare(&matches))
 }
 
 /// How many quarters clockwise the pixels were turned from how the sensor has them.
@@ -88,6 +82,12 @@ fn prepare(arguments: &ArgMatches) -> anyhow::Result<()> {
     let path = |name| arguments.get_one::<String>(name).expect("is required");
     let input = path("input");
     let output = Path::new(path("output"));
+    let [reading, turning, writing] = av_cli::progress().steps([
+        ("Read the scene", 1.0),
+        ("Turn the images", 20.0),
+        ("Write the scene", 1.0),
+    ]);
+    reading.start();
     let mut sfm = av_sfmdata::load(Path::new(input))
         .with_context(|| format!("the input SfMData file '{input}' cannot be read"))?;
     ensure!(!sfm.views.is_empty(), "the scene has no views");
@@ -167,6 +167,8 @@ fn prepare(arguments: &ArgMatches) -> anyhow::Result<()> {
         tasks.push((view, quarters, folder.join(name)));
     }
     tracing::info!("{} images to turn", tasks.len());
+    reading.then(&turning);
+    turning.set_total(tasks.len() as u64);
     tasks
         .into_par_iter()
         .try_for_each(|(view, quarters, path)| -> anyhow::Result<()> {
@@ -177,8 +179,10 @@ fn prepare(arguments: &ArgMatches) -> anyhow::Result<()> {
             tracing::info!("'{}' turned to '{}'", view.image.path, path.display());
             view.image.path = path.to_string_lossy().into_owned();
             (view.image.width, view.image.height) = (width as u64, height as u64);
+            turning.add(1);
             Ok(())
         })?;
+    turning.then(&writing);
 
     av_sfmdata::save(&sfm, output, Parts::ALL)
         .with_context(|| format!("cannot write '{}'", output.display()))

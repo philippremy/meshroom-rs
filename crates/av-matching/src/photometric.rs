@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_features::{DescriberType, Descriptors, Regions};
 use av_robust::random::Mt19937;
 use rayon::prelude::*;
@@ -57,6 +58,7 @@ pub fn match_pairs(
     regions: &ViewRegions,
     pairs: &Pairs,
     out: &mut PairwiseMatches,
+    progress: &Progress,
 ) -> Result<(), Error> {
     if options.method == Method::BruteForceHamming {
         return Err(Error::Hamming);
@@ -78,7 +80,7 @@ pub fn match_pairs(
                 Descriptors::Bytes(v) => Some(v.as_slice()),
                 Descriptors::Floats(_) => None,
             });
-            match_typed(options, kind, regions, &typed, pairs, out);
+            match_typed(options, kind, regions, &typed, pairs, out, progress);
             Ok(())
         }
         Some(true) => {
@@ -86,7 +88,7 @@ pub fn match_pairs(
                 Descriptors::Floats(v) => Some(v.as_slice()),
                 Descriptors::Bytes(_) => None,
             });
-            match_typed(options, kind, regions, &typed, pairs, out);
+            match_typed(options, kind, regions, &typed, pairs, out, progress);
             Ok(())
         }
     }
@@ -135,6 +137,7 @@ fn match_typed<T: Element>(
     descriptors: &Typed<'_, T>,
     pairs: &Pairs,
     out: &mut PairwiseMatches,
+    progress: &Progress,
 ) {
     let mut groups: BTreeMap<IndexT, Vec<IndexT>> = BTreeMap::new();
     for &(first, second) in pairs {
@@ -142,9 +145,11 @@ fn match_typed<T: Element>(
     }
     // Views without features have no matches.
     groups.retain(|first, _| !descriptors[first].is_empty());
+    let left: usize = groups.values().map(Vec::len).sum();
+    progress.add((pairs.len() - left) as u64);
 
     let found: Vec<((IndexT, IndexT), Vec<IndMatch>)> = match options.method {
-        Method::FastCascadeHashingL2 => fast_cascade(options, descriptors, &groups),
+        Method::FastCascadeHashingL2 => fast_cascade(options, descriptors, &groups, progress),
         Method::CascadeHashingL2 => {
             // One set of projections, so that a pair's matches do not depend on the others.
             let hasher = hasher(options);
@@ -175,6 +180,7 @@ fn match_typed<T: Element>(
                                     &ratio_test(&back, options.distance_ratio),
                                 );
                             }
+                            progress.add(1);
                             ((*first, *second), matches)
                         })
                         .collect();
@@ -197,6 +203,7 @@ fn match_typed<T: Element>(
                             let back = Index::new(options, *second, queries).search(database);
                             cross_check(&mut matches, &ratio_test(&back, options.distance_ratio));
                         }
+                        progress.add(1);
                         ((*first, *second), matches)
                     })
                     .collect();
@@ -231,6 +238,7 @@ fn fast_cascade<T: Element>(
     options: &Options,
     descriptors: &Typed<'_, T>,
     groups: &BTreeMap<IndexT, Vec<IndexT>>,
+    progress: &Progress,
 ) -> Vec<((IndexT, IndexT), Vec<IndMatch>)> {
     let views: BTreeSet<IndexT> = groups
         .iter()
@@ -262,6 +270,7 @@ fn fast_cascade<T: Element>(
                 descriptors[&second],
                 &hashed[&second],
             );
+            progress.add(1);
             ((first, second), ratio_test(&found, options.distance_ratio))
         })
         .collect()

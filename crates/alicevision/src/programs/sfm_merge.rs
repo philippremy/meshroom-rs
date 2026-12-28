@@ -86,13 +86,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match merge_scenes(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(merge_scenes(&matches))
 }
 
 fn get<T: Clone + Send + Sync + 'static>(matches: &ArgMatches, name: &str) -> T {
@@ -118,6 +112,13 @@ fn merge_scenes(arguments: &ArgMatches) -> anyhow::Result<()> {
         .split_first()
         .context("at least one SfMData file is needed")?;
     let by_landmarks = get::<String>(arguments, "method") == LANDMARKS;
+    let matching = if by_landmarks { 1.0 } else { 0.0 };
+    let [reading, merging, writing] = av_cli::progress().steps([
+        ("Read the matches", matching),
+        ("Merge the scenes", 3.0),
+        ("Write the scene", 1.0),
+    ]);
+    reading.start();
     let mut pairwise = matches::PairwiseMatches::new();
     if by_landmarks && !others.is_empty() {
         let folders = paths(arguments, "matchesFolders");
@@ -131,7 +132,10 @@ fn merge_scenes(arguments: &ArgMatches) -> anyhow::Result<()> {
     }
 
     let mut generator = Mt19937::new(seed(arguments));
+    reading.then(&merging);
+    merging.set_total(inputs.len() as u64);
     let mut sfm = load(first)?;
+    merging.add(1);
     for path in others {
         let other = load(path)?;
         if by_landmarks {
@@ -141,6 +145,7 @@ fn merge_scenes(arguments: &ArgMatches) -> anyhow::Result<()> {
             merge::copy(&mut sfm, other, get(arguments, "ignoreDuplicates"))
         }
         .with_context(|| format!("cannot merge '{}'", path.display()))?;
+        merging.add(1);
     }
     tracing::info!(
         "{} views, {} poses and {} landmarks after merging",
@@ -148,6 +153,7 @@ fn merge_scenes(arguments: &ArgMatches) -> anyhow::Result<()> {
         sfm.poses.len(),
         sfm.landmarks.len()
     );
+    merging.then(&writing);
     let output: String = get(arguments, "output");
     av_sfmdata::save(&sfm, Path::new(&output), Parts::ALL)
         .with_context(|| format!("cannot write '{output}'"))

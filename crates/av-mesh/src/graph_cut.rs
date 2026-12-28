@@ -4,6 +4,7 @@
 //! camera are empty, the cells just behind it are full. The cells and the faces between them
 //! become the nodes and edges of a graph, and a minimum cut of it separates empty from full.
 
+use av_core::progress::Progress;
 use av_robust::MaxFlow;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -117,16 +118,21 @@ impl<'a, 'b> GraphFiller<'a, 'b> {
     }
 
     /// Upstream's `build`: the votes of all points, and the forced surfaces.
-    pub fn build(&mut self) {
+    pub fn build(&mut self, progress: &Progress) {
+        let gradient = self.settings.vote_filtering_for_weakly_supported_surfaces;
+        let points = self.cloud.coords.len() as u64;
+        progress
+            .start()
+            .set_total(points * (1 + u64::from(gradient)));
         let infinite = i32::MAX as f32;
         for (cell, info) in self.cells.iter().enumerate() {
             if self.tetrahedra.is_infinite(cell as Index) {
                 info.s_weight.add(infinite);
             }
         }
-        self.fill_graph();
-        if self.settings.vote_filtering_for_weakly_supported_surfaces {
-            self.force_t_edges_by_gradient();
+        self.fill_graph(progress);
+        if gradient {
+            self.force_t_edges_by_gradient(progress);
         }
     }
 
@@ -138,11 +144,12 @@ impl<'a, 'b> GraphFiller<'a, 'b> {
             .flatten()
     }
 
-    fn fill_graph(&self) {
+    fn fill_graph(&self, progress: &Progress) {
         tracing::info!("Computing s-t graph weights.");
         (0..self.cloud.coords.len())
             .into_par_iter()
             .for_each(|vertex| {
+                progress.add(1);
                 let info = &self.cloud.attrs[vertex];
                 if !info.is_real() {
                     return;
@@ -242,7 +249,7 @@ impl<'a, 'b> GraphFiller<'a, 'b> {
 
     /// Upstream's `forceTedgesByGradientIJCV`: where the emptiness jumps in front of a point and
     /// is quiet behind it, the cell behind is forced to be full.
-    fn force_t_edges_by_gradient(&self) {
+    fn force_t_edges_by_gradient(&self, progress: &Progress) {
         const FORCE_T_EDGE_DELTA: f32 = 0.1;
         const MIN_JUMP_PART_RANGE: f32 = 10000.0;
         const MAX_SILENT_PART_RANGE: f32 = 100.0;
@@ -254,6 +261,7 @@ impl<'a, 'b> GraphFiller<'a, 'b> {
         (0..self.cloud.coords.len())
             .into_par_iter()
             .for_each(|vertex| {
+                progress.add(1);
                 let info = &self.cloud.attrs[vertex];
                 if !info.is_real() {
                     return;

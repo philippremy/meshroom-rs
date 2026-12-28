@@ -71,7 +71,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         guided: std::env::var_os("GUIDED").is_some(),
     };
     let base_seed = Mt19937::new(Mt19937::DEFAULT_SEED).next_u32();
-    let found = geometry::filter(&options, &sfm, &regions, &putative, base_seed)?;
+    let found = geometry::filter(
+        &options,
+        &sfm,
+        &regions,
+        &putative,
+        base_seed,
+        &av_core::progress::Progress::new(""),
+    )?;
     matches::save(&found, Path::new(output), false, "0.")?;
     Ok(())
 }

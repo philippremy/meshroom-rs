@@ -54,16 +54,13 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match warp(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(warp(&matches))
 }
 
 fn warp(arguments: &ArgMatches) -> anyhow::Result<()> {
+    let [reading, progress] =
+        av_cli::progress().steps([("Read the scene", 1.0), ("Warp the images", 30.0)]);
+    reading.start();
     let sfm = warped::load(text(arguments, "input"))?;
     let folder = Path::new(text(arguments, "output"));
     let space: &'static str = get(arguments, "workingColorSpace");
@@ -106,7 +103,7 @@ fn warp(arguments: &ArgMatches) -> anyhow::Result<()> {
     tracing::info!("the panorama has {}x{} pixels", panorama.0, panorama.1);
 
     let colors = ColorConfig::from_environment()?;
-    let progress = av_cli::progress();
+    reading.then(&progress);
     progress.set_total(range.len() as u64);
     for (number, view) in views[range.clone()].iter().enumerate() {
         tracing::info!("[{}/{}] view {}", number + 1, range.len(), view.id);

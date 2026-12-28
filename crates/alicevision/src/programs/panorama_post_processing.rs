@@ -71,13 +71,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match post_process(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(post_process(&matches))
 }
 
 fn packing(method: &str) -> Packing {
@@ -105,6 +99,9 @@ fn smaller_versions(width: usize, last: i64) -> usize {
 }
 
 fn post_process(arguments: &ArgMatches) -> anyhow::Result<()> {
+    let [reading, progress] =
+        av_cli::progress().steps([("Read the panorama", 1.0), ("Write the panorama", 20.0)]);
+    reading.start();
     let input = Path::new(text(arguments, "inputPanorama"));
     let output = Path::new(text(arguments, "outputPanorama"));
     let is_exr = output
@@ -166,7 +163,7 @@ fn post_process(arguments: &ArgMatches) -> anyhow::Result<()> {
     let mut preview = Vec::with_capacity(across * (across / 2) * 3);
 
     let colors = ColorConfig::from_environment()?;
-    let progress = av_cli::progress();
+    reading.then(&progress);
     progress.set_total(height as u64);
     let mut top = 0;
     finish(

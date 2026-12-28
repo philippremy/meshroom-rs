@@ -10,6 +10,7 @@ use std::str::FromStr;
 
 use anyhow::{Context, ensure};
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_features::{DescriberType, Regions};
 use av_matching::geometry::{self, Estimator, FilterKind};
 use av_matching::image_matching::exhaustive;
@@ -161,13 +162,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match match_features(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(match_features(&matches))
 }
 
 fn get<T: Clone + Send + Sync + 'static>(matches: &ArgMatches, name: &str) -> T {
@@ -219,6 +214,7 @@ fn load_regions(
     folders: &[PathBuf],
     kinds: &[DescriberType],
     pairs: &Pairs,
+    progress: &Progress,
 ) -> anyhow::Result<AllRegions> {
     let views: BTreeSet<IndexT> = pairs.iter().flat_map(|&(a, b)| [a, b]).collect();
     for view in &views {
@@ -233,6 +229,7 @@ fn load_regions(
         .chain(folders)
         .map(PathBuf::as_path)
         .collect();
+    progress.set_total((views.len() * kinds.len()) as u64);
     let mut all = AllRegions::new();
     for &kind in kinds {
         let loaded: BTreeMap<IndexT, Regions> = views
@@ -244,6 +241,7 @@ fn load_regions(
                 let floats = kind == DescriberType::SiftFloat;
                 let regions = Regions::load(&file("feat"), &file("desc"), floats)
                     .with_context(|| format!("cannot read '{}'", file("feat").display()))?;
+                progress.add(1);
                 Ok((view, regions))
             })
             .collect::<anyhow::Result<_>>()?;
@@ -336,6 +334,13 @@ fn match_features(arguments: &ArgMatches) -> anyhow::Result<()> {
     let range_blocks: i64 = get(arguments, "rangeBlocksCount");
     let range_iteration: i64 = get(arguments, "rangeIteration");
 
+    let [reading, matching, filtering, writing] = av_cli::progress().steps([
+        ("Read the features", 1.0),
+        ("Match the features", 10.0),
+        ("Filter the matches", 8.0),
+        ("Write the matches", 1.0),
+    ]);
+    reading.start();
     let input: String = get(arguments, "input");
     let sfm = av_sfmdata::load(Path::new(&input))
         .with_context(|| format!("cannot read the SfMData file '{input}'"))?;
@@ -379,7 +384,9 @@ fn match_features(arguments: &ArgMatches) -> anyhow::Result<()> {
         chunk.len(),
         all_pairs.len()
     );
-    let regions = load_regions(&sfm, &paths(arguments, "featuresFolders"), &kinds, &chunk)?;
+    let folders = paths(arguments, "featuresFolders");
+    let regions = load_regions(&sfm, &folders, &kinds, &chunk, &reading)?;
+    reading.then(&matching);
 
     let start = std::time::Instant::now();
     let (posed, unposed): (Pairs, Pairs) = if get::<bool>(arguments, "matchFromKnownCameraPoses") {
@@ -389,11 +396,12 @@ fn match_features(arguments: &ArgMatches) -> anyhow::Result<()> {
     } else {
         (Pairs::new(), chunk)
     };
+    matching.set_total((posed.len() + unposed.len() * kinds.len()) as u64);
     let mut putative = PairwiseMatches::new();
     if !posed.is_empty() {
         tracing::info!("matching {} image pairs from known poses", posed.len());
         let error = get::<f64>(arguments, "knownPosesGeometricErrorMax");
-        putative = known_poses::match_pairs(&sfm, &posed, &regions, error)?;
+        putative = known_poses::match_pairs(&sfm, &posed, &regions, error, &matching)?;
     }
     if !unposed.is_empty() {
         let options = photometric::Options {
@@ -404,7 +412,8 @@ fn match_features(arguments: &ArgMatches) -> anyhow::Result<()> {
         };
         for &kind in &kinds {
             tracing::info!("matching {kind} descriptors with {method}");
-            photometric::match_pairs(&options, kind, &regions[&kind], &unposed, &mut putative)?;
+            let regions = &regions[&kind];
+            photometric::match_pairs(&options, kind, regions, &unposed, &mut putative, &matching)?;
         }
     }
     let min_motion: f64 = get(arguments, "minRequired2DMotion");
@@ -433,6 +442,7 @@ fn match_features(arguments: &ArgMatches) -> anyhow::Result<()> {
         start.elapsed().as_secs_f64()
     );
 
+    matching.then(&filtering);
     let start = std::time::Instant::now();
     tracing::info!("filtering with {filter}");
     let options = geometry::Options {
@@ -444,7 +454,8 @@ fn match_features(arguments: &ArgMatches) -> anyhow::Result<()> {
     };
     // As upstream draws it, when matching draws no numbers before.
     let base_seed = Mt19937::new(seed).next_u32();
-    let mut found = geometry::filter(&options, &sfm, &regions, &putative, base_seed)?;
+    let mut found = geometry::filter(&options, &sfm, &regions, &putative, base_seed, &filtering)?;
+    filtering.then(&writing);
     report(&found, "geometric");
 
     let sizes: BTreeMap<IndexT, (u64, u64)> = sfm

@@ -1,13 +1,13 @@
 //! What the end-to-end tests share: textures, photos and Meshroom's engine.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use image::codecs::jpeg::JpegEncoder;
 use image::{ExtendedColorType, ImageEncoder};
-use meshroom_core::compute::{Computation, Event, Outcome, plan};
+use meshroom_core::compute::{Computation, Event, Outcome, Telemetry, plan};
 use meshroom_core::{Context, Project, evaluate, import::build_intrinsics, registry};
 use nalgebra::Vector3;
 
@@ -146,11 +146,11 @@ pub fn compute(name: &str, project: &Project, context: &Context) -> HashMap<Stri
     let nodes = plan(project, registry(), context, &[], false).unwrap();
     println!("{nodes:?}");
     let (sender, events) = mpsc::channel();
-    let _computation = Computation::start(
+    let computation = Computation::start(
         project.clone(),
         registry(),
         context.clone(),
-        nodes,
+        nodes.clone(),
         false,
         av_telemetry::Interval::Auto,
         sender,
@@ -174,7 +174,35 @@ pub fn compute(name: &str, project: &Project, context: &Context) -> HashMap<Stri
         panic!("{node}: {message}");
     }
     assert_eq!(outcome, Outcome::Finished);
+    let telemetry = computation.telemetry.as_ref().expect("a listener");
+    // Of nodes that do the same, in one folder, only the first is computed.
+    let mut seen = HashSet::new();
+    for node in nodes.iter().filter(|&node| seen.insert(&folders[node])) {
+        reported_all(telemetry, node);
+    }
     folders
+}
+
+/// Checks that the program of every chunk of a node reported its steps, up to the end.
+fn reported_all(telemetry: &Telemetry, node: &str) {
+    let mut chunks = 0;
+    // What a program sent last may still be on its way.
+    let end = Instant::now() + Duration::from_secs(5);
+    while let Some(closed) = telemetry.with(node, chunks, |live| live.closed) {
+        if !closed && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(10));
+            continue;
+        }
+        telemetry.with(node, chunks, |live| {
+            let progress = live.progress.as_ref();
+            let progress = progress.unwrap_or_else(|| panic!("{node} reported no progress"));
+            assert!(progress.steps.len() > 1, "{node}: {progress:?}");
+            assert!(progress.steps.iter().all(|step| !step.name.is_empty()));
+            assert_eq!(progress.fraction, 1.0, "{node}: {progress:?}");
+        });
+        chunks += 1;
+    }
+    assert!(chunks > 0, "{node} reported nothing");
 }
 
 /// Makes an empty folder in `tmp` and has the port's programs found.

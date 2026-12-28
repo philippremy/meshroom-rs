@@ -27,6 +27,20 @@ pub fn progress() -> &'static av_core::progress::Progress {
     av_core::progress::root()
 }
 
+/// How a program ends: its progress complete, or the error logged.
+pub fn finish<E: std::fmt::Display>(result: Result<(), E>) -> ExitCode {
+    match result {
+        Ok(()) => {
+            progress().finish();
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            tracing::error!("{error:#}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 /// A boolean option that takes a value, in any spelling Boost accepts. Meshroom passes `True`
 /// and `False`.
 pub fn boolean(name: &'static str, default: bool) -> Arg {

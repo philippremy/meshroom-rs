@@ -11,6 +11,7 @@ use std::process::ExitCode;
 use anyhow::{Context, bail, ensure};
 use av_camera::{CameraModel, DistortionKind};
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_image::SensorDatabase;
 use av_ingest::intrinsics::{self, GroupFallback, Initialization, Options, SensorOrigin};
 use av_ingest::views::{self, ViewIds};
@@ -160,13 +161,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match initialize(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(initialize(&matches))
 }
 
 fn value<'a>(matches: &'a ArgMatches, name: &str) -> &'a str {
@@ -254,7 +249,7 @@ fn sensor_database(matches: &ArgMatches) -> anyhow::Result<SensorDatabase> {
 }
 
 /// The scene to complete, with the views of the input.
-fn input(matches: &ArgMatches, ids: &ViewIds) -> anyhow::Result<SfmData> {
+fn input(matches: &ArgMatches, ids: &ViewIds, progress: &Progress) -> anyhow::Result<SfmData> {
     let (file, folder) = (value(matches, "input"), value(matches, "imageFolder"));
     let (mut data, views) = match (file, folder) {
         ("", "") => bail!("no input images: give --input or --imageFolder"),
@@ -269,7 +264,7 @@ fn input(matches: &ArgMatches, ids: &ViewIds) -> anyhow::Result<SfmData> {
             .with_context(|| format!("cannot read '{file}'"))?,
         _ => bail!("--input and --imageFolder cannot be combined"),
     };
-    views::add_views(&mut data, views, ids)?;
+    views::add_views(&mut data, views, ids, progress)?;
     ensure!(!data.views.is_empty(), "there are no images in the input");
     Ok(data)
 }
@@ -291,7 +286,14 @@ fn initialize(matches: &ArgMatches) -> anyhow::Result<()> {
     );
     let database = sensor_database(matches)?;
 
-    let mut data = input(matches, &ids)?;
+    let [reading, setting, writing] = av_cli::progress().steps([
+        ("Read the images' metadata", 10.0),
+        ("Set up the cameras", 1.0),
+        ("Write the scene", 1.0),
+    ]);
+    reading.start();
+    let mut data = input(matches, &ids, &reading)?;
+    reading.then(&setting);
     views::detect_rigs_and_frames(&mut data)?;
     views::group_poses(&mut data);
     interpret_raw(matches, &mut data)?;
@@ -323,6 +325,7 @@ fn initialize(matches: &ArgMatches) -> anyhow::Result<()> {
         },
     );
 
+    setting.then(&writing);
     if let Some(folder) = output.parent()
         && !folder.as_os_str().is_empty()
         && !folder.exists()

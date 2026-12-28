@@ -140,13 +140,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match transform_scene(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(transform_scene(&matches))
 }
 
 fn get<'a>(arguments: &'a ArgMatches, name: &str) -> &'a str {
@@ -337,6 +331,12 @@ fn transform_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         "--method from_markers needs --markers"
     );
 
+    let [reading, transforming, writing] = av_cli::progress().steps([
+        ("Read the scene", 4.0),
+        ("Transform the scene", 1.0),
+        ("Write the scene", 6.0),
+    ]);
+    reading.start();
     let input = get(arguments, "input");
     let mut sfm = av_sfmdata::load(Path::new(input))
         .with_context(|| format!("the input SfMData file '{input}' cannot be read"))?;
@@ -352,6 +352,7 @@ fn transform_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         -1 => RandomState::new().hash_one(0) as u32,
         seed => seed as u32,
     });
+    reading.then(&transforming);
     let mut found = similarity(method, &mut sfm, arguments, &mut generator)?;
 
     if !flag("applyRotation") {
@@ -392,6 +393,7 @@ fn transform_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         );
     }
 
+    transforming.then(&writing);
     let save = |path: &str, parts| {
         av_sfmdata::save(&sfm, Path::new(path), parts)
             .with_context(|| format!("cannot write '{path}'"))

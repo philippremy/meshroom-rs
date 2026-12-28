@@ -273,13 +273,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match mesh_scene(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(mesh_scene(&matches))
 }
 
 fn value<T: Clone + Send + Sync + 'static>(arguments: &ArgMatches, name: &str) -> T {
@@ -387,6 +381,33 @@ fn mesh_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         _ => bail!("Repartition mode is not defined"),
     }
 
+    let colorize: bool = value(arguments, "colorizeOutput");
+    let save_raw: bool = value(arguments, "saveRawDensePointCloud");
+    let share = |asked: bool, weight: f64| if asked { weight } else { 0.0 };
+    let [
+        reading,
+        gathering,
+        dividing,
+        saving_raw,
+        weighing,
+        cutting,
+        building,
+        coloring,
+        saving,
+        writing,
+    ] = av_cli::progress().steps([
+        ("Read the scene", 1.0),
+        ("Make the point cloud", 20.0),
+        ("Divide the space", 4.0),
+        ("Write the raw point cloud", share(save_raw, 5.0)),
+        ("Weigh the space", 6.0),
+        ("Cut the surface out", 12.0),
+        ("Build the mesh", 6.0),
+        ("Color the points", share(colorize, 5.0)),
+        ("Write the point cloud", 20.0),
+        ("Write the mesh", 4.0),
+    ]);
+    reading.start();
     let sfm = av_sfmdata::load(input).with_context(|| {
         format!(
             "The input SfMData file '{}' cannot be read.",
@@ -510,6 +531,7 @@ fn mesh_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     }
 
     let stage = Instant::now();
+    reading.then(&gathering);
     let mut cloud = PointCloud::new(cameras.cameras.len());
     cloud.create_dense(
         &cameras,
@@ -520,7 +542,9 @@ fn mesh_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         add_landmarks,
         from_depth_maps.then_some(&fuse),
         &cloud_settings,
+        &gathering,
     )?;
+    gathering.then(&dividing);
     tracing::info!(
         "Dense point cloud in {:.2} s",
         stage.elapsed().as_secs_f64()
@@ -535,17 +559,17 @@ fn mesh_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     );
 
     let colors = ColorConfig::from_environment()?;
-    let colorize: bool = value(arguments, "colorizeOutput");
     let extension = output
         .extension()
         .map(|e| e.to_string_lossy().into_owned())
         .unwrap_or_default();
-    if value::<bool>(arguments, "saveRawDensePointCloud") {
+    dividing.then(&saving_raw);
+    if save_raw {
         tracing::info!("Save dense point cloud before cut and filtering.");
         let mut raw = create_dense_sfm_data(&sfm, &cameras, &cloud.coords, &cloud.points_cams());
         remove_landmarks_without_observations(&mut raw);
         if colorize {
-            av_sfm::colorize::colorize(&mut raw, &colors)?;
+            av_sfm::colorize::colorize(&mut raw, &colors, &saving_raw)?;
         }
         let path = out_directory.join(format!("densePointCloud_raw.{extension}"));
         av_sfmdata::save(&raw, &path, Parts::ALL_DENSE)
@@ -553,13 +577,16 @@ fn mesh_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     }
 
     let stage = Instant::now();
+    saving_raw.then(&weighing);
     let mut filler = GraphFiller::new(&cameras, &cloud, &tetrahedra, graph_settings);
-    filler.build();
+    filler.build(&weighing);
+    weighing.then(&cutting);
     tracing::info!("Graph weights in {:.2} s", stage.elapsed().as_secs_f64());
     let stage = Instant::now();
     let full = filler.binarize();
     tracing::info!("Graph cut in {:.2} s", stage.elapsed().as_secs_f64());
 
+    cutting.then(&building);
     let mut mesher = Mesher::new(&cloud, &tetrahedra, full);
     mesher.graph_cut_post_processing(&filter);
     let mesh = mesher.create_mesh(value(arguments, "maxNbConnectedHelperPoints"));
@@ -570,14 +597,17 @@ fn mesh_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     }
 
     let mut dense = create_dense_sfm_data(&sfm, &cameras, &mesh.points, &points_cams);
+    building.then(&coloring);
     if colorize {
-        av_sfm::colorize::colorize(&mut dense, &colors)?;
+        av_sfm::colorize::colorize(&mut dense, &colors, &coloring)?;
     }
+    coloring.then(&saving);
     remove_landmarks_without_observations(&mut dense);
     tracing::info!("Save dense point cloud.");
     av_sfmdata::save(&dense, output, Parts::ALL_DENSE)
         .with_context(|| format!("cannot write '{}'", output.display()))?;
 
+    saving.then(&writing);
     let format = mesh_format(output_mesh)?;
     tracing::info!("Save {format} mesh file.");
     mesh.write(output_mesh, format, mesh_write_options(arguments))

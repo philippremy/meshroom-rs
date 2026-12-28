@@ -6,6 +6,7 @@ mod refine;
 
 use av_camera::{Intrinsic, Projection};
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_features::DescriberType;
 use av_multiview::kernels::{
     EssentialKernel, PlanarKernel, Problem, SphericalKernel, transfer_distance,
@@ -156,7 +157,9 @@ pub fn filter(
     regions: &AllRegions,
     putative: &PairwiseMatches,
     base_seed: u32,
+    progress: &Progress,
 ) -> Result<PairwiseMatches, Error> {
+    progress.start().set_total(putative.len() as u64);
     match options.kind {
         FilterKind::NoFiltering => return Ok(putative.clone()),
         FilterKind::Rotation => return Err(Error::Rotation),
@@ -172,6 +175,7 @@ pub fn filter(
             } else {
                 filter_pair(options, &sides, regions, matches, &mut generator)?
             };
+            progress.add(1);
             Ok(inliers.map(|inliers| (pair, inliers)))
         })
         .collect::<Result<_, Error>>()?;

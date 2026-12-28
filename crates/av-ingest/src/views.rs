@@ -6,6 +6,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use av_core::progress::Progress;
 use av_core::{IdHasher, IndexT, UNDEFINED_INDEX};
 use av_sfmdata::{
     ImageGroupKind, ImageInfo, Rig, RigMember, SfmData, SubPose, SubPoseStatus, View,
@@ -110,7 +111,13 @@ fn file_stem(path: &str) -> String {
 
 /// Completes views from their images and adds them to the scene, whose intrinsics they may
 /// refer to. Views that are already complete are taken as they are, without opening the image.
-pub fn add_views(data: &mut SfmData, views: Vec<View>, ids: &ViewIds) -> Result<(), Error> {
+pub fn add_views(
+    data: &mut SfmData,
+    views: Vec<View>,
+    ids: &ViewIds,
+    progress: &Progress,
+) -> Result<(), Error> {
+    progress.start().set_total(views.len() as u64);
     let mut given: HashSet<IndexT> = views.iter().map(|v| v.id).collect();
     for mut view in views {
         if let Some(id) = view.intrinsic {
@@ -181,6 +188,7 @@ pub fn add_views(data: &mut SfmData, views: Vec<View>, ids: &ViewIds) -> Result<
         } else {
             data.views.insert(view.id, view);
         }
+        progress.add(1);
     }
     Ok(())
 }

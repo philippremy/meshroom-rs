@@ -76,13 +76,7 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    match transform(&matches) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!("{error:#}");
-            ExitCode::FAILURE
-        }
-    }
+    av_cli::finish(transform(&matches))
 }
 
 fn get<'a>(arguments: &'a ArgMatches, name: &str) -> &'a str {
@@ -216,9 +210,18 @@ fn transform(arguments: &ArgMatches) -> anyhow::Result<()> {
     let input_tracks = get(arguments, "inputTracks");
     let output_tracks = get(arguments, "outputTracks");
 
+    let tracked = if input_tracks.is_empty() { 0.0 } else { 3.0 };
+    let [reading, transforming, tracking, writing] = av_cli::progress().steps([
+        ("Read the scene", 2.0),
+        ("Transform the cameras", 1.0),
+        ("Transform the tracks", tracked),
+        ("Write the scene", 2.0),
+    ]);
+    reading.start();
     let old = av_sfmdata::load(Path::new(input))
         .with_context(|| format!("the input SfMData file '{input}' cannot be read"))?;
 
+    reading.then(&transforming);
     let mut sfm = old.clone();
     let mut new = match model {
         CameraModel::Pinhole => to_pinhole(&mut sfm, fake_fov.to_radians(), scale_factor),
@@ -233,6 +236,7 @@ fn transform(arguments: &ArgMatches) -> anyhow::Result<()> {
 
     convert_observations(&old, &mut sfm.landmarks, &new)?;
 
+    transforming.then(&tracking);
     if !input_tracks.is_empty() {
         tracing::info!("Load tracks");
         let mut stored = tracks::load(Path::new(input_tracks))
@@ -259,6 +263,7 @@ fn transform(arguments: &ArgMatches) -> anyhow::Result<()> {
         }
     }
 
+    tracking.then(&writing);
     sfm.intrinsics = new;
     tracing::info!("Export SfM: {output}");
     av_sfmdata::save(&sfm, Path::new(output), Parts::ALL)

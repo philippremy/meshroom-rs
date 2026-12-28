@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_matching::tracks::StoredTracks;
 use av_robust::random::Mt19937;
 use av_sfmdata::{CameraPose, SfmData};
@@ -94,11 +95,21 @@ struct Expansion<'a> {
     history: local::History,
     /// The number the next group of views is marked with.
     round: IndexT,
+    /// Counts the views that got a pose.
+    progress: &'a Progress,
+    /// The most views that had a pose at once: some lose theirs again.
+    most: usize,
 }
 
 /// Grows the reconstruction of `sfm`, which must hold at least one pose. On an error the
 /// scene is left as far as it got.
-pub fn expand(sfm: &mut SfmData, tracks: &Tracks, options: &Options) -> Result<(), Error> {
+pub fn expand(
+    sfm: &mut SfmData,
+    tracks: &Tracks,
+    options: &Options,
+    progress: &Progress,
+) -> Result<(), Error> {
+    progress.start().set_total(sfm.views.len() as u64);
     let last = sfm
         .views
         .values()
@@ -110,6 +121,8 @@ pub fn expand(sfm: &mut SfmData, tracks: &Tracks, options: &Options) -> Result<(
         tracks,
         history: local::History::default(),
         round: last.unwrap_or(0) + 1,
+        progress,
+        most: 0,
     };
 
     // Landmarks held in a view's frame need the mesh they were made with.
@@ -359,6 +372,8 @@ impl Expansion<'_> {
         self.triangulate(sfm, group);
         self.adjust(sfm, group, mode)?;
         self.history.record(sfm);
+        self.most = self.most.max(cameras(sfm).len());
+        self.progress.set(self.most as u64);
         Ok(Some(put_back))
     }
 
@@ -380,6 +395,7 @@ impl Expansion<'_> {
             self.tracks.all,
             &numbers,
             &mut generator,
+            &Progress::new("triangulate"),
         );
         drop(cameras);
         for Triangulated { number, landmark } in made {
@@ -510,7 +526,7 @@ mod tests {
                 all: &all,
                 per_view: &per_view,
             };
-            expand(&mut sfm, &tracks, &options).unwrap();
+            expand(&mut sfm, &tracks, &options, &Progress::new("")).unwrap();
 
             let what = name(&camera);
             assert_eq!(sfm.poses.len(), 8, "{what}");
