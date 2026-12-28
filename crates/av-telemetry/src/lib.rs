@@ -30,7 +30,7 @@ pub mod watch;
 
 pub use listener::{Listener, Live, LogRecord, SharedInterval};
 pub use program::{Endpoint, LogLayer, finish, start};
-pub use protocol::{GpuSample, Interval, Machine, Sample, Task, TaskState};
+pub use protocol::{GpuSample, Interval, Level, Machine, Sample, Task, TaskState};
 pub use sample::{GpuProbe, watch_gpu};
 pub use watch::Watch;
 
@@ -114,7 +114,7 @@ mod tests {
                 assert_eq!(live.program, "test");
                 assert_eq!(live.pid, std::process::id());
                 assert!(live.machine.cores >= 1);
-                assert_eq!(live.logs.len(), 1);
+                assert_eq!((live.logs.len(), live.logged), (1, 1));
                 assert_eq!(live.logs[0].message, "careful views=3");
                 let progress = live.progress.as_ref().unwrap();
                 assert_eq!(progress.running()[0].name, "Work");

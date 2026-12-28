@@ -30,7 +30,9 @@ pub struct Live {
     pub machine: Machine,
     pub progress: Option<Task>,
     pub samples: Vec<Sample>,
+    /// The last records, and how many there were in all.
     pub logs: Vec<LogRecord>,
+    pub logged: u64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -277,14 +279,15 @@ fn serve(stream: TcpStream, shared: &Shared) {
                 time,
                 level,
                 message,
-            } => keep(
-                &mut live.logs,
-                LogRecord {
+            } => {
+                live.logged += 1;
+                let record = LogRecord {
                     time,
                     level,
                     message,
-                },
-            ),
+                };
+                keep(&mut live.logs, record);
+            }
             Report::Progress { task } => live.progress = Some(task),
             Report::Sample { sample } => keep(&mut live.samples, sample),
         });

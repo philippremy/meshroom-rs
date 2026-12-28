@@ -1581,7 +1581,9 @@ impl TabViewer for Panels {
             }
             Tab::Log => {
                 let document = self.document.as_ref().expect("a project");
-                self.log.ui(ui, document, self.selected);
+                let telemetry =
+                    (self.computing.as_ref()).and_then(|c| c.computation.telemetry.as_deref());
+                self.log.ui(ui, document, self.selected, telemetry);
             }
             Tab::Statistics => {
                 let document = self.document.as_ref().expect("a project");
