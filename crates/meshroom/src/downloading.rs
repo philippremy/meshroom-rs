@@ -16,7 +16,7 @@ use std::{
 use eframe::egui::{self, Id, Key, Pos2, RichText, ViewportBuilder, ViewportCommand, vec2};
 use meshroom_core::{
     downloads::{self, Download},
-    plugins,
+    gstreamer, plugins,
 };
 
 use crate::{bundle, icons, theme, titlebar};
@@ -90,11 +90,20 @@ impl Downloads {
     /// The downloads that the commands of `nodes` need, by node, which the
     /// environment does not give.
     pub fn needed(commands: &[(String, String)]) -> Vec<(&'static Download, Vec<String>)> {
+        let folder = downloads::folder();
         plugins::downloads()
             .filter_map(|download| {
+                // The one that no command names: only the programs know it.
+                let reads_videos = *download == gstreamer::GSTREAMER
+                    && from_environment(download).is_none()
+                    && folder.as_deref().and_then(|f| download.find(f)).is_none();
+                let needs = |command: &str| {
+                    download.needed_by(command)
+                        || (reads_videos && gstreamer::is_needed_by(command))
+                };
                 let users: Vec<String> = commands
                     .iter()
-                    .filter(|(_, command)| download.needed_by(command))
+                    .filter(|(_, command)| needs(command))
                     .map(|(name, _)| name.clone())
                     .collect();
                 (!users.is_empty()).then_some((download, users))
@@ -120,10 +129,7 @@ impl Downloads {
         let job = self.jobs.first()?;
         let received = job.received.load(Ordering::Relaxed);
         let percent = 100 * received / job.download.size().max(1);
-        Some(format!(
-            "Downloading the {}: {percent} %",
-            job.download.name.to_lowercase()
-        ))
+        Some(format!("Downloading {}: {percent} %", job.download.name))
     }
 
     fn start(&mut self, download: &'static Download) -> Result<(), String> {
@@ -192,10 +198,7 @@ impl Downloads {
             Ok(Err(error)) => {
                 tracing::error!("{}: {error}", job.download.name);
                 if !job.stop.load(Ordering::Relaxed) {
-                    let error = format!(
-                        "The {} was not downloaded: {error}",
-                        job.download.name.to_lowercase()
-                    );
+                    let error = format!("{} was not downloaded: {error}", job.download.name);
                     failed = Some((&*job.download.variable, error));
                 }
                 false
@@ -237,7 +240,7 @@ impl Downloads {
                     format!("{name}, {size}.")
                 } else {
                     let nodes = nodes.join(", ");
-                    format!("{nodes} needs the {name} ({size}), which is not downloaded yet.")
+                    format!("{nodes} needs {name} ({size}), which is not downloaded yet.")
                 });
             }
             ui.label(
@@ -250,10 +253,7 @@ impl Downloads {
                 };
                 licensed = true;
                 ui.add_space(8.0);
-                ui.label(format!(
-                    "The {} is under the {}:",
-                    download.name, license.name
-                ));
+                ui.label(format!("{} is under the {}:", download.name, license.name));
                 egui::Frame::group(ui.style()).show(ui, |ui| {
                     egui::ScrollArea::vertical()
                         .id_salt(&download.variable)
@@ -405,7 +405,7 @@ impl Downloads {
                 } else if let Some(value) = from_environment(download) {
                     ui.label(format!("Set by {}: {value}", download.variable));
                 } else if folder.as_deref().and_then(|f| download.find(f)).is_some() {
-                    ui.label(format!("Downloaded, {}", megabytes(download.size())));
+                    ui.label(format!("Downloaded, {}", megabytes(download.size_there())));
                 } else {
                     ui.label(format!("Not downloaded, {}", megabytes(download.size())));
                 }

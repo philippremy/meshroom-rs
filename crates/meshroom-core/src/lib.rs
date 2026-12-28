@@ -12,6 +12,7 @@ pub mod evaluate;
 pub mod expr;
 pub mod filter;
 pub mod format;
+pub mod gstreamer;
 pub mod import;
 pub mod plugins;
 pub mod process;

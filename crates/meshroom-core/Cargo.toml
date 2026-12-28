@@ -11,6 +11,7 @@ av-hdr = { workspace = true }
 av-ingest = { workspace = true }
 av-sfmdata = { workspace = true }
 av-telemetry = { workspace = true }
+av-video = { workspace = true }
 jiff = { workspace = true }
 meshroom-plugin = { workspace = true }
 nalgebra = { workspace = true }
@@ -22,3 +23,4 @@ sha2 = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 ureq = { workspace = true }
+zip = { workspace = true }

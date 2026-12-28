@@ -6567,6 +6567,7 @@ dependencies = [
  "av-ingest",
  "av-sfmdata",
  "av-telemetry",
+ "av-video",
  "jiff",
  "meshroom-plugin",
  "nalgebra",
@@ -6578,6 +6579,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "ureq 3.6.0",
+ "zip 9.10.0",
 ]
 
 [[package]]

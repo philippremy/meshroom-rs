@@ -110,6 +110,8 @@ tracing-subscriber = "0.3"
 ureq = { version = "3.6", default-features = false, features = ["native-tls-no-default"] }
 # av-video on Windows only: bindings to Media Foundation.
 windows = { version = "0.62", default-features = false, features = ["std", "Win32_Media_MediaFoundation", "Win32_System_Com_StructuredStorage", "Win32_System_Variant"] }
+# Unpacks what meshroom-core downloads.
+zip = { version = "9.10", default-features = false, features = ["deflate"] }
 xxhash-rust = { version = "0.8", features = ["xxh64"] }
 
 # Its X-Trans demosaicing counts on indices that wrap around, which a debug build would stop at.

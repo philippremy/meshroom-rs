@@ -1,17 +1,19 @@
 //! Reading the frames of videos with the system's own decoder: AVFoundation on macOS, Media
-//! Foundation on Windows and GStreamer on Linux.
+//! Foundation on Windows and GStreamer on Linux. GStreamer can be added on Windows.
 
 use std::path::{Path, PathBuf};
 
 // On macOS, to compare it with the system's own.
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(windows)]
+mod foundation;
+#[cfg(any(windows, all(test, target_os = "macos")))]
 mod gstreamer;
 mod quicktime;
 #[cfg(target_os = "macos")]
 #[path = "macos.rs"]
 mod system;
 #[cfg(windows)]
-#[path = "windows.rs"]
+#[path = "fallback.rs"]
 mod system;
 #[cfg(target_os = "linux")]
 #[path = "gstreamer.rs"]
@@ -41,6 +43,15 @@ const EXTENSIONS: &[&str] = &[
 pub fn is_video(path: &Path) -> bool {
     let extension = path.extension().unwrap_or_default().to_string_lossy();
     EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
+}
+
+/// Whether the system can read a video without anything added to it. That is decided by its first
+/// frame, and quickly.
+pub fn system_reads(path: &Path) -> bool {
+    #[cfg(windows)]
+    return foundation::reads(path);
+    #[cfg(not(windows))]
+    return path.is_file();
 }
 
 /// A frame, upright, row by row from the top. The values are encoded as in ordinary images

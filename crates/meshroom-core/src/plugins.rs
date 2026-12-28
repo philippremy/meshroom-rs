@@ -17,6 +17,7 @@ use serde::Deserialize;
 use crate::{
     desc::{Kind, MrNodeType, NodeType, Registry, builtin},
     downloads::{self, Download, VOCABULARY_TREE},
+    gstreamer::{self, GSTREAMER},
 };
 
 /// The folders plugins are looked for in, after the user's own.
@@ -116,8 +117,11 @@ pub fn registry() -> &'static Registry {
 /// Everything that can be downloaded.
 pub fn downloads() -> impl Iterator<Item = &'static Download> {
     static TREE: Download = VOCABULARY_TREE;
+    static VIDEOS: Download = GSTREAMER;
     let plugins = installed().loaded.iter();
-    std::iter::once(&TREE).chain(plugins.flat_map(|p| &p.downloads))
+    std::iter::once(&TREE)
+        .chain(gstreamer::is_offered().then_some(&VIDEOS))
+        .chain(plugins.flat_map(|p| &p.downloads))
 }
 
 /// The variables that plugins set to files of theirs, the first of a name.

@@ -174,6 +174,19 @@ fn next(reader: &IMFSourceReader) -> Result<Option<(IMFSample, i64, bool)>, Stri
     }
 }
 
+/// Whether the first frame can be decoded.
+pub fn reads(path: &Path) -> bool {
+    let first = || {
+        let foundation = Foundation::get()?;
+        let reader = foundation.reader(path)?;
+        // SAFETY: The reader has this stream.
+        let stored = unsafe { reader.GetNativeMediaType(VIDEO, 0) }.map_err(describe)?;
+        decode_to(foundation, &reader, &stored)?;
+        next(&reader)
+    };
+    matches!(first(), Ok(Some(_)))
+}
+
 /// What is needed to decode the frames.
 #[derive(Clone, Debug)]
 pub struct Source {

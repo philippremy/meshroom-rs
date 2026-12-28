@@ -45,6 +45,18 @@ pub struct DownloadFile {
     pub url: Text,
     pub sha256: Text,
     pub size: u64,
+    /// For a ZIP archive: what to take from it. It is not kept itself then.
+    #[serde(skip)]
+    pub unpack: Option<Unpack>,
+}
+
+/// Files to take from an archive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Unpack {
+    /// The folder in the archive that they are in.
+    pub root: &'static str,
+    /// Their paths, there as well as in the download's folder, and sizes.
+    pub files: &'static [(&'static str, u64)],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -73,6 +85,7 @@ pub const VOCABULARY_TREE: Download = Download {
         ),
         sha256: Cow::Borrowed("4ae79c2170fbb54a00195f866f2b4213ea2b4bc303f451b6b360709a1d194cb8"),
         size: 265_980_252,
+        unpack: None,
     }]),
     license: None,
 };
@@ -112,6 +125,15 @@ impl Download {
     /// How large all its files are.
     pub fn size(&self) -> u64 {
         self.files.iter().map(|f| f.size).sum()
+    }
+
+    /// How large it is once it is downloaded.
+    pub fn size_there(&self) -> u64 {
+        let size = |file: &DownloadFile| match &file.unpack {
+            Some(unpack) => unpack.files.iter().map(|(_, size)| size).sum(),
+            None => file.size,
+        };
+        self.files.iter().map(size).sum()
     }
 
     /// The folder its files are in, for downloads in `folder`.
@@ -164,10 +186,19 @@ impl Download {
     /// is in it.
     pub fn remove(&self, folder: &Path) -> std::io::Result<()> {
         let place = self.place(folder);
+        let remove = |file: &str| match fs::remove_file(place.join(file)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        };
         for file in &*self.files {
-            match fs::remove_file(place.join(&*file.file)) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
-                _ => {}
+            remove(&file.file)?;
+            for (path, _) in file.unpack.iter().flat_map(|unpack| unpack.files) {
+                remove(path)?;
+                // Those that are empty now, up to the download's own.
+                let folders = Path::new(path).ancestors().skip(1);
+                for folder in folders.filter(|folder| !folder.as_os_str().is_empty()) {
+                    let _ = fs::remove_dir(place.join(folder));
+                }
             }
         }
         if self.folder.is_some() {
@@ -192,11 +223,17 @@ const CONNECTION: Duration = Duration::from_secs(300);
 
 impl DownloadFile {
     pub fn is_whole(&self, place: &Path) -> bool {
-        fs::metadata(place.join(&*self.file)).is_ok_and(|m| m.len() == self.size)
+        let is_there = |file: &str, size| {
+            fs::metadata(place.join(file)).is_ok_and(|metadata| metadata.len() == size)
+        };
+        match &self.unpack {
+            Some(unpack) => (unpack.files.iter()).all(|&(file, size)| is_there(file, size)),
+            None => is_there(&self.file, self.size),
+        }
     }
 
-    /// Downloads it into the folder `place`; `before` is what `received` starts
-    /// from.
+    /// Downloads it into the folder `place`, and unpacks it if it is to be;
+    /// `before` is what `received` starts from.
     pub fn fetch(
         &self,
         place: &Path,
@@ -208,11 +245,12 @@ impl DownloadFile {
         let partial = place.join(format!("{}.part", self.file));
         let moved = self
             .fetch_to(&partial, before, received, stop)
-            .and_then(|()| {
-                fs::rename(&partial, &path)
-                    .map_err(|e| format!("cannot move it to '{}': {e}", path.display()))
+            .and_then(|()| match &self.unpack {
+                Some(unpack) => unpack.unpack(&partial, place),
+                None => fs::rename(&partial, &path)
+                    .map_err(|e| format!("cannot move it to '{}': {e}", path.display())),
             });
-        if moved.is_err() {
+        if moved.is_err() || self.unpack.is_some() {
             let _ = fs::remove_file(&partial);
         }
         moved
@@ -328,8 +366,50 @@ impl DownloadFile {
     }
 }
 
+impl Unpack {
+    /// Each file is written beside its place and moved there once it is whole;
+    /// the archive itself was checked before.
+    fn unpack(&self, archive: &Path, place: &Path) -> Result<(), String> {
+        let damaged = |e: zip::result::ZipError| format!("the archive cannot be read: {e}");
+        let file = File::open(archive).map_err(|e| format!("cannot open the archive: {e}"))?;
+        let mut archive = zip::ZipArchive::new(std::io::BufReader::new(file)).map_err(damaged)?;
+        for (path, size) in self.files {
+            let target = place.join(path);
+            let failed = |e| format!("cannot write '{}': {e}", target.display());
+            if let Some(folder) = target.parent() {
+                fs::create_dir_all(folder).map_err(failed)?;
+            }
+            let packed = format!("{}/{path}", self.root);
+            let packed = archive.by_name(&packed).map_err(damaged)?;
+            let partial = target.with_added_extension("part");
+            let written = File::create(&partial)
+                .and_then(|mut file| std::io::copy(&mut packed.take(size + 1), &mut file))
+                .and_then(|written| {
+                    if written != *size {
+                        return Err(std::io::Error::other("it has another size than expected"));
+                    }
+                    fs::rename(&partial, &target)
+                });
+            if written.is_err() {
+                let _ = fs::remove_file(&partial);
+            }
+            written.map_err(failed)?;
+        }
+        Ok(())
+    }
+}
+
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Gives a program started for a node the variables of downloads that it reads
+/// itself.
+pub fn pass_on(environment: &HashMap<String, String>, command: &mut std::process::Command) {
+    let name = &*crate::gstreamer::GSTREAMER.variable;
+    if let Some(value) = environment.get(name) {
+        command.env(name, value);
+    }
 }
 
 /// Sets the variables of those `downloads` that are in `folder` and that
@@ -358,6 +438,7 @@ pub fn fill<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gstreamer::GSTREAMER;
 
     fn scratch(name: &str) -> PathBuf {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -411,6 +492,7 @@ mod tests {
             url: "http://127.0.0.1:9/".into(),
             sha256: "".into(),
             size,
+            unpack: None,
         };
         let model = Download {
             name: "Model".into(),
@@ -458,6 +540,55 @@ mod tests {
         assert_eq!(VOCABULARY_TREE.find(&folder), Some(path));
         assert_eq!(received.load(Ordering::Relaxed), VOCABULARY_TREE.size());
         let _ = fs::remove_dir_all(&folder);
+    }
+
+    /// Downloads GStreamer (107 MB): set `MESHROOM_DOWNLOAD_CHECK=1`.
+    #[test]
+    #[ignore]
+    fn gstreamer_downloads() {
+        if env::var_os("MESHROOM_DOWNLOAD_CHECK").is_none() {
+            return;
+        }
+        let folder = scratch("gstreamer");
+        let received = AtomicU64::new(0);
+        let path = GSTREAMER
+            .fetch(&folder, &received, &AtomicBool::new(false))
+            .unwrap();
+        assert_eq!(GSTREAMER.find(&folder), Some(path.clone()));
+        assert_eq!(received.load(Ordering::Relaxed), GSTREAMER.size());
+        // No archive is left.
+        assert_eq!(fs::read_dir(&path).unwrap().count(), 2);
+        GSTREAMER.remove(&folder).unwrap();
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn only_what_is_wanted_is_taken_from_an_archive() {
+        let place = scratch("unpack");
+        let archive = place.join("a.zip");
+        let mut writer = zip::ZipWriter::new(File::create(&archive).unwrap());
+        for (name, text) in [("a/x/one", "one"), ("a/two", "two"), ("a/three", "three")] {
+            let options = zip::write::SimpleFileOptions::default();
+            writer.start_file(name, options).unwrap();
+            writer.write_all(text.as_bytes()).unwrap();
+        }
+        writer.finish().unwrap();
+        let files: &[(&str, u64)] = &[("x/one", 3), ("two", 3)];
+        let unpack = Unpack { root: "a", files };
+        unpack.unpack(&archive, &place).unwrap();
+        assert_eq!(fs::read(place.join("x/one")).unwrap(), b"one");
+        assert!(place.join("two").is_file() && !place.join("three").exists());
+        // Neither one of another size nor a missing one is accepted.
+        let wrong: [&[(&str, u64)]; 2] = [&[("three", 4)], &[("four", 4)]];
+        for files in wrong {
+            assert!(
+                Unpack { root: "a", files }
+                    .unpack(&archive, &place)
+                    .is_err()
+            );
+            assert_eq!(fs::read_dir(&place).unwrap().count(), 3);
+        }
+        let _ = fs::remove_dir_all(&place);
     }
 
     /// A server that hangs up in the middle, twice, before it gives the rest.
@@ -509,6 +640,7 @@ mod tests {
             url: url.into(),
             sha256: hex(&Sha256::digest(&data)).into(),
             size: data.len() as u64,
+            unpack: None,
         };
         let received = AtomicU64::new(0);
         file.fetch(&place, 0, &received, &AtomicBool::new(false))

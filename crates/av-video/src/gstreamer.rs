@@ -5,6 +5,8 @@
 use std::cmp::Ordering;
 use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
 use std::path::Path;
+#[cfg(windows)]
+use std::path::PathBuf;
 use std::ptr::null_mut;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -17,6 +19,9 @@ use crate::yuv::{Colors, Converter, Layout, Matrix, Primaries, Transfer};
 use crate::{Frame, Info};
 
 /// What to install where; which packages have what differs little between the systems.
+#[cfg(windows)]
+const PACKAGES: &str = "Download GStreamer again in Meshroom's Downloads window";
+#[cfg(not(windows))]
 const PACKAGES: &str = "Install GStreamer with its FFmpeg plugin: \
      gstreamer1.0-plugins-{base,good,bad,ugly} and gstreamer1.0-libav on Debian and Ubuntu, \
      gstreamer1-plugins-{base,good,bad-free,ugly-free} and gstreamer1-plugin-libav on Fedora, \
@@ -38,6 +43,87 @@ const LIBRARIES: [&str; 4] = [
     "/Library/Frameworks/GStreamer.framework/Versions/1.0/lib/libgobject-2.0.0.dylib",
     "/Library/Frameworks/GStreamer.framework/Versions/1.0/lib/libglib-2.0.0.dylib",
 ];
+
+#[cfg(windows)]
+const LIBRARIES: [&str; 4] = [
+    "gstreamer-1.0-0.dll",
+    "gstapp-1.0-0.dll",
+    "gobject-2.0-0.dll",
+    "glib-2.0-0.dll",
+];
+
+/// Names the folder that Meshroom downloaded it to, with `bin` and `lib` in it.
+#[cfg(windows)]
+const FOLDER: &str = "ALICEVISION_GSTREAMER";
+
+#[cfg(windows)]
+fn folder() -> Option<PathBuf> {
+    std::env::var_os(FOLDER)
+        .map(PathBuf::from)
+        .filter(|folder| folder.join("bin").is_dir())
+}
+
+/// Whether there is one to load.
+#[cfg(windows)]
+pub fn is_there() -> bool {
+    folder().is_some()
+}
+
+/// Loads all libraries of its folder, and has it find its plugins there. The plugins need these
+/// libraries, and take those that are loaded: so there is no need to change where Windows looks
+/// for libraries, which would concern all of the program.
+#[cfg(windows)]
+fn load_libraries() -> Result<Vec<Library>, String> {
+    use libloading::os::windows::{
+        LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, Library as SystemLibrary,
+    };
+    let folder = folder().ok_or_else(|| format!("{FOLDER} names no folder with GStreamer"))?;
+    // Windows only takes whole paths for this.
+    let folder = std::path::absolute(folder).map_err(|error| error.to_string())?;
+    let load = |path: &Path| {
+        let flags = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32;
+        // SAFETY: Loading them runs nothing but their own set-up.
+        unsafe { SystemLibrary::load_with_flags(path, flags) }
+            .map(Library::from)
+            .map_err(|error| format!("cannot load '{}': {error}. {PACKAGES}", path.display()))
+    };
+    let bin = folder.join("bin");
+    let mut libraries = Vec::new();
+    for name in LIBRARIES {
+        libraries.push(load(&bin.join(name))?);
+    }
+    let files = std::fs::read_dir(&bin).map_err(|error| error.to_string())?;
+    for path in files.flatten().map(|file| file.path()) {
+        if path.extension().is_some_and(|extension| extension == "dll") {
+            libraries.push(load(&path)?);
+        }
+    }
+    let set = |name: &str, value: &std::ffi::OsStr| {
+        // SAFETY: Always safe on Windows.
+        unsafe { std::env::set_var(name, value) }
+    };
+    set(
+        "GST_PLUGIN_SYSTEM_PATH_1_0",
+        folder.join("lib/gstreamer-1.0").as_os_str(),
+    );
+    set("GST_REGISTRY_1_0", folder.join("registry.bin").as_os_str());
+    // Looking at the plugins in another process needs a program that is left out.
+    set("GST_REGISTRY_FORK", "no".as_ref());
+    Ok(libraries)
+}
+
+#[cfg(not(windows))]
+fn load_libraries() -> Result<Vec<Library>, String> {
+    // SAFETY: Loading them runs nothing but their own set-up.
+    (LIBRARIES.iter())
+        .map(|name| unsafe { Library::new(*name) })
+        .collect::<Result<_, _>>()
+        .map_err(missing)
+}
+
+fn missing(_: libloading::Error) -> String {
+    format!("GStreamer is not installed, or only in part. {PACKAGES}")
+}
 
 /// Times are in nanoseconds. Those of a frame may differ by a little between its stored and its
 /// decoded form, by less than this.
@@ -116,7 +202,7 @@ macro_rules! functions {
         }
 
         impl GStreamer {
-            /// Safety: the libraries have to be those of [`LIBRARIES`].
+            /// Safety: the first libraries have to be those of [`LIBRARIES`].
             unsafe fn link(libraries: Vec<Library>) -> Result<Self, libloading::Error> {
                 // SAFETY: The types are those in the headers of GStreamer 1.
                 unsafe {
@@ -163,13 +249,8 @@ functions! {
 
 impl GStreamer {
     fn load() -> Result<Self, String> {
-        let missing = |_| format!("GStreamer is not installed, or only in part. {PACKAGES}");
-        // SAFETY: Loading them runs nothing but their own set-up.
-        let libraries: Result<Vec<_>, _> = (LIBRARIES.iter())
-            .map(|name| unsafe { Library::new(*name) })
-            .collect();
-        // SAFETY: They are the ones asked for.
-        let this = unsafe { Self::link(libraries.map_err(missing)?) }.map_err(missing)?;
+        // SAFETY: They are the ones asked for, in this order.
+        let this = unsafe { Self::link(load_libraries()?) }.map_err(missing)?;
         let mut error = null_mut();
         // SAFETY: It need not be given the program's arguments.
         let ready = unsafe { (this.gst_init_check)(null_mut(), null_mut(), &mut error) };
