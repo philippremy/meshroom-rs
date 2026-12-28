@@ -14,7 +14,7 @@ use egui_plot::{Legend, Line, Plot, PlotPoints};
 use meshroom_core::{Status, chunk_file};
 use serde_json::Value;
 
-use crate::{model::Document, theme};
+use crate::{chunks, model::Document, theme};
 
 /// Upstream's colours for the cores, the last for their average.
 const COLORS: [u32; 32] = [
@@ -198,19 +198,16 @@ impl Statistics {
             hint(ui, "Select a computed node to see its statistics");
             return changed;
         };
-        let chunks = node.status.chunks.len().max(1);
-        self.chunk = self.chunk.min(chunks - 1);
+        let count = node.status.chunks.len().max(1);
+        self.chunk = self.chunk.min(count - 1);
         ui.horizontal(|ui| {
             ui.label(&node.label);
-            if chunks > 1 {
-                ui.label("chunk");
-                ui.add(egui::DragValue::new(&mut self.chunk).range(0..=chunks - 1));
-            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 changed = sampling(ui, interval);
                 ui.label("Sampling");
             });
         });
+        chunks::picker(ui, node, count, &mut self.chunk);
         let Some(file) = chunk_file(folder, self.chunk, "statistics") else {
             self.read = None;
             hint(ui, "No statistics for this chunk yet");

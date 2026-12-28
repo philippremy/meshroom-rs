@@ -23,6 +23,7 @@
 
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Where a task is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,12 +43,20 @@ impl State {
     }
 }
 
+fn now() -> u64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH);
+    since.map_or(0, |time| time.as_micros() as u64)
+}
+
 struct Task {
     name: String,
     weight: f64,
     done: AtomicU64,
     total: AtomicU64,
     state: AtomicU8,
+    /// Microseconds since the Unix epoch; 0 before.
+    started: AtomicU64,
+    finished: AtomicU64,
     children: Mutex<Vec<Arc<Task>>>,
 }
 
@@ -63,6 +72,8 @@ impl Task {
             done: AtomicU64::new(0),
             total: AtomicU64::new(0),
             state: AtomicU8::new(0),
+            started: AtomicU64::new(0),
+            finished: AtomicU64::new(0),
             children: Mutex::new(Vec::new()),
         })
     }
@@ -123,16 +134,18 @@ impl Progress {
 
     /// Marks the task running. Finished tasks stay finished.
     pub fn start(&self) -> &Self {
-        let _ = self
-            .0
-            .state
-            .compare_exchange(0, 1, Ordering::Relaxed, Ordering::Relaxed);
+        let state = &self.0.state;
+        if (state.compare_exchange(0, 1, Ordering::Relaxed, Ordering::Relaxed)).is_ok() {
+            self.0.started.store(now(), Ordering::Relaxed);
+        }
         self
     }
 
     /// Marks the task, and the steps it has, finished.
     pub fn finish(&self) {
-        self.0.state.store(2, Ordering::Relaxed);
+        if self.0.state.swap(2, Ordering::Relaxed) != 2 {
+            self.0.finished.store(now(), Ordering::Relaxed);
+        }
         for child in self.0.children() {
             Progress(child).finish();
         }
@@ -201,12 +214,18 @@ fn fraction(task: &Task, children: &[Arc<Task>]) -> f64 {
 
 fn snapshot(task: &Task) -> Snapshot {
     let children = task.children();
+    let time = |at: &AtomicU64| match at.load(Ordering::Relaxed) {
+        0 => None,
+        time => Some(time as f64 * 1e-6),
+    };
     Snapshot {
         name: task.name.clone(),
         weight: task.weight,
         state: task.state(),
         done: task.done.load(Ordering::Relaxed),
         total: task.total.load(Ordering::Relaxed),
+        started: time(&task.started),
+        finished: time(&task.finished),
         fraction: fraction(task, &children),
         steps: children.iter().map(|c| snapshot(c)).collect(),
     }
@@ -221,6 +240,9 @@ pub struct Snapshot {
     /// Items counted, and how many there are; both zero for a task that does not count.
     pub done: u64,
     pub total: u64,
+    /// When it was started and finished, in seconds since the Unix epoch.
+    pub started: Option<f64>,
+    pub finished: Option<f64>,
     pub fraction: f64,
     pub steps: Vec<Snapshot>,
 }
@@ -261,6 +283,9 @@ mod tests {
         let progress = Progress::new("p");
         let [a, b] = progress.steps([("a", 1.0), ("b", 1.0)]);
         a.start().then(&b);
+        let steps = progress.snapshot().steps;
+        assert!(steps[0].started <= steps[0].finished && steps[0].started.is_some());
+        assert!(steps[1].started.is_some() && steps[1].finished.is_none());
         assert_eq!((a.state(), b.state()), (State::Finished, State::Running));
         assert_eq!(progress.fraction(), 0.5);
     }

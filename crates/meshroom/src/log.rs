@@ -1,5 +1,5 @@
 //! The log of the selected node: while it is being computed the records its program sends,
-//! otherwise its log file, both shown the same way.
+//! otherwise its log file, both shown the same way. Above it the steps of the program.
 
 use std::{
     fs::File,
@@ -7,12 +7,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use av_telemetry::{Level, Live, LogRecord};
+use av_telemetry::{Level, Live, LogRecord, Task};
 use eframe::egui::{self, Color32, FontId, RichText, TextFormat, text::LayoutJob};
 use jiff::{Timestamp, tz::TimeZone};
 use meshroom_core::{chunk_file, compute::Telemetry};
 
-use crate::{icons, model::Document, theme};
+use crate::{chunks, icons, model::Document, theme};
 
 /// The most of a log that is read: its end.
 const BYTES: u64 = 16 << 20;
@@ -31,6 +31,8 @@ pub struct Log {
     /// What `lines` were read from.
     read: Option<(PathBuf, usize)>,
     lines: Vec<Line>,
+    /// The program's steps, as its statistics file has them.
+    steps: Option<Task>,
     live: Records,
 }
 
@@ -92,23 +94,22 @@ impl Log {
             hint(ui, "Select a computed node to see its log");
             return;
         };
-        let chunks = node.status.chunks.len().max(1);
-        self.chunk = self.chunk.min(chunks - 1);
-        let mut chosen = self.chunk;
-        let records = &mut self.live;
-        let is_live = telemetry
+        let count = node.status.chunks.len().max(1);
+        self.chunk = self.chunk.min(count - 1);
+        ui.push_id("log", |ui| chunks::picker(ui, node, count, &mut self.chunk));
+        let (records, chunk) = (&mut self.live, self.chunk);
+        let sent = telemetry
             .and_then(|telemetry| {
                 telemetry.with(&node.name, self.chunk, |live| {
-                    records.update(&node.name, chosen, live, &TimeZone::system())
+                    records
+                        .update(&node.name, chunk, live, &TimeZone::system())
+                        .then(|| (live.progress.clone(), live.closed))
                 })
             })
-            .unwrap_or(false);
+            .flatten();
+        let is_live = sent.is_some();
         ui.horizontal(|ui| {
             ui.label(&node.label);
-            if chunks > 1 {
-                ui.label("chunk");
-                ui.add(egui::DragValue::new(&mut chosen).range(0..=chunks - 1));
-            }
             if is_live {
                 ui.label(RichText::new("live").color(theme::weak()))
                     .on_hover_text("As the program sends it");
@@ -124,15 +125,22 @@ impl Log {
             self.lines = chunk_file(folder, self.chunk, "log")
                 .and_then(|file| tail(&file).ok())
                 .unwrap_or_default();
+            self.steps =
+                chunk_file(folder, self.chunk, "statistics").and_then(|file| steps_of(&file));
             self.read = Some(key);
+        }
+        let (steps, now) = match &sent {
+            Some((steps, closed)) => (steps.as_ref(), (!closed).then(now)),
+            None => (self.steps.as_ref(), None),
+        };
+        if let Some(steps) = steps.filter(|task| !task.steps.is_empty()) {
+            chunks::steps(ui, steps, now);
         }
         let lines = if is_live {
             &self.live.lines
         } else {
             &self.lines
         };
-        let shown = self.chunk;
-        self.chunk = chosen;
         if lines.is_empty() {
             hint(ui, "No log yet");
             return;
@@ -141,7 +149,7 @@ impl Log {
         let height = ui.text_style_height(&egui::TextStyle::Monospace);
         let font = egui::TextStyle::Monospace.resolve(ui.style());
         egui::ScrollArea::both()
-            .id_salt((folder, shown))
+            .id_salt((folder, self.chunk))
             .auto_shrink([false, false])
             .stick_to_bottom(true)
             .show_rows(ui, height, lines.len(), |ui, rows| {
@@ -244,6 +252,17 @@ fn upstreams(line: &str) -> Option<Level> {
         "trace" => Some(Level::Trace),
         _ => None,
     }
+}
+
+fn now() -> f64 {
+    Timestamp::now().as_microsecond() as f64 * 1e-6
+}
+
+/// The steps in a statistics file; upstream's have none.
+fn steps_of(file: &Path) -> Option<Task> {
+    let text = std::fs::read(file).ok()?;
+    let mut json: serde_json::Value = serde_json::from_slice(&text).ok()?;
+    serde_json::from_value(json.get_mut("progress")?.take()).ok()
 }
 
 fn hint(ui: &mut egui::Ui, text: &str) {

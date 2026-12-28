@@ -128,6 +128,9 @@ mod tests {
             file["interval"], 5.0,
             "the listener's interval reached the program"
         );
+        let steps = &file["progress"]["steps"];
+        assert!(steps[0]["finished"].as_f64() >= steps[0]["started"].as_f64());
+        assert_eq!(steps[1]["state"], "running");
         assert!(file["process"]["duration"].as_f64().unwrap() > 0.0);
         std::fs::remove_dir_all(folder).unwrap();
     }

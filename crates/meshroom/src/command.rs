@@ -4,9 +4,9 @@
 //! shell.
 
 use eframe::egui::{self, Color32, RichText};
-use meshroom_core::{Status, compute::split_command, desc::NodeType};
+use meshroom_core::{compute::split_command, desc::NodeType};
 
-use crate::{icons, model::Document, theme};
+use crate::{chunks, icons, model::Document, theme};
 
 /// An option and what follows it.
 #[derive(Debug, Clone, PartialEq)]
@@ -100,12 +100,6 @@ pub fn multiline(parsed: &Parsed) -> String {
     lines.join(&format!("{continuation}\n"))
 }
 
-/// The items a chunk covers, as upstream's `rangeStart` and `rangeSize`.
-fn range(chunk: usize, block_size: usize, full_size: usize) -> (usize, usize) {
-    let start = chunk * block_size;
-    (start, block_size.min(full_size.saturating_sub(start)))
-}
-
 #[derive(Default)]
 pub struct CommandLine {
     chunk: usize,
@@ -176,27 +170,7 @@ impl CommandLine {
             };
             ui.label(RichText::new(text).color(theme::weak()));
         });
-        if lines.len() > 1 {
-            egui::ScrollArea::horizontal()
-                .id_salt("command chunks")
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        for chunk in 0..lines.len() {
-                            let status = node.status.chunks.get(chunk).copied();
-                            let label = match setup {
-                                Some(s) if s.block_size > 1 => {
-                                    let (start, size) = range(chunk, s.block_size, s.full_size);
-                                    format!("Chunk {chunk} · {start}–{}", start + size.max(1) - 1)
-                                }
-                                _ => format!("Chunk {chunk}"),
-                            };
-                            if chip(ui, &label, status, chunk == self.chunk).clicked() {
-                                self.chunk = chunk;
-                            }
-                        }
-                    });
-                });
-        }
+        chunks::picker(ui, node, lines.len(), &mut self.chunk);
         ui.horizontal(|ui| {
             ui.selectable_value(&mut self.raw, false, "Options")
                 .on_hover_text("One row per option, with the attribute it comes from");
@@ -408,24 +382,6 @@ fn value_label(ui: &mut egui::Ui, value: &str) {
     }
 }
 
-/// A chunk to pick, coloured by its status.
-fn chip(ui: &mut egui::Ui, text: &str, status: Option<Status>, chosen: bool) -> egui::Response {
-    let fill = status
-        .and_then(theme::status_color)
-        .map_or(theme::base(), |c| c.gamma_multiply(0.55));
-    let text = RichText::new(text).color(theme::text());
-    let button = egui::Button::new(text)
-        .fill(fill)
-        .corner_radius(3.0)
-        .stroke(if chosen {
-            egui::Stroke::new(2.0, theme::SELECTED)
-        } else {
-            egui::Stroke::NONE
-        });
-    let name = status.map_or("not computed", theme::status_name);
-    ui.add(button).on_hover_text(name)
-}
-
 fn hint(ui: &mut egui::Ui, text: &str) {
     ui.centered_and_justified(|ui| {
         ui.label(RichText::new(text).color(theme::weak()));
@@ -478,11 +434,5 @@ mod tests {
             multiline(&parsed),
             "prog \\\n    --input '/a b/c.sfm' \\\n    --name 'it'\\''s' \\\n    --empty ''"
         );
-    }
-
-    #[test]
-    fn chunks_cover_their_range() {
-        assert_eq!(range(0, 40, 100), (0, 40));
-        assert_eq!(range(2, 40, 100), (80, 20));
     }
 }

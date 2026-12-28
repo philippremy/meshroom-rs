@@ -1,12 +1,12 @@
 //! Upstream's Task Manager (`GraphEditor/TaskManager.qml`): the nodes of the last
 //! computation in order, one row each, as a table with upstream's columns, and in the last
-//! column a cell per chunk coloured by its status. Next to it a toolbar with what can be
+//! column a cell per chunk coloured by its status, filled as far as its program is. Next to it a toolbar with what can be
 //! done here.
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, Sense, Stroke, vec2};
-use meshroom_core::Status;
+use meshroom_core::{Status, compute::Telemetry};
 
-use crate::{icons, model::Document, theme};
+use crate::{chunks, icons, model::Document, theme};
 
 /// Upstream's colour of a node that has no chunks yet.
 const DARK_PURPLE: Color32 = Color32::from_rgb(0x5c, 0x48, 0x85);
@@ -43,6 +43,8 @@ pub struct Table<'a> {
     pub selected: Option<usize>,
     pub chunk: Option<usize>,
     pub computing: bool,
+    /// What the programs of the computation report.
+    pub telemetry: Option<&'a Telemetry>,
 }
 
 impl Table<'_> {
@@ -162,13 +164,13 @@ impl Table<'_> {
                     } else {
                         (cell_bg, theme::text())
                     };
-                    let chunks = &node.status.chunks;
-                    let done = chunks.iter().filter(|&&c| c == Status::Success).count();
+                    let statuses = &node.status.chunks;
+                    let done = statuses.iter().filter(|&&c| c == Status::Success).count();
                     let texts = [
                         (n + 1).to_string(),
                         node.label.clone(),
                         state(node.status.status).to_owned(),
-                        format!("{done}/{}", chunks.len()),
+                        format!("{done}/{}", statuses.len()),
                         node.status.job.clone(),
                     ];
                     let painter = ui.painter_at(row);
@@ -187,18 +189,18 @@ impl Table<'_> {
                     // A cell per chunk; one bar in the node's colour before they are known.
                     let progress = cells[5];
                     let pointer = response.interact_pointer_pos();
-                    if chunks.is_empty() {
+                    if statuses.is_empty() {
                         let color = theme::status_color(node.status.status).unwrap_or(DARK_PURPLE);
                         let stroke = if selected {
                             Stroke::new(2.0, theme::lighter(color, 1.3))
                         } else {
                             Stroke::NONE
                         };
-                        paint_chunk(&painter, progress, color, stroke);
+                        paint_chunk(&painter, progress, color, None, stroke);
                     } else {
-                        let count = chunks.len() as f32;
+                        let count = statuses.len() as f32;
                         let each = (progress.width() - (count - 1.0) * GAP) / count;
-                        for (c, &status) in chunks.iter().enumerate() {
+                        for (c, &status) in statuses.iter().enumerate() {
                             let left = progress.left() + c as f32 * (each + GAP);
                             let rect = Rect::from_min_size(
                                 egui::pos2(left, progress.top()),
@@ -211,7 +213,8 @@ impl Table<'_> {
                             } else {
                                 Stroke::NONE
                             };
-                            paint_chunk(&painter, rect, color, stroke);
+                            let done = chunks::fraction(self.telemetry, node, c);
+                            paint_chunk(&painter, rect, color, done, stroke);
                             if response.clicked() && pointer.is_some_and(|p| rect.contains(p)) {
                                 action = Some(Action::SelectChunk(i, c));
                             }
@@ -256,14 +259,16 @@ fn columns(row: Rect, widths: &[f32; 5]) -> [Rect; 6] {
     rects
 }
 
-fn paint_chunk(painter: &egui::Painter, rect: Rect, color: Color32, stroke: Stroke) {
-    painter.rect(
-        rect,
-        CornerRadius::same(3),
-        color,
-        stroke,
-        egui::StrokeKind::Inside,
-    );
+fn paint_chunk(
+    painter: &egui::Painter,
+    rect: Rect,
+    color: Color32,
+    done: Option<f32>,
+    stroke: Stroke,
+) {
+    let corners = CornerRadius::same(3);
+    chunks::fill(painter, rect, corners, color, done);
+    painter.rect_stroke(rect, corners, stroke, egui::StrokeKind::Inside);
 }
 
 /// The text cut to fit, with an ellipsis.

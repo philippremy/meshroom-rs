@@ -9,9 +9,10 @@ use eframe::egui::{
     self, Align2, Color32, FontId, Key, Modifiers, PointerButton, Pos2, Rect, Stroke, StrokeKind,
     Vec2, epaint::CubicBezierShape, pos2, vec2,
 };
-use meshroom_core::{Status, desc::Type, registry};
+use meshroom_core::{Status, compute::Telemetry, desc::Type, registry};
 
 use crate::{
+    chunks,
     history::Change,
     icons,
     model::{Anchor, Document, GraphNode},
@@ -22,6 +23,8 @@ use crate::{
 const WIDTH: f32 = 160.0;
 const HEADER: f32 = 24.0;
 const STRIPE: f32 = 3.0;
+/// The bar of a running node.
+const PROGRESS: f32 = 4.0;
 const ROW: f32 = 15.0;
 /// How near, in points, the pointer has to be to a pin or an edge.
 const REACH: f32 = 7.0;
@@ -237,6 +240,7 @@ impl Canvas {
         &mut self,
         ui: &mut egui::Ui,
         document: &Document,
+        telemetry: Option<&Telemetry>,
         selected: &mut Option<usize>,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
@@ -521,6 +525,13 @@ impl Canvas {
                 Stroke::new(1.0, theme::border())
             };
             painter.rect_stroke(body, corner, outline, StrokeKind::Outside);
+            // How far a running node is, along its lower edge; seen from afar too.
+            if let Some(done) = chunks::node_fraction(telemetry, node) {
+                let height = (PROGRESS * zoom).max(3.0);
+                let bar =
+                    Rect::from_min_max(body.left_bottom() - vec2(0.0, height), body.right_bottom());
+                chunks::fill(&painter, bar, corner, theme::WARNING, Some(done));
+            }
 
             if readable {
                 // Dark text on a light header.

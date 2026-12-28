@@ -10,6 +10,7 @@ mod bundle;
 mod canvas;
 #[cfg(feature = "screenshot")]
 mod capture;
+mod chunks;
 mod cli;
 mod command;
 mod dialogs;

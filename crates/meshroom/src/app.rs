@@ -20,6 +20,7 @@ use meshroom_core::{
 use serde_json::Value;
 
 use crate::{
+    chunks,
     command::CommandLine,
     dialogs::{self, Dialog},
     docs::Docs,
@@ -1365,10 +1366,7 @@ impl Panels {
                 let text = match running {
                     Some((name, i)) => {
                         let node = &document.nodes[i];
-                        let reported = self
-                            .computing
-                            .as_ref()
-                            .and_then(|c| c.computation.telemetry.as_ref())
+                        let reported = telemetry(&self.computing)
                             .and_then(|telemetry| reported(telemetry, name, &node.status.chunks));
                         format!("{text} {}{}", node.label, reported.unwrap_or_default())
                     }
@@ -1388,6 +1386,11 @@ impl Panels {
             }
         }
     }
+}
+
+/// What the programs of the computation going on report.
+fn telemetry(computing: &Option<Computing>) -> Option<&Telemetry> {
+    computing.as_ref()?.computation.telemetry.as_deref()
 }
 
 /// How far the running chunk of a node is, as its program reported: ` 42 % Extract
@@ -1555,7 +1558,8 @@ impl TabViewer for Panels {
                 let document = self.document.as_ref().expect("a project");
                 let mut selected = self.selected;
                 self.canvas.computing = self.computing.is_some();
-                let actions = self.canvas.ui(ui, document, &mut selected);
+                let telemetry = telemetry(&self.computing);
+                let actions = self.canvas.ui(ui, document, telemetry, &mut selected);
                 if selected != self.selected {
                     self.select(selected);
                 }
@@ -1581,8 +1585,7 @@ impl TabViewer for Panels {
             }
             Tab::Log => {
                 let document = self.document.as_ref().expect("a project");
-                let telemetry =
-                    (self.computing.as_ref()).and_then(|c| c.computation.telemetry.as_deref());
+                let telemetry = telemetry(&self.computing);
                 self.log.ui(ui, document, self.selected, telemetry);
             }
             Tab::Statistics => {
@@ -1611,6 +1614,7 @@ impl TabViewer for Panels {
                     selected: self.selected,
                     chunk: self.chunk,
                     computing: self.computing.is_some(),
+                    telemetry: telemetry(&self.computing),
                 };
                 match table.ui(ui) {
                     Some(tasks::Action::Select(node)) => self.select(Some(node)),
@@ -1840,7 +1844,7 @@ impl eframe::App for App {
                     });
                 });
                 if let Some(document) = &self.panels.document {
-                    progress(ui, document);
+                    progress(ui, document, telemetry(&self.panels.computing));
                 }
             });
         egui::Panel::bottom("status")
@@ -2019,8 +2023,9 @@ pub fn window_title(document: Option<&Document>, modified: bool) -> String {
     }
 }
 
-/// Upstream's line under the toolbar: a part for each node, in its status colour.
-fn progress(ui: &mut egui::Ui, document: &Document) {
+/// Upstream's line under the toolbar: a part for each node, in its status colour. That of a
+/// running node is filled as far as it is.
+fn progress(ui: &mut egui::Ui, document: &Document, telemetry: Option<&Telemetry>) {
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), 4.0), egui::Sense::hover());
     let width = area.width() / document.nodes.len().max(1) as f32;
     for (i, node) in document
@@ -2034,7 +2039,8 @@ fn progress(ui: &mut egui::Ui, document: &Document) {
             area.min + vec2(width * i as f32, 0.0),
             vec2((width - 2.0).max(1.0), area.height()),
         );
-        ui.painter().rect_filled(part, 0.0, color);
+        let done = chunks::node_fraction(telemetry, node);
+        chunks::fill(ui.painter(), part, 0.0, color, done);
     }
 }
 

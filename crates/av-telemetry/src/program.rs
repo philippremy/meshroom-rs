@@ -268,6 +268,7 @@ fn report(
             if let Some(file) = &mut file
                 && (file.push(&sample) || finishing)
             {
+                file.set_progress(Task::from(&av_core::progress::root().snapshot()));
                 let _ = file.write(now());
             }
             send(&mut connection, &Report::Sample { sample });

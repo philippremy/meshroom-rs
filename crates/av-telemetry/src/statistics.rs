@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use crate::protocol::{Interval, Machine, Sample};
+use crate::protocol::{Interval, Machine, Sample, Task};
 
 const FILE_VERSION: f64 = 2.0;
 const MAX_POINTS: usize = 100;
@@ -26,6 +26,7 @@ pub struct StatisticsFile {
     /// Seconds between two samples of the file.
     interval: f64,
     samples: Vec<Sample>,
+    progress: Option<Task>,
 }
 
 impl StatisticsFile {
@@ -36,7 +37,14 @@ impl StatisticsFile {
             started,
             interval: 1.0,
             samples: Vec::new(),
+            progress: None,
         }
+    }
+
+    /// The program's steps, written with the samples as `progress`, which upstream's files
+    /// have not: to be seen after the program ended.
+    pub fn set_progress(&mut self, progress: Task) {
+        self.progress = Some(progress);
     }
 
     pub fn path(&self) -> &Path {
@@ -127,7 +135,7 @@ impl StatisticsFile {
             "memory_info.vms": each(&|s| json!(s.process.virtual_memory)),
             "memory_percent": each(&|s| json!(percent(s.process.memory, machine.memory))),
         });
-        json!({
+        let mut file = json!({
             "fileVersion": FILE_VERSION,
             "computer": {
                 "nbCores": machine.cores,
@@ -148,7 +156,11 @@ impl StatisticsFile {
             "times": self.samples.iter().map(|s| s.time).collect::<Vec<_>>(),
             "interval": self.interval,
             "maxPoints": MAX_POINTS,
-        })
+        });
+        if let Some(progress) = &self.progress {
+            file["progress"] = json!(progress);
+        }
+        file
     }
 
     /// Writes the file whole, through a file of its own that is renamed, so that a reader

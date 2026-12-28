@@ -203,6 +203,11 @@ pub struct Task {
     pub done: u64,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub total: u64,
+    /// When it was started and finished, in seconds since the Unix epoch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished: Option<f64>,
     /// From 0 to 1.
     pub fraction: f64,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -238,6 +243,8 @@ impl From<&Snapshot> for Task {
             },
             done: snapshot.done,
             total: snapshot.total,
+            started: snapshot.started,
+            finished: snapshot.finished,
             fraction: snapshot.fraction,
             steps: snapshot.steps.iter().map(Task::from).collect(),
         }
