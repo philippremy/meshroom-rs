@@ -4,7 +4,7 @@ What the port cannot do yet, or does worse than upstream. Add a line when a gap 
 
 ## Version
 
-The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp` says at the commit the port follows (`fd2149b`, 2026-12-16). The release 3.4.0 (2026-12-24) branched off earlier. What it has beyond the commit is in the port too: the search in the sensor database and the distortion model `3deanamorphic4fisheye`.
+The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp` says at the commit the port follows (`fd2149b`, 2026-12-16). The release 3.4.0 (2026-12-24) branched off earlier. What it has beyond the commit is in the port too: the search in the sensor database, the distortion model `3deanamorphic4fisheye`, and the reworked `checkerboardDetection` (2.1).
 
 | Gap | Why | Where |
 | --- | --- | --- |
@@ -127,7 +127,8 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | Keyframes written as jpg or png have no metadata; those written as EXR do | As the images other programs write | `programs/keyframe_selection.rs` |
 | `keyframeSelection`'s scores are compared with OpenCV on made-up frames, not with a run of upstream. OpenCV shrinks images a little differently on some processors, which changes the scores by up to 0.6 % | The port does what OpenCV's own code does, not its variants for one processor | `av-ingest/src/flow.rs`, `keyframes.rs` |
 | `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate` and the smoothing of the camera's path are not compared with upstream | No baseline has them; they are checked by tests and by the whole template on a made-up film | `plugins/alicevision/tests/camera_tracking.rs` |
-| `checkerboardDetection` and `distortionCalibration` are missing, so of the camera tracking templates only the one without a calibration works | Not ported | `plugins/alicevision` |
+| `distortionCalibration` is missing, so of the camera tracking templates only the one without a calibration works | Not ported | `plugins/alicevision` |
+| `checkerboardDetection` is tried only on made-up pictures, and compared on them with upstream's own code (`compare_checkerboards.py`) | No photos of a checkerboard here | `av-sfm/src/checkerboard` |
 
 ## HDR
 
@@ -153,7 +154,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating`, `tracksMerging`, `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion` and `meshDecimate` exist | Work in progress | `plugins/alicevision` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating`, `tracksMerging`, `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate` and `checkerboardDetection` exist | Work in progress | `plugins/alicevision` |
 | `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmColorizing` and `imageMatching`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |

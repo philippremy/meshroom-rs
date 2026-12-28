@@ -7,6 +7,7 @@ mod area;
 pub mod bootstrap;
 pub mod bundle;
 pub mod calibration;
+pub mod checkerboard;
 pub mod colorize;
 pub mod expand;
 pub mod filters;

@@ -206,7 +206,21 @@ Found while building upstream's backend as the reference and porting it.
 - **The motion of a cell** is summed without the cell's first row and column, but divided by all its pixels.
 - **Windows for the sharpness** do not start at the first pixel, and of the last row of them only the last is looked at.
 
+### checkerboardDetection
+
+- **The angle of a second corner** is checked twice, against the same neighbour.
+- **The directions of a corner's edges** are fitted without the pixels on one diagonal of the patch around it.
+
 ## Fixed
+
+### checkerboardDetection (release 3.4.0)
+
+- **Boards turned by about 45 degrees** are not found: the measure for corners, `|gxx·gyy − 2·gxy|`, vanishes there. Ours is the same for every direction.
+- **Corners are up to 0.7 pixels off**, 0.36 on average: the fit takes the image at whole pixels but reckons with the places between. Ours are 0.02 to 0.15 off (`baseline/compare_checkerboards.py`).
+- **Corners without a position** (NaN) come from places where the fit has no solution. Ours are dropped.
+- **Angles** just below and just above a full turn count as far apart when the next corner of a board is looked for, and one candidate's rating stays that of the one before.
+- **Nested boards**: the areas compared are those of crossed quadrilaterals, about 0, and one vote too few is counted.
+- **The blurred image** is off by one pixel at its right border.
 
 ### keyframeSelection
 

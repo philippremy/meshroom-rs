@@ -28,6 +28,8 @@ pub enum Filter {
     /// `"triangle"`, two pixels wide: linear interpolation, or a box blur of twice the width
     /// when making smaller.
     Triangle,
+    /// What it picks when making an image larger and not asked for one, three pixels wide.
+    BlackmanHarris,
 }
 
 impl Filter {
@@ -37,6 +39,7 @@ impl Filter {
             Self::Lanczos3 => 3.0,
             Self::Gaussian => 1.5,
             Self::Triangle => 1.0,
+            Self::BlackmanHarris => 1.5,
         }
     }
 
@@ -52,6 +55,16 @@ impl Filter {
             Self::Triangle => {
                 let x = (x * (2.0 / (2.0 * scale))).abs();
                 if x < 1.0 { 1.0 - x } else { 0.0 }
+            }
+            Self::BlackmanHarris => {
+                let x = x * (2.0 / (3.0 * scale));
+                if !(-1.0..=1.0).contains(&x) {
+                    return 0.0;
+                }
+                let first = (std::f32::consts::TAU * ((x + 1.0) * 0.5)).cos();
+                let second = 2.0 * first * first - 1.0;
+                let third = first * (2.0 * second - 1.0);
+                0.35875 - 0.48829 * first + 0.14128 * second - 0.01168 * third
             }
         }
     }

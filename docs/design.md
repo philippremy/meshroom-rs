@@ -548,6 +548,7 @@ USD files hold a prim for each 2D constraint, tens of thousands in a panorama. `
 
 - `av-ingest` has the keyframes (`keyframes.rs`) and the optical flow they are chosen by (`flow.rs`). Given the same shrunk images, the scores equal OpenCV's in all six digits that are written.
 - `av-sfm/src/smoothness.rs` smooths the camera's path: a cost on the differences of consecutive poses in the bundle adjustment, and poses for frames that have none.
+- `av-sfm/src/checkerboard` finds checkerboards: corners at several sizes of the image, boards grown from them, then boards merged and nested ones joined.
 - `av-sfm` also has `calibration.rs`, `transfer.rs` and `undistortion.rs`, `av-mesh` has `decimate.rs`.
 
 `plugins/alicevision/tests/camera_tracking.rs` films a made-up wall, in front of which a masked ball moves, and computes the template through Meshroom's engine (`cargo test --release -p alicevision --test camera_tracking -- --ignored`, four and a half minutes, needs a GPU). All 48 cameras are within 0.0023 of where they were, at a distance of 4, and the middle of the simplified mesh within 0.04 of the wall. Masks it makes itself stand in for the segmentation, and images are matched without the vocabulary tree.

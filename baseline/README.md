@@ -83,6 +83,7 @@ python3 -I baseline/compare_derivatives.py   # their derivatives in bundle adjus
 python3 -I baseline/compare_hdr.py           # every stage of the LdrToHdr programs; needs no baseline
 python3 -I baseline/compare_panorama.py      # seams and blending of panoramas; needs no baseline
 python3 -I baseline/compare_rotation_averaging.py  # panoramaEstimation's rotations; needs no baseline
+python3 -I baseline/compare_checkerboards.py  # corners of checkerboards, against the release 3.4.0; needs no baseline
 python3 -I baseline/compare_camera_init.py   # cameraInit against upstream's (uses macOS's sips)
 python3 -I baseline/compare_decode.py        # decoded gray values (--full after a decoder upgrade)
 python3 -I baseline/compare_sift.py          # every stage of the VLFeat port (--full: a whole photo too)

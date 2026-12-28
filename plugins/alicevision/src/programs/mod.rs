@@ -1,6 +1,7 @@
 mod animation;
 pub mod apply_calibration;
 pub mod camera_init;
+pub mod checkerboard_detection;
 pub mod convert_distortion;
 pub mod convert_sfm_format;
 pub mod depth_map_estimation;

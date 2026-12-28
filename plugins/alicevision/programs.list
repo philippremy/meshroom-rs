@@ -1,5 +1,6 @@
 # The ported programs: upstream's name, the module in src/programs that runs it, and the version
-# of its command line, upstream's ALICEVISION_SOFTWARE_VERSION_MAJOR and _MINOR.
+# of its command line, upstream's ALICEVISION_SOFTWARE_VERSION_MAJOR and _MINOR. Where the release
+# 3.4.0 has a newer one than the commit the port otherwise follows, it is the release's.
 # build.rs makes the table of programs and a link `aliceVision_<name>` for each from this.
 applyCalibration apply_calibration 2.0
 cameraInit camera_init 13.1
@@ -44,3 +45,4 @@ sfmTriangulation sfm_triangulation 1.1
 exportDistortion export_distortion 1.0
 convertDistortion convert_distortion 1.0
 keyframeSelection keyframe_selection 5.2
+checkerboardDetection checkerboard_detection 2.1
