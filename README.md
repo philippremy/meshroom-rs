@@ -3,6 +3,11 @@
   <h1>Meshroom, rewritten in Rust</h1>
 </div>
 
+<p align="center">
+    <a href="https://app.fossa.com/projects/custom%2B48440%2Fgithub.com%2Fphilippremy%2Fmeshroom-rs?ref=badge_shield&issueType=license" alt="FOSSA Status"><img src="https://app.fossa.com/api/projects/custom%2B48440%2Fgithub.com%2Fphilippremy%2Fmeshroom-rs.svg?type=shield&issueType=license"/></a>
+    <a href="https://app.fossa.com/projects/custom%2B48440%2Fgithub.com%2Fphilippremy%2Fmeshroom-rs?ref=badge_shield&issueType=security" alt="FOSSA Status"><img src="https://app.fossa.com/api/projects/custom%2B48440%2Fgithub.com%2Fphilippremy%2Fmeshroom-rs.svg?type=shield&issueType=security"/></a>
+</p>
+
 *Disclosure: This project uses AI extensively. I understand if you don't feel comfortable using this code, whatever your reasons might be.*
 
 This repository is a WIP project to rewrite Meshroom (and AliceVision) in Rust. It aims to be compatible with upstream AliceVision and Meshroom while improving the integration between the two at the same time.

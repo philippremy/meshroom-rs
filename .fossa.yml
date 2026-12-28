@@ -1,0 +1,12 @@
+# For `fossa analyze`, which looks up the crates' vulnerabilities and licenses. It takes the
+# workspace as one project; tools/bundler, which is not shipped, is not looked at.
+version: 3
+
+paths:
+  exclude:
+    # Build output, upstream's sources and test data.
+    - tmp
+
+telemetry:
+  # With quotes: YAML takes a bare off for "false".
+  scope: "off"
