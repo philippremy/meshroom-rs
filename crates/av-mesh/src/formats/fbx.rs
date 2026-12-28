@@ -7,6 +7,7 @@
 //! Neither the colour texture nor the normals are in the geometry: the viewers that read FBX
 //! shade without normals, and the texture is a file next to the mesh, as in the other formats.
 
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Cursor, Seek, Write};
 use std::path::Path;
@@ -493,7 +494,16 @@ pub(super) fn read(path: &Path) -> Result<Polygons, String> {
         _ => return Err("only FBX 7.4 and 7.5 are read".into()),
     };
     let mut polygons = Polygons::default();
-    for object in document.objects() {
+    // In the file's order: the crate's comes from a hash map, another at each run.
+    let nodes = document.tree().root().children_by_name("Objects");
+    let places: HashMap<_, usize> = nodes
+        .flat_map(|objects| objects.children())
+        .enumerate()
+        .map(|(place, node)| (node.node_id(), place))
+        .collect();
+    let mut objects: Vec<_> = document.objects().collect();
+    objects.sort_by_key(|object| places.get(&object.node().node_id()));
+    for object in objects {
         let TypedObjectHandle::Geometry(TypedGeometryHandle::Mesh(mesh)) = object.get_typed()
         else {
             continue;

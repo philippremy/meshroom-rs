@@ -183,7 +183,9 @@ pub(super) fn write(path: &Path, scene: &Scene, binary: bool) -> std::io::Result
                 positions.push(*corner);
                 normals.push(normal);
                 if !mesh.uvs.is_empty() {
-                    uvs.push(mesh.uvs[t[k] as usize]);
+                    // From the top in glTF, from the bottom elsewhere.
+                    let [u, v] = mesh.uvs[t[k] as usize];
+                    uvs.push([u, 1.0 - v]);
                 }
             }
         }
