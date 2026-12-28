@@ -1,8 +1,11 @@
-//! Reading the frames of videos with the system's own decoder: AVFoundation on macOS and Media
-//! Foundation on Windows. Other systems cannot read videos yet.
+//! Reading the frames of videos with the system's own decoder: AVFoundation on macOS, Media
+//! Foundation on Windows and GStreamer on Linux.
 
 use std::path::{Path, PathBuf};
 
+// On macOS, to compare it with the system's own.
+#[cfg(all(test, target_os = "macos"))]
+mod gstreamer;
 mod quicktime;
 #[cfg(target_os = "macos")]
 #[path = "macos.rs"]
@@ -10,8 +13,8 @@ mod system;
 #[cfg(windows)]
 #[path = "windows.rs"]
 mod system;
-#[cfg(not(any(target_os = "macos", windows)))]
-#[path = "none.rs"]
+#[cfg(target_os = "linux")]
+#[path = "gstreamer.rs"]
 mod system;
 mod turn;
 mod yuv;
@@ -190,7 +193,6 @@ mod tests {
     /// 30 frames with a key frame every 10, some decoded in another order than shown and one
     /// late. Frame k is gray by 20 + 7 k, with a white square at the top left as it is stored;
     /// it is to be shown turned clockwise by 90 degrees.
-    #[cfg(any(target_os = "macos", windows))]
     #[test]
     fn frames_are_found_by_number() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/turned.mov");

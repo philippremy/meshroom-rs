@@ -1,5 +1,4 @@
 //! Turning stored frames upright.
-#![cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 
 /// How a frame is shown: the stored pixel `(x, y)` at `(a x + c y, b x + d y)`, moved so that
 /// all are inside. Each is -1, 0 or 1.

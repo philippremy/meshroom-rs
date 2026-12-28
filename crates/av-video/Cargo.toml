@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 thiserror.workspace = true
+tracing.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
@@ -16,9 +17,14 @@ objc2-core-foundation.workspace = true
 objc2-core-media.workspace = true
 objc2-core-video.workspace = true
 objc2-foundation.workspace = true
-tracing.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 libloading.workspace = true
-tracing.workspace = true
 windows.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libloading.workspace = true
+
+# Its tests compare GStreamer with the system's decoder.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+libloading.workspace = true

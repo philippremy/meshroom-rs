@@ -1,13 +1,15 @@
 //! What the header of a QuickTime or MP4 file says of the camera and how to turn the frames.
-//! Windows does not tell the lens, is not clear about the direction of a turn, and may not say
+//! For the systems that do not say it all: Windows does not tell the lens, is not clear about the direction of a turn, and may not say
 //! that a video is HDR.
-#![cfg_attr(not(windows), allow(dead_code))]
+#![cfg_attr(target_os = "macos", allow(dead_code))]
 
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
 
+use crate::Info;
+use crate::turn::Turn;
 use crate::yuv::{Colors, Matrix, Primaries, Transfer};
 
 /// A box's name and content. The files are made of boxes in boxes.
@@ -223,6 +225,36 @@ pub fn read(path: &Path) -> Header {
 }
 
 impl Header {
+    /// How to turn the frames; not at all if it does not say it.
+    pub fn turn(&self) -> Turn {
+        self.transform.map_or(Turn::NONE, |transform| {
+            Turn::new(transform).unwrap_or_else(|| {
+                tracing::warn!("the video is to be shown at an angle, which is left out");
+                Turn::NONE
+            })
+        })
+    }
+
+    /// With when each frame is shown, in seconds.
+    pub fn info(&self, times: &[f64]) -> Info {
+        let seconds = match times {
+            [first, .., last] => last - first,
+            _ => 0.0,
+        };
+        Info {
+            frames: times.len(),
+            rate: if seconds > 0.0 {
+                (times.len() - 1) as f64 / seconds
+            } else {
+                0.0
+            },
+            make: self.make(),
+            model: self.model(),
+            focal_length: self.focal_length(),
+            focal_length_in_35mm: self.focal_length_in_35mm(),
+        }
+    }
+
     fn text(&self, names: &[&str]) -> String {
         let found = names.iter().find_map(|&name| self.texts.get(name));
         found.cloned().unwrap_or_default()

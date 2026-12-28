@@ -21,7 +21,7 @@ use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::{GUID, HRESULT, Interface};
 
-use crate::quicktime::{self, Header};
+use crate::quicktime;
 use crate::turn::Turn;
 use crate::yuv::{Colors, Converter, Layout, Matrix, Primaries, Transfer};
 use crate::{Frame, Info};
@@ -194,33 +194,14 @@ impl Source {
         }
         times.sort_unstable();
         times.dedup();
-        let header: Header = quicktime::read(path);
-        let turn = match header.transform {
-            Some(transform) => Turn::new(transform).unwrap_or_else(|| {
-                tracing::warn!("the video is to be shown at an angle, which is left out");
-                Turn::NONE
-            }),
-            None => Turn::NONE,
-        };
-        let seconds = match (times.first(), times.last()) {
-            (Some(first), Some(last)) => (last - first) as f64 / PER_SECOND,
-            _ => 0.0,
-        };
-        let info = Info {
-            frames: times.len(),
-            rate: if seconds > 0.0 {
-                (times.len() - 1) as f64 / seconds
-            } else {
-                0.0
-            },
-            make: header.make(),
-            model: header.model(),
-            focal_length: header.focal_length(),
-            focal_length_in_35mm: header.focal_length_in_35mm(),
-        };
+        let header = quicktime::read(path);
+        let seconds: Vec<f64> = (times.iter())
+            .map(|&time| time as f64 / PER_SECOND)
+            .collect();
+        let info = header.info(&seconds);
         let source = Self {
             times,
-            turn,
+            turn: header.turn(),
             colors: header.colors,
         };
         Ok((source, info))

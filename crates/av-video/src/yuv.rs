@@ -1,6 +1,6 @@
 //! Turning what decoders give, brightness and color differences, into the colors of ordinary
 //! images. For the systems that do not do it themselves.
-#![cfg_attr(not(windows), allow(dead_code))]
+#![cfg_attr(target_os = "macos", allow(dead_code))]
 
 use crate::Frame;
 use crate::turn::Turn;
