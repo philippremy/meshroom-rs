@@ -106,7 +106,7 @@ impl Change {
             }
             Change::Reset { node, path } => project.reset(registry, node, path)?,
             Change::Append { node, path } => project.append(registry, node, path, None)?,
-            Change::RemoveItem { node, path } => project.remove_item(node, path)?,
+            Change::RemoveItem { node, path } => project.remove_item(registry, node, path)?,
             Change::Connect { source, node, path } => {
                 project.connect(registry, source, node, path)?
             }

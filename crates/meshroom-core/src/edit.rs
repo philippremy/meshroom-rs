@@ -251,8 +251,16 @@ impl Project {
         Some(value)
     }
 
-    fn slot(&mut self, node: &str, steps: &[Step]) -> Result<&mut Value, Error> {
+    /// Where the value at a path is stored. A value left out of the file is the default: the last
+    /// one is for the caller to fill in, a group on the way is made here.
+    fn slot(
+        &mut self,
+        registry: &Registry,
+        node: &str,
+        steps: &[Step],
+    ) -> Result<&mut Value, Error> {
         let missing = || Error::NoAttribute(node.into(), path_text(steps));
+        let node_type = self.node_type(registry, node)?;
         let Some(Step::Name(root)) = steps.first() else {
             return Err(missing());
         };
@@ -271,14 +279,14 @@ impl Project {
         let mut value = &mut stored[section];
         for (i, step) in steps.iter().enumerate() {
             value = match step {
-                // A value left out of the file is the default: it is filled
-                // in by the caller, from the description.
                 Step::Name(name) => {
                     let map = value.as_object_mut().ok_or_else(missing)?;
+                    let mut default = Value::Null;
                     if i + 1 < steps.len() && !map.contains_key(name) {
-                        return Err(missing());
+                        let desc = attribute_desc(node_type, &steps[..=i]);
+                        default = default_value(desc.ok_or_else(missing)?);
                     }
-                    map.entry(name.clone()).or_insert(Value::Null)
+                    map.entry(name.clone()).or_insert(default)
                 }
                 Step::Index(index) => value.get_mut(*index).ok_or_else(missing)?,
             };
@@ -297,7 +305,7 @@ impl Project {
         let desc = self.attribute_desc(registry, node, path)?;
         let value = complete(desc, Some(value))?;
         let before = self.current(registry, node, path);
-        *self.slot(node, &steps(path))? = value;
+        *self.slot(registry, node, &steps(path))? = value;
         self.held.remove(&(node.into(), path.into()));
         self.changed(registry, node, path, before)
     }
@@ -306,7 +314,7 @@ impl Project {
     pub fn reset(&mut self, registry: &Registry, node: &str, path: &str) -> Result<(), Error> {
         let desc = self.attribute_desc(registry, node, path)?;
         let before = self.current(registry, node, path);
-        *self.slot(node, &steps(path))? = default_value(desc);
+        *self.slot(registry, node, &steps(path))? = default_value(desc);
         self.held.remove(&(node.into(), path.into()));
         self.changed(registry, node, path, before)
     }
@@ -384,7 +392,7 @@ impl Project {
             .as_deref()
             .ok_or_else(|| Error::Value(path.into(), "not a list".into()))?;
         let item = complete(element, value)?;
-        let slot = self.slot(node, &steps(path))?;
+        let slot = self.slot(registry, node, &steps(path))?;
         if !slot.is_array() {
             *slot = Value::Array(Vec::new());
         }
@@ -393,13 +401,18 @@ impl Project {
     }
 
     /// Takes an item, `list[i]`, out of its list.
-    pub fn remove_item(&mut self, node: &str, path: &str) -> Result<(), Error> {
+    pub fn remove_item(
+        &mut self,
+        registry: &Registry,
+        node: &str,
+        path: &str,
+    ) -> Result<(), Error> {
         let steps = steps(path);
         let Some((Step::Index(index), list)) = steps.split_last() else {
             return Err(Error::Value(path.into(), "not an item of a list".into()));
         };
         let items = self
-            .slot(node, list)?
+            .slot(registry, node, list)?
             .as_array_mut()
             .ok_or_else(|| Error::Value(path.into(), "not an item of a list".into()))?;
         if *index >= items.len() {
@@ -439,7 +452,7 @@ impl Project {
             path = format!("{path}[{}]", count - 1);
         }
         let key = (node.to_owned(), path.clone());
-        let slot = self.slot(node, &steps(&path))?;
+        let slot = self.slot(registry, node, &steps(&path))?;
         let current = std::mem::replace(slot, Value::from(format!("{{{source}}}")));
         let linked = current.as_str().and_then(link_path).is_some();
         // A link in place of another keeps the value from before the first.
@@ -454,14 +467,14 @@ impl Project {
     pub fn disconnect(&mut self, registry: &Registry, node: &str, path: &str) -> Result<(), Error> {
         let all = steps(path);
         if matches!(all.last(), Some(Step::Index(_))) {
-            return self.remove_item(node, path);
+            return self.remove_item(registry, node, path);
         }
         let desc = self.attribute_desc(registry, node, path)?;
         let before = self
             .held
             .remove(&(node.into(), path.into()))
             .unwrap_or_else(|| default_value(desc));
-        *self.slot(node, &all)? = before;
+        *self.slot(registry, node, &all)? = before;
         Ok(())
     }
 

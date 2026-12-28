@@ -42,7 +42,7 @@ fn apply(project: &mut Project, change: &[Value]) {
         }
         "remove" => {
             let (node, path) = attribute(1);
-            project.remove_item(node, path).unwrap();
+            project.remove_item(registry, node, path).unwrap();
         }
         "add" => {
             project.add_node(registry.get(text(1)).unwrap(), position(2));
@@ -220,4 +220,19 @@ fn extra_arguments_end_each_command() {
         .set_extra_arguments(&node, r#"--note "open"#)
         .unwrap();
     assert!(evaluated(&project).command_lines.is_err());
+}
+
+/// A template stores only what is not the default, so its groups may not be there.
+#[test]
+fn a_value_in_a_group_that_is_not_stored_can_be_set() {
+    let text = r#"{"header": {"fileVersion": "2.2"}, "graph": {"KeyframeSelection_1":
+        {"nodeType": "KeyframeSelection", "position": [0, 0], "inputs": {}}}}"#;
+    let mut project = Project::parse(text).unwrap();
+    let node = "KeyframeSelection_1";
+    let path = "selectionMethod.smartSelection.minNbOutFrames";
+    project.set(builtin(), node, path, 10.into()).unwrap();
+    assert_eq!(project.stored(node, path), Some(&10.into()));
+    // The others of the group are at their defaults.
+    let other = "selectionMethod.smartSelection.maxNbOutFrames";
+    assert_eq!(project.stored(node, other), Some(&2000.into()));
 }
