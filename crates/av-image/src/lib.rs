@@ -35,7 +35,7 @@ pub use sensor_db::{Sensor, SensorDatabase};
 pub use strips::{Packing, StripReader, StripWriter};
 pub use write::{
     Attribute, Storage, Windows, exr_attributes, write_exr_channel, write_exr_labels,
-    write_exr_rgb, write_exr_rgba, write_rgb8,
+    write_exr_rgb, write_exr_rgba, write_rgb8, write_rgba,
 };
 
 #[derive(Debug, thiserror::Error)]

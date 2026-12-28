@@ -12,7 +12,7 @@ use av_camera::Intrinsic;
 use av_core::IndexT;
 use av_image::{
     Attribute, ColorConfig, Windows, contains, exr_attributes, read_linear_rgba, read_mask,
-    read_spec, remap_by, sample_linear, write_exr_rgba,
+    read_spec, remap_by, sample_linear, write_exr_rgba, write_rgba,
 };
 use av_sfmdata::{ExposureSetting, Parts};
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
@@ -76,7 +76,7 @@ fn command() -> Command {
                 .long("outputFileType")
                 .value_parser(file_type)
                 .default_value("exr")
-                .help("Output file type: exr, jpg, png, tif. Only exr is ported."),
+                .help("Output file type: exr, jpg, png, tif."),
         )
         .arg(
             Arg::new("rangeStart")
@@ -359,6 +359,19 @@ fn process_image(settings: &Settings, job: &Job) -> anyhow::Result<()> {
     drop(pixels);
     tracing::debug!("transformed at {:.2} s", started.elapsed().as_secs_f64());
 
+    let failed = || {
+        format!(
+            "impossible to write the image '{}' (view {}, {}x{})",
+            job.destination.display(),
+            job.view,
+            window_size.0,
+            window_size.1
+        )
+    };
+    if job.destination.extension().is_none_or(|e| e != "exr") {
+        return write_rgba(&job.destination, window_size, &output).with_context(failed);
+    }
+
     let storage = settings.storage.prepare(output.as_flattened_mut());
 
     let mut attributes = exr_attributes(&metadata);
@@ -383,15 +396,7 @@ fn process_image(settings: &Settings, job: &Job) -> anyhow::Result<()> {
         windows,
     );
     tracing::debug!("written at {:.2} s", started.elapsed().as_secs_f64());
-    written.with_context(|| {
-        format!(
-            "impossible to write the image '{}' (view {}, {}x{})",
-            job.destination.display(),
-            job.view,
-            window_size.0,
-            window_size.1
-        )
-    })
+    written.with_context(failed)
 }
 
 /// The range of views to export, as upstream reads the options: `None` if there is nothing to
@@ -444,10 +449,6 @@ fn export(arguments: &ArgMatches) -> anyhow::Result<()> {
              in '{file_type}'."
         );
     }
-    ensure!(
-        file_type == "exr",
-        "the output file type '{file_type}' is not ported yet, only exr is"
-    );
     fs::create_dir_all(&folder)
         .with_context(|| format!("cannot create the folder '{}'", folder.display()))?;
 

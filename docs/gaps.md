@@ -269,7 +269,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `--outputFileType exr` is written (jpg, png, tif fail with "not ported yet") | Meshroom's graph uses EXR | `programs/export_images.rs` |
+| jpg, png and tif files have no metadata, and are not compared with upstream's | `image` writes none; no baseline where they were ported | `av-image/src/write.rs` (`write_rgba`) |
 | The image orientation and colour profile are not applied, as upstream | | `av-image/src/rgba.rs` |
 | `colorInteropID` is not in the written files | See the quirk: it is wrong for linear data | `av-image/src/write.rs` |
 | The options other than the defaults, the scale target, `--exportFullROD` and `--evCorrection` are untested against upstream: masks, naming modes other than `viewid`, range chunks, `--storageDataType` float and auto | Time | `programs/export_images.rs` |

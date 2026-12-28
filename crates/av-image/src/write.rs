@@ -19,6 +19,7 @@ use exr::prelude::{
 use rayon::prelude::*;
 
 use crate::Error;
+use crate::pixels::to_srgb;
 
 /// The value of one header attribute.
 #[derive(Debug, Clone, PartialEq)]
@@ -434,6 +435,62 @@ pub fn write_rgb8(
     }
 }
 
+/// Writes an image of linear colors and an alpha channel as OpenImageIO does, by the extension:
+/// `jpg` in sRGB with 8 bits (quality 90, no subsampling of the colors) and without the alpha,
+/// `png` in sRGB with 16 bits, any other, such as `tif`, linear as it is. Without metadata.
+pub fn write_rgba(
+    path: &Path,
+    (width, height): (usize, usize),
+    pixels: &[[f32; 4]],
+) -> Result<(), Error> {
+    use image::{ImageBuffer, ImageError, Rgb, Rgba};
+
+    assert_eq!(pixels.len(), width * height);
+    let extension = path.extension().unwrap_or_default().to_ascii_lowercase();
+    let (width, height) = (width as u32, height as u32);
+    // The colors are taken to be multiplied by the alpha, but for one of 0.
+    let scale = |alpha: f32| if alpha == 0.0 { 1.0 } else { alpha };
+    let encoded = |p: &[f32; 4]| [0, 1, 2].map(|k| to_srgb(p[k] / scale(p[3])));
+    let steps = |v: f32, most: f32| v.clamp(0.0, 1.0) * most + 0.5;
+    let whole = "the buffer has the size of the image";
+
+    let own = format!("{}.{}", std::process::id(), extension.to_string_lossy());
+    let temporary = path.with_extension(own);
+    let written = if extension == "jpg" {
+        let bytes: Vec<u8> = (pixels.par_iter())
+            .flat_map_iter(|p| encoded(p).map(|v| steps(v * scale(p[3]), 255.0) as u8))
+            .collect();
+        let image = ImageBuffer::<Rgb<u8>, _>::from_raw(width, height, bytes).expect(whole);
+        let file = fs::File::create(&temporary).map_err(ImageError::IoError);
+        file.and_then(|file| {
+            let file = std::io::BufWriter::new(file);
+            let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(file, 90);
+            image.write_with_encoder(encoder)
+        })
+    } else if extension == "png" {
+        let values: Vec<u16> = (pixels.par_iter())
+            .flat_map_iter(|p| {
+                let [r, g, b] = encoded(p);
+                [r, g, b, p[3]].map(|v| steps(v, 65535.0) as u16)
+            })
+            .collect();
+        let image = ImageBuffer::<Rgba<u16>, _>::from_raw(width, height, values).expect(whole);
+        image.save(&temporary)
+    } else {
+        let values = pixels.as_flattened();
+        let image = ImageBuffer::<Rgba<f32>, _>::from_raw(width, height, values).expect(whole);
+        image.save(&temporary)
+    };
+    let moved = written.and_then(|()| fs::rename(&temporary, path).map_err(ImageError::IoError));
+    moved.map_err(|error| {
+        let _ = fs::remove_file(&temporary);
+        Error::Write {
+            path: path.to_owned(),
+            source: std::io::Error::other(error).into(),
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -460,6 +517,35 @@ mod tests {
                 ("version".to_owned(), Attribute::Int(7)),
             ]
         );
+    }
+
+    #[test]
+    fn linear_colors_are_stored_as_each_format_has_them() {
+        let dir = std::env::current_dir().unwrap().join("../../tmp/test-rgba");
+        fs::create_dir_all(&dir).unwrap();
+        // Half gray, the same at half the alpha, the same without any, and more than white.
+        let gray = 0.214_041f32;
+        let pixels = [(gray, 1.0), (gray / 2.0, 0.5), (gray, 0.0), (2.0, 1.0)]
+            .map(|(color, alpha)| [color, color, color, alpha]);
+        let open = |extension: &str, repeat: usize| {
+            let path = dir.join(format!("colors.{extension}"));
+            // Blocks of a color, which JPEG keeps.
+            let row: Vec<_> = pixels.iter().flat_map(|&p| vec![p; repeat]).collect();
+            write_rgba(&path, (4 * repeat, repeat), &row.repeat(repeat)).unwrap();
+            image::open(&path).unwrap()
+        };
+        let png = open("png", 1).into_rgba16();
+        let png: Vec<[u16; 4]> = png.pixels().map(|p| p.0).collect();
+        assert!(png[..3].iter().all(|p| p[0].abs_diff(32768) < 3), "{png:?}");
+        assert_eq!([png[0][3], png[1][3], png[2][3]], [65535, 32768, 0]);
+        assert_eq!(png[3], [65535; 4]);
+        let jpg = open("jpg", 16).into_rgb8();
+        let jpg = [8, 24, 40, 56].map(|x| jpg.get_pixel(x, 8).0[0]);
+        for (found, meant) in jpg.into_iter().zip([128u8, 64, 128, 255]) {
+            assert!(found.abs_diff(meant) <= 1, "{jpg:?}");
+        }
+        let tif = open("tif", 1).into_rgba32f();
+        assert_eq!(tif.as_raw().as_slice(), pixels.as_flattened());
     }
 
     #[test]
