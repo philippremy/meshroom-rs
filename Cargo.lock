@@ -228,7 +228,7 @@ dependencies = [
 
 [[package]]
 name = "alicevision"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "anyhow",
  "av-camera",
@@ -734,14 +734,14 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "av-alembic"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "av-camera"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "av-core",
  "nalgebra",
@@ -749,7 +749,7 @@ dependencies = [
 
 [[package]]
 name = "av-cli"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "av-core",
  "av-telemetry",
@@ -761,7 +761,7 @@ dependencies = [
 
 [[package]]
 name = "av-core"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "faer 0.24.4",
  "nalgebra",
@@ -771,7 +771,7 @@ dependencies = [
 
 [[package]]
 name = "av-depthmap"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "anyhow",
  "av-core",
@@ -789,7 +789,7 @@ dependencies = [
 
 [[package]]
 name = "av-features"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "av-core",
  "rayon",
@@ -797,14 +797,14 @@ dependencies = [
 
 [[package]]
 name = "av-gpu"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "cubecl",
 ]
 
 [[package]]
 name = "av-hdr"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "av-core",
  "av-robust",
@@ -819,7 +819,7 @@ dependencies = [
 
 [[package]]
 name = "av-image"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "exr",
  "image",
@@ -834,7 +834,7 @@ dependencies = [
 
 [[package]]
 name = "av-ingest"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "av-camera",
  "av-core",
@@ -850,7 +850,7 @@ dependencies = [
 
 [[package]]
 name = "av-matching"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "av-camera",
  "av-core",
@@ -868,7 +868,7 @@ dependencies = [
 
 [[package]]
 name = "av-mesh"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "av-camera",
  "av-core",
@@ -894,7 +894,7 @@ dependencies = [
 
 [[package]]
 name = "av-multiview"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "av-core",
  "av-robust",
@@ -903,7 +903,7 @@ dependencies = [
 
 [[package]]
 name = "av-panorama"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "av-camera",
  "av-core",
@@ -918,11 +918,11 @@ dependencies = [
 
 [[package]]
 name = "av-photometry"
-version = "0.0.0"
+version = "3.4.0-develop"
 
 [[package]]
 name = "av-robust"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "av-core",
 ]
@@ -949,7 +949,7 @@ dependencies = [
 
 [[package]]
 name = "av-sfm"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "anyhow",
  "av-camera",
@@ -971,7 +971,7 @@ dependencies = [
 
 [[package]]
 name = "av-sfmdata"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "av-alembic",
  "av-camera",
@@ -988,7 +988,7 @@ dependencies = [
 
 [[package]]
 name = "av-solver"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "faer 0.24.4",
  "rayon",
@@ -996,7 +996,7 @@ dependencies = [
 
 [[package]]
 name = "av-telemetry"
-version = "0.0.0"
+version = "3.4.0-develop"
 dependencies = [
  "av-core",
  "serde",

@@ -259,16 +259,21 @@ impl Context {
         Ok(folders.into())
     }
 
-    /// The ported programs, as `plugins/alicevision/programs.list` names them.
-    fn programs(&self) -> Result<Vec<String>> {
+    /// The ported programs and their versions, from
+    /// `plugins/alicevision/programs.list`.
+    fn programs(&self) -> Result<Vec<(String, String)>> {
         let list = fs::read_to_string(self.root.join("plugins/alicevision/programs.list"))?;
-        Ok(list
-            .lines()
+        list.lines()
             .map(str::trim)
             .filter(|l| !l.is_empty() && !l.starts_with('#'))
-            .filter_map(|l| l.split_whitespace().next())
-            .map(String::from)
-            .collect())
+            .map(|line| {
+                let words: Vec<_> = line.split_whitespace().collect();
+                let [name, _module, version] = words[..] else {
+                    bail!("programs.list: cannot read '{line}'");
+                };
+                Ok((name.to_owned(), version.to_owned()))
+            })
+            .collect()
     }
 
     /// A folder emptied for a package's files.

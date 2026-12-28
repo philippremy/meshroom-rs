@@ -2,6 +2,16 @@
 
 What the port cannot do yet, or does worse than upstream. Add a line when a gap appears, remove it when it is closed. Upstream's own bugs and quirks, kept or fixed, are not gaps; they are in [upstream-quirks.md](upstream-quirks.md).
 
+## Version
+
+The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp` says at the commit the port follows (`fd2149b`, 2026-12-16). The release 3.4.0 (2026-12-24) branched off earlier and is not the same:
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| The release looks for the camera's whole name in the sensor database first, and else for an ending that starts a word; the port takes the first ending that fits, so a Fujifilm X-T200 can be taken for a FinePix T200 | Newer than the commit | `av-image/src/sensor_db.rs` |
+| The release has the distortion model `3deanamorphic4fisheye`, also in `exportDistortion`, which refuses STMaps with pixels that have no position | Newer than the commit | `av-camera`, `plugins/alicevision` |
+| `cameraInit` (13.1), `imageMatching` (2.2) and `keyframeSelection` (5.2) are ahead of the release's 12.1, 2.1 and 5.1 | The release branched off before | `plugins/alicevision/programs.list` |
+
 ## Images and metadata
 
 | Gap | Why | Where |

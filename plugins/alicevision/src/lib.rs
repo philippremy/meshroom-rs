@@ -8,6 +8,8 @@ use std::process::ExitCode;
 
 struct Program {
     name: &'static str,
+    /// Of its command line, as upstream numbers it.
+    version: &'static str,
     run: fn(Vec<OsString>) -> ExitCode,
 }
 
@@ -29,6 +31,11 @@ pub fn program_of(executable: &str) -> Option<&str> {
 /// Runs the program of this name, if there is one.
 pub fn run(name: &str, arguments: Vec<OsString>) -> Option<ExitCode> {
     let program = PROGRAMS.iter().find(|program| program.name == name)?;
+    av_cli::set_version(format!(
+        "{} (AliceVision {})",
+        program.version,
+        env!("CARGO_PKG_VERSION")
+    ));
     let code = (program.run)(arguments);
     // The statistics file's last sample, and what is left to send.
     av_telemetry::finish();
@@ -39,6 +46,8 @@ meshroom_plugin::export!(|program, arguments| run(program_of(program)?, argument
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
 
     #[test]
@@ -47,5 +56,47 @@ mod tests {
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), PROGRAMS.len());
+    }
+
+    #[test]
+    fn the_plugin_has_the_version_of_its_crate() {
+        let plugin: serde_json::Value =
+            serde_json::from_str(include_str!("../plugin.json")).unwrap();
+        assert_eq!(plugin["version"], env!("CARGO_PKG_VERSION"));
+    }
+
+    /// Upstream's are read from its repository, as the files need not all be checked out.
+    /// Without one, nothing is compared.
+    #[test]
+    fn versions_are_upstreams() {
+        let upstream = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/upstream/AliceVision");
+        if !upstream.join(".git").exists() {
+            return;
+        }
+        let output = std::process::Command::new("git")
+            .current_dir(upstream)
+            .args([
+                "grep",
+                "-E",
+                "^#define ALICEVISION_SOFTWARE_VERSION_(MAJOR|MINOR) ",
+            ])
+            .args(["HEAD", "--", "src/software"])
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let lines = String::from_utf8(output.stdout).unwrap();
+        for program in PROGRAMS {
+            let number = |part: &str| {
+                let start = format!("/main_{}.cpp:#define ", program.name);
+                let define = format!("ALICEVISION_SOFTWARE_VERSION_{part} ");
+                lines
+                    .lines()
+                    .find_map(|line| line.split_once(&start)?.1.strip_prefix(&define))
+                    .unwrap_or_else(|| panic!("upstream has no {part} of {}", program.name))
+                    .trim()
+            };
+            let upstream = format!("{}.{}", number("MAJOR"), number("MINOR"));
+            assert_eq!(program.version, upstream, "{}", program.name);
+        }
     }
 }

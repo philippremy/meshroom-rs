@@ -14,22 +14,24 @@ fn main() {
     println!("cargo:rerun-if-changed=build.rs");
 
     let list = fs::read_to_string(LIST).expect("programs.list is readable");
-    let programs: Vec<(&str, &str)> = list
+    let programs: Vec<[&str; 3]> = list
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(|line| {
-            line.split_once(' ')
-                .unwrap_or_else(|| panic!("programs.list: '{line}' is not '<name> <module>'"))
+            let words: Vec<_> = line.split_whitespace().collect();
+            words.try_into().unwrap_or_else(|_| {
+                panic!("programs.list: '{line}' is not '<name> <module> <version>'")
+            })
         })
         .collect();
 
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("cargo sets OUT_DIR"));
     let mut table = String::from("const PROGRAMS: &[Program] = &[\n");
-    for (name, module) in &programs {
+    for [name, module, version] in &programs {
         writeln!(
             table,
-            "    Program {{ name: {name:?}, run: programs::{module}::run }},"
+            "    Program {{ name: {name:?}, version: {version:?}, run: programs::{module}::run }},"
         )
         .unwrap();
     }
@@ -49,12 +51,12 @@ fn main() {
 }
 
 #[cfg(unix)]
-fn link_programs(directory: &Path, programs: &[(&str, &str)]) {
+fn link_programs(directory: &Path, programs: &[[&str; 3]]) {
     use std::os::unix::fs::symlink;
 
     let wanted: Vec<String> = programs
         .iter()
-        .map(|(name, _)| format!("aliceVision_{name}"))
+        .map(|[name, ..]| format!("aliceVision_{name}"))
         .collect();
     // Links of programs that are no longer in the list.
     if let Ok(entries) = fs::read_dir(directory) {
@@ -80,6 +82,6 @@ fn link_programs(directory: &Path, programs: &[(&str, &str)]) {
 }
 
 #[cfg(not(unix))]
-fn link_programs(_directory: &Path, _programs: &[(&str, &str)]) {
+fn link_programs(_directory: &Path, _programs: &[[&str; 3]]) {
     println!("cargo:warning=links to the executable are only made on unix; copy it per program");
 }

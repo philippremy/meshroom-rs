@@ -174,6 +174,8 @@ pub fn executable_suffix(target: &str) -> &'static str {
 fn information(name: &str, version: &str, executable: Option<&str>) -> plist::Value {
     let mut information = plist::Dictionary::new();
     let identifier = format!("{IDENTIFIER}.{name}");
+    // Apple's are numbers only: without `-develop`.
+    let version = version.split('-').next().unwrap_or(version);
     for (key, value) in [
         ("CFBundleDevelopmentRegion", "en"),
         ("CFBundleIdentifier", &identifier),
@@ -218,10 +220,11 @@ mod tests {
         assert_eq!(bundle.code, out.join("Mine.bundle/Contents/MacOS"));
         fs::remove_dir_all(&out).unwrap();
 
-        let information = information("Mine", "1.0", Some("Mine"));
+        let information = information("Mine", "1.0-develop", Some("Mine"));
         let entry = |key: &str| information.as_dictionary()?.get(key)?.as_string();
         assert_eq!(entry("CFBundlePackageType"), Some("BNDL"));
         assert_eq!(entry("CFBundleExecutable"), Some("Mine"));
+        assert_eq!(entry("CFBundleVersion"), Some("1.0"));
         assert!(entry("CFBundleIdentifier").unwrap().ends_with(".Mine"));
     }
 }

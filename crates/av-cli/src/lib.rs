@@ -12,6 +12,7 @@ mod resources;
 use std::ffi::OsString;
 use std::io::IsTerminal;
 use std::process::ExitCode;
+use std::sync::OnceLock;
 
 use clap::error::ErrorKind;
 use clap::{Arg, ArgAction, ArgMatches, Command};
@@ -21,6 +22,15 @@ use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
 pub use resources::{memory_budget, threads};
+
+static VERSION: OnceLock<String> = OnceLock::new();
+
+/// What `--version` prints after the program's name, and the log starts with. To be set before
+/// [`parse`]; without it there is no such option.
+pub fn set_version(version: String) {
+    // Failing means it is set: there is one program in a process.
+    let _ = VERSION.set(version);
+}
 
 /// The program's progress, which whoever runs it is shown: split it into steps and count.
 pub fn progress() -> &'static av_core::progress::Progress {
@@ -72,6 +82,18 @@ fn parse_level(text: &str) -> Result<Level, String> {
 
 /// Adds the behaviour and options common to all programs.
 fn complete(command: Command) -> Command {
+    let command = match VERSION.get() {
+        Some(version) => command
+            .version(version.as_str())
+            .disable_version_flag(true)
+            .arg(
+                Arg::new("version")
+                    .long("version")
+                    .action(ArgAction::Version)
+                    .help("Print the program's version."),
+            ),
+        None => command,
+    };
     command
         .infer_long_args(true)
         .allow_negative_numbers(true)
@@ -143,11 +165,16 @@ pub fn parse(command: Command, args: Vec<OsString>) -> Result<ArgMatches, ExitCo
         Ok(matches) => matches,
         Err(error) => {
             let _ = error.print();
-            return Err(if error.kind() == ErrorKind::DisplayHelp {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
-            });
+            return Err(
+                if matches!(
+                    error.kind(),
+                    ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
+                ) {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                },
+            );
         }
     };
 
@@ -176,6 +203,9 @@ pub fn parse(command: Command, args: Vec<OsString>) -> Result<ArgMatches, ExitCo
             Some(format!("\n  {id} = {values:?}"))
         })
         .collect();
+    if let Some(version) = VERSION.get() {
+        tracing::info!("{name} {version}");
+    }
     tracing::info!("Program called with the following parameters:{parameters}");
     Ok(matches)
 }

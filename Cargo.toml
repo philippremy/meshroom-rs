@@ -6,6 +6,9 @@ members = ["crates/*", "plugins/*"]
 default-members = ["plugins/alicevision", "crates/av-*"]
 
 [workspace.package]
+# AliceVision's, of which this is the port, for its libraries and programs: not yet the release
+# (docs/gaps.md). Meshroom and the other plugins have their own.
+version = "3.4.0-develop"
 edition = "2024"
 license = "MPL-2.0"
 

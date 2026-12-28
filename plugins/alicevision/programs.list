@@ -1,45 +1,46 @@
-# The ported programs: upstream's name, then the module in src/programs that runs it.
+# The ported programs: upstream's name, the module in src/programs that runs it, and the version
+# of its command line, upstream's ALICEVISION_SOFTWARE_VERSION_MAJOR and _MINOR.
 # build.rs makes the table of programs and a link `aliceVision_<name>` for each from this.
-applyCalibration apply_calibration
-cameraInit camera_init
-featureExtraction feature_extraction
-featureMatching feature_matching
-imageMatching image_matching
-depthMapEstimation depth_map_estimation
-depthMapFiltering depth_map_filtering
-meshDecimate mesh_decimate
-meshing meshing
-convertSfMFormat convert_sfm_format
-sfmTransfer sfm_transfer
-tracksBuilding tracks_building
-tracksMerging tracks_merging
-sfmBootstrapping sfm_bootstrapping
-sfmExpanding sfm_expanding
-sfmMerge sfm_merge
-sfmTriangulating sfm_triangulating
-sfmColorizing sfm_colorizing
-exportImages export_images
-texturing texturing
-meshFiltering mesh_filtering
-intrinsicsTransforming intrinsics_transforming
-sfmTransform sfm_transform
-relativePoseEstimating relative_pose_estimating
-exportAlembic export_alembic
-importAlembic import_alembic
-exportAnimatedCamera export_animated_camera
-exportMeshroomMaya export_meshroom_maya
-LdrToHdrSampling ldr_to_hdr_sampling
-LdrToHdrCalibration ldr_to_hdr_calibration
-LdrToHdrMerge ldr_to_hdr_merge
-panoramaPrepareImages panorama_prepare_images
-panoramaInit panorama_init
-panoramaEstimation panorama_estimation
-panoramaWarping panorama_warping
-panoramaSeams panorama_seams
-panoramaCompositing panorama_compositing
-panoramaMerging panorama_merging
-panoramaPostProcessing panorama_post_processing
-sfmTriangulation sfm_triangulation
-exportDistortion export_distortion
-convertDistortion convert_distortion
-keyframeSelection keyframe_selection
+applyCalibration apply_calibration 2.0
+cameraInit camera_init 13.1
+featureExtraction feature_extraction 1.2
+featureMatching feature_matching 2.2
+imageMatching image_matching 2.2
+depthMapEstimation depth_map_estimation 4.0
+depthMapFiltering depth_map_filtering 2.0
+meshDecimate mesh_decimate 1.0
+meshing meshing 4.0
+convertSfMFormat convert_sfm_format 2.0
+sfmTransfer sfm_transfer 2.2
+tracksBuilding tracks_building 1.0
+tracksMerging tracks_merging 1.0
+sfmBootstrapping sfm_bootstrapping 4.3
+sfmExpanding sfm_expanding 2.8
+sfmMerge sfm_merge 3.1
+sfmTriangulating sfm_triangulating 1.1
+sfmColorizing sfm_colorizing 1.0
+exportImages export_images 1.1
+texturing texturing 3.0
+meshFiltering mesh_filtering 4.0
+intrinsicsTransforming intrinsics_transforming 1.1
+sfmTransform sfm_transform 3.3
+relativePoseEstimating relative_pose_estimating 3.2
+exportAlembic export_alembic 1.0
+importAlembic import_alembic 1.1
+exportAnimatedCamera export_animated_camera 2.0
+exportMeshroomMaya export_meshroom_maya 1.0
+LdrToHdrSampling ldr_to_hdr_sampling 4.1
+LdrToHdrCalibration ldr_to_hdr_calibration 3.3
+LdrToHdrMerge ldr_to_hdr_merge 4.2
+panoramaPrepareImages panorama_prepare_images 0.1
+panoramaInit panorama_init 2.1
+panoramaEstimation panorama_estimation 1.1
+panoramaWarping panorama_warping 1.1
+panoramaSeams panorama_seams 1.0
+panoramaCompositing panorama_compositing 1.0
+panoramaMerging panorama_merging 1.0
+panoramaPostProcessing panorama_post_processing 2.0
+sfmTriangulation sfm_triangulation 1.1
+exportDistortion export_distortion 1.0
+convertDistortion convert_distortion 1.0
+keyframeSelection keyframe_selection 5.2
