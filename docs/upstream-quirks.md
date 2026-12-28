@@ -245,6 +245,7 @@ Found while building upstream's backend as the reference and porting it.
 - **HDR videos**, as iPhones make them, are read as if they were ordinary ones, which gives pale colors. Ours are converted.
 - **The frame numbers of a video's keyframes** come from the number in the video's own name, so those of `IMG_0048.MOV` are all 48. Ours are the frames' numbers in the video.
 - **What a video says of its camera and lens** is not used. Ours takes the maker, model and focal length from it if none are given.
+- **A video dropped into Meshroom** makes a `KeyframeSelection` that fails, as its `outputExtension` is `none` by default, which is not for videos. Ours sets it to `exr` then; the default is kept, as it is part of the cache IDs.
 
 ### applyCalibration, sfmTransfer, convertDistortion, meshDecimate
 

@@ -844,7 +844,12 @@ impl Panels {
             self.change(Change::AddWith {
                 node_type: "KeyframeSelection".into(),
                 position: below,
-                values: vec![("inputPaths".into(), Value::Array(videos))],
+                // Without images, which is the default, it only takes images. Those in EXR
+                // tell the camera and the lens.
+                values: vec![
+                    ("inputPaths".into(), Value::Array(videos)),
+                    ("outputExtension".into(), "exr".into()),
+                ],
                 label: "Add Node KeyframeSelection".into(),
             });
             if let Some(node) = self
