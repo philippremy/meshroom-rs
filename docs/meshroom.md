@@ -160,7 +160,7 @@ Text is in the system's own fonts (`crates/meshroom/src/fonts.rs`), read from th
 
 - `crates/meshroom-core` (no GUI: nodes, graph, files, running; also the command line tools) and `crates/meshroom` (the interface).
 - A binary of its own, not part of `alicevision`: the programs must not carry the GUI.
-- `default-members` in `Cargo.toml` leaves Meshroom out, so that `cargo build` and the comparison scripts stay as fast as now: build and test it with `-p meshroom-core` and `-p meshroom`.
+- `default-members` in `Cargo.toml` is Meshroom, its worker and AliceVision, so `cargo build` builds these and `cargo run` starts Meshroom. To compute, it still has to be told where AliceVision is: `PATH` with Cargo's output folder, or `MESHROOM_PLUGINS_PATH` after `cargo bundler plugins`. The other plugins need `-p` or `--workspace`. For the port alone, `-p alicevision -p 'av-*'` is faster.
 - The workspace still has one `Cargo.lock`. For the GUI's sake, update only with `cargo update -p`, and review any change to a crate the port uses: decoded pixels depend on `image`, and `ocio` is pinned.
 - Meshroom runs AliceVision's programs as upstream does. It may read their files with `av-sfmdata` and `av-image`; nothing in `av-*` depends on it.
 

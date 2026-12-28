@@ -73,10 +73,8 @@ Left unfixed in the baseline.
 
 ## Comparing results
 
-After `cargo build --release`:
-
 ```sh
-cargo build --release --bins --examples
+cargo build --release -p alicevision -p 'av-*' --bins --examples
 python3 -I baseline/compare_convert.py       # convertSfMFormat against upstream's
 python3 -I baseline/compare_projection.py    # camera models, points to pixels and pixels to rays
 python3 -I baseline/compare_derivatives.py   # their derivatives in bundle adjustment; needs no baseline

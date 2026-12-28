@@ -3,6 +3,8 @@ name = "meshroom"
 version = "2026.1.0-develop"
 edition.workspace = true
 license.workspace = true
+# For `cargo run` in the workspace, which has several executables.
+default-run = "meshroom"
 
 [features]
 default = ["lgpl"]
