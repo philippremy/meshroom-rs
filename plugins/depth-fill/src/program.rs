@@ -2,8 +2,9 @@
 
 use std::ffi::OsString;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Mutex;
 
 use anyhow::{Context, Result, ensure};
 use av_camera::Intrinsic;
@@ -45,6 +46,10 @@ fn command() -> Command {
                 .required(true)
                 .help("Output folder for the filled depth maps."),
         )
+        .arg(text("imagesFolder").default_value("").help(
+            "The images the depth maps were computed from: nothing is filled where their alpha \
+             masks them.",
+        ))
         .arg(
             text("minViews")
                 .value_parser(value_parser!(u32).range(1..=16))
@@ -106,6 +111,16 @@ fn fill(arguments: &ArgMatches) -> Result<()> {
     let scene = load(text("input"))?;
     let source = load(text("estimatedInput"))?;
     let cameras = Cameras::load_depth_maps(&scene, folder, 1)?.cameras;
+    let images_folder = text("imagesFolder");
+    // Of each camera, in the same order.
+    let masks: Vec<Option<PathBuf>> = if images_folder.is_empty() {
+        vec![None; cameras.len()]
+    } else {
+        (Cameras::load(&scene, Some(Path::new(images_folder)), 1)?.cameras)
+            .into_iter()
+            .map(|camera| Some(camera.path))
+            .collect()
+    };
     fs::create_dir_all(output)
         .with_context(|| format!("cannot create the folder '{}'", output.display()))?;
     if cameras.is_empty() {
@@ -159,9 +174,18 @@ fn fill(arguments: &ArgMatches) -> Result<()> {
 
     writing.set_total(cameras.len() as u64);
     writing.start();
+    let one_image = Mutex::new(());
     (cameras.par_iter().enumerate()).try_for_each(|(i, camera)| {
         let fitted = fitted.as_ref().map(|fitted| (&images[i], &fitted[i]));
-        one(&scene, folder, output, camera, fitted)?;
+        let masked = match &masks[i] {
+            Some(path) => {
+                // The images are large: one at a time.
+                let _one = one_image.lock().unwrap_or_else(|e| e.into_inner());
+                masked(path, (camera.width as usize, camera.height as usize))?
+            }
+            None => None,
+        };
+        one(&scene, folder, output, camera, fitted, masked.as_deref())?;
         writing.add(1);
         anyhow::Ok(())
     })?;
@@ -246,6 +270,26 @@ fn image(camera: &Camera, measured: &[f32], map: &av_image::Map, source: &Intrin
     }
 }
 
+/// Which pixels of a depth map of this size an image masks; `None` for an image without alpha.
+fn masked(path: &Path, size: (usize, usize)) -> Result<Option<Vec<bool>>> {
+    /// What `depthMapEstimation` takes for masked.
+    const MIN_ALPHA: f32 = 0.9;
+    let image = av_image::read_linear(path)?;
+    let alpha = |i: usize| image.pixels[4 * i + 3];
+    let count = image.width * image.height;
+    if (0..count).into_par_iter().all(|i| alpha(i) >= MIN_ALPHA) {
+        return Ok(None);
+    }
+    let from = resized(size, (image.width, image.height));
+    let masked = (0..size.0 * size.1).into_par_iter().map(|i| {
+        let at = from * Vector3::new((i % size.0) as f64, (i / size.0) as f64, 1.0);
+        let nearest = |v: f64, size: usize| (v.round().max(0.0) as usize).min(size - 1);
+        let (x, y) = (nearest(at.x, image.width), nearest(at.y, image.height));
+        alpha(y * image.width + x) < MIN_ALPHA
+    });
+    Ok(Some(masked.collect()))
+}
+
 /// Fills a view's maps and writes them.
 fn one(
     scene: &av_sfmdata::SfmData,
@@ -253,13 +297,14 @@ fn one(
     output: &Path,
     camera: &Camera,
     fitted: Option<(&Image, &Fitted)>,
+    masked: Option<&[bool]>,
 ) -> Result<()> {
     let view = camera.view;
     let mut depth = read(folder, camera, "depthMap")?;
     let mut similarity = read(folder, camera, "simMap")?;
     let measured = depth.iter().filter(|&&d| d > 0.0).count();
     let filled = match fitted {
-        Some((image, fitted)) => put(camera, image, fitted, &mut depth, &mut similarity),
+        Some((image, fitted)) => put(camera, image, fitted, masked, &mut depth, &mut similarity),
         None => 0,
     };
     let share = |count: usize| 100.0 * count as f64 / depth.len().max(1) as f64;
@@ -290,12 +335,12 @@ fn one(
     Ok(())
 }
 
-/// Puts trusted depths where neither this image nor others have any, and says how many. What is masked, with a depth of
-/// -2, stays so.
+/// Puts trusted depths where neither this image nor others have any, and says how many. What is masked stays so.
 fn put(
     camera: &Camera,
     image: &Image,
     fitted: &Fitted,
+    masked: Option<&[bool]>,
     depth: &mut [f32],
     similarity: &mut [f32],
 ) -> usize {
@@ -308,7 +353,8 @@ fn put(
         .map(|(y, (depths, similarities))| {
             let mut count = 0;
             for (x, (depth, similarity)) in depths.iter_mut().zip(similarities).enumerate() {
-                if *depth > 0.0 || *depth <= -2.0 {
+                let masked = masked.is_some_and(|masked| masked[y * full.0 + x]);
+                if *depth > 0.0 || *depth <= -2.0 || masked {
                     continue;
                 }
                 let at = to_small * Vector3::new(x as f64, y as f64, 1.0);

@@ -43,6 +43,14 @@
    "value": ""
   },
   {
+   "type": "File",
+   "name": "imagesFolder",
+   "label": "Images Folder",
+   "description": "The images the depth maps were computed from, as DepthMap has them. Nothing is filled where they are masked. Needed if there are masks.",
+   "exposed": true,
+   "value": ""
+  },
+  {
    "type": "IntParam",
    "name": "minViews",
    "label": "Min Views",
@@ -127,6 +135,10 @@
     "value": ""
    },
    "estimatedFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "imagesFolder": {
     "type": "File",
     "value": ""
    },
