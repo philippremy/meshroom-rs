@@ -67,13 +67,22 @@ jobs:
                     - runner: ubuntu-26.04
                       target: x86_64-pc-windows-gnullvm
                       os: windows
+                    # aarch64-unknown-linux-gnu
+                    - runner: ubuntu-26.04-arm
+                      target: aarch64-unknown-linux-gnu
+                      os: linux
+                    # x86_64-unknown-linux-gnu
+                    - runner: ubuntu-26.04
+                      target: x86_64-unknown-linux-gnu
+                      os: linux
         steps:
             - id: checkout-repository
-              name: Checkout the repository (shallow)
+              name: Checkout the repository (full)
               uses: actions/checkout@v7
               with:
                 ref: ${{ needs.gather-sha-values.outputs.current-sha }}
-                fetch-depth: 1
+                # The versions count the commits: with fewer, package managers cannot tell which build is newer
+                fetch-depth: 0
                 fetch-tags: false
                 show-progress: true
                 submodules: false
@@ -121,19 +130,31 @@ jobs:
                 sudo apt-get install -y nsis
                 echo "Installed NSIS $(makensis -VERSION)"
 
-            # Install Rust target
+            # Install the Rust version from rust-toolchain.toml and the target (on Linux, the container does)
             - id: install-rust-target
-              name: Install Rust target
-              run: rustup target add ${{ matrix.target }}
+              name: Install Rust toolchain and target
+              if: ${{ matrix.os != 'linux' }}
+              run: |
+                rustup toolchain install
+                rustup target add ${{ matrix.target }}
 
             # Build the actual bundles
             - id: build-bundles
               name: Build Meshroom bundle for ${{ matrix.target }}
+              if: ${{ matrix.os != 'linux' }}
               run: |
                 if [[ "${{ matrix.os == 'windows' }}" == "true" ]]; then
                     export PATH="$(pwd)/tmp/llvm-mingw/bin:${PATH}"
                 fi
-                cargo bundler ${{ matrix.os }} --target ${{ matrix.target }}
+                cargo bundler ${{ matrix.os }} --nightly --target ${{ matrix.target }}
+
+            # Build the Linux packages in a container with an old glibc, so that they run on older distributions
+            - id: build-linux-packages
+              name: Build Meshroom packages for ${{ matrix.target }}
+              if: ${{ matrix.os == 'linux' }}
+              run: |
+                docker build -t meshroom-linux tools/bundler/linux -f tools/bundler/linux/Containerfile
+                docker run --rm -v "$(pwd)":/src meshroom-linux cargo bundler linux --nightly
 
             # Compress the built bundles (macOS-only)
             - id: compress-bundles
@@ -141,26 +162,57 @@ jobs:
               if: ${{ matrix.os == 'macos' }}
               working-directory: tmp/bundle/${{ matrix.os }}
               run: |
-                tar -cJf MeshroomNightly-${{ matrix.target }}.tar.xz --options xz:compression-level=9 Meshroom.app
+                tar -cJf MeshroomNightly-${{ matrix.target }}.tar.xz --options xz:compression-level=9 "Meshroom Nightly.app"
 
-            # Rename the built bundles (Windows-only)
-            - id: rename-bundles
-              name: Rename Meshroom bundle
-              if: ${{ matrix.os == 'windows' }}
-              working-directory: tmp/bundle/${{ matrix.os }}
-              run: |
-                mv $(ls -f Meshroom*.exe | head -1) MeshroomNightly-${{ matrix.target }}.exe
-            
-            # Upload the artifact
-            - id: upload-bundles
-              name: Upload Meshroom bundle
+            # Upload the artifacts. Without an archive, each has to be a single file and is named after it
+            - id: upload-macos
+              name: Upload Meshroom bundle (macOS)
+              if: ${{ matrix.os == 'macos' }}
               uses: actions/upload-artifact@v7
               with:
-                name: MeshroomNightly-${{ matrix.target }}-${{ needs.gather-sha-values.outputs.current-sha }}
-                path: tmp/bundle/${{ matrix.os }}/MeshroomNightly-${{ matrix.target }}.${{ matrix.os == 'windows' && 'exe' || 'tar.xz' }}
+                path: tmp/bundle/macos/MeshroomNightly-*.tar.xz
                 if-no-files-found: error
                 retention-days: 1
-                overwrite: false
+                archive: false
+
+            - id: upload-windows
+              name: Upload Meshroom installer (Windows)
+              if: ${{ matrix.os == 'windows' }}
+              uses: actions/upload-artifact@v7
+              with:
+                path: tmp/bundle/windows/MeshroomNightly_*-setup.exe
+                if-no-files-found: error
+                retention-days: 1
+                archive: false
+
+            - id: upload-linux-deb
+              name: Upload Meshroom package (deb)
+              if: ${{ matrix.os == 'linux' }}
+              uses: actions/upload-artifact@v7
+              with:
+                path: tmp/bundle/linux/meshroom-nightly_*.deb
+                if-no-files-found: error
+                retention-days: 1
+                archive: false
+
+            - id: upload-linux-rpm
+              name: Upload Meshroom package (rpm)
+              if: ${{ matrix.os == 'linux' }}
+              uses: actions/upload-artifact@v7
+              with:
+                path: tmp/bundle/linux/meshroom-nightly-*.rpm
+                if-no-files-found: error
+                retention-days: 1
+                archive: false
+
+            - id: upload-linux-archive
+              name: Upload Meshroom archive (tar.gz)
+              if: ${{ matrix.os == 'linux' }}
+              uses: actions/upload-artifact@v7
+              with:
+                path: tmp/bundle/linux/meshroom-nightly-*.tar.gz
+                if-no-files-found: error
+                retention-days: 1
                 archive: false
 
     # Handle the pre-release
@@ -201,6 +253,34 @@ jobs:
                 merge-multiple: true
                 skip-decompress: true
 
+            # Give each file the label it has on the release page, as gh's "file#label". Before the old
+            # prerelease is removed, so that it stays if a file is missing.
+            # All builds have the Cargo feature lgpl, which is on by default.
+            - id: label-assets
+              name: Label the assets
+              run: |
+                shopt -s nullglob
+                while IFS='|' read -r pattern label; do
+                    files=(tmp/nightly/artifacts/${pattern})
+                    if [[ ${#files[@]} -ne 1 ]]; then
+                        echo "::error::Expected one file for '${label}' (${pattern}), found ${#files[@]}"
+                        exit 1
+                    fi
+                    echo "${files[0]}#${label}" >> tmp/nightly/ASSETS.tmp
+                done <<'EOF'
+                MeshroomNightly-aarch64-apple-darwin.tar.xz|macOS (Apple Silicon, LGPL)
+                MeshroomNightly-x86_64-apple-darwin.tar.xz|macOS (Intel, LGPL)
+                MeshroomNightly_*_x64-setup.exe|Windows (x86_64, LGPL)
+                MeshroomNightly_*_arm64-setup.exe|Windows (ARM64, LGPL)
+                meshroom-nightly_*_amd64.deb|Linux, Debian and Ubuntu (x86_64, LGPL)
+                meshroom-nightly_*_arm64.deb|Linux, Debian and Ubuntu (ARM64, LGPL)
+                meshroom-nightly-*.x86_64.rpm|Linux, Fedora and openSUSE (x86_64, LGPL)
+                meshroom-nightly-*.aarch64.rpm|Linux, Fedora and openSUSE (ARM64, LGPL)
+                meshroom-nightly-*-linux-x86_64.tar.gz|Linux, other distributions (x86_64, LGPL)
+                meshroom-nightly-*-linux-aarch64.tar.gz|Linux, other distributions (ARM64, LGPL)
+                EOF
+                cat tmp/nightly/ASSETS.tmp
+
             # Remove any prior prerelease
             - id: remove-release
               name: Remove existing Prerelease
@@ -233,4 +313,16 @@ jobs:
                         cat tmp/nightly/COMMITS.tmp >> tmp/nightly/NIGHTLY_RELEASE.md
                     fi
                 fi
-                gh release create nightly -F tmp/nightly/NIGHTLY_RELEASE.md -p -t "Meshroom Nightly" --target ${{ needs.gather-sha-values.outputs.current-sha }} tmp/nightly/artifacts/*.exe tmp/nightly/artifacts/*.tar.xz
+                gh release create nightly -F tmp/nightly/NIGHTLY_RELEASE.md --draft -p -t "Meshroom Nightly" --target ${{ needs.gather-sha-values.outputs.current-sha }}
+
+            # Upload the files while it is a draft, which nobody else sees
+            - id: upload-assets
+              name: Upload the assets
+              run: |
+                mapfile -t assets < tmp/nightly/ASSETS.tmp
+                gh release upload nightly "${assets[@]}"
+
+            # Publish it with all files
+            - id: publish-release
+              name: Publish the Prerelease
+              run: gh release edit nightly --draft=false
