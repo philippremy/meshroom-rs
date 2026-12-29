@@ -3,6 +3,7 @@ name = "av-ingest"
 description = "Turning input images and videos into views, intrinsics and features"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false
 

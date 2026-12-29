@@ -3,6 +3,7 @@ name = "av-alembic"
 description = "Alembic archives (Ogawa) in pure Rust: the file layer and the schemas AliceVision uses"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false
 

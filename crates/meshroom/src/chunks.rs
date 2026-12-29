@@ -116,7 +116,7 @@ fn whole(chunks: &[Status], running: impl Fn(usize) -> Option<f32>) -> Option<f3
             _ => 0.0,
         };
     }
-    is_known.then(|| done / chunks.len() as f32)
+    is_known.then_some(done / chunks.len() as f32)
 }
 
 /// Fills a bar in a colour, pale beyond the part that is done.

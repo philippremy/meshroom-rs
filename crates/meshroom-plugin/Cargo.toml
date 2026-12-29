@@ -3,5 +3,6 @@ name = "meshroom-plugin"
 description = "What a plugin's library and Meshroom's worker agree on"
 version = "2026.1.0-develop"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false

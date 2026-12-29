@@ -2,6 +2,7 @@
 name = "segmentation"
 version = "1.7.2"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false
 description = "Meshroom plugin: image segmentation with SAM 3"

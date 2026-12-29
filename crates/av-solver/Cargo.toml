@@ -3,6 +3,7 @@ name = "av-solver"
 description = "Nonlinear least squares, in Ceres's place"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false
 

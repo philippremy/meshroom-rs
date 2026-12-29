@@ -115,7 +115,7 @@ fn ratio_test(found: &[Option<Neighbours>], ratio: f32) -> Vec<IndMatch> {
         .enumerate()
         .filter_map(|(j, n)| {
             let n = (*n)?;
-            (n.best < squared * n.second).then(|| IndMatch {
+            (n.best < squared * n.second).then_some(IndMatch {
                 i: n.index,
                 j: j as u32,
                 ratio: n.best / n.second,

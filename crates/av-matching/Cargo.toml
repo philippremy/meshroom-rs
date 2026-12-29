@@ -3,6 +3,7 @@ name = "av-matching"
 description = "Feature and image matching, tracks"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false
 

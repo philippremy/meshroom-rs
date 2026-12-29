@@ -3,6 +3,7 @@ name = "av-cli"
 description = "Command line parsing and logging setup"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false
 

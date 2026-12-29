@@ -3,6 +3,7 @@ name = "av-telemetry"
 description = "Progress, resource use and logs of a running program, for whoever runs it"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false
 

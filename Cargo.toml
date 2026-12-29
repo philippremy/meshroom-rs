@@ -10,6 +10,8 @@ default-members = ["crates/*", "plugins/alicevision"]
 # (docs/gaps.md). Meshroom's crates and the other plugins have those of theirs upstream.
 version = "3.4.0-develop"
 edition = "2024"
+# The first with `trim-paths`. rust-toolchain.toml has it, too.
+rust-version = "1.101"
 license = "MPL-2.0"
 
 [workspace.dependencies]
@@ -133,6 +135,9 @@ overflow-checks = false
 
 [profile.release]
 strip = true
+# No paths of the building machine in programs (from panics and logs), but compilers' messages as
+# they are.
+trim-paths = "object"
 opt-level = 3
 lto = "fat"
 codegen-units = 1

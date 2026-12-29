@@ -3,6 +3,7 @@ name = "av-image"
 description = "Images, sensor database and lens profiles"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false
 

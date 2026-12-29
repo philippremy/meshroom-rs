@@ -3,6 +3,7 @@ name = "meshroom-worker"
 description = "Runs a program from a plugin's library, in a process of its own"
 version = "2026.1.0-develop"
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 publish = false
 
