@@ -23,7 +23,7 @@ UPSTREAM = ROOT / "tmp" / "upstream" / "AliceVision" / "src"
 EIGEN = pathlib.Path(os.environ.get("EIGEN", ROOT / "tmp" / "eigen" / "eigen-3.4.0"))
 WORK = ROOT / "tmp" / "compare_panorama"
 DRIVER = WORK / "panorama_stages"
-PORT = ROOT / "tmp" / "target" / "release" / "examples" / "panorama_stages"
+PORT = ROOT / "target" / "release" / "examples" / "panorama_stages"
 
 LOGS = "".join(f"#define ALICEVISION_LOG_{x}(x)\n" for x in ("TRACE", "DEBUG", "INFO", "WARNING", "ERROR"))
 STUBS = {

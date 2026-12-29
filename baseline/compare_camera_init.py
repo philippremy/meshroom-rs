@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 INSTALL = ROOT / "tmp/baseline/install"
 UPSTREAM = INSTALL / "bin/aliceVision_cameraInit"
-PORT = ROOT / "tmp/target/release/alicevision"
+PORT = ROOT / "target/release/alicevision"
 PHOTOS = ROOT / "tmp/datasets/monstree"
 WORK = ROOT / "tmp/compare_camera_init"
 

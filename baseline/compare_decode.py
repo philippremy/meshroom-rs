@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 INSTALL = ROOT / "tmp/baseline/install"
 BUILD = ROOT / "tmp/baseline/build"
-PORT = ROOT / "tmp/target/release/examples/gray"
+PORT = ROOT / "target/release/examples/gray"
 PHOTOS = ROOT / "tmp/datasets/monstree"
 WORK = ROOT / "tmp/compare_decode"
 CMYK_PROFILE = "/System/Library/ColorSync/Profiles/Generic CMYK Profile.icc"

@@ -24,7 +24,7 @@ from compare_expanding import apart, measures, run  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / "tmp/baseline"
 INSTALL = BASE / "install"
-PORT = ROOT / "tmp/target/release/alicevision"
+PORT = ROOT / "target/release/alicevision"
 WORK = ROOT / "tmp/compare_chain"
 SHARE = INSTALL / "share/aliceVision"
 ENVIRONMENT = {"HOME": str(BASE / "home"), "TMPDIR": str(BASE / "tmpdir"),

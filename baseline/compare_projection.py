@@ -20,7 +20,7 @@ BASELINE = ROOT / "tmp" / "baseline"
 BUILD = BASELINE / "build" / "aliceVision_build"
 WORK = ROOT / "tmp" / "compare_projection"
 DRIVER = WORK / "camera_project"
-PORT = ROOT / "tmp" / "target" / "release" / "examples" / "project"
+PORT = ROOT / "target" / "release" / "examples" / "project"
 
 DISTORTIONS = {
     "none": [],

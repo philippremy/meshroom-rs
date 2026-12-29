@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / "tmp/baseline"
 INSTALL = BASE / "install"
-PORT = ROOT / "tmp/target/release/alicevision"
+PORT = ROOT / "target/release/alicevision"
 WORK = ROOT / "tmp/compare_relative_poses"
 ENVIRONMENT = {"HOME": str(BASE / "home"), "TMPDIR": str(BASE / "tmpdir"),
                "ALICEVISION_ROOT": str(INSTALL), "OMP_NUM_THREADS": "1"}

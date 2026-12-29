@@ -23,8 +23,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / "tmp/baseline"
 INSTALL = BASE / "install"
-PORT = ROOT / "tmp/target/release/alicevision"
-FILTER = ROOT / "tmp/target/release/examples/filter_matches"
+PORT = ROOT / "target/release/alicevision"
+FILTER = ROOT / "target/release/examples/filter_matches"
 WORK = ROOT / "tmp/compare_matching"
 
 # name -> options

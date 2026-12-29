@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 INSTALL = ROOT / "tmp/baseline/install"
-PORT = ROOT / "tmp/target/release/alicevision"
+PORT = ROOT / "target/release/alicevision"
 PHOTOS = ROOT / "tmp/datasets/monstree/mini3"
 FULL = ROOT / "tmp/baseline/reference/mini3/cameraInit.sfm"
 WORK = ROOT / "tmp/compare_features"

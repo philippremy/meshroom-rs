@@ -22,7 +22,7 @@ UPSTREAM = ROOT / "tmp" / "upstream" / "AliceVision" / "src"
 EIGEN = pathlib.Path(os.environ.get("EIGEN", ROOT / "tmp" / "eigen" / "eigen-3.4.0"))
 WORK = ROOT / "tmp" / "compare_derivatives"
 DRIVER = WORK / "camera_derivatives"
-PORT = ROOT / "tmp" / "target" / "release" / "examples" / "camera_derivatives"
+PORT = ROOT / "target" / "release" / "examples" / "camera_derivatives"
 
 STUBS = {
     "boost/math/constants/constants.hpp": """#pragma once

@@ -27,8 +27,8 @@ BASELINE = ROOT / "tmp" / "baseline"
 BUILD = BASELINE / "build" / "aliceVision_build"
 WORK = ROOT / "tmp" / "compare_bundle_adjustment"
 DRIVER = WORK / "driver" / "bundle_adjust"
-PORT = ROOT / "tmp" / "target" / "release" / "examples" / "bundle_adjust"
-PORT_PROGRAMS = ROOT / "tmp" / "target" / "release" / "alicevision"
+PORT = ROOT / "target" / "release" / "examples" / "bundle_adjust"
+PORT_PROGRAMS = ROOT / "target" / "release" / "alicevision"
 
 # name: (scene it is made from, how it is disturbed)
 SCENES = {

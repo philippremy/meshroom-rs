@@ -18,8 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 UPSTREAM = ROOT / "tmp/baseline/install/bin/aliceVision_convertSfMFormat"
-PORT = ROOT / "tmp/target/release/alicevision"
-DUMP = ROOT / "tmp/target/release/examples/usd_dump"
+PORT = ROOT / "target/release/alicevision"
+DUMP = ROOT / "target/release/examples/usd_dump"
 WORK = ROOT / "tmp/compare"
 # Numbers must be identical, except camera centres: upstream recomputes those from the rotation
 # and translation when saving, while the port keeps what it read.

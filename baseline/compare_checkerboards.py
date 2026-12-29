@@ -28,7 +28,7 @@ RELEASE = "v3.4.0"
 EIGEN = pathlib.Path(os.environ.get("EIGEN", ROOT / "tmp" / "eigen" / "eigen-3.4.0"))
 WORK = ROOT / "tmp" / "compare_checkerboards"
 DRIVER = WORK / "detect"
-PORT = ROOT / "tmp" / "target" / "release" / "aliceVision_checkerboardDetection"
+PORT = ROOT / "target" / "release" / "aliceVision_checkerboardDetection"
 SIZE = (1600, 1200)
 # In pixels: how far the port's corners may be off, and how far from upstream's.
 OWN_LIMIT = 0.35

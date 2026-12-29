@@ -30,6 +30,6 @@ A Rust rewrite of [AliceVision](https://github.com/alicevision/AliceVision). A v
 - `licenses/`: the original notices of AliceVision, Meshroom and other projects the port is derived from; the bundler puts them into every package. Add those of any other project whose code is ported.
 - `tools/bundler`: builds Meshroom's packages (`cargo bundler --help`), a workspace of its own.
 - `baseline/`: scripts that build upstream AliceVision to compare the port against. See `baseline/README.md`.
-- `tmp/`: everything generated (ignored by git). Upstream sources are in `tmp/upstream/AliceVision`, Cargo's output in `tmp/target`, the Monstree test images ([dataset_monstree](https://github.com/alicevision/dataset_monstree)) in `tmp/datasets/monstree`.
+- `tmp/`: everything generated but Cargo's output, which is in `target` (both ignored by git). Upstream sources are in `tmp/upstream/AliceVision`, the Monstree test images ([dataset_monstree](https://github.com/alicevision/dataset_monstree)) in `tmp/datasets/monstree`.
 
 `/Volumes/AliceVision/AliceVision-NewBuild` is a separate project. Don't read it or take rules from it.

@@ -68,7 +68,7 @@ fn the_plugins_masks_are_used() {
         std::env::set_var("MESHROOM_PLUGINS_PATH", &built);
         // The one built with the plugin.
         let worker = format!("release/meshroom-worker{}", std::env::consts::EXE_SUFFIX);
-        std::env::set_var("MESHROOM_WORKER", tmp.join("target").join(worker));
+        std::env::set_var("MESHROOM_WORKER", tmp.join("../target").join(worker));
         std::env::set_var(
             "ALICEVISION_OCIO",
             tmp.join("../plugins/alicevision/data/config.ocio"),

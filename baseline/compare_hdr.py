@@ -23,7 +23,7 @@ UPSTREAM = ROOT / "tmp" / "upstream" / "AliceVision" / "src"
 EIGEN = pathlib.Path(os.environ.get("EIGEN", ROOT / "tmp" / "eigen" / "eigen-3.4.0"))
 WORK = ROOT / "tmp" / "compare_hdr"
 DRIVER = WORK / "hdr_stages"
-PORT = ROOT / "tmp" / "target" / "release" / "examples" / "hdr_stages"
+PORT = ROOT / "target" / "release" / "examples" / "hdr_stages"
 
 STUBS = {
     "boost/math/constants/constants.hpp": """#pragma once

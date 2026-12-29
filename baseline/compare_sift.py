@@ -15,7 +15,7 @@ INSTALL = ROOT / "tmp/baseline/install"
 SOURCE = ROOT / "tmp/upstream/AliceVision/src/nonFree/sift"
 PHOTO = ROOT / "tmp/datasets/monstree/mini3/IMG_1024.JPG"
 WORK = ROOT / "tmp/compare_sift"
-EXAMPLES = ROOT / "tmp/target/release/examples"
+EXAMPLES = ROOT / "target/release/examples"
 
 # name, crop (left, top, width, height), first octave, levels, peak threshold, edge threshold
 CASES = [

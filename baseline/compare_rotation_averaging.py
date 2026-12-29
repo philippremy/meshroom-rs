@@ -23,7 +23,7 @@ UPSTREAM = ROOT / "tmp" / "upstream" / "AliceVision" / "src"
 EIGEN = pathlib.Path(os.environ.get("EIGEN", ROOT / "tmp" / "eigen" / "eigen-3.4.0"))
 WORK = ROOT / "tmp" / "compare_rotation_averaging"
 DRIVER = WORK / "rotation_averaging"
-PORT = ROOT / "tmp" / "target" / "release" / "examples" / "rotation_averaging"
+PORT = ROOT / "target" / "release" / "examples" / "rotation_averaging"
 # In radians.
 LIMIT = 1e-6
 

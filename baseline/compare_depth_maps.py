@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / "tmp/baseline"
 UPSTREAM = BASE / "build/aliceVision_sycl/Darwin-arm64/aliceVision_depthMapEstimation"
-PORT = ROOT / "tmp/target/release/alicevision"
+PORT = ROOT / "target/release/alicevision"
 WORK = ROOT / "tmp/compare_depth"
 ENVIRONMENT = {"HOME": str(BASE / "home"), "TMPDIR": str(BASE / "tmpdir"), "PATH": "/usr/bin:/bin",
                "ALICEVISION_ROOT": str(BASE / "install")}
