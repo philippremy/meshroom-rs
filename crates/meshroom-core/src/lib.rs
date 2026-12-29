@@ -4,6 +4,7 @@
 //! Projects and caches are shared with upstream Meshroom, so the unique id of a
 //! node has to come out the same, which is why [`python`] exists.
 
+pub mod bundle;
 pub mod compute;
 pub mod desc;
 pub mod downloads;
@@ -19,6 +20,7 @@ pub mod process;
 pub mod project;
 pub mod python;
 pub mod status;
+pub mod templates;
 
 pub use desc::{Registry, builtin};
 pub use evaluate::{Context, Evaluation, Node, evaluate};

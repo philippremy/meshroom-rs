@@ -13,7 +13,7 @@ use std::{
 
 use meshroom_core::{
     Context, Project, Status, builtin,
-    compute::{ChunkStatus, Computation, Event, Outcome, plan},
+    compute::{ChunkStatus, Computation, Event, Options, Outcome, plan},
     evaluate, node_status,
 };
 
@@ -77,7 +77,7 @@ fn computes_as_upstream() {
     }
 
     let target = ["FeatureExtraction_1".to_owned()];
-    let nodes = plan(&project, builtin(), &context, &target, false).unwrap();
+    let nodes = plan(&project, builtin(), &context, &target, Options::default()).unwrap();
     assert_eq!(nodes, ["CameraInit_1", "FeatureExtraction_1"]);
 
     let (sender, events) = mpsc::channel();
@@ -86,14 +86,14 @@ fn computes_as_upstream() {
         builtin(),
         context.clone(),
         nodes,
-        false,
+        Options::default(),
         av_telemetry::Interval::Auto,
         sender,
     );
     let outcome = loop {
         match events.recv_timeout(Duration::from_secs(600)).unwrap() {
             Event::Done(outcome) => break outcome,
-            Event::Changed | Event::Reported => {}
+            Event::Started(_) | Event::Changed | Event::Reported => {}
         }
     };
     drop(computation);
@@ -143,6 +143,6 @@ fn computes_as_upstream() {
         views(&upstream.join("CameraInit").join(&camera.uid))
     );
     // Computed nodes are left out of the next plan.
-    let again = plan(&project, builtin(), &context, &target, false).unwrap();
+    let again = plan(&project, builtin(), &context, &target, Options::default()).unwrap();
     assert!(again.is_empty(), "{again:?}");
 }

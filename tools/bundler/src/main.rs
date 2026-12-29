@@ -35,6 +35,10 @@ use edition::Edition;
 
 /// What packages call the program that runs those in plugins.
 const WORKER: &str = "MeshroomWorker";
+/// The programs without a window, for scripts and servers, called as upstream's.
+const COMMANDS: [&str; 2] = ["meshroom_batch", "meshroom_compute"];
+/// What is built for a package, apart from the plugins.
+const PACKAGES: [&str; 3] = ["meshroom", "meshroom-worker", "meshroom-cli"];
 const DESCRIPTION: &str = "Photogrammetry: a Rust port of AliceVision's Meshroom";
 
 /// The Cargo profile that packages are built with, unless another is asked for.
@@ -167,9 +171,9 @@ fn main() -> Result<()> {
             let out = context.fresh("")?;
             let host = host()?;
             context.stage_plugins(&host, &out, host.contains("apple"))?;
-            let worker = context.build(&host, &["meshroom-worker"])?;
+            let worker = context.build(&host, &PACKAGES[1..])?;
             tracing::info!(
-                "made {} and the worker in {}",
+                "made {}, and the worker and the commands in {}",
                 out.display(),
                 worker.display()
             );
@@ -288,7 +292,7 @@ impl Context {
         let templates = self.root.join("tools/bundler/data/templates");
         copy_folder(&templates, &resources.join("templates"))?;
         let licenses = resources.join("licenses");
-        let packages = ["-p", "meshroom", "-p", "meshroom-worker"];
+        let packages: Vec<&str> = PACKAGES.iter().flat_map(|p| ["-p", p]).collect();
         self.stage_licenses("Meshroom", &self.root, target, &packages, &licenses)?;
         put(
             &(self.root).join("crates/meshroom/assets/MaterialIcons-LICENSE.txt"),

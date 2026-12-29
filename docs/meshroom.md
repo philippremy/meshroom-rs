@@ -158,7 +158,7 @@ Text is in the system's own fonts (`crates/meshroom/src/fonts.rs`), read from th
 
 ## In the repository
 
-- `crates/meshroom-core` (no GUI: nodes, graph, files, running; also the command line tools) and `crates/meshroom` (the interface).
+- `crates/meshroom-core` (no GUI: nodes, graph, files, running), `crates/meshroom` (the interface) and `crates/meshroom-cli` (`meshroom_batch` and `meshroom_compute`).
 - A binary of its own, not part of `alicevision`: the programs must not carry the GUI.
 - `default-members` in `Cargo.toml` is Meshroom, its worker and AliceVision, so `cargo build` builds these and `cargo run` starts Meshroom. To compute, it still has to be told where AliceVision is: `PATH` with Cargo's output folder, or `MESHROOM_PLUGINS_PATH` after `cargo bundler plugins`. The other plugins need `-p` or `--workspace`. For the port alone, `-p alicevision -p 'av-*'` is faster.
 - The workspace still has one `Cargo.lock`. For the GUI's sake, update only with `cargo update -p`, and review any change to a crate the port uses: decoded pixels depend on `image`, and `ocio` is pinned.
@@ -208,8 +208,19 @@ The graph is edited with upstream's gestures: a box selects (Shift adds, Ctrl ta
 - **Telemetry**: the port's programs report to Meshroom while they run, progress, resource use and log, over a loopback connection, and write the statistics file themselves; others are sampled from outside, as upstream does (see [design.md](design.md#telemetry)). The toolbar shows the running node's percentage and step; the line under it, the Task Manager's cells and a bar on the node in the graph fill as far as it is; the Log tab lists the program's steps with their counts and times, also later, from the statistics file (`src/chunks.rs`, with the pills that the Log, Statistics and Command Line tabs pick a chunk with); the Log tab shows the records a program sends while the computation goes on (marked "live"), and the log file once it is over, which also has what is no record, such as why a program crashed; the Statistics tab chooses the sampling interval (Auto, as upstream, or 0.5 to 30 s), for running programs too, and places readings by their times.
 - **Checking it by eye**: build with `--features screenshot` and set `MESHROOM_SCREENSHOT=picture.png` (see `src/capture.rs`).
 
+## Command line
+
+`crates/meshroom-cli` has upstream's `meshroom_batch`, which makes a project from a pipeline and photos and computes it, and `meshroom_compute`, which computes a saved one, with upstream's options. Two programs of 9 to 14 MB (with RAW support) without the interface, next to Meshroom in its packages; on Linux also in `usr/bin`, those of a nightly build as `meshroom-nightly_batch` and `meshroom-nightly_compute`.
+
+- **Checked against upstream** (3.4.0, four photos, computing off): the saved project is the same byte for byte but for the version of `CameraInit`, for templates by name in any case, `-i` by node and with several paths, `-I` with `-i`, `-o` by node and attribute, `--paramOverrides`, `--overrides`, `--setInvalidationString` and `--overrideCacheDir`. Wrong nodes, pipelines and folders are refused by both.
+- **Deliberately different**: `-I` works without `-i`, output folders are stored absolute, a folder that does not exist is named, and `-i a -i b` takes both. `--node` says which nodes have to be computed first. When a node fails, the end of its log is shown.
+- **Downloads**: what a node needs and is not there, such as the vocabulary tree, is an error that says so; `--download` gets it, with `--acceptLicenses` where there is one to agree to.
+- **Render farms**: `--node N --iteration I --extern` computes one chunk and leaves the node's status file to the others, but only another program can submit such tasks.
+- What the window shares with it is in `meshroom-core`: `bundle.rs` (where a package keeps its data), `templates.rs`, and which downloads are needed (`plugins.rs`).
+
 ## Seen in upstream
 
+- `meshroom_batch` ignores `--inputRecursive` unless `--input` is given too; the port does not.
 - INSTALL.md says the file variables such as `ALICEVISION_SENSOR_DB` default to `{ALICEVISION_ROOT}/share/aliceVision`. They are only filled in from a packaged release's own folder: run from source, `cameraInit` gets `${ALICEVISION_SENSOR_DB}` unexpanded and fails.
 - The statistics tab shows "4MHz" for the CPU on Apple silicon.
 - `stats.py` keeps `nvidia-smi`'s GPU readings as text (`"8192"`); the port's statistics tab reads numbers written as text.

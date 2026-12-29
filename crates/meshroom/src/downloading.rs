@@ -15,11 +15,12 @@ use std::{
 
 use eframe::egui::{self, Id, Key, Pos2, RichText, ViewportBuilder, ViewportCommand, vec2};
 use meshroom_core::{
+    bundle,
     downloads::{self, Download},
-    gstreamer, plugins,
+    plugins,
 };
 
-use crate::{bundle, icons, theme, titlebar};
+use crate::{icons, theme, titlebar};
 
 /// The window's title, by which macOS' window is found.
 const TITLE: &str = "Downloads";
@@ -78,39 +79,7 @@ fn megabytes(bytes: u64) -> String {
     format!("{:.0} MB", bytes as f64 / 1e6)
 }
 
-/// What the environment sets this variable to, which a download does not
-/// replace.
-fn from_environment(download: &Download) -> Option<String> {
-    std::env::var(&*download.variable)
-        .ok()
-        .filter(|v| !v.is_empty())
-}
-
 impl Downloads {
-    /// The downloads that the commands of `nodes` need, by node, which the
-    /// environment does not give.
-    pub fn needed(commands: &[(String, String)]) -> Vec<(&'static Download, Vec<String>)> {
-        let folder = downloads::folder();
-        plugins::downloads()
-            .filter_map(|download| {
-                // The one that no command names: only the programs know it.
-                let reads_videos = *download == gstreamer::GSTREAMER
-                    && from_environment(download).is_none()
-                    && folder.as_deref().and_then(|f| download.find(f)).is_none();
-                let needs = |command: &str| {
-                    download.needed_by(command)
-                        || (reads_videos && gstreamer::is_needed_by(command))
-                };
-                let users: Vec<String> = commands
-                    .iter()
-                    .filter(|(_, command)| needs(command))
-                    .map(|(name, _)| name.clone())
-                    .collect();
-                (!users.is_empty()).then_some((download, users))
-            })
-            .collect()
-    }
-
     /// Asks whether to download what computing `targets` needs.
     pub fn ask(&mut self, targets: Vec<String>, needed: Vec<(&'static Download, Vec<String>)>) {
         self.question = Some(Question {
@@ -384,7 +353,7 @@ impl Downloads {
                             if ui.button(icons::with(icons::DELETE, "Remove")).clicked() {
                                 remove = Some(download);
                             }
-                        } else if from_environment(download).is_none()
+                        } else if plugins::from_environment(download).is_none()
                             && ui
                                 .button(icons::with(icons::FILE_DOWNLOAD, "Download"))
                                 .clicked()
@@ -403,7 +372,7 @@ impl Downloads {
                         megabytes(received),
                         megabytes(download.size())
                     )));
-                } else if let Some(value) = from_environment(download) {
+                } else if let Some(value) = plugins::from_environment(download) {
                     ui.label(format!("Set by {}: {value}", download.variable));
                 } else if folder.as_deref().and_then(|f| download.find(f)).is_some() {
                     ui.label(format!("Downloaded, {}", megabytes(download.size_there())));
@@ -596,10 +565,10 @@ mod tests {
                 "aliceVision_imageMatching --tree \"${ALICEVISION_VOCTREE}\"".to_owned(),
             ),
         ];
-        let needed = Downloads::needed(&commands);
+        let needed = plugins::needed_downloads(&commands);
         assert_eq!(needed.len(), 1);
         assert_eq!(needed[0].0.variable, "ALICEVISION_VOCTREE");
         assert_eq!(needed[0].1, ["ImageMatching_1"]);
-        assert!(Downloads::needed(&commands[..1]).is_empty());
+        assert!(plugins::needed_downloads(&commands[..1]).is_empty());
     }
 }

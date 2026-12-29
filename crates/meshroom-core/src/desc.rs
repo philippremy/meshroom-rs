@@ -187,6 +187,10 @@ impl MrNodeType {
             MrNodeType::Init => "INIT",
         }
     }
+
+    pub fn is_computed(self) -> bool {
+        self != MrNodeType::Init
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]

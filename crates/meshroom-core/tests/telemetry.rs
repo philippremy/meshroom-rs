@@ -7,7 +7,7 @@ use std::{collections::HashMap, fs, path::PathBuf, sync::mpsc, time::Duration};
 
 use meshroom_core::{
     Context, Project, builtin,
-    compute::{Computation, Event, Outcome, plan},
+    compute::{Computation, Event, Options, Outcome, plan},
     evaluate,
 };
 
@@ -64,14 +64,14 @@ fn the_ports_programs_report() {
     unsafe { std::env::set_var("PATH", std::env::join_paths(all).unwrap()) };
 
     let target = ["FeatureExtraction_1".to_owned()];
-    let nodes = plan(&project, builtin(), &context, &target, false).unwrap();
+    let nodes = plan(&project, builtin(), &context, &target, Options::default()).unwrap();
     let (sender, events) = mpsc::channel();
     let computation = Computation::start(
         project.clone(),
         builtin(),
         context.clone(),
         nodes,
-        false,
+        Options::default(),
         av_telemetry::Interval::Every(Duration::from_millis(500)),
         sender,
     );
@@ -80,7 +80,7 @@ fn the_ports_programs_report() {
         match events.recv_timeout(Duration::from_secs(600)).unwrap() {
             Event::Done(outcome) => break outcome,
             Event::Reported => reported += 1,
-            Event::Changed => {}
+            Event::Started(_) | Event::Changed => {}
         }
     };
     assert_eq!(outcome, Outcome::Finished);

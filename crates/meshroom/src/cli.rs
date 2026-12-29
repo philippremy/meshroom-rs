@@ -1,12 +1,9 @@
 //! The command line of upstream's `meshroom`.
 
-use std::{
-    collections::BTreeMap,
-    env,
-    path::{Path, PathBuf},
-};
+use std::{env, path::Path};
 
 use clap::{Arg, ArgAction, ArgMatches, Command, builder::PossibleValuesParser};
+use meshroom_core::templates;
 use tracing::Level;
 
 use crate::model::Document;
@@ -105,31 +102,10 @@ pub fn document(arguments: &ArgMatches) -> Result<Option<Document>, String> {
     let Some(name) = setting(arguments, "pipeline", "MESHROOM_DEFAULT_PIPELINE") else {
         return Ok(None);
     };
-    let path = pipeline(&name, &crate::templates::folders())?;
+    let path = templates::find(&name, &templates::folders())?;
     Document::from_pipeline(&path)
         .map(Some)
         .map_err(|e| failed(&path, e))
-}
-
-/// The template of this name, whatever its case, or else the file it names.
-fn pipeline(name: &str, folders: &[PathBuf]) -> Result<PathBuf, String> {
-    let templates: BTreeMap<String, PathBuf> = crate::templates::registered(folders)
-        .into_iter()
-        .map(|(name, path)| (name.to_lowercase(), path))
-        .collect();
-    if let Some(path) = templates.get(&name.to_lowercase()) {
-        return Ok(path.clone());
-    }
-    let file = Path::new(name);
-    if file.is_file() {
-        return std::path::absolute(file).map_err(|e| format!("{name}: {e}"));
-    }
-    let known: Vec<&str> = templates.keys().map(String::as_str).collect();
-    Err(if known.is_empty() {
-        format!("no pipeline {name}: MESHROOM_PIPELINE_TEMPLATES_PATH names no templates")
-    } else {
-        format!("no pipeline {name}; there are {}", known.join(", "))
-    })
 }
 
 #[cfg(test)]

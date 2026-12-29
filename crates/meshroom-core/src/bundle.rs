@@ -7,6 +7,7 @@
 //! variables; what the environment sets already is kept.
 
 use std::{
+    collections::HashMap,
     env,
     ffi::OsString,
     path::{Path, PathBuf},
@@ -127,10 +128,22 @@ pub fn set_environment() -> Vec<(&'static str, OsString)> {
         variables(&folder, &layout).into_iter().for_each(&mut add);
     }
     // The plugins are looked for now, where the package has them.
-    for (name, path) in meshroom_core::plugins::variables() {
+    for (name, path) in crate::plugins::variables() {
         add((name, path, None));
     }
     set
+}
+
+/// The process's variables, and those of what was downloaded that it does
+/// not set (`downloads`).
+pub fn environment() -> HashMap<String, String> {
+    let mut environment = env::vars_os()
+        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
+        .collect();
+    if let Some(folder) = crate::downloads::folder() {
+        crate::downloads::fill(&mut environment, &folder, crate::plugins::downloads());
+    }
+    environment
 }
 
 /// The folder of the plugins that come with Meshroom, if this executable is in

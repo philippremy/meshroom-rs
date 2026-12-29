@@ -6,7 +6,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
-mod bundle;
 mod canvas;
 #[cfg(feature = "screenshot")]
 mod capture;
@@ -47,7 +46,7 @@ use std::{process::ExitCode, time::Instant};
 use eframe::egui::{ViewportBuilder, viewport::IconData};
 
 fn main() -> ExitCode {
-    let environment = bundle::set_environment();
+    let environment = meshroom_core::bundle::set_environment();
     let started = Instant::now();
     let arguments = cli::command().get_matches();
     tracing_subscriber::fmt()

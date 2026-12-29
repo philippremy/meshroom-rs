@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use image::codecs::jpeg::JpegEncoder;
 use image::{ExtendedColorType, ImageEncoder};
-use meshroom_core::compute::{Computation, Event, Outcome, Telemetry, plan};
+use meshroom_core::compute::{Computation, Event, Options, Outcome, Telemetry, plan};
 use meshroom_core::{Context, Project, evaluate, import::build_intrinsics, registry};
 use nalgebra::Vector3;
 
@@ -144,7 +144,7 @@ pub fn compute(name: &str, project: &Project, context: &Context) -> HashMap<Stri
         .clone()
         .save(tmp().join(name).join("project.mg"))
         .unwrap();
-    let nodes = plan(project, registry(), context, &[], false).unwrap();
+    let nodes = plan(project, registry(), context, &[], Options::default()).unwrap();
     println!("{nodes:?}");
     let (sender, events) = mpsc::channel();
     let computation = Computation::start(
@@ -152,7 +152,7 @@ pub fn compute(name: &str, project: &Project, context: &Context) -> HashMap<Stri
         registry(),
         context.clone(),
         nodes.clone(),
-        false,
+        Options::default(),
         av_telemetry::Interval::Auto,
         sender,
     );

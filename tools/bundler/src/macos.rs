@@ -14,7 +14,9 @@ use apple_codesign::{
     BundleSigner, CodeSignatureFlags, SettingsScope, SigningSettings, cryptography::parse_pfx_data,
 };
 
-use crate::{Context, WORKER, edition::Edition, package, packager_config, put, run};
+use crate::{
+    COMMANDS, Context, PACKAGES, WORKER, edition::Edition, package, packager_config, put, run,
+};
 
 /// The oldest macOS the bundle says it runs on.
 pub const MINIMUM_SYSTEM: &str = "13.0";
@@ -37,7 +39,7 @@ pub fn bundle(context: &Context, target: &str, p12: Option<&Path>) -> Result<()>
     if !target.contains("apple-darwin") {
         bail!("{target} is not a macOS target");
     }
-    let built = context.build(target, &["meshroom", "meshroom-worker"])?;
+    let built = context.build(target, &PACKAGES)?;
     let stage = context.fresh("stage")?;
     let bin = stage.join("bin");
     fs::create_dir_all(&bin)?;
@@ -70,6 +72,9 @@ pub fn bundle(context: &Context, target: &str, p12: Option<&Path>) -> Result<()>
     let helpers = contents.join("Helpers");
     fs::create_dir_all(&helpers)?;
     put(&built.join("meshroom-worker"), &helpers.join(WORKER))?;
+    for command in COMMANDS {
+        put(&built.join(command), &contents.join("MacOS").join(command))?;
+    }
     let plugins = contents.join("PlugIns");
     context.stage_plugins(target, &plugins, true)?;
     add_revision(context, &app)?;
@@ -168,14 +173,19 @@ fn sign(app: &Path, identifier: &str, p12: Option<&Path>) -> Result<()> {
     let worker = SettingsScope::Path(format!("Contents/Helpers/{WORKER}"));
     settings.set_binary_identifier(worker.clone(), format!("{identifier}.{WORKER}"));
     settings.set_entitlements_xml(worker, WORKER_ENTITLEMENTS)?;
+    for command in COMMANDS {
+        let scope = SettingsScope::Path(format!("Contents/MacOS/{command}"));
+        settings.set_binary_identifier(scope, format!("{identifier}.{command}"));
+    }
     signer.write_signed_bundle(app, &settings)?;
     Ok(())
 }
 
-/// The worker, the plugins' bundles, and the libraries and executables in
+/// The worker, the commands, the plugins' bundles, and the libraries and executables in
 /// those, by their paths in the bundle.
 fn nested_code(app: &Path) -> Result<Vec<String>> {
     let mut paths = vec![format!("Contents/Helpers/{WORKER}")];
+    paths.extend(COMMANDS.map(|command| format!("Contents/MacOS/{command}")));
     for entry in fs::read_dir(app.join("Contents/PlugIns"))? {
         let plugin = format!("Contents/PlugIns/{}", entry?.file_name().display());
         for entry in fs::read_dir(app.join(&plugin).join("Contents/MacOS"))? {

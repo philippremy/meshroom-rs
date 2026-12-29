@@ -1,0 +1,18 @@
+[package]
+name = "meshroom-cli"
+description = "Meshroom's command line: meshroom_batch and meshroom_compute"
+version = "2026.1.0-develop"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+clap = { workspace = true }
+ctrlc = { workspace = true }
+meshroom-core = { workspace = true }
+av-telemetry = { workspace = true }
+regex = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

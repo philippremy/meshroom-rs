@@ -124,6 +124,37 @@ pub fn downloads() -> impl Iterator<Item = &'static Download> {
         .chain(plugins.flat_map(|p| &p.downloads))
 }
 
+/// What the environment sets this variable to, which a download does not
+/// replace.
+pub fn from_environment(download: &Download) -> Option<String> {
+    std::env::var(&*download.variable)
+        .ok()
+        .filter(|v| !v.is_empty())
+}
+
+/// The downloads that the commands of `nodes` need, by node, which the
+/// environment does not give.
+pub fn needed_downloads(commands: &[(String, String)]) -> Vec<(&'static Download, Vec<String>)> {
+    let folder = downloads::folder();
+    downloads()
+        .filter_map(|download| {
+            // The one that no command names: only the programs know it.
+            let reads_videos = *download == gstreamer::GSTREAMER
+                && from_environment(download).is_none()
+                && folder.as_deref().and_then(|f| download.find(f)).is_none();
+            let needs = |command: &str| {
+                download.needed_by(command) || (reads_videos && gstreamer::is_needed_by(command))
+            };
+            let users: Vec<String> = commands
+                .iter()
+                .filter(|(_, command)| needs(command))
+                .map(|(name, _)| name.clone())
+                .collect();
+            (!users.is_empty()).then_some((download, users))
+        })
+        .collect()
+}
+
 /// The variables that plugins set to files of theirs, the first of a name.
 pub fn variables() -> BTreeMap<&'static str, PathBuf> {
     let mut variables = BTreeMap::new();

@@ -48,6 +48,8 @@ burn-store = "0.22.1"
 axiolid-core = "0.3.5"
 axiolid-tetrahedralize = "0.1.2"
 clap = { version = "4", features = ["string"] }
+# Ctrl+C in Meshroom's commands. Without its feature `termination`, which would undo `nohup`.
+ctrlc = "3.5"
 # Meshroom only. egui_dock and egui_plot have to be built for the same egui as eframe.
 # Without `default_fonts`: Meshroom draws with the system's fonts, and egui's are under licenses of their own
 # (UFL, OFL, Bitstream Vera). The rest are its default features.

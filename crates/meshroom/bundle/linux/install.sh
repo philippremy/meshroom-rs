@@ -73,7 +73,7 @@ ours() {
         */../* | */./* | *//*) return 1 ;;
     esac
     case $1 in
-        "bin/$name" | "lib/$name/"?* | share/*"$identifier"* | share/man/*"/$name."*) return 0 ;;
+        "bin/$name" | "bin/${name}_batch" | "bin/${name}_compute" | "lib/$name/"?* | share/*"$identifier"* | share/man/*"/$name."*) return 0 ;;
     esac
     return 1
 }

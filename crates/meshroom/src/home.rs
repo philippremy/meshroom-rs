@@ -135,7 +135,9 @@ pub struct Home {
 impl Home {
     pub fn new() -> Self {
         Self {
-            templates: Templates::read(&templates::registered(&templates::folders())),
+            templates: Templates::read(&meshroom_core::templates::registered(
+                &meshroom_core::templates::folders(),
+            )),
             filter: 0,
             pipelines_expanded: true,
             expanded: Vec::new(),

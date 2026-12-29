@@ -5,7 +5,6 @@
 
 use std::{
     collections::BTreeMap,
-    env,
     path::{Path, PathBuf},
 };
 
@@ -29,50 +28,6 @@ const CATEGORY_COLORS: [(&str, Color32); 8] = [
 /// Rows a category shows before "Show remaining", and columns it may take.
 const MAX_ROWS: usize = 6;
 const MAX_SPAN: usize = 2;
-
-/// The templates in the folders `MESHROOM_PIPELINE_TEMPLATES_PATH` names.
-pub fn folders() -> Vec<PathBuf> {
-    let folders = env::var_os("MESHROOM_PIPELINE_TEMPLATES_PATH").unwrap_or_default();
-    env::split_paths(&folders)
-        .filter(|f| !f.as_os_str().is_empty())
-        .collect()
-}
-
-/// The templates in these folders by name, the file name without its
-/// extension, as upstream's `loadPipelineTemplates` finds them: an `.mgt`
-/// file, or an `.mg` one whose header says it is a template; a later folder's
-/// `.mgt` replaces an earlier template of the same name.
-pub fn registered(folders: &[PathBuf]) -> BTreeMap<String, PathBuf> {
-    let mut templates = BTreeMap::new();
-    for folder in folders {
-        let Ok(entries) = std::fs::read_dir(folder) else {
-            tracing::error!(
-                "Pipeline templates folder '{}' does not exist.",
-                folder.display()
-            );
-            continue;
-        };
-        let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
-        paths.sort();
-        for path in paths {
-            let Some(name) = path.file_stem().map(|s| s.to_string_lossy().into_owned()) else {
-                continue;
-            };
-            let extension = path
-                .extension()
-                .map(|e| e.to_string_lossy().to_lowercase())
-                .unwrap_or_default();
-            if extension == "mgt" {
-                templates.insert(name, path);
-            } else if extension == "mg"
-                && meshroom_core::Project::load(&path).is_ok_and(|p| p.is_template(&path))
-            {
-                templates.entry(name).or_insert(path);
-            }
-        }
-    }
-    templates
-}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Template {

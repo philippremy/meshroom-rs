@@ -8,6 +8,7 @@ use std::{
 
 use meshroom_core::{
     Context, NodeStatus, Project,
+    bundle::environment,
     desc::NodeType,
     evaluate,
     evaluate::{Attribute, Error},
@@ -632,22 +633,6 @@ pub fn image_file(template: &str, view: &Viewpoint) -> Option<PathBuf> {
         .collect();
     found.sort();
     found.into_iter().next()
-}
-
-/// The process's variables, and those of what was downloaded that it does
-/// not set (`meshroom_core::downloads`).
-fn environment() -> HashMap<String, String> {
-    let mut environment = std::env::vars_os()
-        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
-        .collect();
-    if let Some(folder) = meshroom_core::downloads::folder() {
-        meshroom_core::downloads::fill(
-            &mut environment,
-            &folder,
-            meshroom_core::plugins::downloads(),
-        );
-    }
-    environment
 }
 
 /// The attribute that `list[0].item` belongs to.

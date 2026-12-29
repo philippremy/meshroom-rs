@@ -253,15 +253,53 @@ pub fn split_command(line: &str) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
+/// What of a node to compute.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Part {
+    #[default]
+    All,
+    /// What comes before its chunks.
+    Preprocess,
+    /// One chunk, the others being computed elsewhere.
+    Chunk(usize),
+}
+
+/// How to compute.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Options {
+    /// Also what is computed already.
+    pub force: bool,
+    /// Also what another computation is said to have submitted or to be running, such as one that
+    /// was killed.
+    pub force_status: bool,
+    pub part: Part,
+    /// For a render farm: what its submitter wrote of a node is left as it is.
+    pub external: bool,
+}
+
 /// What a computation tells as it goes.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
+    /// A chunk is about to be computed.
+    Started(Started),
     /// A status file was written.
     Changed,
     /// A program reported progress, resource use or its log.
     Reported,
     /// Every node is done, or the computation stopped.
     Done(Outcome),
+}
+
+/// A chunk, and how far the computation is with it. The numbers start from 0.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Started {
+    pub node: String,
+    pub node_type: String,
+    /// The node among those computed, and how many they are.
+    pub place: (usize, usize),
+    /// The chunk among the node's, and how many they are.
+    pub chunk: (usize, usize),
+    pub log: PathBuf,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -311,14 +349,15 @@ fn dependencies(project: &Project) -> BTreeMap<String, Vec<String>> {
 /// The nodes to compute for `targets`, or for every node at the end of the
 /// graph when there are none, in the order upstream computes them (its
 /// `dfsToProcess`, by depth): a computed node and what it depends on are left
-/// out, unless `force`.
+/// out, unless forced.
 pub fn plan(
     project: &Project,
     registry: &Registry,
     context: &Context,
     targets: &[String],
-    force: bool,
+    options: Options,
 ) -> Result<Vec<String>, String> {
+    let force = options.force;
     let evaluation: HashMap<_, _> = evaluate(project, registry, context).into_iter().collect();
     let inputs = dependencies(project);
     let used: HashSet<&String> = inputs.values().flatten().collect();
@@ -377,7 +416,7 @@ pub fn plan(
         .iter()
         .filter(|n| matches!(status(n), Status::Submitted | Status::Running))
         .collect();
-    if !busy.is_empty() {
+    if !busy.is_empty() && !options.force && !options.force_status {
         let names: Vec<&str> = busy.iter().map(|s| s.as_str()).collect();
         return Err(format!(
             "Already submitted or running: {}",
@@ -414,6 +453,17 @@ pub fn plan(
     Ok(order)
 }
 
+impl Options {
+    /// Whether a chunk with this status is not computed.
+    fn leaves(&self, status: &str) -> bool {
+        match status {
+            "SUCCESS" => !self.force,
+            "RUNNING" => !self.force && !self.force_status,
+            _ => false,
+        }
+    }
+}
+
 /// A computation running on a thread of its own.
 pub struct Computation {
     stop: Arc<AtomicBool>,
@@ -433,15 +483,17 @@ impl Computation {
         registry: &'static Registry,
         context: Context,
         nodes: Vec<String>,
-        force: bool,
+        options: Options,
         interval: Interval,
         events: Sender<Event>,
     ) -> Computation {
         let evaluation: HashMap<_, _> =
             evaluate(&project, registry, &context).into_iter().collect();
-        for name in &nodes {
-            if let Some(Ok(node)) = evaluation.get(name) {
-                submit(name, node, force);
+        if options.part == Part::All && !options.external {
+            for name in &nodes {
+                if let Some(Ok(node)) = evaluation.get(name) {
+                    submit(name, node, options);
+                }
             }
         }
         let _ = events.send(Event::Changed);
@@ -463,7 +515,7 @@ impl Computation {
             registry,
             context,
             nodes: nodes.clone(),
-            force,
+            options,
             stop: stop.clone(),
             events,
             telemetry: telemetry.clone(),
@@ -503,7 +555,7 @@ impl Drop for Computation {
 }
 
 /// Sets the chunks to compute to submitted, and the node.
-fn submit(name: &str, node: &Node, force: bool) {
+fn submit(name: &str, node: &Node, options: Options) {
     let folder = Path::new(&node.internal_folder);
     let setup = if node.chunks_known_before() {
         node.chunk_setup()
@@ -514,7 +566,7 @@ fn submit(name: &str, node: &Node, force: bool) {
         for chunk in chunk_names(setup) {
             let path = chunk_path(folder, &chunk, "status");
             let old = ChunkStatus::read(&path).unwrap_or_default();
-            if force || !matches!(old.status.as_str(), "RUNNING" | "SUCCESS") {
+            if !options.leaves(&old.status) {
                 let status = ChunkStatus {
                     node_name: name.into(),
                     mr_node_type: node.desc.mr_node_type.name().into(),
@@ -568,7 +620,7 @@ struct Worker {
     registry: &'static Registry,
     context: Context,
     nodes: Vec<String>,
-    force: bool,
+    options: Options,
     stop: Arc<AtomicBool>,
     events: Sender<Event>,
     telemetry: Option<Arc<Telemetry>>,
@@ -621,12 +673,16 @@ impl Worker {
                 break;
             };
             let status = node_status(Path::new(&node.internal_folder)).status;
-            if !self.force && matches!(status, Status::Success | Status::Running) {
+            let leave = match status {
+                Status::Success => !self.options.force,
+                Status::Running => !self.options.force && !self.options.force_status,
+                _ => false,
+            };
+            if self.options.part == Part::All && leave {
                 done = index + 1;
                 continue;
             }
-            tracing::info!("[{}/{}] {}", index + 1, self.nodes.len(), node.desc.name);
-            match self.compute(name, node) {
+            match self.compute(name, node, index) {
                 ChunkEnd::Success => done = index + 1,
                 ChunkEnd::Stopped => {
                     outcome = Outcome::Stopped;
@@ -642,9 +698,11 @@ impl Worker {
                 }
             }
         }
-        // What was submitted and is not computed goes back to nothing.
+        // What was submitted and is not computed goes back to nothing. What a farm submitted is
+        // not ours to take back.
         let evaluation = evaluate(&self.project, self.registry, &self.context);
-        for name in &self.nodes[done..] {
+        let ours = self.options.part == Part::All && !self.options.external;
+        for name in self.nodes[done..].iter().filter(|_| ours) {
             if let Some((_, Ok(node))) = evaluation.iter().find(|(n, _)| n == name) {
                 clear_submitted(name, node);
             }
@@ -654,7 +712,7 @@ impl Worker {
     }
 
     /// Computes the chunks of a node that are not computed yet.
-    fn compute(&self, name: &str, node: &Node) -> ChunkEnd {
+    fn compute(&self, name: &str, node: &Node, place: usize) -> ChunkEnd {
         let folder = Path::new(&node.internal_folder);
         let Some(setup) = node.chunk_setup() else {
             let message = match node.size {
@@ -672,22 +730,46 @@ impl Worker {
                 return ChunkEnd::Failed(error.to_string());
             }
         };
-        let _ = write_node_status(folder, name, node, None, Some(setup));
+        let Options { part, external, .. } = self.options;
+        // Not if others are at it too, once it is there.
+        if (part == Part::All && !external) || cached_setup(folder) != Some(setup) {
+            let _ = write_node_status(folder, name, node, None, Some(setup));
+        }
         self.changed();
         // Upstream's `preprocess`, which `MeshResection` has.
-        if let Err(error) = process::preprocess(node) {
+        if !matches!(part, Part::Chunk(_))
+            && let Err(error) = process::preprocess(node)
+        {
             self.fail_node(name, node);
             return ChunkEnd::Failed(error);
         }
-        for (index, chunk) in chunk_names(setup).iter().enumerate() {
+        let chunks = chunk_names(setup);
+        if let Part::Chunk(wanted) = part
+            && wanted >= chunks.len()
+        {
+            return ChunkEnd::Failed(format!("it has no chunk {wanted}, only {}", chunks.len()));
+        }
+        for (index, chunk) in chunks.iter().enumerate() {
+            match part {
+                Part::Preprocess => break,
+                Part::Chunk(wanted) if wanted != index => continue,
+                _ => {}
+            }
             if self.stop.load(Ordering::Relaxed) {
                 return ChunkEnd::Stopped;
             }
             let path = chunk_path(folder, chunk, "status");
             let old = ChunkStatus::read(&path).unwrap_or_default();
-            if !self.force && matches!(old.status.as_str(), "SUCCESS" | "RUNNING") {
+            if self.options.leaves(&old.status) {
                 continue;
             }
+            let _ = self.events.send(Event::Started(Started {
+                node: name.into(),
+                node_type: node.desc.name.clone(),
+                place: (place, self.nodes.len()),
+                chunk: (index, chunks.len()),
+                log: chunk_path(folder, chunk, "log"),
+            }));
             let line = lines.get(index).cloned().unwrap_or_default();
             match self.chunk(name, node, chunk, index, &line) {
                 ChunkEnd::Success => {}
@@ -722,7 +804,11 @@ impl Worker {
             node_name: name.into(),
             mr_node_type: node.desc.mr_node_type.name().into(),
             compute_session_uid: Some(session.uid.clone()),
-            exec_mode: "LOCAL".into(),
+            exec_mode: if self.options.external {
+                "EXTERN".into()
+            } else {
+                "LOCAL".into()
+            },
             status: "RUNNING".into(),
             start_date_time: now_text(),
             hostname: session.hostname.clone(),
@@ -768,7 +854,7 @@ impl Worker {
         }
         .into();
         save(&status);
-        tracing::info!("[Process chunk] elapsed time: {:.3} s", status.elapsed_time);
+        tracing::debug!("[Process chunk] elapsed time: {:.3} s", status.elapsed_time);
         end
     }
 

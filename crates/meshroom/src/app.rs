@@ -1149,7 +1149,13 @@ impl Panels {
             return;
         };
         let context = document.context();
-        match compute::plan(&document.project, registry(), &context, &targets, false) {
+        match compute::plan(
+            &document.project,
+            registry(),
+            &context,
+            &targets,
+            compute::Options::default(),
+        ) {
             Err(error) => self.message = Some(error),
             Ok(nodes) if nodes.is_empty() => {
                 self.message = Some("Nothing to compute: it is computed already".into());
@@ -1162,7 +1168,7 @@ impl Panels {
                         .filter(|(name, _)| nodes.contains(name))
                         .filter_map(|(name, node)| Some((name, node.ok()?.command.ok()?)))
                         .collect();
-                let needed = Downloads::needed(&commands);
+                let needed = meshroom_core::plugins::needed_downloads(&commands);
                 if !needed.is_empty() {
                     self.downloads.ask(targets, needed);
                     return;
@@ -1174,7 +1180,7 @@ impl Panels {
                     registry(),
                     context,
                     nodes,
-                    false,
+                    compute::Options::default(),
                     self.sampling,
                     sender,
                 );
@@ -1224,7 +1230,7 @@ impl Panels {
             match event {
                 Event::Changed => computing.changed = true,
                 // Read from the computation when drawn.
-                Event::Reported => {}
+                Event::Started(_) | Event::Reported => {}
                 Event::Done(done) => outcome = Some(done),
             }
         }

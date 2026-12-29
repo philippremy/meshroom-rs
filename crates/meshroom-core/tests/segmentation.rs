@@ -7,7 +7,7 @@ use std::{collections::HashMap, fs, path::PathBuf, process::Command, sync::mpsc,
 
 use meshroom_core::{
     Context, Project,
-    compute::{Computation, Event, Outcome, plan},
+    compute::{Computation, Event, Options, Outcome, plan},
     evaluate, plugins, registry,
 };
 use serde_json::json;
@@ -106,7 +106,7 @@ fn the_plugins_masks_are_used() {
         ..Context::default()
     };
     let target = ["ExportImages_1".to_owned()];
-    let nodes = plan(&project, registry(), &context, &target, false).unwrap();
+    let nodes = plan(&project, registry(), &context, &target, Options::default()).unwrap();
     assert_eq!(nodes, ["ImageSegmentationSam3_1", "ExportImages_1"]);
     let (sender, events) = mpsc::channel();
     let computation = Computation::start(
@@ -114,7 +114,7 @@ fn the_plugins_masks_are_used() {
         registry(),
         context.clone(),
         nodes,
-        false,
+        Options::default(),
         av_telemetry::Interval::Auto,
         sender,
     );

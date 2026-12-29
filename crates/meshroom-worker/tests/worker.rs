@@ -10,7 +10,7 @@ use std::{
 
 use meshroom_core::{
     Context, Project,
-    compute::{Computation, Event, Outcome, plan},
+    compute::{Computation, Event, Options, Outcome, plan},
     evaluate, plugins, registry,
 };
 use serde_json::json;
@@ -136,14 +136,14 @@ fn meshroom_tries_the_library_first() {
             ..Context::default()
         };
         let target = [name.clone()];
-        let nodes = plan(&project, registry(), &context, &target, false).unwrap();
+        let nodes = plan(&project, registry(), &context, &target, Options::default()).unwrap();
         let (sender, events) = mpsc::channel();
         let _computation = Computation::start(
             project.clone(),
             registry(),
             context.clone(),
             nodes,
-            false,
+            Options::default(),
             av_telemetry::Interval::Auto,
             sender,
         );

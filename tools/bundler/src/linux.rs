@@ -21,7 +21,7 @@ use std::{
 
 use anyhow::{Context as _, Result, bail, ensure};
 
-use crate::{Context, WORKER, edition::Edition, put, run};
+use crate::{COMMANDS, Context, PACKAGES, WORKER, edition::Edition, put, run};
 use elf::Linked;
 
 const SUMMARY: &str = "Reconstruct 3D models from photos";
@@ -194,7 +194,7 @@ fn date(seconds: i64, format: &str) -> Result<String> {
 
 /// Puts all files where they are installed.
 fn stage(context: &Context, target: &str, root: &Path, version: &str, seconds: i64) -> Result<()> {
-    let built = context.build(target, &["meshroom", "meshroom-worker"])?;
+    let built = context.build(target, &PACKAGES)?;
     let (name, identifier) = (context.edition.command(), context.edition.identifier());
     let usr = root.join("usr");
     let (library, share) = (usr.join("lib").join(name), usr.join("share"));
@@ -206,6 +206,14 @@ fn stage(context: &Context, target: &str, root: &Path, version: &str, seconds: i
         &format!("../lib/{name}/{name}"),
         &usr.join("bin").join(name),
     )?;
+    for command in COMMANDS {
+        put(&built.join(command), &library.join(command))?;
+        // `meshroom-nightly_batch` of a nightly build.
+        link(
+            &format!("../lib/{name}/{command}"),
+            &usr.join("bin").join(command.replacen("meshroom", name, 1)),
+        )?;
+    }
     context.stage_resources(target, &library)?;
     context.stage_plugins(target, &library.join("plugins"), false)?;
 

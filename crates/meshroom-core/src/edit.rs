@@ -14,6 +14,7 @@ use serde_json::{Map, Value, json};
 use crate::{
     desc::{self, NodeType, Registry, Type, internal_inputs},
     evaluate::{self, Context, Node, coerce, empty_value, link_path},
+    expr::{self, Expr, Scope},
     project::Project,
     python,
 };
@@ -192,6 +193,20 @@ fn links_in(value: &Value, at: &mut Vec<Step>, out: &mut Vec<(Vec<Step>, String)
     }
 }
 
+/// A list as Python writes it, such as `['a', 'b']`.
+fn python_list(text: &str) -> Option<Value> {
+    struct Nothing;
+    impl Scope for Nothing {
+        fn value(&mut self, name: &str) -> Result<Value, expr::Error> {
+            Err(expr::Error::Value(name.into()))
+        }
+        fn enabled(&mut self, name: &str) -> Result<bool, expr::Error> {
+            Err(expr::Error::Value(name.into()))
+        }
+    }
+    Expr::parse(text).ok()?.evaluate(&mut Nothing).ok()
+}
+
 fn source_node(source: &str) -> &str {
     source.split_once('.').map_or(source, |(node, _)| node)
 }
@@ -309,6 +324,49 @@ impl Project {
         *self.slot(registry, node, &steps(path))? = value;
         self.held.remove(&(node.into(), path.into()));
         self.changed(registry, node, path, before)
+    }
+
+    /// Sets an input to a value given as text, on a command line: a list or a group as JSON or as
+    /// Python writes a list.
+    pub fn set_text(
+        &mut self,
+        registry: &Registry,
+        node: &str,
+        path: &str,
+        text: &str,
+    ) -> Result<(), Error> {
+        let desc = self.attribute_desc(registry, node, path)?;
+        let value = match desc.kind {
+            _ if link_path(text).is_some() => text.into(),
+            kind if kind == Type::ListAttribute || kind.is_group() => python::parse_json(text)
+                .ok()
+                .or_else(|| python_list(text))
+                .filter(|v| v.is_array() || v.is_object())
+                .ok_or_else(|| Error::Value(path.into(), format!("not a list or group: {text}")))?,
+            _ => text.into(),
+        };
+        self.set(registry, node, path, value)
+    }
+
+    /// The node that an expression means, as upstream's `findNode`: the one of that name, else the
+    /// only one whose name starts with what it, a regular expression, matches.
+    pub fn find_node(&self, expression: &str) -> Result<String, Error> {
+        if self.nodes().contains_key(expression) {
+            return Ok(expression.into());
+        }
+        let wrong = |what: String| Error::Value(expression.into(), what);
+        let pattern = regex::Regex::new(&format!("^(?:{expression})"))
+            .map_err(|_| wrong("not a node's name".into()))?;
+        let names = self.nodes().keys();
+        let found: Vec<&str> = names
+            .map(String::as_str)
+            .filter(|n| pattern.is_match(n))
+            .collect();
+        match found[..] {
+            [] => Err(Error::NoNode(expression.into())),
+            [one] => Ok(one.into()),
+            _ => Err(wrong(format!("may be any of {}", found.join(", ")))),
+        }
     }
 
     /// Sets an input back to its default, and unlinks it.

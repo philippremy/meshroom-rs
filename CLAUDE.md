@@ -25,7 +25,7 @@ A Rust rewrite of [AliceVision](https://github.com/alicevision/AliceVision). A v
 
 ## Layout
 
-- `crates/`: what gets linked in: `meshroom*` (the interface, its engine, the worker that runs plugins' libraries and what they export) and one `av-*` library per group of upstream modules. `docs/design.md` has the planned dependencies between them; add each one when code needs it.
+- `crates/`: what gets linked in: `meshroom*` (the interface, its command line, its engine, the worker that runs plugins' libraries and what they export) and one `av-*` library per group of upstream modules. `docs/design.md` has the planned dependencies between them; add each one when code needs it.
 - `plugins/`: what Meshroom loads, in the same workspace (`docs/plugins.md`). `plugins/alicevision` has the ported programs (the binary and its library).
 - `licenses/`: the original notices of AliceVision, Meshroom and other projects the port is derived from; the bundler puts them into every package. Add those of any other project whose code is ported.
 - `tools/bundler`: builds Meshroom's packages (`cargo bundler --help`), a workspace of its own.

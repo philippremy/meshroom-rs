@@ -179,7 +179,9 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Computing runs on this machine only: no render-farm submitters, and no `meshroom_compute` or `meshroom_batch` command line | Not built yet | `meshroom-core/src/compute.rs` |
+| Computing runs on this machine only: no render-farm submitters, so `meshroom_batch --submit` is refused, and none of upstream's other tools (`meshroom_submit`, `meshroom_createChunks`, `meshroom_status` and so on) | Not built yet | `meshroom-core/src/compute.rs`, `meshroom-cli` |
+| `meshroom_batch` cannot set graph inputs (`-gi`), as `GraphInput` nodes are not ported, and takes images only for `CameraInit` nodes, not files for `InputFile` | No template of ours has them | `meshroom-cli/src/batch.rs` |
+| The commands stop cleanly on Ctrl+C, but not when killed (`kill`, a closed terminal): then the program of the node being computed goes on, and the node stays marked as running until `--forceStatus` | The crate handles those signals only together with the one that `nohup` ignores | `meshroom-cli/src/execute.rs` |
 | Stop stops the whole computation: a single node cannot be stopped while the others go on, nor a computation run by another program | Not built yet | `meshroom/src/app.rs` |
 | The project cannot be edited while it computes; upstream locks only the nodes being computed | Simpler; the computation works on a copy of the project | `meshroom/src/app.rs` |
 | Some steps have a name but no progress of their own, so the percentage stands still in them: reading and writing scenes and meshes, dividing the space and cutting the surface out in `meshing`, unwrapping the mesh in `texturing`. While `sfmExpanding` places cameras, it moves on with each group of them | One call without items to count, or into a crate that tells nothing | `plugins/alicevision/src/programs` |
