@@ -190,8 +190,10 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | The graph editor has no cut, copy and paste, alignment, colour menu, backdrops, auto-layout, search, Alt-click to select the following nodes, Ctrl+Alt line to cut edges, or Delete Data; groups and list items are not expanded as pins | Not built yet | `meshroom/src/graph.rs` |
 | No Save As Template, Open Template or Import Project | Saving a template, its information dialog and importing a project are not built yet | `meshroom/src/app.rs` |
 | Importing images: the folder they came from is not remembered between sessions (upstream's recent imported folders); images dropped on the graph editor make a `CameraInit` below the graph, not at the pointer; no Rebuild Intrinsics or Remove All Images; while images are imported, nothing else can be imported; drops tested only through the screenshot switch, not with a real drag | Not built yet | `meshroom/src/app.rs`, `meshroom/src/importing.rs` |
-| Packages only for macOS (`Meshroom.app`, for one architecture, no DMG or notarisation) and Windows (an x86-64 NSIS installer, unsigned); none for Linux | Linux later | `tools/bundler` |
-| `MeshroomWorker` has loaded libraries only on macOS. For Windows and Linux it was type-checked, nothing more | No such machine here | `meshroom-worker/src/main.rs` |
+| Packages only for macOS (`Meshroom.app`, for one architecture, no DMG or notarisation) and Windows (an x86-64 NSIS installer, unsigned). Those for Linux are not signed and not in a repository | Signing needs keys | `tools/bundler` |
+| Linux packages compute on the GPU with Vulkan only | CUDA and ROCm are to be packages of their own, with real dependencies on their runtimes; Flatpak is to follow | `tools/bundler/src/linux.rs` |
+| On Linux, Meshroom was only tried in containers, with a processor that plays the GPU: never on a real desktop or graphics card, nor were depth maps computed | No Linux machine here | `tools/bundler/linux` |
+| `MeshroomWorker` has loaded libraries only on macOS and Linux. For Windows it was type-checked, nothing more | No such machine here | `meshroom-worker/src/main.rs` |
 | A plugin with a library that a user downloads for macOS may be blocked by Gatekeeper: nothing removes the quarantine mark or says so but the node's log | No plugins are offered for download yet | `meshroom-core/src/plugins.rs` |
 | Downloads cannot be resumed: a file whose download stopped or broke starts again | Not built yet | `meshroom-core/src/downloads.rs` |
 | Keyable (animated) values and shapes are not edited in the node editor | Not built yet | `meshroom/src/inspector.rs` |
@@ -209,7 +211,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | Thumbnails are made from the whole decoded image and kept in memory only; upstream keeps them on disk | Decoding JPEG at a reduced size needs another decoder | `meshroom/src/images.rs` |
 | Images whose files change are only read again on F5 | Files are not watched | `meshroom` |
 | Windows packages built with llvm-mingw do not contain the notices of its runtime (mingw-w64, compiler-rt, libunwind), which is linked in | The bundler collects those of crates only | `tools/bundler/src/licenses.rs` |
-| System fonts were only seen on macOS; the Windows code was type-checked, the Linux one not built | No Windows or Linux machine here | `meshroom/src/fonts.rs` |
+| System fonts were only seen on macOS and Linux; the Windows code was type-checked | No Windows machine here | `meshroom/src/fonts.rs` |
 | File dialogs are not children of the window: an overlay keeps the window from being used meanwhile. On Linux they need an XDG desktop portal; without one, none opens | `rfd` runs on a thread of its own, which cannot hold the window's handle; GTK is left out | `meshroom/src/dialogs.rs` |
 | `--import`, `--importRecursive`, `--save`, `--new`, `--latest`, `--output`, `--submitLabel` and `--env-help` are refused | Not built yet | `meshroom/src/cli.rs` |
 | A node being computed by another program is not followed: press F5 | Not built yet | `meshroom` |

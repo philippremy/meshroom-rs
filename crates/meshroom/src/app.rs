@@ -2024,8 +2024,8 @@ fn file_of(template: Option<&str>, view: &Viewpoint) -> Option<PathBuf> {
 pub fn window_title(document: Option<&Document>, modified: bool) -> String {
     let star = if modified { "*" } else { "" };
     match document {
-        Some(document) => format!("{}{star} - Meshroom", document.title()),
-        None => "Meshroom".into(),
+        Some(document) => format!("{}{star} - {}", document.title(), crate::NAME),
+        None => crate::NAME.into(),
     }
 }
 

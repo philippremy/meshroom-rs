@@ -1,11 +1,11 @@
 //! Builds Meshroom for people to install: `Meshroom.app` on macOS, an NSIS
-//! installer on Windows. Each builds the release executables (cross-compiling
+//! installer on Windows, a .deb, an .rpm and an archive on Linux. Each builds the release executables (cross-compiling
 //! where it can) and the plugins, stages their data, has cargo-packager
-//! assemble the package, and does what cargo-packager does not: the plugins'
-//! bundles, the icon and the signature.
+//! assemble the package (not on Linux, see `linux.rs`), and does what
+//! cargo-packager does not: the plugins' bundles, the icon and the signature.
 //!
-//! Run from the repository: `cargo bundler macos`, `cargo bundler windows`
-//! (an alias in `.cargo/config.toml`). The result is in `tmp/bundle`.
+//! Run from the repository: `cargo bundler macos`, `cargo bundler windows`,
+//! `cargo bundler linux` (an alias in `.cargo/config.toml`). The result is in `tmp/bundle`.
 
 // Meshroom's own downloader. By path, as `meshroom-core` would bring the
 // port's dependencies into this workspace. So it may use nothing else of that
@@ -13,8 +13,10 @@
 #[allow(dead_code)]
 #[path = "../../../crates/meshroom-core/src/downloads.rs"]
 mod downloads;
+mod edition;
 mod legacy;
 mod licenses;
+mod linux;
 mod macos;
 mod plugins;
 mod windows;
@@ -29,12 +31,10 @@ use std::{
 use anyhow::{Context as _, Result, anyhow, bail};
 use clap::{Args, Parser, Subcommand};
 use downloads::DownloadFile;
+use edition::Edition;
 
-/// What every package is called and says about itself.
-const PRODUCT: &str = "Meshroom";
 /// What packages call the program that runs those in plugins.
 const WORKER: &str = "MeshroomWorker";
-const IDENTIFIER: &str = "de.philippremy.meshroom-rs";
 const DESCRIPTION: &str = "Photogrammetry: a Rust port of AliceVision's Meshroom";
 
 #[derive(Parser)]
@@ -50,6 +50,8 @@ enum Commands {
     Macos {
         #[command(flatten)]
         options: Options,
+        #[command(flatten)]
+        edition: Edition,
         /// A Developer ID certificate with its key (.p12), to sign with
         /// instead; its password is read from MESHROOM_P12_PASSWORD.
         #[arg(long)]
@@ -60,9 +62,24 @@ enum Commands {
     Windows {
         #[command(flatten)]
         options: Options,
+        #[command(flatten)]
+        edition: Edition,
     },
-    /// Compiles crates/meshroom/bundle/Meshroom.icon (Icon Composer) into the
-    /// macOS icons that bundles use, in bundle/macos. Needs Xcode's actool.
+    /// Meshroom for Linux: a .deb, an .rpm and a .tar.gz to unpack anywhere. Built on Linux, best
+    /// in the container of tools/bundler/linux, so that they also run on older systems. Needs
+    /// readelf (binutils) and dpkg-deb.
+    Linux {
+        #[command(flatten)]
+        options: Options,
+        #[command(flatten)]
+        edition: Edition,
+        /// Who answers for the packages, as they name them.
+        #[arg(long, default_value = linux::MAINTAINER)]
+        maintainer: String,
+    },
+    /// Compiles Meshroom.icon and MeshroomNightly.icon (Icon Composer) in
+    /// crates/meshroom/bundle into the macOS icons that bundles use, in
+    /// bundle/macos and bundle/macos-nightly. Needs Xcode's actool.
     Icons,
     /// Meshroom's plugins alone, AliceVision among them, for this machine, into
     /// tmp/bundle/plugins, and the worker that loads them, next to Cargo's
@@ -91,6 +108,7 @@ struct Context {
     root: PathBuf,
     out: PathBuf,
     version: String,
+    edition: Edition,
 }
 
 fn main() -> Result<()> {
@@ -103,12 +121,16 @@ fn main() -> Result<()> {
         .join("../..")
         .canonicalize()?;
     match cli.command {
-        Commands::Macos { options, p12 } => {
+        Commands::Macos {
+            options,
+            edition,
+            p12,
+        } => {
             let target = options.target.clone().unwrap_or(host()?);
-            let context = Context::new(root, "macos")?;
+            let context = Context::new(root, "macos")?.edition(edition);
             macos::bundle(&context, &target, p12.as_deref())
         }
-        Commands::Windows { options } => {
+        Commands::Windows { options, edition } => {
             let host = host()?;
             let target = options.target.clone().unwrap_or_else(|| {
                 if host.contains("windows") {
@@ -117,10 +139,21 @@ fn main() -> Result<()> {
                     "x86_64-pc-windows-gnullvm".into()
                 }
             });
-            let context = Context::new(root, "windows")?;
+            let context = Context::new(root, "windows")?.edition(edition);
             windows::bundle(&context, &target)
         }
-        Commands::Icons => macos::compile_icons(&root),
+        Commands::Linux {
+            options,
+            edition,
+            maintainer,
+        } => {
+            let target = options.target.clone().unwrap_or(host()?);
+            let context = Context::new(root, "linux")?.edition(edition);
+            linux::bundle(&context, &target, &maintainer)
+        }
+        Commands::Icons => [false, true]
+            .into_iter()
+            .try_for_each(|nightly| macos::compile_icons(&root, Edition { nightly })),
         Commands::Plugins => {
             let context = Context::new(root, "plugins")?;
             let out = context.fresh("")?;
@@ -147,14 +180,22 @@ impl Context {
             out: root.join("tmp/bundle").join(platform),
             version: version(&root)?,
             root,
+            edition: Edition::default(),
         })
+    }
+
+    fn edition(self, edition: Edition) -> Self {
+        Self { edition, ..self }
     }
 
     /// Builds these executables for `target`, and gives the folder they are
     /// in.
     fn build(&self, target: &str, packages: &[&str]) -> Result<PathBuf> {
         tracing::info!("building {} for {target}", packages.join(" and "));
-        let arguments: Vec<&str> = packages.iter().flat_map(|p| ["-p", p]).collect();
+        let mut arguments: Vec<&str> = packages.iter().flat_map(|p| ["-p", p]).collect();
+        if self.edition.nightly && packages.contains(&"meshroom") {
+            arguments.extend(["--features", "meshroom/nightly"]);
+        }
         self.cargo(&self.root, target, &arguments)
     }
 
@@ -226,7 +267,7 @@ impl Context {
         copy_folder(&templates, &resources.join("templates"))?;
         let licenses = resources.join("licenses");
         let packages = ["-p", "meshroom", "-p", "meshroom-worker"];
-        self.stage_licenses(PRODUCT, &self.root, target, &packages, &licenses)?;
+        self.stage_licenses("Meshroom", &self.root, target, &packages, &licenses)?;
         put(
             &(self.root).join("crates/meshroom/assets/MaterialIcons-LICENSE.txt"),
             &licenses.join("derived/MaterialIcons.txt"),
@@ -278,6 +319,12 @@ impl Context {
             let text = String::from_utf8(output.stdout).ok()?.trim().to_owned();
             (output.status.success() && !text.is_empty()).then_some(text)
         };
+        if git(&["rev-parse", "--is-shallow-repository"]).as_deref() == Some("true") {
+            tracing::warn!(
+                "this clone has not all commits, so their number, by which systems tell which of two \
+                 builds is newer, is wrong: clone all of them (fetch-depth: 0)"
+            );
+        }
         let count = git(&["rev-list", "--count", "HEAD"])?;
         // Never a tag's name.
         let commit = git(&["describe", "--always", "--dirty", "--exclude", "*"])?;
@@ -319,9 +366,9 @@ fn packager_config(
     extra: serde_json::Value,
 ) -> Result<cargo_packager::Config> {
     let mut config = serde_json::json!({
-        "productName": PRODUCT,
+        "productName": context.edition.product(),
         "version": context.version,
-        "identifier": IDENTIFIER,
+        "identifier": context.edition.identifier(),
         "description": DESCRIPTION,
         "outDir": context.out,
         "targetTriple": target,
@@ -396,12 +443,13 @@ fn run(command: &mut Command) -> Result<()> {
     Ok(())
 }
 
-/// A hard link where possible.
+/// A hard link where possible, but never on Linux: its packages change permissions and times, which
+/// must not reach the repository's files, and should have no such links.
 fn put(from: &Path, to: &Path) -> Result<()> {
     if to.exists() {
         fs::remove_file(to)?;
     }
-    if fs::hard_link(from, to).is_err() {
+    if cfg!(target_os = "linux") || fs::hard_link(from, to).is_err() {
         fs::copy(from, to).with_context(|| format!("cannot copy {}", from.display()))?;
     }
     Ok(())

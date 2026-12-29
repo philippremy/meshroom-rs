@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=@NAME@
+GenericName=Photogrammetry
+GenericName[de]=Photogrammetrie
+Comment=Reconstruct 3D models from photos
+Comment[de]=3D-Modelle aus Fotos rekonstruieren
+Exec=@COMMAND@ %f
+TryExec=@COMMAND@
+Icon=@ID@
+Terminal=false
+StartupNotify=true
+StartupWMClass=@ID@
+Categories=Graphics;3DGraphics;Photography;
+Keywords=photogrammetry;reconstruction;3D;mesh;scan;camera tracking;panorama;AliceVision;
+MimeType=application/x-meshroom-project;

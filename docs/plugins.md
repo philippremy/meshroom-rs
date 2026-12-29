@@ -90,6 +90,7 @@ int32_t meshroom_plugin_run(uint32_t version, const char *program,
 It runs the named program and returns its exit code; 126 if it does not know `version`, which is 1, and 127 if it has no such program, so a program should not return these itself. `arguments` are those after the program's name, in UTF-8 on Windows. In Rust, `meshroom_plugin::export!` (`crates/meshroom-plugin`) makes the function. `MESHROOM_PLUGIN_LIBRARY` is the library's file.
 
 - For plugins in `plugins/`, the bundler copies what is in their `data/` next to `plugin.json`, with the files that `bundle.json` lists (as `downloads` does), which it downloads.
+- The bundler gives a library its name and, on macOS, the plugin's version: `@rpath/Mine.bundle/Contents/MacOS/Mine` with 3.4.0, compatible with 3, for a plugin of version `3.4.0-develop`, and `libMine.so` on Linux. Meshroom goes by neither: it loads libraries by their path.
 - The library is built with the crate type `cdylib`. CubeCL needs one linker argument more on macOS, which `tools/bundler/src/plugins.rs` gives.
 - What asks for the running executable gets the worker. On Windows CubeCL does so for the key of its cache of compiled programs: a plugin that turns that on needs a cache folder for each build, as the segmentation plugin has.
 

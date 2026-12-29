@@ -259,7 +259,11 @@ impl Home {
         painter.text(
             pos2(band.center().x, band.bottom() - 16.0),
             Align2::CENTER_BOTTOM,
-            env!("CARGO_PKG_VERSION"),
+            if cfg!(feature = "nightly") {
+                concat!("Nightly ", env!("CARGO_PKG_VERSION"))
+            } else {
+                env!("CARGO_PKG_VERSION")
+            },
             FontId::proportional(12.0),
             Color32::WHITE,
         );

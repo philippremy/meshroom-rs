@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>@ID@</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MPL-2.0</project_license>
+  <name>@NAME@</name>
+  <summary>Reconstruct 3D models from photos</summary>
+  <summary xml:lang="de">3D-Modelle aus Fotos rekonstruieren</summary>
+  <developer id="de.philippremy">
+    <name>Philipp Remy</name>
+  </developer>
+  <description>
+    <p>
+      Meshroom turns photos of an object or a place into a textured 3D model. It finds out where
+      each photo was taken, measures depth, and builds the mesh. A project is a graph of steps,
+      each of which can be changed.
+    </p>
+    <p>
+      It also tracks cameras in films, stitches panoramas, merges exposures to HDR images and
+      calibrates colors. This is a port of AliceVision's Meshroom to Rust. Computing depth needs a
+      graphics card with Vulkan.
+    </p>
+    <p xml:lang="de">
+      Meshroom macht aus Fotos eines Gegenstands oder Orts ein texturiertes 3D-Modell. Es findet
+      heraus, wo jedes Foto aufgenommen wurde, misst die Tiefe und erstellt das Netz. Ein Projekt
+      ist ein Graph aus Schritten, die sich einzeln anpassen lassen.
+    </p>
+    <p xml:lang="de">
+      Es verfolgt auch Kameras in Filmen, setzt Panoramen zusammen, vereint Belichtungen zu
+      HDR-Bildern und kalibriert Farben. Dies ist eine Portierung von AliceVisions Meshroom nach
+      Rust. Für die Tiefe ist eine Grafikkarte mit Vulkan nötig.
+    </p>
+  </description>
+  <launchable type="desktop-id">@ID@.desktop</launchable>
+  <icon type="stock">@ID@</icon>
+  <url type="homepage">https://github.com/philippremy/meshroom-rs</url>
+  <url type="bugtracker">https://github.com/philippremy/meshroom-rs/issues</url>
+  <url type="vcs-browser">https://github.com/philippremy/meshroom-rs</url>
+  <categories>
+    <category>Graphics</category>
+    <category>3DGraphics</category>
+    <category>Photography</category>
+  </categories>
+  <provides>
+    <binary>@COMMAND@</binary>
+    <mediatype>application/x-meshroom-project</mediatype>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@" type="@TYPE@"/>
+  </releases>
+</component>

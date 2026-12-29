@@ -14,7 +14,7 @@ use apple_codesign::{
     BundleSigner, CodeSignatureFlags, SettingsScope, SigningSettings, cryptography::parse_pfx_data,
 };
 
-use crate::{Context, IDENTIFIER, PRODUCT, WORKER, package, packager_config, put, run};
+use crate::{Context, WORKER, edition::Edition, package, packager_config, put, run};
 
 /// The oldest macOS the bundle says it runs on.
 pub const MINIMUM_SYSTEM: &str = "13.0";
@@ -42,11 +42,14 @@ pub fn bundle(context: &Context, target: &str, p12: Option<&Path>) -> Result<()>
     let bin = stage.join("bin");
     fs::create_dir_all(&bin)?;
     // Staged under the name the bundle runs.
-    put(&built.join("meshroom"), &bin.join(PRODUCT))?;
+    let name = context.edition.file();
+    put(&built.join("meshroom"), &bin.join(name))?;
     let resources = stage.join("resources");
     context.stage_resources(target, &resources)?;
 
-    let app = context.out.join(format!("{PRODUCT}.app"));
+    let app = context
+        .out
+        .join(format!("{}.app", context.edition.product()));
     if app.exists() {
         fs::remove_dir_all(&app)?;
     }
@@ -56,7 +59,7 @@ pub fn bundle(context: &Context, target: &str, p12: Option<&Path>) -> Result<()>
         serde_json::json!({
             "formats": ["app"],
             "binariesDir": bin,
-            "binaries": [{ "path": PRODUCT, "main": true }],
+            "binaries": [{ "path": name, "main": true }],
             "resources": context.resources(&resources)?,
             "macos": { "minimumSystemVersion": MINIMUM_SYSTEM },
         }),
@@ -72,7 +75,7 @@ pub fn bundle(context: &Context, target: &str, p12: Option<&Path>) -> Result<()>
     add_revision(context, &app)?;
     add_icon(context, &app)?;
     remove_metadata(&app)?;
-    sign(&app, p12)?;
+    sign(&app, context.edition.identifier(), p12)?;
     tracing::info!("made {}", app.display());
     Ok(())
 }
@@ -97,11 +100,9 @@ fn add_revision(context: &Context, app: &Path) -> Result<()> {
 
 /// The icons `compile_icons` made, if there are any.
 fn add_icon(context: &Context, app: &Path) -> Result<()> {
-    let icons = icons_folder(&context.root);
-    let (assets, icns) = (
-        icons.join("Assets.car"),
-        icons.join(format!("{PRODUCT}.icns")),
-    );
+    let name = context.edition.file();
+    let icons = icons_folder(&context.root, context.edition);
+    let (assets, icns) = (icons.join("Assets.car"), icons.join(format!("{name}.icns")));
     if !icns.is_file() {
         tracing::warn!("no icon: run `cargo bundler icons` on macOS first");
         return Ok(());
@@ -113,11 +114,11 @@ fn add_icon(context: &Context, app: &Path) -> Result<()> {
     let dictionary = info
         .as_dictionary_mut()
         .context("Info.plist is not a dictionary")?;
-    dictionary.insert("CFBundleIconFile".into(), PRODUCT.into());
+    dictionary.insert("CFBundleIconFile".into(), name.into());
     if assets.is_file() {
         // macOS 26's icons, from Icon Composer; the .icns for earlier ones.
         fs::copy(&assets, resources.join("Assets.car"))?;
-        dictionary.insert("CFBundleIconName".into(), PRODUCT.into());
+        dictionary.insert("CFBundleIconName".into(), name.into());
     }
     info.to_file_xml(&plist_path)?;
     Ok(())
@@ -140,7 +141,7 @@ fn remove_metadata(folder: &Path) -> Result<()> {
 /// Signs the bundle and the executables in it: ad hoc, or with the
 /// certificate and key in a .p12 file, with the hardened runtime and a time
 /// stamp, as notarisation wants.
-fn sign(app: &Path, p12: Option<&Path>) -> Result<()> {
+fn sign(app: &Path, identifier: &str, p12: Option<&Path>) -> Result<()> {
     let mut signer = BundleSigner::new_from_path(app)?;
     signer.collect_nested_bundles()?;
     let mut settings = SigningSettings::default();
@@ -165,7 +166,7 @@ fn sign(app: &Path, p12: Option<&Path>) -> Result<()> {
         tracing::info!("signing ad hoc");
     }
     let worker = SettingsScope::Path(format!("Contents/Helpers/{WORKER}"));
-    settings.set_binary_identifier(worker.clone(), format!("{IDENTIFIER}.{WORKER}"));
+    settings.set_binary_identifier(worker.clone(), format!("{identifier}.{WORKER}"));
     settings.set_entitlements_xml(worker, WORKER_ENTITLEMENTS)?;
     signer.write_signed_bundle(app, &settings)?;
     Ok(())
@@ -186,18 +187,20 @@ fn nested_code(app: &Path) -> Result<Vec<String>> {
     Ok(paths)
 }
 
-fn icons_folder(root: &Path) -> PathBuf {
-    root.join("crates/meshroom/bundle/macos")
+fn icons_folder(root: &Path, edition: Edition) -> PathBuf {
+    root.join("crates/meshroom/bundle")
+        .join(edition.icons("macos"))
 }
 
 /// Compiles the Icon Composer icon into `Assets.car` and an `.icns`, once,
 /// so that making a bundle needs no Xcode.
-pub fn compile_icons(root: &Path) -> Result<()> {
-    let source = root.join(format!("crates/meshroom/bundle/{PRODUCT}.icon"));
+pub fn compile_icons(root: &Path, edition: Edition) -> Result<()> {
+    let name = edition.file();
+    let source = root.join(format!("crates/meshroom/bundle/{name}.icon"));
     if !source.is_dir() {
         bail!("no icon at {}", source.display());
     }
-    let out = icons_folder(root);
+    let out = icons_folder(root, edition);
     fs::create_dir_all(&out)?;
     let scratch = root.join("tmp/bundle/icons");
     fs::create_dir_all(&scratch)?;
@@ -208,7 +211,7 @@ pub fn compile_icons(root: &Path) -> Result<()> {
         .arg(&out)
         .args([
             "--app-icon",
-            PRODUCT,
+            name,
             "--platform",
             "macosx",
             "--target-device",

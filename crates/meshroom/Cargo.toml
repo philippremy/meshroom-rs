@@ -11,6 +11,8 @@ default-run = "meshroom"
 default = ["lgpl"]
 # Dependencies under the LGPL-2.1: rawler, for camera RAW files. Off, those are not shown.
 lgpl = ["av-image/lgpl"]
+# The name, icon and identifier of a nightly build: `cargo bundler … --nightly` sets it.
+nightly = []
 # For checking the interface: saves screenshots, see `src/capture.rs`.
 screenshot = []
 

@@ -1,0 +1,48 @@
+.TH @COMMAND@ 1 "@DATE@" "@NAME@ @VERSION@" "User Commands"
+.SH NAME
+@COMMAND@ \- reconstruct 3D models from photos
+.SH SYNOPSIS
+.B @COMMAND@
+[\fIoptions\fR] [\fIPROJECT\fR]
+.SH DESCRIPTION
+Opens the window of Meshroom, with the project file (.mg)
+.I PROJECT
+if one is given. A project is a graph of steps that turn photos into a textured
+3D model, a panorama, an HDR image or the path of a camera.
+.PP
+This is a port of AliceVision's Meshroom to Rust.
+.SH OPTIONS
+.TP
+.BR \-p ", " \-\-pipeline " \fIFILE.mg / PIPELINE\fR"
+Start a new project from a pipeline.
+.TP
+.BR \-v ", " \-\-verbose " \fILEVEL\fR"
+How much to log: fatal, error, warning, info, debug or trace.
+.TP
+.BR \-h ", " \-\-help
+List all options.
+.SH ENVIRONMENT
+.TP
+.B MESHROOM_VERBOSE
+As
+.BR \-\-verbose .
+.TP
+.B MESHROOM_PLUGINS_PATH
+Folders with more plugins, separated by colons.
+.TP
+.B MESHROOM_PIPELINE_TEMPLATES_PATH
+Folders with more pipelines, separated by colons.
+.TP
+.B MESHROOM_DOWNLOADS
+Where to keep files that Meshroom downloads.
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/AliceVision/Meshroom.conf
+The settings, by default in
+.IR ~/.config .
+.TP
+.I $XDG_DATA_HOME/AliceVision/Meshroom/Downloads
+Files that Meshroom downloads, by default in
+.IR ~/.local/share .
+.SH SEE ALSO
+https://github.com/philippremy/meshroom-rs

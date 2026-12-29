@@ -1,0 +1,27 @@
+# What Meshroom's packages for Linux are built in: `cargo bundler linux`.
+#
+# Programs need the glibc of the system they are built on, or a later one. AlmaLinux 9 has 2.34,
+# so they run on Enterprise Linux 9, Ubuntu 22.04, Debian 12 and everything later.
+#
+#   podman build -t meshroom-linux tools/bundler/linux
+#   podman run --rm -v "$PWD":/src meshroom-linux cargo bundler linux
+#
+# (or `docker`, or Apple's `container`).
+FROM docker.io/library/almalinux:9
+
+# binutils (readelf): what the programs need. dpkg: writes the .deb. The checks: desktop-file-utils,
+# appstream (appstreamcli) and shared-mime-info.
+RUN dnf install -y epel-release \
+    && dnf install -y \
+        appstream binutils desktop-file-utils dpkg gcc gcc-c++ git gzip make openssl-devel perl-core \
+        pkgconf-pkg-config shared-mime-info tar xz \
+    && dnf clean all
+
+ENV CARGO_HOME=/usr/local/cargo RUSTUP_HOME=/usr/local/rustup PATH=/usr/local/cargo/bin:$PATH
+# Only rustup: it installs the compiler that rust-toolchain.toml names on first use.
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+        | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
+
+# The repository belongs to someone else in there.
+RUN git config --system --add safe.directory /src
+WORKDIR /src

@@ -1,4 +1,5 @@
-//! On Windows, puts Meshroom's icon, `bundle/windows/Meshroom.ico`, in the
+//! On Windows, puts Meshroom's icon, `bundle/windows/Meshroom.ico` or that of
+//! nightly builds, `MeshroomNightly.ico`, in the
 //! executable for Explorer, shortcuts and the taskbar, and lets `main.rs`
 //! give it to the window too (`cfg(meshroom_icon)`), when there is one.
 
@@ -8,7 +9,14 @@ fn main() {
     println!("cargo::rustc-check-cfg=cfg(meshroom_icon)");
     println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rerun-if-changed=bundle");
-    let icon = Path::new(env!("CARGO_MANIFEST_DIR")).join("bundle/windows/Meshroom.ico");
+    let file = if std::env::var_os("CARGO_FEATURE_NIGHTLY").is_some() {
+        "MeshroomNightly.ico"
+    } else {
+        "Meshroom.ico"
+    };
+    let icon = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("bundle/windows")
+        .join(file);
     let windows = std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows");
     if !windows || !icon.is_file() {
         return;

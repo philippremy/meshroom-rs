@@ -315,6 +315,7 @@ impl Downloads {
         });
         let builder = ViewportBuilder::default()
             .with_title(TITLE)
+            .with_app_id(crate::APP_ID)
             .with_position(place)
             .with_inner_size([WIDTH, height])
             .with_resizable(false)

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-meshroom-project">
+    <comment>Meshroom project</comment>
+    <comment xml:lang="de">Meshroom-Projekt</comment>
+    <sub-class-of type="application/json"/>
+    <icon name="@ID@"/>
+    <glob pattern="*.mg"/>
+  </mime-type>
+</mime-info>

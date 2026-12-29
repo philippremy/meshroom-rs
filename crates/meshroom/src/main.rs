@@ -75,12 +75,31 @@ fn main() -> ExitCode {
 }
 
 #[cfg_attr(not(feature = "screenshot"), allow(unused_variables))]
-/// The window's icon: on Windows, the one in the executable (`build.rs`);
-/// none elsewhere, so that macOS shows the bundle's.
+/// By which desktops on Linux find the launcher that a window belongs to, and its name and icon:
+/// that of the `.desktop` file, `StartupWMClass` in it and the package's identifier
+/// (`tools/bundler/src/edition.rs`).
+pub const APP_ID: &str = if cfg!(feature = "nightly") {
+    "de.philippremy.meshroom-rs-nightly"
+} else {
+    "de.philippremy.meshroom-rs"
+};
+
+/// What windows are called: nightly builds are installed next to releases.
+pub const NAME: &str = if cfg!(feature = "nightly") {
+    "Meshroom Nightly"
+} else {
+    "Meshroom"
+};
+
+/// The window's icon: on Windows, the one in the executable (`build.rs`); on Linux one for X11,
+/// as Wayland takes the launcher's; none on macOS, so that it shows the bundle's.
 fn window_icon() -> IconData {
     #[cfg(meshroom_icon)]
     {
+        #[cfg(not(feature = "nightly"))]
         let bytes = include_bytes!("../bundle/windows/Meshroom.ico");
+        #[cfg(feature = "nightly")]
+        let bytes = include_bytes!("../bundle/windows/MeshroomNightly.ico");
         match image::load_from_memory_with_format(bytes, image::ImageFormat::Ico) {
             Ok(image) => {
                 let image = image.to_rgba8();
@@ -90,6 +109,17 @@ fn window_icon() -> IconData {
                     rgba: image.into_raw(),
                 };
             }
+            Err(error) => tracing::warn!("cannot read Meshroom's icon: {error}"),
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        #[cfg(not(feature = "nightly"))]
+        let bytes = include_bytes!("../bundle/linux/icons/128.png");
+        #[cfg(feature = "nightly")]
+        let bytes = include_bytes!("../bundle/linux/icons-nightly/128.png");
+        match eframe::icon_data::from_png_bytes(bytes) {
+            Ok(icon) => return icon,
             Err(error) => tracing::warn!("cannot read Meshroom's icon: {error}"),
         }
     }
@@ -125,13 +155,14 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
             ViewportBuilder::default()
                 .with_title(app::window_title(document.as_ref(), false))
                 .with_inner_size([1400.0, 820.0])
+                .with_app_id(APP_ID)
                 .with_icon(window_icon()),
         ),
         wgpu_options: wgpu_options(),
         ..Default::default()
     };
     eframe::run_native(
-        "Meshroom",
+        NAME,
         options,
         Box::new(move |cc| {
             fonts::install(&cc.egui_ctx);

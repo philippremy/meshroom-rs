@@ -10,8 +10,7 @@ use anyhow::{Context as _, Result};
 use serde_json::Value;
 
 use crate::{
-    Context, IDENTIFIER, copy_folder, downloads::DownloadFile, macos::MINIMUM_SYSTEM,
-    node_programs, put,
+    Context, copy_folder, downloads::DownloadFile, macos::MINIMUM_SYSTEM, node_programs, put,
 };
 
 /// Where a staged plugin's files go.
@@ -95,13 +94,16 @@ impl Context {
 
         let mut main = None;
         if let Some(library) = text("library") {
-            let built = self.build_library(source, target)?;
             // A bundle's has its plain name.
             let file = if bundle {
                 library
             } else {
                 library_file(target, &library)
             };
+            let version = text("version").context("a plugin has no version")?;
+            let code = place.code.strip_prefix(out)?.join(&file);
+            let identity = identity(target, &code, &version)?;
+            let built = self.build_library(source, target, &identity)?;
             put(&built, &place.code.join(&file))?;
             main = Some(file);
         } else {
@@ -124,7 +126,7 @@ impl Context {
         self.stage_licenses(&name, source, target, &[], &licenses)?;
         if bundle {
             let version = text("version").context("a plugin has no version")?;
-            information(&name, &version, main.as_deref())
+            information(self.edition.identifier(), &name, &version, main.as_deref())
                 .to_file_xml(place.root.join("Contents/Info.plist"))?;
         }
         Ok(())
@@ -132,17 +134,18 @@ impl Context {
 
     /// Builds the library of the crate in `folder` to be loaded at run time,
     /// and gives its file. Only here, so that other builds need not link it.
-    fn build_library(&self, folder: &Path, target: &str) -> Result<PathBuf> {
-        let mut arguments = vec!["--lib", "--crate-type", "cdylib"];
+    /// `identity` has arguments for the linker.
+    fn build_library(&self, folder: &Path, target: &str, identity: &[String]) -> Result<PathBuf> {
+        let mut arguments = vec!["--lib", "--crate-type", "cdylib", "--"];
         if target.contains("apple") {
             // The crate `buildid`, which CubeCL uses, wants the header of the
             // executable it is in, which a library calls differently.
             arguments.extend([
-                "--",
                 "-C",
                 "link-arg=-Wl,-alias,__mh_dylib_header,__mh_execute_header",
             ]);
         }
+        arguments.extend(identity.iter().flat_map(|a| ["-C", a]));
         let built = self.cargo_with("rustc", folder, target, &arguments)?;
         let manifest = fs::read_to_string(folder.join("Cargo.toml"))?;
         let name = manifest
@@ -150,6 +153,39 @@ impl Context {
             .find_map(|l| l.strip_prefix("name = \"")?.strip_suffix('"'))
             .context("a plugin's crate has no name")?;
         Ok(built.join(library_file(target, &name.replace('-', "_"))))
+    }
+}
+
+/// What a library says about itself, as arguments for the linker: without them, on macOS its name
+/// would be the path it was linked to on the building machine, and its versions 0. `code` is its
+/// path in the folder of the plugins.
+///
+/// Mach-O's versions are numbers only, so `3.4.0-develop` is 3.4.0 there (`Info.plist` has all of
+/// it), compatible with 3. ELF has none but as a part of the name, for libraries that others are
+/// linked with, which these are not: they are loaded by their path.
+fn identity(target: &str, code: &Path, version: &str) -> Result<Vec<String>> {
+    let file = code.file_name().context("a library has no name")?;
+    if target.contains("apple") {
+        let numbers = version.split(['-', '+']).next().unwrap_or(version);
+        let mut parts = numbers.split('.');
+        let compatible = match (parts.next(), parts.next()) {
+            // By the rules of Cargo.
+            (Some("0"), Some(minor)) => format!("0.{minor}"),
+            (Some(major), _) => major.to_owned(),
+            (None, _) => numbers.to_owned(),
+        };
+        Ok(vec![
+            format!("link-arg=-Wl,-install_name,@rpath/{}", code.display()),
+            format!("link-arg=-Wl,-current_version,{numbers}"),
+            format!("link-arg=-Wl,-compatibility_version,{compatible}"),
+        ])
+    } else if target.contains("windows") {
+        Ok(Vec::new())
+    } else {
+        Ok(vec![format!(
+            "link-arg=-Wl,-soname,{}",
+            file.to_string_lossy()
+        )])
     }
 }
 
@@ -172,10 +208,10 @@ pub fn executable_suffix(target: &str) -> &'static str {
     }
 }
 
-/// A loadable bundle's `Info.plist`.
-fn information(name: &str, version: &str, executable: Option<&str>) -> plist::Value {
+/// The `Info.plist` of a loadable bundle in the application with the identifier `product`.
+fn information(product: &str, name: &str, version: &str, executable: Option<&str>) -> plist::Value {
     let mut information = plist::Dictionary::new();
-    let identifier = format!("{IDENTIFIER}.{name}");
+    let identifier = format!("{product}.{name}");
     // Without `-develop`: numbers only, by which macOS compares versions.
     let numbers = version.split('-').next().unwrap_or(version);
     for (key, value) in [
@@ -212,6 +248,29 @@ mod tests {
     }
 
     #[test]
+    fn libraries_do_not_name_the_building_machine() {
+        let mac = |version| {
+            let code = Path::new("Mine.bundle/Contents/MacOS/Mine");
+            identity("aarch64-apple-darwin", code, version).unwrap()
+        };
+        assert_eq!(
+            mac("3.4.0-develop"),
+            [
+                "link-arg=-Wl,-install_name,@rpath/Mine.bundle/Contents/MacOS/Mine",
+                "link-arg=-Wl,-current_version,3.4.0",
+                "link-arg=-Wl,-compatibility_version,3",
+            ]
+        );
+        assert!(mac("0.2.1")[2].ends_with(",0.2"));
+        let linux = identity(
+            "x86_64-unknown-linux-gnu",
+            Path::new("Mine/bin/libMine.so"),
+            "1.0",
+        );
+        assert_eq!(linux.unwrap(), ["link-arg=-Wl,-soname,libMine.so"]);
+    }
+
+    #[test]
     fn plugins_go_where_meshroom_finds_them() {
         let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/bundler-test/place");
         let folder = Place::new(&out, "Mine", false).unwrap();
@@ -222,7 +281,7 @@ mod tests {
         assert_eq!(bundle.code, out.join("Mine.bundle/Contents/MacOS"));
         fs::remove_dir_all(&out).unwrap();
 
-        let information = information("Mine", "1.0-develop", Some("Mine"));
+        let information = information("a.b", "Mine", "1.0-develop", Some("Mine"));
         let entry = |key: &str| information.as_dictionary()?.get(key)?.as_string();
         assert_eq!(entry("CFBundlePackageType"), Some("BNDL"));
         assert_eq!(entry("CFBundleExecutable"), Some("Mine"));
