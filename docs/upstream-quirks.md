@@ -555,6 +555,13 @@ Found while building upstream's backend as the reference and porting it.
 | `importE57 --minIntensity`, from 0 to 1, has next to no effect on scans whose intensities are in another unit | Compared as they are. The port brings them to 0 to 1 by the limits in the file, if those go beyond 1 | `av-ingest/src/scans.rs` |
 | `lidarMeshing --boundingBox` (Meshroom's `Custom Bounding Box`) does nothing | Never used. The port only takes the points inside | `programs/lidar_meshing.rs` |
 | A region without a surface ends `lidarDecimating` with an error | An empty mesh is one. The port leaves it empty | `programs/lidar_decimating.rs` |
+| `sfmPoseInjecting` and `sfmSurveyInjecting` without a file succeed but write no scene, so the next node fails | They stop early. The port copies the scene | `programs/sfm_pose_injecting.rs`, `programs/sfm_survey_injecting.rs` |
+| `sfmPoseInjecting` gives a pose to the wrong view, or to none, where a view's pose has another id than the view | Set by the view's id. The port takes the pose's | `programs/sfm_pose_injecting.rs` |
+| `sfmBootstrapping --method mesh` files what the view it locates sees under the pair's second view, also when it located the first | Always the second. The port takes the one it located | `av-sfm/src/bootstrap.rs` |
+| `sfmBootstrapping` reports a mesh that cannot be read as a success | The error code is returned as `true`. The port fails | `programs/sfm_bootstrapping.rs` |
+| Tracks with depths and a mesh add a depth residual to points held on the mesh, with the wrong number of parameters | Such points have two, not three. The port leaves the residual out | `av-sfm/src/bundle.rs` |
+| Where a camera hardly moves, all cameras together can slide along the mesh, also the one whose pose was given: 1.8 cm at a distance of 7 m in a test, below 5 mm with the pose locked | The given pose is adjusted like the others. The same in the port; `sfmPoseInjecting --lockPoses` (off by default, also in the template) holds it | `av-sfm/src/expand.rs` |
+| `maskEroding` takes a pixel too many to the right of a hole that touches the top edge, in the rows within the radius of it | The running count of the first row is not written where the mask is not set. The port erodes the same everywhere | `programs/mask_eroding.rs` |
 
 ## Meshroom
 
@@ -603,11 +610,6 @@ Fixed:
 - **Pixels that are not square** are corrected after the image was turned, so along the wrong side of one turned by 90 degrees.
 
 ## Not ported yet
-
-To be fixed when the mesh methods of `sfmBootstrapping` are ported:
-
-- **A mesh that cannot be read** is reported as a success.
-- **`mesh`** files the observation of the view it locates under the second view of the pair, also when it located the first.
 
 To be fixed when color profiles (DCP) are ported:
 

@@ -56,3 +56,8 @@ importE57 import_e57 1.0
 lidarMeshing lidar_meshing 1.1
 lidarDecimating lidar_decimating 1.0
 lidarMerging lidar_merging 1.0
+maskEroding mask_eroding 1.0
+maskProcessing mask_processing 1.0
+sfmPoseInjecting sfm_pose_injecting 1.0
+sfmSurveyInjecting sfm_survey_injecting 1.1
+sfmSplitReconstructed sfm_split_reconstructed 1.0

@@ -132,8 +132,14 @@ pub fn remove_unsupported_poses(sfm: &mut SfmData, support: &Support) {
                     .and_then(|v| v.pose)
                     .is_some_and(|pose| poses.contains_key(&pose))
             });
-            changed |= landmark.observations.len() != before;
-            !landmark.observations.is_empty() && landmark.observations.len() >= support.track_length
+            // One held in a view's frame cannot do without that view.
+            let held = landmark.reference_view.is_none_or(|view| {
+                let pose = views.get(&view).and_then(|v| v.pose);
+                pose.is_some_and(|pose| poses.contains_key(&pose))
+            });
+            changed |= landmark.observations.len() != before || !held;
+            held && !landmark.observations.is_empty()
+                && landmark.observations.len() >= support.track_length
         });
         if !changed {
             return;

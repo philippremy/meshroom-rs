@@ -8,7 +8,7 @@ use anyhow::{Context, bail};
 use av_matching::tracks;
 use av_sfm::bootstrap::Tracks;
 use av_sfm::bundle::BundleOptions;
-use av_sfm::expand::{self, Depths, expand};
+use av_sfm::expand::{self, Depths, expand_on};
 use av_sfm::{resection, smoothness, triangulation};
 use av_sfmdata::{Parts, SfmData};
 use clap::{Arg, ArgMatches, Command, value_parser};
@@ -178,7 +178,7 @@ fn command() -> Command {
         .arg(
             text("meshFilename")
                 .short('m')
-                .help("Mesh to take points from. Not ported."),
+                .help("Mesh of the place, in whose frame the poses are: points are put on it."),
         )
         .arg(integer("randomSeed", "5489").help("Seed of the random numbers. -1: a random one."))
 }
@@ -260,9 +260,6 @@ fn options(arguments: &ArgMatches) -> expand::Options {
 
 /// Fails on what the scene or the arguments ask for that is not ported.
 fn check(arguments: &ArgMatches, sfm: &SfmData) -> anyhow::Result<()> {
-    if !get::<String>(arguments, "meshFilename").is_empty() {
-        bail!("taking points from a mesh is not ported yet (--meshFilename)");
-    }
     if get(arguments, "useTemporalConstraint") {
         for name in ["tscLand2ViewsRegWeight", "tscTrajLengthRegWeight"] {
             if get::<f64>(arguments, name) != 0.0 {
@@ -298,6 +295,23 @@ fn lock_reconstructed(sfm: &mut SfmData) {
     }
 }
 
+/// Says how far the surveyed points are from where they were marked, and were in the survey.
+fn report_surveys(sfm: &SfmData) {
+    for (id, points) in &sfm.survey_points {
+        let Some((camera, pose)) = sfm.views.get(id).and_then(|view| sfm.camera(view)) else {
+            continue;
+        };
+        for point in points {
+            let seen = camera.project(pose.to_camera(point.position));
+            tracing::info!(
+                "view {id}: a surveyed point is {:.2} pixels off, {:.2} in the survey",
+                (seen - point.observed).norm(),
+                point.residual.norm()
+            );
+        }
+    }
+}
+
 fn save(sfm: &SfmData, path: &str, parts: Parts) -> anyhow::Result<()> {
     av_sfmdata::save(sfm, Path::new(path), parts).with_context(|| format!("cannot write '{path}'"))
 }
@@ -329,6 +343,14 @@ fn expand_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     let all = tracks::load(Path::new(&file))
         .with_context(|| format!("cannot read the tracks file '{file}'"))?;
     check(arguments, &sfm)?;
+    let mesh: String = get(arguments, "meshFilename");
+    let mesh = match mesh.as_str() {
+        "" => None,
+        file => Some(super::ray_mesh(file)?),
+    };
+    if mesh.is_some() && !get::<bool>(arguments, "enableDepthPrior") {
+        tracing::warn!("the mesh is not used without --enableDepthPrior");
+    }
     let per_view = tracks::per_view(&all);
     let tracks = Tracks {
         all: &all,
@@ -342,12 +364,20 @@ fn expand_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
 
     let output: String = get(arguments, "output");
     reading.then(&expanding);
-    if let Err(error) = expand(&mut sfm, &tracks, &options(arguments), &expanding) {
+    let grown = expand_on(
+        mesh.as_ref(),
+        &mut sfm,
+        &tracks,
+        &options(arguments),
+        &expanding,
+    );
+    if let Err(error) = grown {
         // What has been done so far is kept: it can be resumed from.
         tracing::error!("saving the partial scene to '{output}'");
         save(&sfm, &output, Parts::ALL)?;
         return Err(error.into());
     }
+    report_surveys(&sfm);
     expanding.then(&writing);
     save(&sfm, &output, Parts::ALL)?;
 

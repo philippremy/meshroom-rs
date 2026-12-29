@@ -2,9 +2,9 @@
 //!
 //! All camera models, reprojection errors, and for panoramas the matches between views that
 //! only turn (`constraints_2d`) and the priors on their rotations; for videos, a smooth path of
-//! the camera. What else upstream's
-//! adjuster knows is refused: rigs, landmarks held in a view's frame, surveys and
-//! constraints of points.
+//! the camera; surveyed points; and landmarks held on a mesh. What else upstream's adjuster
+//! knows is refused: rigs, landmarks held in a view's frame without a mesh, and constraints of
+//! points.
 
 use std::collections::BTreeMap;
 
@@ -13,11 +13,13 @@ use av_camera::{
     rotation_vector,
 };
 use av_core::IndexT;
-use av_sfmdata::{Pose, SfmData, View};
+use av_mesh::{Hit, RayMesh};
+use av_sfmdata::{Pose, SfmData, SurveyPoint, View};
 use av_solver::{
     BlockId, CostFunction, Loss, Manifold, Options, Problem, Robust, Summary, Termination,
 };
-use nalgebra::{Matrix2, Matrix3, Vector2, Vector3};
+use nalgebra::{Matrix2, Matrix2x3, Matrix3, Vector2, Vector3};
+use rayon::prelude::*;
 
 use crate::smoothness::{self, Smoothness, Weights};
 
@@ -444,18 +446,199 @@ impl CostFunction for Depth {
     }
 }
 
-enum Cost {
+/// A plane through a point of a mesh.
+#[derive(Clone, Copy)]
+struct Plane {
+    point: Vector3<f64>,
+    normal: Vector3<f64>,
+}
+
+/// Where a ray meets the mesh or, where it leaves it at an edge or a hole, the plane, so that one
+/// such point does not spoil the whole step.
+fn meet(
+    mesh: &RayMesh,
+    plane: &Plane,
+    origin: &Vector3<f64>,
+    direction: &Vector3<f64>,
+) -> Option<Hit> {
+    mesh.hit(origin, direction).or_else(|| {
+        let slope = plane.normal.dot(direction);
+        let along = plane.normal.dot(&(plane.point - origin)) / slope;
+        (slope.abs() >= 1e-12 && along > 0.0).then(|| Hit {
+            point: origin + direction * along,
+            normal: plane.normal,
+        })
+    })
+}
+
+/// The reprojection error of a landmark that is where a ray from its reference view meets a
+/// mesh. Its parameter blocks are the intrinsics, the distortion, the pose, that of the reference
+/// view if it is another one, and the ray, as the point at depth 1 of the reference camera.
+struct OnMesh<'a> {
+    reprojection: Reprojection,
+    mesh: &'a RayMesh,
+    plane: Plane,
+    same_pose: bool,
+}
+
+/// The direction in the world of a ray given in a camera's frame at depth 1.
+fn ray_direction(pose: &[f64], ray: &[f64]) -> Vector3<f64> {
+    rotation_exp(&turn_of(pose)).transpose() * Vector3::new(ray[0], ray[1], 1.0).normalize()
+}
+
+fn center_of(pose: &[f64]) -> Vector3<f64> {
+    Vector3::new(pose[3], pose[4], pose[5])
+}
+
+impl CostFunction for OnMesh<'_> {
+    fn residual_size(&self) -> usize {
+        2
+    }
+
+    fn evaluate(
+        &self,
+        parameters: &[&[f64]],
+        residuals: &mut [f64],
+        jacobians: Option<&mut [&mut [f64]]>,
+    ) {
+        let reference = if self.same_pose { 2 } else { 3 };
+        let ray_block = reference + 1;
+        let (pose, ray) = (parameters[reference], parameters[ray_block]);
+        let (origin, direction) = (center_of(pose), ray_direction(pose, ray));
+        let Some(hit) = meet(self.mesh, &self.plane, &origin, &direction) else {
+            // The solver takes this for a step it must not make.
+            residuals.fill(f64::NAN);
+            return;
+        };
+        let seen = [
+            parameters[0],
+            parameters[1],
+            parameters[2],
+            hit.point.as_slice(),
+        ];
+        let Some(jacobians) = jacobians else {
+            self.reprojection.evaluate(&seen, residuals, None);
+            return;
+        };
+        let mut by_point = [0.0; 6];
+        {
+            let [by_intrinsics, by_distortion, by_pose, ..] = &mut *jacobians else {
+                return;
+            };
+            let blocks = &mut [
+                &mut **by_intrinsics,
+                &mut **by_distortion,
+                &mut **by_pose,
+                &mut by_point[..],
+            ];
+            self.reprojection.evaluate(&seen, residuals, Some(blocks));
+        }
+        let by_point = Matrix2x3::from_row_slice(&by_point);
+
+        // Near the point the mesh is taken for a plane: moving the ray's origin or its end moves
+        // the point along the plane only.
+        let slope = hit.normal.dot(&direction);
+        let along = (hit.point - origin).dot(&direction);
+        let on_plane = Matrix3::identity() - direction * hit.normal.transpose() / slope;
+        let by_origin = by_point * on_plane;
+        let by_direction = by_origin * along;
+        let turn = turn_of(pose);
+        let by_turn = by_direction * direction.cross_matrix() * left_jacobian(&-turn);
+        let to_world = rotation_exp(&turn).transpose();
+        let end = Vector3::new(ray[0], ray[1], 1.0);
+        let unit = end.normalize();
+        let by_end =
+            by_direction * to_world * (Matrix3::identity() - unit * unit.transpose()) / end.norm();
+        for i in 0..2 {
+            for j in 0..3 {
+                jacobians[reference][i * 6 + j] += by_turn[(i, j)];
+                jacobians[reference][i * 6 + 3 + j] += by_origin[(i, j)];
+            }
+            for j in 0..2 {
+                jacobians[ray_block][i * 2 + j] = by_end[(i, j)];
+            }
+        }
+    }
+}
+
+/// How much farther from where it was marked in an image a surveyed point is than it was in the
+/// survey, and a tenth. Its parameter blocks are the intrinsics, the distortion and the pose.
+struct Survey {
+    reprojection: Reprojection,
+    position: Vector3<f64>,
+    allowed: Vector2<f64>,
+}
+
+impl Survey {
+    fn new(intrinsic: &Intrinsic, point: &SurveyPoint) -> Self {
+        Self {
+            reprojection: Reprojection::new(intrinsic, point.observed, 1.0),
+            position: point.position,
+            allowed: point.residual.abs() * 1.1,
+        }
+    }
+}
+
+impl CostFunction for Survey {
+    fn residual_size(&self) -> usize {
+        2
+    }
+
+    fn evaluate(
+        &self,
+        parameters: &[&[f64]],
+        residuals: &mut [f64],
+        jacobians: Option<&mut [&mut [f64]]>,
+    ) {
+        let position = self.position.as_slice();
+        let seen = [parameters[0], parameters[1], parameters[2], position];
+        // Keeps the root from having no derivative at 0.
+        let size = |error: f64| (error * error + 1e-10).sqrt();
+        let beyond = |i: usize, error: f64| (size(error) - self.allowed[i]).max(0.0);
+        let Some(jacobians) = jacobians else {
+            self.reprojection.evaluate(&seen, residuals, None);
+            for (i, r) in residuals.iter_mut().enumerate() {
+                *r = beyond(i, *r);
+            }
+            return;
+        };
+        {
+            let mut by_position = [0.0; 6];
+            let mut blocks: Vec<&mut [f64]> = jacobians.iter_mut().map(|j| &mut **j).collect();
+            blocks.push(&mut by_position);
+            self.reprojection
+                .evaluate(&seen, residuals, Some(&mut blocks));
+        }
+        for (i, r) in residuals.iter_mut().enumerate() {
+            let error = *r;
+            *r = beyond(i, error);
+            let by = if *r > 0.0 { error / size(error) } else { 0.0 };
+            for block in jacobians.iter_mut() {
+                let width = block.len() / 2;
+                block[i * width..(i + 1) * width]
+                    .iter_mut()
+                    .for_each(|v| *v *= by);
+            }
+        }
+    }
+}
+
+enum Cost<'a> {
     Reprojection(Reprojection),
+    OnMesh(Box<OnMesh<'a>>),
+    Survey(Box<Survey>),
     Depth(Depth),
     Match(Box<Match>),
     Rotation(Box<RelativeRotation>),
     Smoothness(Box<Smoothness>),
 }
 
-impl CostFunction for Cost {
+impl CostFunction for Cost<'_> {
     fn residual_size(&self) -> usize {
         match self {
             Self::Reprojection(cost) => cost.residual_size(),
+            Self::OnMesh(cost) => cost.residual_size(),
+            Self::Survey(cost) => cost.residual_size(),
             Self::Depth(cost) => cost.residual_size(),
             Self::Match(cost) => cost.residual_size(),
             Self::Rotation(cost) => cost.residual_size(),
@@ -471,6 +654,8 @@ impl CostFunction for Cost {
     ) {
         match self {
             Self::Reprojection(cost) => cost.evaluate(parameters, residuals, jacobians),
+            Self::OnMesh(cost) => cost.evaluate(parameters, residuals, jacobians),
+            Self::Survey(cost) => cost.evaluate(parameters, residuals, jacobians),
             Self::Depth(cost) => cost.evaluate(parameters, residuals, jacobians),
             Self::Match(cost) => cost.evaluate(parameters, residuals, jacobians),
             Self::Rotation(cost) => cost.evaluate(parameters, residuals, jacobians),
@@ -567,20 +752,61 @@ struct Part {
     refined: bool,
 }
 
-struct Bundle {
-    problem: Problem<Cost>,
+/// A landmark held on a mesh: the pose of its reference view, and the plane at the landmark.
+struct Held {
+    reference: IndexT,
+    plane: Plane,
+}
+
+struct Bundle<'a> {
+    problem: Problem<Cost<'a>>,
     poses: BTreeMap<IndexT, Part>,
     /// Intrinsics and distortion.
     intrinsics: BTreeMap<IndexT, (Part, Part)>,
     landmarks: BTreeMap<IndexT, Part>,
+    held: BTreeMap<IndexT, Held>,
+}
+
+/// The landmarks held on the mesh that are not left out.
+fn held_on(
+    data: &SfmData,
+    states: &States,
+    mesh: &RayMesh,
+) -> Result<BTreeMap<IndexT, Held>, Error> {
+    let landmarks: Vec<_> = (data.landmarks.iter())
+        .filter(|&(&id, _)| state(&states.landmarks, id) != State::Ignored)
+        .filter_map(|(&id, landmark)| Some((id, landmark, landmark.reference_view?)))
+        .collect();
+    landmarks
+        .into_par_iter()
+        .map(|(id, landmark, view)| {
+            let reference = data.views.get(&view).and_then(|v| v.pose);
+            let (reference, camera) = reference
+                .and_then(|pose| Some((pose, data.poses.get(&pose)?)))
+                .ok_or(Error::IncompleteView(view))?;
+            let center = &camera.pose.center;
+            let direction = (landmark.position - center).normalize();
+            let plane = match mesh.hit(center, &direction) {
+                Some(Hit { point, normal }) => Plane { point, normal },
+                // It is not on the mesh any more: the plane faces the camera.
+                None => Plane {
+                    point: landmark.position,
+                    normal: -direction,
+                },
+            };
+            Ok((id, Held { reference, plane }))
+        })
+        .collect()
 }
 
 /// The problem of the scene, with everything free that is neither locked nor held by
 /// `states`.
-fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bundle, Error> {
-    if !data.survey_points.is_empty() {
-        return Err(Error::Unsupported("surveyed points"));
-    }
+fn build<'a>(
+    data: &SfmData,
+    options: &BundleOptions,
+    states: &States,
+    mesh: Option<&'a RayMesh>,
+) -> Result<Bundle<'a>, Error> {
     if !data.constraint_points.is_empty() {
         return Err(Error::Unsupported("constraints of points"));
     }
@@ -689,17 +915,28 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
     }
 
     let loss = Loss::new(Robust::Huber(options.huber));
+    let held = match mesh {
+        Some(mesh) => held_on(data, states, mesh)?,
+        None => BTreeMap::new(),
+    };
     let mut landmarks = BTreeMap::new();
     for (&id, landmark) in &data.landmarks {
         let state = state(&states.landmarks, id);
         if state == State::Ignored {
             continue;
         }
-        if landmark.reference_view.is_some() {
+        let on_mesh = held.get(&id).zip(mesh);
+        if on_mesh.is_none() && landmark.reference_view.is_some() {
             return Err(Error::Unsupported("landmarks held in a view's frame"));
         }
         let x = &landmark.position;
-        let point = problem.add_block(&[x.x, x.y, x.z]);
+        let point = match on_mesh {
+            Some((held, _)) => {
+                let ray = data.poses[&held.reference].pose.to_camera(*x);
+                problem.add_block(&[ray.x / ray.z, ray.y / ray.z])
+            }
+            None => problem.add_block(&[x.x, x.y, x.z]),
+        };
         problem.set_eliminated(point);
         let refined = options.refine_structure && !landmark.locked && state == State::Refined;
         if !refined {
@@ -723,6 +960,26 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
                 observation.position,
                 observation.scale,
             );
+            if let Some((held, mesh)) = on_mesh {
+                let reference = poses
+                    .get(&held.reference)
+                    .ok_or(Error::Unsupported("a landmark whose reference is left out"))?;
+                let cost = OnMesh {
+                    reprojection: cost,
+                    mesh,
+                    plane: held.plane,
+                    same_pose: reference.block == pose.block,
+                };
+                let mut blocks = vec![own.block, distortion.block, pose.block];
+                if !cost.same_pose {
+                    blocks.push(reference.block);
+                }
+                blocks.push(point);
+                problem.add_residual(Cost::OnMesh(Box::new(cost)), loss, &blocks);
+                // The mesh says how far it is. (Upstream adds the depth too, for a point that
+                // this is not.)
+                continue;
+            }
             let blocks = [own.block, distortion.block, pose.block, point];
             problem.add_residual(Cost::Reprojection(cost), loss, &blocks);
             if observation.depth > 0.0 {
@@ -785,6 +1042,25 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
         }
         problem.add_residual(Cost::Match(Box::new(cost)), loss, &blocks);
     }
+    for (view, points) in &data.survey_points {
+        let Some(view) = data.views.get(view) else {
+            continue;
+        };
+        let intrinsic = view
+            .intrinsic
+            .and_then(|id| data.intrinsics.get_key_value(&id));
+        let (Some(pose), Some((id, intrinsic))) = (pose_of(view), intrinsic) else {
+            continue;
+        };
+        let Some((own, distortion)) = intrinsics.get(id) else {
+            continue;
+        };
+        for point in points {
+            let cost = Survey::new(intrinsic, point);
+            let blocks = [own.block, distortion.block, pose];
+            problem.add_residual(Cost::Survey(Box::new(cost)), Loss::SQUARED, &blocks);
+        }
+    }
     for prior in &data.rotation_priors {
         let ends = [
             pose_of(view_of(prior.first)?),
@@ -814,6 +1090,7 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
         poses,
         intrinsics,
         landmarks,
+        held,
     })
 }
 
@@ -823,7 +1100,7 @@ fn add_smoothness(
     data: &SfmData,
     weights: &Weights,
     poses: &BTreeMap<IndexT, Part>,
-    problem: &mut Problem<Cost>,
+    problem: &mut Problem<Cost<'_>>,
 ) {
     for sequence in smoothness::sequences(data) {
         let found: Vec<Option<IndexT>> = (sequence.views.iter())
@@ -924,7 +1201,7 @@ pub fn linearize(
     data: &SfmData,
     options: &BundleOptions,
 ) -> Result<av_solver::Linearization, Error> {
-    Ok(build(data, options, &States::default())?
+    Ok(build(data, options, &States::default(), None)?
         .problem
         .linearize())
 }
@@ -936,7 +1213,18 @@ pub fn adjust(
     options: &BundleOptions,
     states: &States,
 ) -> Result<Summary, Error> {
-    let mut bundle = build(data, options, states)?;
+    adjust_on(None, data, options, states)
+}
+
+/// As [`adjust`], with the landmarks that have a reference view held on the mesh: they are where
+/// the ray from that view meets it, so that only the ray is refined.
+pub fn adjust_on(
+    mesh: Option<&RayMesh>,
+    data: &mut SfmData,
+    options: &BundleOptions,
+    states: &States,
+) -> Result<Summary, Error> {
+    let mut bundle = build(data, options, states, mesh)?;
     let summary = av_solver::solve(&mut bundle.problem, &options.solver());
     if summary.termination == Termination::Failure {
         return Ok(summary);
@@ -964,7 +1252,28 @@ pub fn adjust(
             values.params = problem.values(distortion.block).to_vec();
         }
     }
-    for (id, part) in bundle.landmarks.iter().filter(|(_, part)| part.refined) {
+    if let Some(mesh) = mesh {
+        let found: Vec<_> = (bundle.held.par_iter())
+            .filter_map(|(id, held)| {
+                let (ray, pose) = (bundle.landmarks[id], bundle.poses[&held.reference]);
+                if !ray.refined && !pose.refined {
+                    return None;
+                }
+                let pose = problem.values(pose.block);
+                let direction = ray_direction(pose, problem.values(ray.block));
+                let hit = meet(mesh, &held.plane, &center_of(pose), &direction)?;
+                Some((*id, hit.point))
+            })
+            .collect();
+        for (id, position) in found {
+            if let Some(landmark) = data.landmarks.get_mut(&id) {
+                landmark.position = position;
+            }
+        }
+    }
+    let free = |id: &IndexT| !bundle.held.contains_key(id);
+    let refined = |(id, part): &(&IndexT, &Part)| part.refined && free(id);
+    for (id, part) in bundle.landmarks.iter().filter(refined) {
         if let Some(landmark) = data.landmarks.get_mut(id) {
             let v = problem.values(part.block);
             landmark.position = Vector3::new(v[0], v[1], v[2]);
@@ -1010,8 +1319,8 @@ pub fn refine_pose(
 pub(crate) mod tests {
     use av_camera::{CameraModel, DistortionKind, UndistortionKind};
     use av_features::DescriberType;
+    use av_mesh::Mesh;
     use av_sfmdata::{CameraPose, ImageInfo, Landmark, Observation, View};
-    use rayon::prelude::*;
 
     use super::*;
 
@@ -1165,6 +1474,90 @@ pub(crate) mod tests {
                 });
                 close(&expected, &found[block], &name(&camera));
             }
+        }
+    }
+
+    /// A tilted wall in front of the cameras of [`scene`].
+    fn wall() -> RayMesh {
+        let corners = [[-50.0, -50.0], [50.0, -50.0], [50.0, 50.0], [-50.0, 50.0]];
+        RayMesh::new(Mesh {
+            points: corners
+                .map(|[x, y]| Vector3::new(x, y, 6.0 + 0.2 * x - 0.1 * y))
+                .to_vec(),
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        })
+    }
+
+    #[test]
+    fn the_derivatives_on_a_mesh_are_those_of_its_residual() {
+        let empty = RayMesh::new(Mesh {
+            points: Vec::new(),
+            triangles: Vec::new(),
+        });
+        // Without a triangle to hit, the plane stands in.
+        for (mesh, same_pose) in [(wall(), false), (wall(), true), (empty, false)] {
+            for camera in cameras() {
+                let cost = OnMesh {
+                    reprojection: Reprojection::new(&camera, Vector2::new(2300.0, 1700.0), 3.0),
+                    mesh: &mesh,
+                    plane: Plane {
+                        point: Vector3::new(0.0, 0.0, 5.0),
+                        normal: Vector3::new(0.3, 0.1, -1.0).normalize(),
+                    },
+                    same_pose,
+                };
+                let (own, distortion) = camera_values(&camera);
+                let mut parameters: Vec<&[f64]> = vec![&own, &distortion];
+                parameters.push(&[0.1, -0.2, 0.2, 0.1, -0.4, 0.3]);
+                if !same_pose {
+                    parameters.push(&[-0.1, 0.15, -0.3, -0.5, 0.2, 0.1]);
+                }
+                parameters.push(&[0.12, -0.07]);
+                let mut found: Vec<Vec<f64>> =
+                    parameters.iter().map(|p| vec![0.0; 2 * p.len()]).collect();
+                let mut jacobians: Vec<&mut [f64]> =
+                    found.iter_mut().map(Vec::as_mut_slice).collect();
+                cost.evaluate(&parameters, &mut [0.0; 2], Some(&mut jacobians));
+                for block in 0..parameters.len() {
+                    let expected = numeric(parameters[block], 2, |x, out| {
+                        let mut moved = parameters.clone();
+                        moved[block] = x;
+                        cost.evaluate(&moved, out, None);
+                    });
+                    let what = format!("{}, block {block}", name(&camera));
+                    close(&expected, &found[block], &what);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_survey_derivatives_are_those_of_its_residual() {
+        let camera = &cameras()[12];
+        let (own, distortion) = camera_values(camera);
+        let pose = [0.1, -0.2, 0.2, 0.1, -0.4, 0.3];
+        let parameters: [&[f64]; 3] = [&own, &distortion, &pose];
+        let position = Vector3::new(0.6, -0.2, 4.0);
+        let seen = camera.project(pose_from(&pose).to_camera(position));
+        let point = SurveyPoint {
+            position,
+            // Farther off than the survey was by x, nearer by y.
+            observed: seen + Vector2::new(30.0, -5.0),
+            residual: Vector2::new(-10.0, 10.0),
+        };
+        let cost = Survey::new(camera, &point);
+        let mut found: Vec<Vec<f64>> = parameters.iter().map(|p| vec![0.0; 2 * p.len()]).collect();
+        let mut jacobians: Vec<&mut [f64]> = found.iter_mut().map(Vec::as_mut_slice).collect();
+        let mut residuals = [0.0; 2];
+        cost.evaluate(&parameters, &mut residuals, Some(&mut jacobians));
+        assert!((residuals[0] - 19.0).abs() < 1e-6 && residuals[1] == 0.0);
+        for block in 0..3 {
+            let expected = numeric(parameters[block], 2, |x, out| {
+                let mut moved = parameters;
+                moved[block] = x;
+                cost.evaluate(&moved, out, None);
+            });
+            close(&expected, &found[block], "survey");
         }
     }
 

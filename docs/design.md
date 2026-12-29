@@ -30,7 +30,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-hdr` | hdr | sfmdata and below, solver |
 | `av-photometry` | photometricStereo, lightingEstimation, sphereDetection | sfmdata and below |
 | `av-matching` | matching, matchingImageCollection, imageMatching, voctree, track | ingest, multiview, solver and below |
-| `av-sfm` | sfm, calibration | matching and below, solver |
+| `av-sfm` | sfm, calibration | matching and below, mesh, solver |
 | `av-panorama` | panorama, colorHarmonization | matching and below |
 
 - One change from upstream is needed: `sfmData/MeshPointFetcher.hpp` moves into `av-mesh`. It causes the only cycle outside DepthMap, and only `sfmExpanding` and `sfmBootstrapping` use it.
@@ -603,6 +603,17 @@ A test in `camera_tracking.rs` computes the template on the film of the wall, if
 The templates also needed `exportImages` to write JPEG (`write_rgba` in `av-image/src/write.rs`, with PNG and TIFF), and the preview plugin to draw the landmarks of a scene given as its model.
 
 Two tests in `camera_tracking.rs` film something far away with a camera that turns by 86 degrees, past which a masked ball moves (`cargo test --release -p alicevision --test camera_tracking -- --ignored nodal`, a minute for both). All 24 cameras are within 0.001 degrees of where they were relative to the first, 0.007 through a lens that distorts and is calibrated, and the focal length is right to 0.02 pixels of 875. `nodalSfM` itself takes 1.7 s there, for 41,000 landmarks.
+
+### A scan of the place
+
+`sfmPoseInjecting`, `sfmSurveyInjecting`, `sfmSplitReconstructed`, `maskProcessing`, `maskEroding`, `sfmBootstrapping --method mesh` and `mesh_single`, and `sfmExpanding --meshFilename` complete Meshroom's template for camera tracking with LiDAR, but for the segmentation of its videos (`VideoSegmentationSam3`). One frame's pose in the scan is given; the others follow from it, in the scan's place and size.
+
+- **Points on the mesh** (`av-sfm/src/triangulation.rs`): a track that cannot be triangulated gets its point where the ray of one of its views meets the mesh (`av_mesh::RayMesh`), that which most of its images agree with. `--ignoreMultiviewOnPrior` does so for all tracks. In the bundle adjustment (`bundle.rs`) such a point is a direction from that view, so it stays on the mesh while the view moves.
+- **Survey points**, known places marked in images, are held by residuals of their own.
+
+`plugins/alicevision/tests/lidar_tracking.rs` films a made-up wall and computes the template through Meshroom's engine, with the wall as the scan and the pose of one frame (`cargo test --release -p alicevision --test lidar_tracking -- --ignored`, two and a half minutes). All 24 cameras are within 0.0008 of where they were, at a distance of 4, and within 0.021 after the template's last step, which smooths the path.
+
+Tried on an iPhone 12 Pro's recording: 200 frames of a room, every fifth used, against a mesh of the depths of the same frames, and compared with the phone's own positions. These are not exact either: its depths agree to 2 cm over such a stretch. Where the camera moved by 0.5 m, with the known pose and the lens held (`sfmPoseInjecting --lockPoses`, `sfmExpanding --lockAllIntrinsics`) all 40 cameras are found, typically 1.9 cm off and at most 4.5. With both free, as in the template, it is 15 cm: so short a path says too little about the lens. In another stretch only 5 of 40 cameras were found with the phone's focal length held, as the distortion was held at zero with it; with the lens free all were, typically 5.5 cm off. So lock the pose, and calibrate the lens before if the camera moves little.
 
 ## Color calibration
 

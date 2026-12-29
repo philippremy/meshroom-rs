@@ -182,6 +182,11 @@ pub fn states(sfm: &SfmData, history: &History, added: &BTreeSet<IndexT>, limit:
                 _ => {}
             }
         }
+        // One held in a view's frame needs that view, even if it does not observe it any more.
+        if let Some(view) = &landmark.reference_view {
+            let pose = sfm.views.get(view).and_then(|v| v.pose);
+            left_out |= pose.and_then(|p| states.poses.get(&p)) == Some(&State::Ignored);
+        }
         if !refined || left_out {
             states.landmarks.insert(id, State::Ignored);
         }

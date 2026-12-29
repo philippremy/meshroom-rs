@@ -6,16 +6,19 @@ use std::collections::{BTreeMap, BTreeSet};
 use av_core::IndexT;
 use av_core::progress::Progress;
 use av_matching::tracks::StoredTracks;
+use av_mesh::RayMesh;
 use av_robust::random::Mt19937;
 use av_sfmdata::{CameraPose, SfmData};
 use nalgebra::Vector2;
 use rayon::prelude::*;
 
 use crate::bootstrap::Tracks;
-use crate::bundle::{self, BundleOptions, States, adjust};
+use crate::bundle::{self, BundleOptions, States, adjust_on};
 use crate::filters::{self, Support};
 use crate::resection::{self, Correspondences, Resection};
-use crate::triangulation::{self, Triangulated, cameras, place_tracks, triangulate_tracks};
+use crate::triangulation::{
+    self, Triangulated, cameras, place_tracks, place_tracks_on, triangulate_tracks,
+};
 use crate::{coverage_score, local, smoothness};
 
 /// A view is only added along with a better one if it sees this many reconstructed tracks.
@@ -103,6 +106,7 @@ impl Mode {
 
 struct Expansion<'a> {
     options: &'a Options,
+    mesh: Option<&'a RayMesh>,
     tracks: &'a Tracks<'a>,
     history: local::History,
     /// The number the next group of views is marked with.
@@ -121,6 +125,18 @@ pub fn expand(
     options: &Options,
     progress: &Progress,
 ) -> Result<(), Error> {
+    expand_on(None, sfm, tracks, options, progress)
+}
+
+/// As [`expand`], in a place there is a mesh of: where depths would place a point, the mesh does,
+/// and keeps it.
+pub fn expand_on(
+    mesh: Option<&RayMesh>,
+    sfm: &mut SfmData,
+    tracks: &Tracks,
+    options: &Options,
+    progress: &Progress,
+) -> Result<(), Error> {
     progress.start().set_total(sfm.views.len() as u64);
     let last = sfm
         .views
@@ -130,6 +146,7 @@ pub fn expand(
         .max();
     let mut expansion = Expansion {
         options,
+        mesh,
         tracks,
         history: local::History::default(),
         round: last.unwrap_or(0) + 1,
@@ -137,7 +154,7 @@ pub fn expand(
         most: 0,
     };
 
-    // Landmarks held in a view's frame need the mesh they were made with.
+    // Landmarks held in a view's frame belong to the mesh they were made with. They are made anew.
     sfm.landmarks.retain(|_, l| l.reference_view.is_none());
     number_as_tracks(sfm, tracks.all);
     if !sfm.poses.is_empty() {
@@ -409,8 +426,15 @@ impl Expansion<'_> {
             &mut generator,
             &Progress::new("triangulate"),
         );
-        let placed = match self.options.depths {
-            Depths::Ignored => Vec::new(),
+        let placed = match (self.options.depths, self.mesh) {
+            (Depths::Ignored, _) => Vec::new(),
+            (_, Some(mesh)) => place_tracks_on(
+                mesh,
+                &self.options.triangulation,
+                &cameras,
+                self.tracks.all,
+                &numbers,
+            ),
             _ => place_tracks(
                 &self.options.triangulation,
                 &cameras,
@@ -454,7 +478,7 @@ impl Expansion<'_> {
                 }
                 _ => States::default(),
             };
-            let summary = adjust(sfm, &options.bundle, &states)?;
+            let summary = adjust_on(self.mesh, sfm, &options.bundle, &states)?;
             if summary.termination == av_solver::Termination::Failure {
                 return Err(Error::Solver(summary.message.to_string()));
             }
@@ -491,6 +515,7 @@ impl Expansion<'_> {
 mod tests {
     use av_camera::{CameraModel, DistortionKind, Intrinsic, UndistortionKind};
     use av_matching::tracks::{Observation, StoredTrack, per_view};
+    use nalgebra::Vector3;
 
     use super::*;
     use crate::bootstrap::{best_depth_pair, start_from_depths};
@@ -582,6 +607,111 @@ mod tests {
                 }
             }
         });
+    }
+
+    /// One camera known on a mesh, and the others a hair's breadth away, where points cannot be
+    /// triangulated: all are found where they are.
+    #[test]
+    fn a_scene_grows_on_a_mesh_from_one_view() {
+        let mut camera = Intrinsic::new(CameraModel::Pinhole, None, None, 4000, 3000);
+        camera.scale = Vector2::new(3000.0, 3000.0);
+        let mut truth = scene(&camera);
+        for pose in truth.poses.values_mut() {
+            pose.pose.center *= 0.02;
+        }
+        // Hills, each step 0.25 wide.
+        let height = |i: u32, j: u32| {
+            let (x, y) = (f64::from(i) * 0.25 - 8.0, f64::from(j) * 0.25 - 8.0);
+            Vector3::new(x, y, 7.0 + (1.1 * x).sin() + 0.7 * (1.7 * y).cos())
+        };
+        let points = (0..65 * 65).map(|k| height(k % 65, k / 65)).collect();
+        let triangles = (0..65 * 64u32)
+            .filter(|k| k % 65 != 64)
+            .flat_map(|k| [[k, k + 1, k + 65], [k + 1, k + 66, k + 65]])
+            .collect();
+        let mesh = RayMesh::new(av_mesh::Mesh { points, triangles });
+
+        let cameras = cameras(&truth);
+        let mut all = StoredTracks::new();
+        for k in 0..400u32 {
+            let pixel = [
+                f64::from(k * 1237 % 3900) + 50.0,
+                f64::from(k * 811 % 2900) + 50.0,
+            ];
+            let first = &cameras[&(k % 8)];
+            let point = triangulation::point_on(&mesh, first, pixel.into()).unwrap();
+            let observations = (cameras.iter())
+                .filter_map(|(&view, camera)| {
+                    let seen = camera.intrinsic.project(camera.pose.to_camera(point));
+                    let inside = seen.x > 0.0 && seen.x < 4000.0 && seen.y > 0.0 && seen.y < 3000.0;
+                    let noise = Vector2::new(f64::from(k * 7 + view).sin(), f64::from(k).cos());
+                    let o = Observation {
+                        feature: k,
+                        coords: (seen + noise * 0.2).into(),
+                        scale: 1.0,
+                        depth: -1.0,
+                    };
+                    inside.then_some((view, o))
+                })
+                .collect();
+            let track = StoredTrack {
+                describer: av_features::DescriberType::Sift,
+                observations,
+            };
+            all.insert(k as usize, track);
+        }
+        let per_view = per_view(&all);
+        let tracks = Tracks {
+            all: &all,
+            per_view: &per_view,
+        };
+        let mut start = truth.clone();
+        start.landmarks.clear();
+        start.poses.retain(|&id, _| id == 3);
+        // As sfmPoseInjecting has it: alone, the view has too few points to keep its pose. Were it
+        // not locked, all could slide along the mesh together, so little does the parallax hold.
+        let known = start.poses.get_mut(&3).unwrap();
+        known.removable = false;
+        known.locked = true;
+        for view in start.views.values_mut() {
+            view.image.width = 4000;
+            view.image.height = 3000;
+        }
+        crate::bootstrap::start_on(&mesh, &mut start, &tracks, &[3]);
+        assert!(start.landmarks.len() > 200);
+
+        let check = |sfm: &SfmData, allowed: f64| {
+            assert_eq!(sfm.poses.len(), truth.poses.len());
+            let held = sfm
+                .landmarks
+                .values()
+                .filter(|l| l.reference_view.is_some());
+            assert!(held.count() > 200);
+            for (id, found) in &sfm.poses {
+                let error = (found.pose.center - truth.poses[id].pose.center).norm();
+                assert!(error < allowed, "{id}: {error}");
+            }
+        };
+        let mut options = Options::default();
+        options.resection.iterations = 512;
+        let progress = Progress::new("");
+        let mut sfm = start.clone();
+        expand_on(Some(&mesh), &mut sfm, &tracks, &options, &progress).unwrap();
+        check(&sfm, 5e-3);
+
+        // The same from a pair.
+        let pair = RelativePose {
+            reference: 1,
+            next: 3,
+            rotation: [0.0; 3],
+            translation: [0.0; 3],
+            score: 0.0,
+            error_max: 0.0,
+        };
+        assert!(crate::bootstrap::add_second(&mut start, &tracks, &pair, 1).unwrap());
+        assert!(start.landmarks.values().all(|l| l.observations.len() == 2));
+        let error = start.poses[&1].pose.center - truth.poses[&1].pose.center;
+        assert!(error.norm() < 1e-2, "{error}");
     }
 
     /// Cameras a hair's breadth apart, where points cannot be triangulated: with depths that are

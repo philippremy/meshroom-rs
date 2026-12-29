@@ -13,6 +13,7 @@ av-core.workspace = true
 av-features.workspace = true
 av-image.workspace = true
 av-matching.workspace = true
+av-mesh.workspace = true
 av-multiview.workspace = true
 av-robust.workspace = true
 av-sfmdata.workspace = true

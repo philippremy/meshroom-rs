@@ -84,7 +84,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| `--method mesh` and `mesh_single` are refused (Meshroom's camera tracking with LiDAR) | Need mesh reading and ray casting, upstream's from Geogram, not yet chosen | `av-sfm` |
+| `--method mesh` and `mesh_single` are not compared with upstream, only with a film whose cameras are known | The baseline was not built when they were ported | `av-sfm/src/bootstrap.rs` |
 
 ## sfmExpanding
 
@@ -92,7 +92,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | --- | --- | --- |
 | Depths in tracks (`depthmapTracksInjecting`, `sfmBootstrapping --method depth`, `--enableDepthPrior`) are not compared with upstream, only with scenes whose cameras are known | The baseline was not built when they were ported | `av-sfm` |
 | Camera rigs are refused | Calibrating a rig and adjusting it are not ported | `av-sfm` |
-| `--meshFilename` is refused (Meshroom's camera tracking with LiDAR) | Needs mesh reading and ray casting, as `sfmBootstrapping` | `av-sfm` |
+| `--meshFilename` and survey points are not compared with upstream, only with scenes whose cameras are known | As `sfmBootstrapping` | `av-sfm` |
 | `--enableObservationsWeighting` is refused, and with `--useTemporalConstraint` a `--tscLand2ViewsRegWeight` or `--tscTrajLengthRegWeight` other than 0; all are off by default | Not ported | `programs/sfm_expanding.rs` |
 | The local bundle adjustment, which starts at 100 poses, is not compared with upstream | No test set that large | `av-sfm/src/local.rs` |
 | On macOS the peak memory on 41 views is 2.5 GB, of which about 2 GB was freed and is still held by the system allocator: with `MallocLargeCache=0` it is 0.4 GB (0.8 GB writing `.sfm`), in the same time. Still below upstream's 3.7 to 4.1 GB (2.7 GB with the same setting) | As in `featureExtraction`; the adjustment allocates its arrays anew each time, ever larger | `av-solver`, `av-sfm` |
@@ -108,7 +108,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| `--method from_lineup` is refused (placing an object by hand in Meshroom) | Needs mesh reading and ray casting, as `sfmBootstrapping` | `av-sfm/src/align.rs` |
+| `--method from_lineup` is refused (placing an object by hand in Meshroom) | Not built yet; the ray casting it needs is there (`av_mesh::RayMesh`) | `av-sfm/src/align.rs` |
 | `from_gps`, `from_markers` and `from_depthmaps` are only compared on data made from a scene | No images with markers or depth maps | `baseline/compare_transform.py` |
 
 ## Bundle adjustment
@@ -180,7 +180,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | Gap | Why | Where |
 | --- | --- | --- |
 | Computing runs on this machine only: no render-farm submitters, so `meshroom_batch --submit` is refused, and none of upstream's other tools (`meshroom_submit`, `meshroom_createChunks`, `meshroom_status` and so on) | Not built yet | `meshroom-core/src/compute.rs`, `meshroom-cli` |
-| `meshroom_batch` cannot set graph inputs (`-gi`), as `GraphInput` nodes are not ported, and takes images only for `CameraInit` nodes, not files for `InputFile` | No template of ours has them | `meshroom-cli/src/batch.rs` |
+| `meshroom_batch` cannot set graph inputs (`-gi`), as `GraphInput` nodes are not ported, and takes images only for `CameraInit` nodes, not files for `InputFile` | No template of ours has graph inputs; files for `InputFile` are not built yet | `meshroom-cli/src/batch.rs` |
 | The commands stop cleanly on Ctrl+C, but not when killed (`kill`, a closed terminal): then the program of the node being computed goes on, and the node stays marked as running until `--forceStatus` | The crate handles those signals only together with the one that `nohup` ignores | `meshroom-cli/src/execute.rs` |
 | Stop stops the whole computation: a single node cannot be stopped while the others go on, nor a computation run by another program | Not built yet | `meshroom/src/app.rs` |
 | The project cannot be edited while it computes; upstream locks only the nodes being computed | Simpler; the computation works on a copy of the project | `meshroom/src/app.rs` |
@@ -226,7 +226,8 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | Nodes of another major version than here are reported, not opened | Upstream's compatibility mode is not ported | `meshroom-core/src/evaluate.rs` |
 | Dynamic outputs have no value, and computing writes no values file for them | They are read from what a computation wrote | `meshroom-core` |
 | Upstream's plugins do not load: their nodes are unknown, and their project data is kept | They are Python; ours have a format of their own ([plugins.md](plugins.md)) | `meshroom-core/src/plugins.rs` |
-| Meshroom's own node types but `CopyFiles` (`Backdrop`, `InputFile`, among others) are unknown too, as are those of other plugins (`MoGe`); AliceVision's pipelines use both | Only AliceVision's descriptions and those in the export's `OWN` list were exported | `meshroom-core/nodes` |
+| Meshroom's own node types but `CopyFiles` and `InputFile` (`Backdrop`, among others) are unknown too, as are those of other plugins (`MoGe`); AliceVision's pipelines use both | Only AliceVision's descriptions and those in the export's `OWN` list were exported | `meshroom-core/nodes` |
+| `VideoSegmentationSam3` (mrSegmentation) is missing: the template `cameraTrackingLidar` cannot be computed as it is, only without its masks | Not ported yet: SAM 3 for videos | `plugins` |
 | A node linked to one of an unknown type gets no id, command line or attributes in the node editor | Its values depend on what that node gives | `meshroom-core/src/evaluate.rs` |
 
 ## Segmentation plugin

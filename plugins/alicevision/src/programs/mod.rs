@@ -32,6 +32,9 @@ mod lidar;
 pub mod lidar_decimating;
 pub mod lidar_merging;
 pub mod lidar_meshing;
+pub mod mask_eroding;
+pub mod mask_processing;
+mod masks;
 pub mod mesh_decimate;
 pub mod mesh_filtering;
 pub mod meshing;
@@ -49,6 +52,9 @@ pub mod sfm_bootstrapping;
 pub mod sfm_colorizing;
 pub mod sfm_expanding;
 pub mod sfm_merge;
+pub mod sfm_pose_injecting;
+pub mod sfm_split_reconstructed;
+pub mod sfm_survey_injecting;
 pub mod sfm_transfer;
 pub mod sfm_transform;
 pub mod sfm_triangulating;
@@ -74,6 +80,19 @@ fn mesh_format(path: &std::path::Path) -> anyhow::Result<av_mesh::MeshFormat> {
             path.display()
         )
     })
+}
+
+/// The mesh `--meshFilename` names, to send rays against.
+fn ray_mesh(file: &str) -> anyhow::Result<av_mesh::RayMesh> {
+    use anyhow::Context;
+    let mesh = av_mesh::Mesh::read(std::path::Path::new(file))
+        .with_context(|| format!("cannot read the mesh '{file}'"))?;
+    anyhow::ensure!(
+        !mesh.triangles.is_empty(),
+        "the mesh '{file}' has no triangles"
+    );
+    tracing::info!("the mesh has {} triangles", mesh.triangles.len());
+    Ok(av_mesh::RayMesh::new(mesh))
 }
 
 /// The options of `--asciiMesh`.

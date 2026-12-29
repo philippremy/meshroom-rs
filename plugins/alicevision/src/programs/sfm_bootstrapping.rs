@@ -47,7 +47,7 @@ fn command() -> Command {
                 .required(true)
                 .value_parser(["classic", "mesh", "mesh_single", "depth"])
                 .ignore_case(true)
-                .help("How to start: classic, from the pairs' relative poses, or depth, from the depths in the tracks. The others are not ported."),
+                .help("How to start: classic, from the pairs' relative poses, or depth, from the depths in the tracks, mesh, from what a view with a pose sees on a mesh and a second one, or mesh_single, from the former alone."),
         )
         .arg(
             Arg::new("tracksFilename")
@@ -68,7 +68,7 @@ fn command() -> Command {
         .arg(
             text("meshFilename")
                 .short('m')
-                .help("Mesh, for the methods that use one."),
+                .help("Mesh, for the methods mesh and mesh_single."),
         )
         .arg(text("initialPairA").help("Id, path or file name of an image to start from."))
         .arg(text("initialPairB").help("The other image to start from."))
@@ -173,9 +173,7 @@ pub(super) fn read_pairs(folder: &Path) -> anyhow::Result<Vec<RelativePose>> {
 
 fn bootstrap_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     let method = get(arguments, "method").to_ascii_lowercase();
-    if !["classic", "depth"].contains(&method.as_str()) {
-        bail!("the method '{method}' is not ported yet");
-    }
+    let on_mesh = ["mesh", "mesh_single"].contains(&method.as_str());
     let [reading, choosing, starting, writing] = av_cli::progress().steps([
         ("Read the tracks", 2.0),
         ("Choose the pair to start from", 3.0),
@@ -201,13 +199,17 @@ fn bootstrap_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         get(arguments, "initialPairB"),
     )?;
     let folder = get(arguments, "pairs");
-    if folder.is_empty() {
-        bail!("no pairs folder is given (--pairs)");
+    let mut pairs = Vec::new();
+    // Meshroom's templates give no folder where none is needed.
+    if method != "mesh_single" {
+        if folder.is_empty() {
+            bail!("no pairs folder is given (--pairs)");
+        }
+        pairs = read_pairs(Path::new(folder))?;
+        pairs.retain(|pair| filters.pass(pair));
+        tracing::info!("{} pairs to choose from", pairs.len());
     }
-    let mut pairs = read_pairs(Path::new(folder))?;
-    pairs.retain(|pair| filters.pass(pair));
-    tracing::info!("{} pairs to choose from", pairs.len());
-    if posed(&sfm).len() >= 2 {
+    if !on_mesh && posed(&sfm).len() >= 2 {
         bail!("the scene is started already: two of its views have poses");
     }
 
@@ -215,6 +217,33 @@ fn bootstrap_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         .num_threads(av_cli::threads(arguments, 0))
         .build_global()
         .context("cannot start the threads")?;
+
+    if on_mesh {
+        let known = posed(&sfm);
+        let views: Vec<IndexT> = (filters.any_of.iter().copied())
+            .filter(|view| known.contains(view))
+            .collect();
+        if views.is_empty() {
+            bail!(
+                "no view to start from has a pose in the mesh's frame (sfmPoseInjecting gives it one)"
+            );
+        }
+        let file = get(arguments, "meshFilename");
+        if file.is_empty() {
+            bail!("no mesh is given (--meshFilename)");
+        }
+        bootstrap::start_on(&super::ray_mesh(file)?, &mut sfm, &tracks, &views);
+        tracing::info!("{} landmarks on the mesh", sfm.landmarks.len());
+        if sfm.landmarks.is_empty() {
+            bail!("the views with a pose see none of the tracks on the mesh");
+        }
+        if method == "mesh_single" {
+            reading.then(&choosing);
+            choosing.then(&starting);
+            return write(arguments, sfm, &starting, &writing);
+        }
+        pairs.retain(|pair| known.contains(&pair.reference) != known.contains(&pair.next));
+    }
 
     if method == "depth" {
         reading.then(&choosing);
@@ -233,7 +262,11 @@ fn bootstrap_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     let choice = bootstrap::best_pair(&sfm, &tracks, &pairs, angles, &choosing)?
         .context("no pair is usable to start from")?;
     choosing.then(&starting);
-    bootstrap::start(&mut sfm, &tracks, choice.pair)?;
+    if !on_mesh {
+        bootstrap::start(&mut sfm, &tracks, choice.pair)?;
+    } else if !bootstrap::add_second(&mut sfm, &tracks, choice.pair, super::seed(arguments))? {
+        bail!("the second image of the best pair cannot be placed");
+    }
 
     tracing::info!("starting from the pair with score {}:", choice.score);
     for view in [choice.pair.reference, choice.pair.next] {

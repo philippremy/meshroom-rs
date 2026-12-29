@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use av_core::IndexT;
 use av_core::progress::Progress;
 use av_matching::tracks::{self, StoredTrack, StoredTracks};
+use av_mesh::RayMesh;
 use av_multiview::triangulate_in_front;
 use av_robust::random::Mt19937;
 use av_sfmdata::{CameraPose, Landmark, Observation, Pose, SfmData, View};
@@ -15,7 +16,7 @@ use crate::bundle::BundleOptions;
 use crate::coverage_score;
 use crate::relative_pose::RelativePose;
 use crate::resection::{self, Correspondences, Resection, resect};
-use crate::triangulation::point_at;
+use crate::triangulation::{Camera, point_at, point_on};
 
 /// A pair's `errorMax` is the error of one of its points, which is an inlier. Computed again
 /// it can come out a little larger.
@@ -247,15 +248,102 @@ pub fn start(sfm: &mut SfmData, tracks: &Tracks, pair: &RelativePose) -> Result<
 /// Puts the first camera at the origin and the second at `pose`.
 fn place(sfm: &mut SfmData, [first, second]: [IndexT; 2], pose: Pose) {
     for (id, pose) in [(first, Pose::default()), (second, pose)] {
-        let pose = CameraPose {
-            pose,
-            locked: false,
-            rotation_only: false,
-            removable: true,
-            uncertainty: [0.0; 6],
-        };
-        sfm.poses.insert(id, pose);
+        sfm.poses.insert(id, placed(pose));
     }
+}
+
+fn placed(pose: Pose) -> CameraPose {
+    CameraPose {
+        pose,
+        locked: false,
+        rotation_only: false,
+        removable: true,
+        uncertainty: [0.0; 6],
+    }
+}
+
+/// Starts from views whose poses are known in the frame of a mesh: a landmark for every track they
+/// see on it.
+pub fn start_on(mesh: &RayMesh, sfm: &mut SfmData, tracks: &Tracks, views: &[IndexT]) {
+    let mut landmarks = BTreeMap::new();
+    for &id in views {
+        let Some((intrinsic, pose)) = sfm.views.get(&id).and_then(|view| sfm.camera(view)) else {
+            continue;
+        };
+        let camera = Camera { intrinsic, pose };
+        let numbers = tracks.per_view.get(&id).map_or(&[][..], Vec::as_slice);
+        let found: Vec<_> = numbers
+            .par_iter()
+            .filter_map(|&number| {
+                let track = &tracks.all[&number];
+                let seen = observation(track, id)?;
+                let landmark = Landmark {
+                    describer: track.describer,
+                    // Its depth does not come from the angle it is seen under.
+                    parallax_robust: true,
+                    locked: false,
+                    reference_view: Some(id),
+                    color: [255; 3],
+                    position: point_on(mesh, &camera, seen.position)?,
+                    observations: BTreeMap::from([(id, seen)]),
+                };
+                Some((number as IndexT, landmark))
+            })
+            .collect();
+        landmarks.extend(found);
+    }
+    sfm.landmarks = landmarks;
+}
+
+/// Places the view of the pair that has no pose by the landmarks of [`start_on`] it sees, of which
+/// those that fit are kept. False if it cannot be placed.
+pub fn add_second(
+    sfm: &mut SfmData,
+    tracks: &Tracks,
+    pair: &RelativePose,
+    seed: u32,
+) -> Result<bool, Error> {
+    let first = Side::new(sfm, pair.reference)?;
+    let side = if sfm.poses.contains_key(&first.pose_id) {
+        Side::new(sfm, pair.next)?
+    } else {
+        first
+    };
+    let mut seen = Correspondences::default();
+    for (&number, landmark) in &sfm.landmarks {
+        if let Some(position) = side.position(&tracks.all[&(number as usize)]) {
+            seen.points.push(landmark.position);
+            seen.observed.push(position);
+            seen.kinds.push(landmark.describer);
+        }
+    }
+    if seen.points.len() < 3 {
+        return Ok(false);
+    }
+    let found = resect(
+        &resection::Options::default(),
+        &BundleOptions::default(),
+        side.camera,
+        &seen,
+        &mut Mt19937::new(seed),
+    )?;
+    let Some(found) = found else {
+        return Ok(false);
+    };
+    let kept: BTreeMap<_, _> = (sfm.landmarks.iter())
+        .filter_map(|(&number, landmark)| {
+            let own = observation(&tracks.all[&(number as usize)], side.id)?;
+            let projected = side.camera.project(found.pose.to_camera(landmark.position));
+            let mut landmark = landmark.clone();
+            let fits = (projected - own.position).norm() <= found.error_max;
+            landmark.observations.insert(side.id, own);
+            fits.then_some((number, landmark))
+        })
+        .collect();
+    let pose_id = side.pose_id;
+    sfm.landmarks = kept;
+    sfm.poses.insert(pose_id, placed(found.pose));
+    Ok(true)
 }
 
 /// Two views to start from by the depths of the first.

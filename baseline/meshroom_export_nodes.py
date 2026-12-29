@@ -48,7 +48,7 @@ MANUAL = {
 }
 
 # Meshroom's own nodes that are ported too; the others are Python code only.
-OWN = {"CopyFiles"}
+OWN = {"CopyFiles", "InputFile"}
 
 _sources = {}
 

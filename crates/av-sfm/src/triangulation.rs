@@ -6,6 +6,7 @@ use av_camera::Intrinsic;
 use av_core::IndexT;
 use av_core::progress::Progress;
 use av_matching::tracks::{StoredTrack, StoredTracks};
+use av_mesh::RayMesh;
 use av_multiview::point_from_rays;
 use av_robust::random::Mt19937;
 use av_robust::{Kernel, LeastSquaresKernel, lo_ransac};
@@ -259,6 +260,82 @@ pub fn triangulate_tracks(
         .collect()
 }
 
+/// Where on the mesh a view sees a pixel.
+pub(crate) fn point_on(
+    mesh: &RayMesh,
+    camera: &Camera,
+    pixel: Vector2<f64>,
+) -> Option<Vector3<f64>> {
+    let ray = point_at(camera.intrinsic, pixel, 1.0);
+    let direction = (camera.pose.rotation.transpose() * ray).normalize();
+    Some(mesh.hit(&camera.pose.center, &direction)?.point)
+}
+
+/// The observations of a track that a point agrees with.
+fn agreeing(
+    options: &Options,
+    position: Vector3<f64>,
+    seen: &[(IndexT, &Camera, &av_matching::tracks::Observation)],
+) -> BTreeMap<IndexT, Observation> {
+    seen.iter()
+        .filter(|(_, camera, o)| {
+            let projected = camera.intrinsic.project(camera.pose.to_camera(position));
+            (projected - Vector2::from(o.coords)).norm() / o.scale <= options.max_error
+        })
+        .map(|(view, _, o)| {
+            let observation = Observation {
+                feature: Some(o.feature),
+                position: o.coords.into(),
+                scale: o.scale,
+                depth: o.depth,
+            };
+            (*view, observation)
+        })
+        .collect()
+}
+
+/// The points of the tracks `numbers` on a mesh: of the points where the track's views see it
+/// there, that which most of them agree on. One view is enough.
+pub fn place_tracks_on(
+    mesh: &RayMesh,
+    options: &Options,
+    cameras: &BTreeMap<IndexT, Camera>,
+    tracks: &StoredTracks,
+    numbers: &[usize],
+) -> Vec<(usize, Landmark)> {
+    numbers
+        .par_iter()
+        .filter_map(|&number| {
+            let track = tracks.get(&number)?;
+            let seen: Vec<_> = track
+                .observations
+                .iter()
+                .filter_map(|(view, o)| Some((*view, cameras.get(view)?, o)))
+                .collect();
+            let mut best: Option<Landmark> = None;
+            for (view, camera, o) in &seen {
+                let Some(position) = point_on(mesh, camera, o.coords.into()) else {
+                    continue;
+                };
+                let observations = agreeing(options, position, &seen);
+                if observations.len() > best.as_ref().map_or(0, |b| b.observations.len()) {
+                    best = Some(Landmark {
+                        describer: track.describer,
+                        parallax_robust: true,
+                        locked: false,
+                        reference_view: Some(*view),
+                        color: [255; 3],
+                        position,
+                        observations,
+                    });
+                }
+            }
+            let landmark = best?;
+            is_ahead(&landmark, cameras).then_some((number, landmark))
+        })
+        .collect()
+}
+
 /// The point of one track at one of its measured depths: that which most of its views agree on.
 fn place_track(
     options: &Options,
@@ -269,21 +346,7 @@ fn place_track(
     for (_, camera, o) in seen.iter().filter(|(_, _, o)| o.depth > 0.0) {
         let point = point_at(camera.intrinsic, o.coords.into(), o.depth);
         let position = camera.pose.rotation.transpose() * point + camera.pose.center;
-        let observations: BTreeMap<_, _> = (seen.iter())
-            .filter(|(_, camera, o)| {
-                let projected = camera.intrinsic.project(camera.pose.to_camera(position));
-                (projected - Vector2::from(o.coords)).norm() / o.scale <= options.max_error
-            })
-            .map(|(view, _, o)| {
-                let observation = Observation {
-                    feature: Some(o.feature),
-                    position: o.coords.into(),
-                    scale: o.scale,
-                    depth: o.depth,
-                };
-                (*view, observation)
-            })
-            .collect();
+        let observations = agreeing(options, position, seen);
         if observations.len() > best.as_ref().map_or(1, |b| b.observations.len()) {
             best = Some(Landmark {
                 describer: track.describer,

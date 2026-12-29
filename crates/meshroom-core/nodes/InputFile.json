@@ -1,0 +1,32 @@
+{
+ "name": "InputFile",
+ "version": "1.0",
+ "category": "Meshroom/Inputs",
+ "documentation": "This node is an init node that receives a File.",
+ "kind": "python",
+ "mrNodeType": "INIT",
+ "size": {
+  "static": 1
+ },
+ "pythonMethods": [],
+ "inputs": [
+  {
+   "type": "File",
+   "name": "inputFile",
+   "label": "Input File",
+   "description": "A file or folder to use as the input.",
+   "exposed": true,
+   "value": ""
+  }
+ ],
+ "outputs": [],
+ "fileDescription": {
+  "inputs": {
+   "inputFile": {
+    "type": "File",
+    "value": ""
+   }
+  },
+  "outputs": {}
+ }
+}

@@ -35,7 +35,7 @@ mod uvatlas;
 mod views;
 mod visibility;
 
-pub use bvh::TriangleBvh;
+pub use bvh::{Hit, RayMesh, TriangleBvh};
 pub use cameras::{Camera, Cameras, Error};
 pub use clean::{Cleaner, post_process, remove_free_points};
 pub use closest::point_triangle;
