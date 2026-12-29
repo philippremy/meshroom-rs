@@ -6,7 +6,7 @@ Copied from [AliceVision](https://github.com/alicevision/AliceVision) (MPL-2.0) 
 | --- | --- |
 | `templates/` | `meshroom/*.mgt` |
 
-`COPYING.md` and `standard-licenses/` are ours: see `src/licenses.rs`.
+`COPYING.md`, `standard-licenses/` and `templates/photogrammetryPlainSurfaces.mgt` (`photogrammetry.mgt` with the depth plugins) are ours: see `src/licenses.rs`.
 
 Unchanged but for `cameraTracking.mgt` and the object templates (`photogrammetryObject*.mgt`), whose segmentation asked for `main`, which finds nothing: their `prompt` is empty, and the turntable's `FeatureExtraction` has the `maskExtension` of its masks, `exr`. The one for two sides had 120 of its author's photos in the second `CameraInit`; they are removed. In `cameraTracking.mgt`, `SfMTriangulation` took the input of `SfMTransfer`, which has no poses, instead of its output. In `cameraTrackingDepth.mgt`, our `DepthAnything3` takes the place of `MoGe`, which there is no plugin for. See `docs/upstream-quirks.md`.
 

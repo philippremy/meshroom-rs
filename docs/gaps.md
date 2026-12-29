@@ -245,7 +245,6 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| No template uses it: the nodes have to be added and two settings of `Meshing` and `MeshFiltering` changed by hand | To be decided | `plugins/depth-fill` |
 | All images are fitted at once, in memory, so it cannot be split over machines | They depend on each other; only small maps are kept | `plugins/depth-fill/src/fill.rs` |
 | Tried on two sets of photos only | No others with plain surfaces at hand | `plugins/depth-fill` |
 
