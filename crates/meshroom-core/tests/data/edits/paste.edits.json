@@ -1,0 +1,44 @@
+[
+ [
+  "set",
+  "FeatureMatching_1.label",
+  "Copied"
+ ],
+ [
+  "copy",
+  [
+   "Texturing_1",
+   "FeatureMatching_1",
+   "TracksBuilding_1",
+   "FeatureExtraction_1"
+  ]
+ ],
+ [
+  "paste",
+  [
+   500,
+   700
+  ]
+ ],
+ [
+  "remove_nodes",
+  [
+   "TracksBuilding_1"
+  ]
+ ],
+ [
+  "paste",
+  [
+   501,
+   1200
+  ]
+ ],
+ [
+  "paste_text",
+  "{\"CameraInit_7\": {\"nodeType\": \"CameraInit\", \"version\": \"13.0\"}}",
+  [
+   10,
+   20
+  ]
+ ]
+]

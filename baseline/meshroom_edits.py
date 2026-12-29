@@ -17,7 +17,7 @@ import sys
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QCoreApplication
+from PySide6.QtCore import QCoreApplication, QPoint
 
 import meshroom
 from meshroom.common import Backend
@@ -99,7 +99,35 @@ SCENARIOS = {
         ["duplicate_from", ["Meshing_1"]],
         ["remove_from", ["Texturing_1"]],
     ],
+    # Links between the nodes copied stay, those to others do not; a list loses such items.
+    "paste": [
+        ["set", "FeatureMatching_1.label", "Copied"],
+        ["copy", ["Texturing_1", "FeatureMatching_1", "TracksBuilding_1", "FeatureExtraction_1"]],
+        ["paste", [500, 700]],
+        ["remove_nodes", ["TracksBuilding_1"]],
+        ["paste", [501, 1200]],
+        ["paste_text", '{"CameraInit_7": {"nodeType": "CameraInit", "version": "13.0"}}', [10, 20]],
+    ],
+    "arrange": [
+        ["align_horizontally", ["Meshing_1", "DepthMap_1", "FeatureMatching_1"]],
+        # Apart in height: the port moves nodes that would cover each other.
+        ["move", "CameraInit_1", [0, 400]],
+        ["align_vertically", ["CameraInit_1", "Texturing_1"]],
+        ["color", ["Meshing_1", "Texturing_1"], "#02627E"],
+        ["color", ["Texturing_1"], ""],
+    ],
+    "layout": [
+        ["remove_nodes", ["ImageMatching_1"]],
+        ["layout"],
+    ],
 }
+
+
+CLIPBOARD = [""]
+
+
+def select(ui, names):
+    ui.selectNodes([ui.graph.node(n) for n in names])
 
 
 def attribute(ui, name):
@@ -141,6 +169,24 @@ def apply(ui, edit):
         ui.duplicateNodes([graph.node(n) for n in args[0]])
     elif operation == "duplicate_from":
         ui.duplicateNodesFrom([graph.node(n) for n in args[0]])
+    elif operation == "copy":
+        select(ui, args[0])
+        CLIPBOARD[0] = ui.getSelectedNodesContent()
+    elif operation == "paste":
+        ui.pasteNodes(CLIPBOARD[0], QPoint(*args[0]))
+    elif operation == "paste_text":
+        ui.pasteNodes(args[0], QPoint(*args[1]))
+    elif operation == "align_horizontally":
+        select(ui, args[0])
+        ui.alignHorizontally()
+    elif operation == "align_vertically":
+        select(ui, args[0])
+        ui.alignVertically()
+    elif operation == "color":
+        select(ui, args[0])
+        ui.setSelectedNodesColor(args[1])
+    elif operation == "layout":
+        ui.layout.reset()
     else:
         raise ValueError(operation)
 
@@ -168,6 +214,9 @@ def main(directory):
         for edit in edits:
             apply(ui, edit)
         ui.graph.save(os.path.join(directory, f"{name}.saved.mg"), setupProjectFile=False)
+        if any(edit[0] == "copy" for edit in edits):
+            with open(os.path.join(directory, f"{name}.clipboard.json"), "w", encoding="utf-8") as file:
+                file.write(CLIPBOARD[0])
         with open(os.path.join(directory, f"{name}.edits.json"), "w", encoding="utf-8") as file:
             json.dump(edits, file, indent=1)
             file.write("\n")

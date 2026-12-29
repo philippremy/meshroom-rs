@@ -204,6 +204,9 @@ fn run(document: Option<model::Document>, started: Instant) -> eframe::Result {
                 if flag("MESHROOM_ADDING") {
                     app.show_adding();
                 }
+                if flag("MESHROOM_ARRANGE") {
+                    app.arrange();
+                }
                 if flag("MESHROOM_LOG") {
                     app.show_log();
                 }

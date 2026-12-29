@@ -45,7 +45,16 @@ pub enum Change {
     Duplicate(Vec<String>),
     DuplicateFrom(Vec<String>),
     /// Nodes to their new places.
-    Move(Vec<(String, [i64; 2])>),
+    Move(edit::Places),
+    /// Nodes to their new places, all at once: what this is called.
+    Arrange(edit::Places, &'static str),
+    /// The nodes in a text from the clipboard, around a place.
+    Paste {
+        text: String,
+        position: [f64; 2],
+    },
+    /// Nodes copied to the clipboard and taken away.
+    Cut(Vec<String>),
     /// A node added with inputs set, as one change: (input, value).
     AddWith {
         node_type: String,
@@ -85,6 +94,9 @@ impl Change {
             Change::DuplicateFrom(_) => "Duplicate Nodes From Selected Nodes".into(),
             Change::Move(nodes) if nodes.len() == 1 => format!("Move {}", nodes[0].0),
             Change::Move(_) => "Move Selected Nodes".into(),
+            Change::Arrange(_, label) => (*label).into(),
+            Change::Paste { .. } => "Paste Nodes".into(),
+            Change::Cut(_) => "Cut Nodes".into(),
             Change::ExtraArguments { node, .. } => format!("Set Extra Arguments of '{node}'"),
             Change::AddWith { label, .. } | Change::SetAll { label, .. } => label.clone(),
         }
@@ -129,7 +141,7 @@ impl Change {
                     .ok_or_else(|| edit::Error::NoType(node_type.clone()))?;
                 return Ok(vec![project.add_node(desc, *position)]);
             }
-            Change::Remove(nodes) => {
+            Change::Remove(nodes) | Change::Cut(nodes) => {
                 for node in nodes {
                     project.remove_node(registry, node)?;
                 }
@@ -139,10 +151,13 @@ impl Change {
             Change::DuplicateFrom(nodes) => {
                 return project.duplicate_from(registry, context, &names(nodes));
             }
-            Change::Move(nodes) => {
+            Change::Move(nodes) | Change::Arrange(nodes, _) => {
                 for (node, position) in nodes {
                     project.move_node(node, *position)?;
                 }
+            }
+            Change::Paste { text, position } => {
+                return project.paste(registry, text, *position);
             }
             Change::ExtraArguments { node, text } => {
                 project.set_extra_arguments(node, text)?;

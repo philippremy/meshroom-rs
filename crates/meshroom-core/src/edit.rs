@@ -19,17 +19,22 @@ use crate::{
     python,
 };
 
+mod clipboard;
+mod layout;
+
+pub use layout::Places;
+
 /// The Meshroom release whose files are written: the one the port follows, and is called after
 /// (`Cargo.toml`, with a `-`).
 pub const RELEASE_VERSION: &str = "2026.1.0+develop";
 /// The version of the file format written.
 pub const FILE_VERSION: &str = "2.2";
 
-/// Upstream's layout of new and duplicated nodes, in points.
 /// The key of a node's extra arguments in a project file: a port addition, beside the
 /// node's sections, where upstream reads past it and drops it when it saves.
 pub const EXTRA_ARGUMENTS: &str = "extraArguments";
 
+/// Upstream's layout of new and duplicated nodes, in points.
 const NODE_HEIGHT: i64 = 120;
 const GRID_SPACING: i64 = 40;
 
@@ -43,6 +48,10 @@ pub enum Error {
     NoAttribute(String, String),
     #[error("{0}: {1}")]
     Value(String, String),
+    #[error("there are no nodes in the clipboard")]
+    NoNodesInText,
+    #[error("the nodes would depend on themselves")]
+    Cycle,
 }
 
 /// A step along an attribute's path, such as `viewpoints[0].path`.
@@ -819,6 +828,12 @@ impl Project {
 
     /// The file upstream writes for the project, as `Graph.save` does.
     pub fn saved_text(&self, registry: &Registry, context: &Context) -> String {
+        python::json(&self.to_file(registry, context, None))
+    }
+
+    /// What `saved_text` writes, of all nodes or only these.
+    fn to_file(&self, registry: &Registry, context: &Context, only: Option<&[&str]>) -> Value {
+        let wanted = |name: &str| only.is_none_or(|only| only.contains(&name));
         let evaluation = evaluate::evaluate(self, registry, context);
         let mut header = Map::new();
         header.insert("releaseVersion".into(), RELEASE_VERSION.into());
@@ -833,8 +848,11 @@ impl Project {
         // Of each type, the last node's description: expressions give values
         // that depend on the node.
         let mut descriptions: BTreeMap<String, Value> = BTreeMap::new();
-        for (_, node) in &evaluation {
+        for (name, node) in &evaluation {
             let Ok(node) = node else { continue };
+            if !wanted(name) {
+                continue;
+            }
             let Some(mut described) = node.desc.file_description.clone() else {
                 continue;
             };
@@ -861,7 +879,7 @@ impl Project {
             .iter()
             .filter_map(|(name, node)| Some((name.as_str(), node.as_ref().ok()?)))
             .collect();
-        let mut names: Vec<&String> = self.nodes().keys().collect();
+        let mut names: Vec<&String> = self.nodes().keys().filter(|n| wanted(n)).collect();
         names.sort();
         let graph: Map<String, Value> = names
             .into_iter()
@@ -872,12 +890,11 @@ impl Project {
                 )
             })
             .collect();
-        let root = json!({
+        json!({
             "header": header,
             "nodeDescriptions": descriptions,
             "graph": graph,
-        });
-        python::json(&root)
+        })
     }
 
     /// Whether the nodes' links make a cycle, which upstream refuses.

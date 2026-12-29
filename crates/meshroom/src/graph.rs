@@ -1,7 +1,8 @@
 //! The graph editor's canvas, with upstream's gestures: a box selects, a node
 //! dragged moves the selection, a pin dragged to another links them; the
-//! middle button, or Alt with the left one, pans. Changes go back to the
-//! caller to make.
+//! middle button, or Alt with the left one, pans; Alt and a click selects what
+//! follows a node, Ctrl and Alt draw a line that cuts edges. Changes go back to
+//! the caller to make.
 
 use std::path::Path;
 
@@ -26,6 +27,23 @@ const STRIPE: f32 = 3.0;
 /// The bar of a running node.
 const PROGRESS: f32 = 4.0;
 const ROW: f32 = 15.0;
+/// Upstream's colours for nodes.
+const COLORS: [[u8; 3]; 14] = [
+    [0xE3, 0x5C, 0x03],
+    [0xFF, 0xAD, 0x7D],
+    [0xD0, 0xAE, 0x22],
+    [0xC9, 0xC7, 0x70],
+    [0x3D, 0x69, 0x53],
+    [0x79, 0xC6, 0x2F],
+    [0x02, 0x62, 0x7E],
+    [0x2C, 0xB9, 0xCC],
+    [0x14, 0x53, 0xE6],
+    [0x50, 0x7D, 0xD0],
+    [0x4D, 0x3E, 0x5C],
+    [0xA2, 0x52, 0xBD],
+    [0xB6, 0x15, 0x18],
+    [0xC1, 0x61, 0x62],
+];
 /// How near, in points, the pointer has to be to a pin or an edge.
 const REACH: f32 = 7.0;
 
@@ -42,6 +60,10 @@ pub enum Action {
     /// A node double-clicked: show what it computed.
     Open(usize),
     Change(Change),
+    /// Put these nodes on the clipboard.
+    Copy(Vec<String>),
+    /// And take them away.
+    Cut(Vec<String>),
     /// Compute these nodes and what they need.
     Compute(Vec<String>),
     /// Remove what these nodes computed.
@@ -59,6 +81,17 @@ enum Drag {
     Box(Pos2, Modifiers),
     /// From a pin: the node, where on it, and the link it would make.
     Link(usize, Anchor, String),
+    /// A line that cuts the edges it crosses: from where, in graph units.
+    Cut(Pos2),
+}
+
+/// The search for nodes: what for, and which of those found was gone to last.
+#[derive(Default)]
+struct Search {
+    text: String,
+    at: Option<usize>,
+    /// Put the keyboard into the field in the next frame.
+    focus: bool,
 }
 
 /// What a right click was on.
@@ -78,6 +111,14 @@ pub struct Canvas {
     menu: Option<Menu>,
     /// The menu of node types to add: where, in graph units, and the search.
     adding: Option<(Pos2, String)>,
+    search: Search,
+    /// Whether the colours are shown.
+    palette: bool,
+    /// The clipboard was asked for from the menu: where its nodes go, in graph
+    /// units, and when, as nothing comes back if it holds no text.
+    pasting: Option<(Pos2, f64)>,
+    /// Where the pointer was at the last right click, in graph units.
+    clicked: Pos2,
     /// Whether keys typed are for the graph: the last click was in it.
     focused: bool,
     /// A computation runs: nothing else can be computed or removed.
@@ -94,6 +135,10 @@ impl Default for Canvas {
             drag: None,
             menu: None,
             adding: None,
+            search: Search::default(),
+            palette: false,
+            pasting: None,
+            clicked: Pos2::ZERO,
             focused: false,
             computing: false,
         }
@@ -224,10 +269,27 @@ impl Canvas {
         self.fit = Some(Fit::All);
     }
 
+    /// Puts the keyboard into the search for nodes.
+    pub fn search(&mut self) {
+        self.search.focus = true;
+    }
+
     /// Opens the menu of node types in the middle of the graph.
     #[cfg(feature = "screenshot")]
     pub fn open_adding(&mut self) {
         self.adding = Some((pos2(0.0, 0.0), "feat".into()));
+    }
+
+    /// Lays the graph out, shows the colours and searches, for a picture.
+    #[cfg(feature = "screenshot")]
+    pub fn show_arranged(&mut self, document: &Document) -> Option<Action> {
+        self.fit();
+        self.search.text = "map".into();
+        self.palette = true;
+        let selection = std::mem::take(&mut self.selection);
+        let action = self.arrange(document, Arrange::Layout);
+        self.selection = selection;
+        action
     }
 
     /// Selects just these nodes, such as those a change made.
@@ -297,9 +359,15 @@ impl Canvas {
 
         // Gestures.
         if response.drag_started() {
-            let start = response.interact_pointer_pos();
+            // Where the button went down: a quick hand is further by now.
+            let start = ui
+                .input(|i| i.pointer.press_origin())
+                .or(response.interact_pointer_pos());
             let middle = response.dragged_by(PointerButton::Middle);
-            if middle || modifiers.alt {
+            let primary = response.dragged_by(PointerButton::Primary);
+            if primary && modifiers.alt && modifiers.command {
+                self.drag = start.map(|p| Drag::Cut(to_graph(p)));
+            } else if middle || modifiers.alt {
                 self.drag = Some(Drag::Pan);
             } else if response.dragged_by(PointerButton::Primary) {
                 if let Some((node, at)) = start.and_then(|p| self.pin_at(document, p, origin, true))
@@ -367,6 +435,17 @@ impl Canvas {
                         *selected = self.selection.last().and_then(|n| document.find(n));
                     }
                 }
+                Some(Drag::Cut(from)) => {
+                    let line = pointer.map(|to| [origin + from.to_vec2() * zoom, to]);
+                    let cut = line.map_or(Vec::new(), |l| self.edges_across(document, l, origin));
+                    if !cut.is_empty() {
+                        let links = cut.into_iter().map(|i| {
+                            let edge = &document.edges[i];
+                            (document.nodes[edge.to.0].name.clone(), edge.target.clone())
+                        });
+                        actions.push(Action::Change(Change::Disconnects(links.collect())));
+                    }
+                }
                 Some(Drag::Link(_, _, source)) => {
                     if let Some((node, Anchor::Input(row))) =
                         pointer.and_then(|p| self.pin_at(document, p, origin, false))
@@ -388,7 +467,17 @@ impl Canvas {
             match node {
                 Some(node) => {
                     let name = document.nodes[node].name.clone();
-                    if modifiers.command {
+                    if modifiers.alt {
+                        // The nodes that follow, and this one last: it is the one shown.
+                        if !modifiers.shift {
+                            self.selection.clear();
+                        }
+                        let mut following = document.project.descendants(&[&name]);
+                        following.retain(|n| *n != name);
+                        following.push(name);
+                        self.selection.retain(|n| !following.contains(n));
+                        self.selection.extend(following);
+                    } else if modifiers.command {
                         if let Some(at) = self.selection.iter().position(|n| *n == name) {
                             self.selection.remove(at);
                         } else {
@@ -407,6 +496,16 @@ impl Canvas {
                     self.selection.clear();
                     *selected = None;
                 }
+                None if modifiers.alt => {
+                    let at = response.interact_pointer_pos();
+                    if let Some(edge) = at.and_then(|p| self.edge_at(document, p, origin)) {
+                        let edge = &document.edges[edge];
+                        actions.push(Action::Change(Change::Disconnect {
+                            node: document.nodes[edge.to.0].name.clone(),
+                            path: edge.target.clone(),
+                        }));
+                    }
+                }
                 None => {}
             }
         }
@@ -417,6 +516,7 @@ impl Canvas {
         }
         if response.secondary_clicked() {
             let at = response.interact_pointer_pos();
+            self.clicked = at.map_or(self.clicked, to_graph);
             if let Some(node) = under(at) {
                 let name = document.nodes[node].name.clone();
                 // A right click on a node out of the selection selects it.
@@ -441,6 +541,7 @@ impl Canvas {
             ui,
             document,
             pointer.filter(|p| area.contains(*p)).map(to_graph),
+            to_graph(area.center()),
             &mut actions,
         );
 
@@ -472,13 +573,21 @@ impl Canvas {
         let hovered_edge = pointer
             .filter(|p| area.contains(*p) && self.drag.is_none())
             .and_then(|p| self.edge_at(document, p, origin));
+        let cut = match (&self.drag, pointer) {
+            (Some(Drag::Cut(from)), Some(to)) => {
+                self.edges_across(document, [screen(*from), to], origin)
+            }
+            _ => Vec::new(),
+        };
         for (i, edge) in document.edges.iter().enumerate() {
             let from = &document.nodes[edge.from.0];
             let to = &document.nodes[edge.to.0];
             let a = place(from, anchor(from, edge.from.1, true));
             let b = place(to, anchor(to, edge.to.1, false));
             let near = self.selection.contains(&from.name) || self.selection.contains(&to.name);
-            let color = if near || hovered_edge == Some(i) {
+            let color = if cut.contains(&i) {
+                theme::ERROR
+            } else if near || hovered_edge == Some(i) {
                 theme::SELECTED
             } else {
                 theme::text()
@@ -577,6 +686,12 @@ impl Canvas {
                     );
                 }
             }
+            Some(Drag::Cut(from)) => {
+                if let Some(to) = pointer {
+                    painter.line_segment([screen(*from), to], Stroke::new(1.5, theme::ERROR));
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+                }
+            }
             Some(Drag::Link(node, at, source)) => {
                 if let Some(to) = pointer {
                     let a = screen(anchor(&document.nodes[*node], *at, true));
@@ -616,10 +731,182 @@ impl Canvas {
                 {
                     self.adding = Some((to_graph(area.center()), String::new()));
                 }
+                self.arrange_buttons(ui, document, &mut actions);
+                ui.separator();
+                self.search_field(ui, document, area.size(), selected);
                 ui.label(format!("{:.0}%", self.zoom * 100.0));
             });
         });
         actions
+    }
+
+    /// Upstream's Auto-Layout, its alignments, which it only has keys for, and its colours.
+    fn arrange_buttons(
+        &mut self,
+        ui: &mut egui::Ui,
+        document: &Document,
+        actions: &mut Vec<Action>,
+    ) {
+        let several = self.selection.len() > 1;
+        if ui
+            .button(icons::LINEAR_SCALE)
+            .tip(if several {
+                "Lay out the selected nodes"
+            } else {
+                "Lay out the whole graph"
+            })
+            .clicked()
+        {
+            actions.extend(self.arrange(document, Arrange::Layout));
+            if !several {
+                self.fit();
+            }
+        }
+        let colors = ui
+            .add_enabled(
+                !self.selection.is_empty(),
+                egui::Button::new(icons::PALETTE),
+            )
+            .tip("Colour the selected nodes (C)");
+        if colors.clicked() {
+            self.palette ^= true;
+        }
+        self.palette &= !self.selection.is_empty();
+        let mut chosen = None;
+        egui::Popup::from_response(&colors)
+            .open_bool(&mut self.palette)
+            .align(egui::RectAlign::TOP)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| {
+                ui.spacing_mut().item_spacing = vec2(3.0, 3.0);
+                let swatch = |ui: &mut egui::Ui, color: Color32| {
+                    let (rect, swatch) =
+                        ui.allocate_exact_size(vec2(22.0, 22.0), egui::Sense::click());
+                    ui.painter().rect_filled(rect, 2.0, color);
+                    if swatch.hovered() {
+                        let stroke = Stroke::new(1.5, theme::text());
+                        ui.painter()
+                            .rect_stroke(rect, 2.0, stroke, StrokeKind::Inside);
+                    }
+                    (rect, swatch)
+                };
+                egui::Grid::new("node colours")
+                    .min_col_width(0.0)
+                    .spacing([3.0, 3.0])
+                    .show(ui, |ui| {
+                        let (rect, none) = swatch(ui, Color32::WHITE);
+                        let line = [rect.left_bottom(), rect.right_top()];
+                        ui.painter()
+                            .line_segment(line, Stroke::new(2.0, theme::ERROR));
+                        if none.on_hover_text("No colour").clicked() {
+                            chosen = Some(String::new());
+                        }
+                        for (i, [r, g, b]) in COLORS.into_iter().enumerate() {
+                            if (i + 1) % 5 == 0 {
+                                ui.end_row();
+                            }
+                            if swatch(ui, Color32::from_rgb(r, g, b)).1.clicked() {
+                                chosen = Some(format!("#{r:02X}{g:02X}{b:02X}"));
+                            }
+                        }
+                    });
+            });
+        if let Some(color) = chosen {
+            self.palette = false;
+            let values = self.selection.iter().filter(|name| {
+                let node = document.find(name).map(|i| &document.nodes[i]);
+                node.is_some_and(|n| n.result.is_ok())
+            });
+            actions.push(Action::Change(Change::SetAll {
+                values: values
+                    .map(|n| (n.clone(), "color".into(), color.clone().into()))
+                    .collect(),
+                label: "Set Nodes Color".into(),
+            }));
+        }
+    }
+
+    fn arrange(&self, document: &Document, how: Arrange) -> Option<Action> {
+        let names: Vec<&str> = self.selection.iter().map(String::as_str).collect();
+        let project = &document.project;
+        let height = |name: &str| {
+            let node = document.find(name).map(|i| &document.nodes[i]);
+            node.map_or(0, |n| rect(n).height().ceil() as i64)
+        };
+        let (places, label) = match how {
+            Arrange::Layout => (project.auto_layout(&names, height), "Graph Auto-Layout"),
+            Arrange::Row => (
+                project.align_horizontally(&names),
+                "Align nodes horizontally",
+            ),
+            Arrange::Column => (
+                project.align_vertically(&names, height),
+                "Align nodes vertically",
+            ),
+        };
+        (!places.is_empty()).then(|| Action::Change(Change::Arrange(places, label)))
+    }
+
+    /// Upstream's search: Enter and the arrows go from one node found to the next.
+    fn search_field(
+        &mut self,
+        ui: &mut egui::Ui,
+        document: &Document,
+        size: Vec2,
+        selected: &mut Option<usize>,
+    ) {
+        let field = ui.add(
+            egui::TextEdit::singleline(&mut self.search.text)
+                .hint_text(icons::with(icons::SEARCH, "Search"))
+                .desired_width(130.0),
+        );
+        if std::mem::take(&mut self.search.focus) {
+            field.request_focus();
+        }
+        if field.changed() {
+            self.search.at = None;
+        }
+        let found = found(document, &self.search.text);
+        if self.search.text.is_empty() {
+            return;
+        }
+        let mut step = None;
+        if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+            step = Some(!ui.input(|i| i.modifiers.shift));
+            field.request_focus();
+        }
+        let any = !found.is_empty();
+        let back = egui::Button::new(icons::NAVIGATE_BEFORE);
+        if ui
+            .add_enabled(any, back)
+            .tip("Previous (Shift+Enter)")
+            .clicked()
+        {
+            step = Some(false);
+        }
+        let next = egui::Button::new(icons::NAVIGATE_NEXT);
+        if ui.add_enabled(any, next).tip("Next (Enter)").clicked() {
+            step = Some(true);
+        }
+        if let Some(forward) = step
+            && any
+        {
+            let count = found.len();
+            let at = match (self.search.at, forward) {
+                (None, true) => 0,
+                (None, false) => count - 1,
+                (Some(at), true) => (at + 1) % count,
+                (Some(at), false) => (at + count - 1) % count,
+            };
+            self.search.at = Some(at);
+            let node = found[at.min(count - 1)];
+            self.selection = vec![document.nodes[node].name.clone()];
+            *selected = Some(node);
+            self.zoom = self.zoom.max(1.0);
+            self.pan = size / 2.0 - rect(&document.nodes[node]).center().to_vec2() * self.zoom;
+        }
+        let at = self.search.at.map_or(0, |at| at + 1);
+        ui.label(format!("{at}/{}", found.len()));
     }
 
     /// Upstream's keys over the graph.
@@ -628,13 +915,41 @@ impl Canvas {
         ui: &egui::Ui,
         document: &Document,
         pointer: Option<Pos2>,
+        middle: Pos2,
         actions: &mut Vec<Action>,
     ) {
+        // What the menu asked for comes back as if pasted with the keys.
+        let now = ui.input(|i| i.time);
+        let asked = self.pasting.filter(|(_, when)| now - when < 1.0);
+        self.pasting = asked;
+        if let Some((at, _)) = asked
+            && let Some(text) = pasted(ui)
+        {
+            self.pasting = None;
+            actions.push(paste(text, at));
+        }
         let typing = ui.ctx().memory(|m| m.focused().is_some());
         if !self.focused || typing || self.adding.is_some() {
             return;
         }
+        if let Some(text) = pasted(ui) {
+            actions.push(paste(text, pointer.unwrap_or(middle)));
+        }
         let names = self.selection.clone();
+        let (copy, cut) = ui.input(|i| {
+            let any = |wanted: fn(&egui::Event) -> bool| i.events.iter().any(wanted);
+            (
+                any(|e| matches!(e, egui::Event::Copy)),
+                any(|e| matches!(e, egui::Event::Cut)),
+            )
+        });
+        let (row, column, color) = ui.input_mut(|i| {
+            (
+                i.consume_key(Modifiers::SHIFT, Key::H),
+                i.consume_key(Modifiers::SHIFT, Key::V),
+                i.consume_key(Modifiers::NONE, Key::C),
+            )
+        });
         let (alt, delete, duplicate, disconnect, tab, escape) = ui.input_mut(|i| {
             let alt = i.modifiers.alt;
             let pressed = |i: &mut egui::InputState, key| {
@@ -657,6 +972,20 @@ impl Canvas {
         }
         if names.is_empty() {
             return;
+        }
+        if cut {
+            actions.push(Action::Cut(names.clone()));
+        } else if copy {
+            actions.push(Action::Copy(names.clone()));
+        }
+        if row {
+            actions.extend(self.arrange(document, Arrange::Row));
+        }
+        if column {
+            actions.extend(self.arrange(document, Arrange::Column));
+        }
+        if color {
+            self.palette ^= true;
         }
         if delete {
             actions.push(Action::Change(if alt {
@@ -688,7 +1017,8 @@ impl Canvas {
         let names = self.selection.clone();
         let plural = if names.len() > 1 { "Nodes" } else { "Node" };
         let mut chosen = None;
-        response.context_menu(|ui| match &self.menu {
+        let mut arrange = None;
+        let menu = response.context_menu(|ui| match &self.menu {
             Some(Menu::Nodes) => {
                 let folder = selected
                     .and_then(|i| document.nodes.get(i))
@@ -738,18 +1068,64 @@ impl Canvas {
                     actions.push(Action::ClearPending(names.clone()));
                     ui.close();
                 }
-                let computed = nodes
-                    .iter()
-                    .any(|n| n.folder.as_deref().is_some_and(Path::is_dir));
+                let names_given: Vec<&str> = names.iter().map(String::as_str).collect();
+                let following = document.project.descendants(&names_given);
+                let computed = |names: &[String]| {
+                    let nodes = names.iter().filter_map(|n| document.find(n));
+                    let mut folders = nodes.filter_map(|i| document.nodes[i].folder.as_deref());
+                    folders.any(Path::is_dir)
+                };
+                ui.horizontal(|ui| {
+                    let text = icons::with(icons::DELETE_SWEEP, "Delete Data");
+                    let one = egui::Button::new(text);
+                    if ui.add_enabled(idle && computed(&names), one).clicked() {
+                        actions.push(Action::DeleteData(names.clone()));
+                        ui.close();
+                    }
+                    let all = egui::Button::new("From Here");
+                    if ui
+                        .add_enabled(idle && computed(&following), all)
+                        .tip("Delete Data of these and of the nodes that depend on them")
+                        .clicked()
+                    {
+                        actions.push(Action::DeleteData(following.clone()));
+                        ui.close();
+                    }
+                });
+                ui.separator();
+                let text = icons::with(icons::CONTENT_CUT, &format!("Cut {plural}"));
+                if ui.button(text).clicked() {
+                    actions.push(Action::Cut(names.clone()));
+                    ui.close();
+                }
+                let text = icons::with(icons::CONTENT_COPY, &format!("Copy {plural}"));
+                if ui.button(text).clicked() {
+                    actions.push(Action::Copy(names.clone()));
+                    ui.close();
+                }
+                let text = icons::with(icons::CONTENT_PASTE, "Paste Nodes");
                 if ui
-                    .add_enabled(
-                        idle && computed,
-                        egui::Button::new(icons::with(icons::DELETE_SWEEP, "Delete Data")),
-                    )
+                    .button(text)
+                    .tip("The nodes copied, here or in another project")
                     .clicked()
                 {
-                    actions.push(Action::DeleteData(names.clone()));
+                    self.pasting = Some((self.clicked, ui.input(|i| i.time)));
+                    ui.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
                     ui.close();
+                }
+                if names.len() > 1 {
+                    ui.menu_button("Arrange", |ui| {
+                        for (text, how) in [
+                            ("Align Horizontally (Shift+H)", Arrange::Row),
+                            ("Align Vertically (Shift+V)", Arrange::Column),
+                            ("Auto-Layout", Arrange::Layout),
+                        ] {
+                            if ui.button(text).clicked() {
+                                arrange = Some(how);
+                                ui.close();
+                            }
+                        }
+                    });
                 }
                 ui.separator();
                 if ui
@@ -814,8 +1190,13 @@ impl Canvas {
                 ui.close();
             }
         });
+        // Keys go to the graph after its menu was used.
+        self.focused |= menu.is_some();
         if let Some(change) = chosen {
             actions.push(Action::Change(change));
+        }
+        if let Some(how) = arrange {
+            actions.extend(self.arrange(document, how));
         }
     }
 
@@ -963,6 +1344,26 @@ impl Canvas {
         best.map(|(i, _)| i)
     }
 
+    /// The edges that a line on the screen crosses.
+    fn edges_across(&self, document: &Document, line: [Pos2; 2], origin: Pos2) -> Vec<usize> {
+        let screen = |p: Pos2| origin + p.to_vec2() * self.zoom;
+        let crosses = |edge: &crate::model::Edge| {
+            let a = screen(anchor(&document.nodes[edge.from.0], edge.from.1, true));
+            let b = screen(anchor(&document.nodes[edge.to.0], edge.to.1, false));
+            let points = self.curve_points(a, b);
+            let curve = CubicBezierShape::from_points_stroke(
+                points,
+                false,
+                Color32::TRANSPARENT,
+                Stroke::NONE,
+            );
+            let flat = curve.flatten(Some(0.5));
+            flat.windows(2).any(|w| cross(line, [w[0], w[1]]))
+        };
+        let edges = document.edges.iter().enumerate();
+        edges.filter(|(_, e)| crosses(e)).map(|(i, _)| i).collect()
+    }
+
     fn curve_points(&self, a: Pos2, b: Pos2) -> [Pos2; 4] {
         let reach = vec2(((b.x - a.x) * 0.5).abs().max(30.0 * self.zoom), 0.0);
         [a, a + reach, b - reach, b]
@@ -1100,6 +1501,53 @@ fn disconnect_nodes(document: &Document, names: &[String]) -> Change {
     Change::Disconnects(links)
 }
 
+/// Ways to place several nodes.
+#[derive(Clone, Copy)]
+enum Arrange {
+    Layout,
+    Row,
+    Column,
+}
+
+/// The nodes whose label or name has a text in it, by label.
+fn found(document: &Document, text: &str) -> Vec<usize> {
+    let wanted = text.trim().to_lowercase();
+    let nodes = document.nodes.iter().enumerate();
+    let mut found: Vec<(String, usize)> = nodes
+        .filter(|(_, n)| {
+            !wanted.is_empty()
+                && [&n.label, &n.name].map(|t| t.to_lowercase().contains(&wanted)) != [false; 2]
+        })
+        .map(|(i, n)| (n.label.to_lowercase(), i))
+        .collect();
+    found.sort();
+    found.into_iter().map(|(_, i)| i).collect()
+}
+
+/// Takes what was pasted in this frame.
+fn pasted(ui: &egui::Ui) -> Option<String> {
+    ui.input_mut(|i| {
+        let at = (i.events.iter()).position(|e| matches!(e, egui::Event::Paste(_)))?;
+        match i.events.remove(at) {
+            egui::Event::Paste(text) => Some(text),
+            _ => None,
+        }
+    })
+}
+
+fn paste(text: String, at: Pos2) -> Action {
+    Action::Change(Change::Paste {
+        text,
+        position: [at.x, at.y].map(|v| f64::from(v.round())),
+    })
+}
+
+/// Whether two segments cross.
+fn cross([a, b]: [Pos2; 2], [c, d]: [Pos2; 2]) -> bool {
+    let side = |p: Pos2, q: Pos2, r: Pos2| (q - p).x * (r - p).y - (q - p).y * (r - p).x;
+    (side(a, b, c) > 0.0) != (side(a, b, d) > 0.0) && (side(c, d, a) > 0.0) != (side(c, d, b) > 0.0)
+}
+
 fn distance_to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
     let ab = b - a;
     let t = if ab.length_sq() > 0.0 {
@@ -1108,4 +1556,291 @@ fn distance_to_segment(p: Pos2, a: Pos2, b: Pos2) -> f32 {
         0.0
     };
     p.distance(a + ab * t)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::Event;
+    use meshroom_core::Project;
+
+    /// The editor without a window, given what a mouse and a keyboard would.
+    struct Hands {
+        ctx: egui::Context,
+        canvas: Canvas,
+        document: Document,
+        selected: Option<usize>,
+        modifiers: Modifiers,
+        time: f64,
+        commands: Vec<egui::ViewportCommand>,
+    }
+
+    const PAN: Vec2 = vec2(50.0, 50.0);
+
+    impl Hands {
+        fn new() -> Self {
+            let project = Project::parse(
+                r#"{"graph": {
+                    "SfMTransform_1": {"nodeType": "SfMTransform", "position": [0, 0]},
+                    "SfMTransform_2": {"nodeType": "SfMTransform", "position": [300, 0],
+                                       "inputs": {"input": "{SfMTransform_1.output}"}},
+                    "SfMTransform_3": {"nodeType": "SfMTransform", "position": [600, 0],
+                                       "inputs": {"input": "{SfMTransform_2.output}"},
+                                       "internalInputs": {"label": "The last"}}
+                }}"#,
+            )
+            .unwrap();
+            let mut hands = Self {
+                ctx: egui::Context::default(),
+                canvas: Canvas {
+                    fit: None,
+                    pan: PAN,
+                    ..Canvas::default()
+                },
+                document: Document::empty().with(project),
+                selected: None,
+                modifiers: Modifiers::NONE,
+                time: 0.0,
+                commands: Vec::new(),
+            };
+            hands.give(vec![]);
+            hands.give(vec![]);
+            hands
+        }
+
+        fn give(&mut self, mut events: Vec<Event>) -> Vec<Action> {
+            events.insert(0, Event::ModifiersChanged(self.modifiers));
+            self.time += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 700.0))),
+                time: Some(self.time),
+                events,
+                ..egui::RawInput::default()
+            };
+            let mut actions = Vec::new();
+            let output = self.ctx.clone().run_ui(input, |ui| {
+                let shown = self.canvas.ui(ui, &self.document, None, &mut self.selected);
+                actions.extend(shown);
+            });
+            for view in output.viewport_output.into_values() {
+                self.commands.extend(view.commands);
+            }
+            actions
+        }
+
+        /// Makes the changes asked for, as the application does.
+        fn apply(&mut self, actions: Vec<Action>) {
+            for action in actions {
+                if let Action::Change(change) = action {
+                    let mut project = self.document.project.clone();
+                    let made = change.apply(&mut project, &self.document.context());
+                    self.document = self.document.with(project);
+                    let made = made.unwrap();
+                    self.selected = made.last().and_then(|n| self.document.find(n));
+                    self.canvas.select_only(made);
+                }
+            }
+        }
+
+        fn button(&self, pos: Pos2, button: PointerButton, pressed: bool) -> Event {
+            Event::PointerButton {
+                pos,
+                button,
+                pressed,
+                modifiers: self.modifiers,
+            }
+        }
+
+        fn click(&mut self, at: Pos2, button: PointerButton) -> Vec<Action> {
+            self.time += 1.0; // No double click.
+            let mut actions = self.give(vec![Event::PointerMoved(at)]);
+            actions.extend(self.give(vec![self.button(at, button, true)]));
+            actions.extend(self.give(vec![self.button(at, button, false)]));
+            actions
+        }
+
+        fn drag(&mut self, from: Pos2, to: Pos2) -> Vec<Action> {
+            let left = PointerButton::Primary;
+            let mut actions = self.give(vec![Event::PointerMoved(from)]);
+            actions.extend(self.give(vec![self.button(from, left, true)]));
+            for part in [0.3, 0.6, 1.0] {
+                actions.extend(self.give(vec![Event::PointerMoved(from + (to - from) * part)]));
+            }
+            actions.extend(self.give(vec![self.button(to, left, false)]));
+            actions
+        }
+
+        fn key(&mut self, key: Key) -> Vec<Action> {
+            let event = |pressed| Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: self.modifiers,
+            };
+            let (down, up) = (event(true), event(false));
+            let mut actions = self.give(vec![down]);
+            actions.extend(self.give(vec![up]));
+            actions
+        }
+
+        /// The middle of a node's header.
+        fn node(&self, name: &str) -> Pos2 {
+            let node = &self.document.nodes[self.document.find(name).unwrap()];
+            pos2(node.position[0] + 80.0, node.position[1] + 10.0) + PAN
+        }
+    }
+
+    const LEFT: PointerButton = PointerButton::Primary;
+
+    #[test]
+    fn copy_cut_and_paste() {
+        let mut hands = Hands::new();
+        // Nothing in the graph has been clicked: the keys are not for it.
+        assert!(hands.give(vec![Event::Copy]).is_empty());
+        hands.click(hands.node("SfMTransform_2"), LEFT);
+        hands.modifiers = Modifiers::SHIFT;
+        hands.click(hands.node("SfMTransform_3"), LEFT);
+        hands.modifiers = Modifiers::NONE;
+        let copied = hands.give(vec![Event::Copy]);
+        let [Action::Copy(names)] = &copied[..] else {
+            panic!("no copy");
+        };
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        assert_eq!(names, ["SfMTransform_2", "SfMTransform_3"]);
+        let project = &hands.document.project;
+        let text = project.copy_text(registry(), &hands.document.context(), &names);
+
+        hands.give(vec![Event::PointerMoved(pos2(450.0, 450.0))]);
+        let pasted = hands.give(vec![Event::Paste(text.clone())]);
+        assert_eq!(pasted.len(), 1);
+        hands.apply(pasted);
+        // The middle of the two is at the pointer, and they are selected.
+        assert_eq!(hands.canvas.selection, ["SfMTransform_4", "SfMTransform_5"]);
+        assert_eq!(
+            hands.document.project.position("SfMTransform_4"),
+            [250, 400]
+        );
+        assert_eq!(
+            hands.document.project.position("SfMTransform_5"),
+            [550, 400]
+        );
+        let links = hands.document.project.links("SfMTransform_5");
+        assert_eq!(links, [("input".into(), "SfMTransform_4.output".into())]);
+        assert!(hands.document.project.links("SfMTransform_4").is_empty());
+
+        let cut = hands.give(vec![Event::Cut]);
+        assert!(matches!(&cut[..], [Action::Cut(names)] if names.len() == 2));
+
+        // Typing into the search, neither goes to the graph.
+        hands.canvas.search();
+        hands.give(vec![]);
+        assert!(hands.give(vec![Event::Paste("last".into())]).is_empty());
+        assert!(hands.give(vec![Event::Cut]).is_empty());
+    }
+
+    #[test]
+    fn the_menu_pastes_where_it_was_opened() {
+        let mut hands = Hands::new();
+        hands.click(hands.node("SfMTransform_1"), PointerButton::Secondary);
+        assert_eq!(hands.canvas.selection, ["SfMTransform_1"]);
+        assert_eq!(hands.canvas.clicked, pos2(80.0, 10.0));
+        // What its entry does.
+        hands.canvas.pasting = Some((hands.canvas.clicked, hands.time));
+        let text = r#"{"SfMMerge_1": {"nodeType": "SfMMerge"}}"#;
+        let actions = hands.give(vec![Event::Paste(text.into())]);
+        hands.apply(actions);
+        assert_eq!(hands.document.project.position("SfMMerge_1"), [80, 10]);
+        // An empty clipboard answers nothing: later pastes are not taken for it.
+        hands.canvas.pasting = Some((Pos2::ZERO, hands.time));
+        hands.time += 2.0;
+        hands.give(vec![]);
+        assert!(hands.canvas.pasting.is_none());
+    }
+
+    #[test]
+    fn alt_selects_what_follows() {
+        let mut hands = Hands::new();
+        hands.modifiers = Modifiers::ALT;
+        assert!(hands.click(hands.node("SfMTransform_2"), LEFT).is_empty());
+        assert_eq!(hands.canvas.selection, ["SfMTransform_3", "SfMTransform_2"]);
+        assert_eq!(hands.selected, hands.document.find("SfMTransform_2"));
+        // Dragging with Alt still moves the view.
+        hands.drag(pos2(500.0, 500.0), pos2(530.0, 520.0));
+        assert_ne!(hands.canvas.pan, PAN);
+        assert_eq!(hands.canvas.selection.len(), 2);
+    }
+
+    #[test]
+    fn a_line_cuts_edges() {
+        let mut hands = Hands::new();
+        hands.modifiers = Modifiers::ALT | Modifiers::COMMAND;
+        // Between the first two nodes only.
+        let actions = hands.drag(pos2(280.0, 60.0), pos2(285.0, 300.0));
+        assert_eq!(hands.canvas.pan, PAN);
+        assert_eq!(actions.len(), 1);
+        hands.apply(actions);
+        let project = &hands.document.project;
+        assert!(project.links("SfMTransform_2").is_empty());
+        assert_eq!(project.links("SfMTransform_3").len(), 1);
+        // Where no edge is.
+        let nothing = hands.drag(pos2(100.0, 500.0), pos2(300.0, 500.0));
+        assert!(nothing.is_empty());
+
+        // Alt and a click on one takes it away as well.
+        hands.modifiers = Modifiers::ALT;
+        let edge = &hands.document.edges[0];
+        let nodes = &hands.document.nodes;
+        let from = anchor(&nodes[edge.from.0], edge.from.1, true);
+        let to = anchor(&nodes[edge.to.0], edge.to.1, false);
+        let actions = hands.click(from + (to - from) / 2.0 + PAN, LEFT);
+        hands.apply(actions);
+        assert!(hands.document.edges.is_empty());
+    }
+
+    #[test]
+    fn search_goes_from_one_to_the_next() {
+        let mut hands = Hands::new();
+        assert_eq!(found(&hands.document, "sfmtrans").len(), 3);
+        assert_eq!(found(&hands.document, " LAST ").len(), 1);
+        assert!(found(&hands.document, "").is_empty());
+        hands.canvas.search();
+        hands.give(vec![]);
+        hands.give(vec![Event::Text("transform".into())]);
+        assert_eq!(hands.canvas.search.text, "transform");
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            hands.key(Key::Enter);
+            seen.push(hands.canvas.selection.clone().concat());
+            // In the middle of the view.
+            let node = &hands.document.nodes[hands.selected.unwrap()];
+            let middle = rect(node).center().to_vec2() * hands.canvas.zoom + hands.canvas.pan;
+            assert!((middle - vec2(500.0, 350.0)).length() < 20.0, "{middle:?}");
+        }
+        assert_eq!(seen[0], seen[3]);
+        assert_ne!(seen[0], seen[1]);
+        hands.modifiers = Modifiers::SHIFT;
+        hands.key(Key::Enter);
+        assert_eq!(hands.canvas.selection.concat(), seen[2]);
+    }
+
+    #[test]
+    fn nodes_are_arranged() {
+        let mut hands = Hands::new();
+        hands.modifiers = Modifiers::ALT;
+        hands.click(hands.node("SfMTransform_1"), LEFT);
+        hands.modifiers = Modifiers::SHIFT;
+        let actions = hands.key(Key::V);
+        assert!(
+            matches!(&actions[..], [Action::Change(c)] if c.label() == "Align nodes vertically")
+        );
+        hands.apply(actions);
+        let nodes = &hands.document.nodes;
+        for (i, a) in nodes.iter().enumerate() {
+            assert_eq!(a.position[0], 300.0);
+            assert!(nodes[i + 1..].iter().all(|b| !rect(a).intersects(rect(b))));
+        }
+        hands.modifiers = Modifiers::NONE;
+        assert!(hands.key(Key::H).is_empty());
+    }
 }

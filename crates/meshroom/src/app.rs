@@ -251,6 +251,16 @@ impl App {
     }
 
     #[cfg(feature = "screenshot")]
+    pub fn arrange(&mut self) {
+        let document = self.panels.document.as_ref();
+        if let Some(Action::Change(change)) =
+            document.and_then(|d| self.panels.canvas.show_arranged(d))
+        {
+            self.panels.change(change);
+        }
+    }
+
+    #[cfg(feature = "screenshot")]
     pub fn show_metadata(&mut self) {
         self.panels.viewer2d.show_metadata();
     }
@@ -528,6 +538,15 @@ impl Panels {
                 self.message = None;
             }
             Err(error) => self.message = Some(error.to_string()),
+        }
+    }
+
+    /// Puts nodes on the clipboard, as upstream's text.
+    fn copy_nodes(&self, names: &[String], ctx: &egui::Context) {
+        if let Some(document) = &self.document {
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            let text = (document.project).copy_text(registry(), &document.context(), &names);
+            ctx.copy_text(text);
         }
     }
 
@@ -1579,6 +1598,11 @@ impl TabViewer for Panels {
                     match action {
                         Action::Open(node) => self.open_node(node, ui.ctx()),
                         Action::Change(change) => self.change(change),
+                        Action::Copy(names) => self.copy_nodes(&names, ui.ctx()),
+                        Action::Cut(names) => {
+                            self.copy_nodes(&names, ui.ctx());
+                            self.change(Change::Cut(names));
+                        }
                         Action::Compute(names) => self.request_compute(names),
                         Action::DeleteData(names) => self.delete = Some(names),
                         Action::ClearPending(names) => self.clear_pending(&names),
@@ -1767,6 +1791,9 @@ impl eframe::App for App {
             }
             if ctx.input(|i| i.key_pressed(Key::F5)) {
                 self.panels.reload(&ctx);
+            }
+            if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, Key::F)) {
+                self.panels.canvas.search();
             }
             if ctx.input(|i| i.key_pressed(Key::F)) {
                 self.panels.canvas.fit();

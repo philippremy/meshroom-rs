@@ -6,7 +6,10 @@ use std::{fs, path::Path};
 use meshroom_core::{Context, Project, builtin, edit};
 use serde_json::Value;
 
-fn apply(project: &mut Project, change: &[Value]) {
+/// The height upstream's layout takes all nodes to have.
+const HEIGHT: i64 = 120;
+
+fn apply(project: &mut Project, change: &[Value], clipboard: &mut String) {
     let registry = builtin();
     let context = Context::default();
     let text = |i: usize| change[i].as_str().expect("a name");
@@ -70,6 +73,33 @@ fn apply(project: &mut Project, change: &[Value]) {
                 .duplicate_from(registry, &context, &names(1))
                 .unwrap();
         }
+        "copy" => *clipboard = project.copy_text(registry, &context, &names(1)),
+        "paste" | "paste_text" => {
+            let (text, at) = match text(0) {
+                "paste" => (clipboard.as_str(), 1),
+                _ => (text(1), 2),
+            };
+            project
+                .paste(registry, text, position(at).map(|v| v as f64))
+                .unwrap();
+        }
+        "color" => {
+            for name in names(1) {
+                project
+                    .set(registry, name, "color", change[2].clone())
+                    .unwrap();
+            }
+        }
+        "align_horizontally" | "align_vertically" | "layout" => {
+            let places = match text(0) {
+                "align_horizontally" => project.align_horizontally(&names(1)),
+                "align_vertically" => project.align_vertically(&names(1), |_| HEIGHT),
+                _ => project.auto_layout(&[], |_| HEIGHT),
+            };
+            for (name, position) in places {
+                project.move_node(&name, position).unwrap();
+            }
+        }
         other => panic!("unknown edit {other}"),
     }
 }
@@ -87,14 +117,22 @@ fn saved_as_upstream_saves() {
         "edges",
         "outputs",
         "duplicate",
+        "paste",
+        "arrange",
+        "layout",
     ] {
         let edits: Vec<Vec<Value>> = serde_json::from_str(
             &fs::read_to_string(data.join(format!("{scenario}.edits.json"))).unwrap(),
         )
         .unwrap();
         let mut project = start.clone();
+        let mut clipboard = String::new();
         for change in &edits {
-            apply(&mut project, change);
+            apply(&mut project, change, &mut clipboard);
+        }
+        if !clipboard.is_empty() {
+            let copied = data.join(format!("{scenario}.clipboard.json"));
+            assert_eq!(clipboard, fs::read_to_string(copied).unwrap());
         }
         let saved = project.saved_text(builtin(), &Context::default());
         let expected = fs::read_to_string(data.join(format!("{scenario}.saved.mg"))).unwrap();
@@ -235,4 +273,28 @@ fn a_value_in_a_group_that_is_not_stored_can_be_set() {
     // The others of the group are at their defaults.
     let other = "selectionMethod.smartSelection.maxNbOutFrames";
     assert_eq!(project.stored(node, other), Some(&2000.into()));
+}
+
+#[test]
+fn what_cannot_be_pasted() {
+    let registry = builtin();
+    let mut project =
+        Project::parse(r#"{"graph": {"SfMMerge_1": {"nodeType": "SfMMerge"}}}"#).unwrap();
+    for text in ["", "a text", "[1]", "{}", r#"{"graph": {}}"#, r#"{"a": 1}"#] {
+        let error = project.paste(registry, text, [0.0, 0.0]).unwrap_err();
+        assert_eq!(error, edit::Error::NoNodesInText, "{text}");
+    }
+    let circle = r#"{"SfMTransform_1": {"nodeType": "SfMTransform", "inputs": {"input": "{SfMTransform_2.output}"}},
+        "SfMTransform_2": {"nodeType": "SfMTransform", "inputs": {"input": "{SfMTransform_1.output}"}}}"#;
+    let error = project.paste(registry, circle, [0.0, 0.0]).unwrap_err();
+    assert_eq!(error, edit::Error::Cycle);
+    assert_eq!(project.nodes().len(), 1);
+    // A name taken by a node that is renamed itself; one that no link could name.
+    let text = r#"{"SfMMerge_1": {"nodeType": "SfMMerge"},
+        "SfMMerge_2": {"nodeType": "SfMMerge", "inputs": {"inputs": ["{SfMMerge_1.output}", "{Gone_1.output}"]}},
+        "a.b": {"nodeType": "Unknown"}}"#;
+    let made = project.paste(registry, text, [0.0, 0.0]).unwrap();
+    assert_eq!(made, ["Unknown_1", "SfMMerge_2", "SfMMerge_3"]);
+    let inputs = &project.nodes()["SfMMerge_3"]["inputs"]["inputs"];
+    assert_eq!(inputs, &serde_json::json!(["{SfMMerge_2.output}"]));
 }
