@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use anyhow::{Context, anyhow, bail, ensure};
 use av_core::IndexT;
 use av_image::{
-    Channels, ColorConfig, Output, Packing, is_raw, read_rgba_in, read_spec, write_image,
+    Channels, ColorConfig, Output, Packing, is_heif, is_raw, read_rgba_in, read_spec, write_image,
 };
 use av_ingest::color_checker::{Checker, Correction, Method, correction, read};
 use av_sfmdata::{Parts, SfmData};
@@ -138,7 +138,7 @@ fn jobs(
     for (view, source) in sources {
         let extension = if !extension.is_empty() {
             extension.to_owned()
-        } else if is_raw(&source) {
+        } else if is_raw(&source) || is_heif(&source) {
             "exr".to_owned()
         } else {
             let own = source.extension().unwrap_or_default().to_string_lossy();

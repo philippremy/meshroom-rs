@@ -6,7 +6,7 @@ use std::path::Path;
 
 use image::{DynamicImage, ImageFormat, ImageReader};
 
-use crate::{ColorConfig, Error, RawOptions, is_raw, linear, raw};
+use crate::{ColorConfig, Error, RawOptions, heif, is_raw, linear, raw};
 
 /// Upstream's weights of red, green and blue (Rec. 709).
 const WEIGHTS: [f32; 3] = [0.2126, 0.7152, 0.0722];
@@ -76,6 +76,12 @@ pub fn read_rgb(path: &Path, colors: &ColorConfig) -> Result<RgbImage, Error> {
     if is_exr(path)? {
         return linear::read_rgb(path, colors);
     }
+    let (image, alpha) = decode(path)?;
+    rgb_bytes(image, alpha).ok_or_else(|| Error::TwoChannels(path.to_owned()))
+}
+
+/// The same for a format other than EXR, which needs no color configuration.
+pub fn read_stored_rgb(path: &Path) -> Result<RgbImage, Error> {
     let (image, alpha) = decode(path)?;
     rgb_bytes(image, alpha).ok_or_else(|| Error::TwoChannels(path.to_owned()))
 }
@@ -207,6 +213,9 @@ pub(crate) fn is_exr(path: &Path) -> Result<bool, Error> {
 
 /// Decodes any format but EXR, and says how its colors relate to its alpha.
 pub(crate) fn decode(path: &Path) -> Result<(DynamicImage, Alpha), Error> {
+    if heif::is_file(path)? {
+        return Ok((heif::decode(path)?, Alpha::Associated));
+    }
     let mut reader = ImageReader::open(path)
         .and_then(ImageReader::with_guessed_format)
         .map_err(|source| Error::io(path, source))?;

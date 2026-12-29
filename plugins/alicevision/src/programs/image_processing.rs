@@ -14,8 +14,8 @@ use av_camera::Intrinsic;
 use av_core::{IdHasher, IndexT};
 use av_image::filters::{Noise, NonLocalMeans};
 use av_image::{
-    Channels, ColorConfig, Output, Packing, RawOptions, color_space, is_raw, read_rgba, read_spec,
-    write_image,
+    Channels, ColorConfig, Output, Packing, RawOptions, color_space, is_heif, is_raw, read_rgba,
+    read_spec, write_image,
 };
 use av_ingest::image_processing::{Bilateral, Equalize, Resize, Sharpen, Square, Steps};
 use av_sfmdata::{ImageInfo, Parts, SfmData};
@@ -457,7 +457,7 @@ fn jobs(arguments: &ArgMatches, scene: &SfmData, folder: &Path) -> anyhow::Resul
         let source = Path::new(&view.image.path);
         let extension = if !extension.is_empty() {
             extension.to_owned()
-        } else if is_raw(source) {
+        } else if is_raw(source) || is_heif(source) {
             "exr".to_owned()
         } else {
             let own = source.extension().unwrap_or_default().to_string_lossy();

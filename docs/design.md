@@ -57,6 +57,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
 | OpenMesh, for simplifying meshes | `meshopt-pure`, meshoptimizer in Rust; the triangles differ from OpenMesh's |
 | OpenCV's `VideoCapture`, that is FFmpeg | the system's decoder (`av-video`): AVFoundation on macOS through `objc2-av-foundation`, `objc2-core-media` and `objc2-core-video`. Media Foundation on Windows through `windows`. GStreamer on Linux, from the distribution, with declarations of our own for the functions needed. Both are loaded when a video is opened, through `libloading` |
+| OpenImageIO's reader of HEIC (libheif) | the system's decoder (`av-image/src/heif.rs`): ImageIO on macOS through `objc2-image-io` and `objc2-core-graphics`, the Imaging Component on Windows through `windows`, libheif on Linux, loaded when needed (`libloading`). HEVC is patented, so we ship no decoder |
 | OpenImageIO's and OpenCV's image filters, for `imageProcessing` | our own (`av-image/src/filters.rs`), with the same results: `baseline/compare_filters.py` |
 | OpenCV's DeepFlow | our own (`av-ingest/src/flow.rs`), with the same scores for keyframes |
 | Assimp, for PLY point clouds | `ply-rs-bw` |
@@ -220,6 +221,14 @@ Upstream's `incrementalSfM` reads the port's match files, in one file or one for
 | the port | 8451 | 8532 |
 
 The duplicate filter matters here. Dropping only matches identical in both points, as the port first did, leaves one point matched to two places, and 2% of the landmarks were lost to the contradictory tracks.
+
+### HEIC
+
+`av-image/src/heif.rs` has the system decode the photo and reads its size and orientation itself, from the boxes of the file, which count more than EXIF. The pixels are given as stored, as for JPEG, and the metadata's `Orientation` says how to turn them. So photos taken upright and sideways share a camera. Windows and libheif 1.12 always turn the pixels, which is undone.
+
+Before 1.18, libheif refuses the photos of newer iPhones, as extra images and metadata in them belong to two images. Those references are hidden from it (`heif/libheif.rs`). Tried on Ubuntu 22.04, 24.04 and 26.04 and Debian 12: on average, the values are 0.23 of 255 from macOS's on each. On Debian 13 and Fedora an earlier state was tried, which differs only for older versions of libheif.
+
+The 15 photos of a wall as HEIC give the same reconstruction as the JPEGs that the phone made of them: all cameras, and focal lengths 0.2 % apart.
 
 ## Camera RAW
 

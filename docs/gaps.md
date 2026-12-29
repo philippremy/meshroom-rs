@@ -21,6 +21,9 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | Of a RAW file's metadata only the usual EXIF and GPS fields are read, not `raw:*` and maker notes | Nothing uses them so far | `av-image/src/raw.rs` |
 | RAW is compared with LibRaw on nine files (Canon CR2 and CR3, Nikon, Sony, Fujifilm X-Trans, Panasonic, Olympus, DJI and Apple DNG), not with upstream itself, nor in a whole reconstruction | No RAW photo set here | `baseline/compare_raw.py` |
 | BMP, TGA, HDR, PNM, PSD, GIF, JPEG 2000 and others are left out with a warning | Only common photo formats have a reader | `av-image` |
+| HEIC photos are read by the system, so their values differ slightly between systems: between macOS and Linux, 97 % of an iPhone photo's by at most 1 of 255. Not compared with upstream | HEVC is patented, so no decoder is to be part of our programs | `av-image/src/heif.rs` |
+| On Windows, HEIC was only type-checked, and may need two extensions from the Microsoft Store; the error names them. On Linux it needs libheif with its decoder for HEVC, which Ubuntu does not install by itself and Fedora leaves to RPM Fusion. The Flatpak was not tried | No Windows machine here | `av-image/src/heif` |
+| HEIF images that are cropped by their description are refused, and AVIF and Canon's `.hif` are not read | The systems treat cropping differently; no test files | `av-image/src/heif.rs` |
 | WebP metadata is untested (its pixels are compared) | No test file with metadata was made | `baseline/compare_camera_init.py` |
 | XMP is not read: serial numbers or lens names that only XMP has are lost | `kamadak-exif` reads EXIF only | `av-image/src/metadata.rs` |
 | Maker notes are not read: older Canon serial numbers and lens IDs, Sony effective sensor size | `kamadak-exif` does not decode them | `av-image/src/metadata.rs` |

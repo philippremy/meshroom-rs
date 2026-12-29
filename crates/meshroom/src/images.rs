@@ -208,6 +208,14 @@ pub fn pixels(path: &Path, side: u32) -> Result<(image::RgbaImage, [usize; 2]), 
         .unwrap_or_default();
     let image = if extension.eq_ignore_ascii_case("exr") {
         exr(path)?
+    } else if av_image::is_heif(path) {
+        let image = av_image::read_stored_rgb(path).map_err(|e| e.to_string())?;
+        let spec = av_image::read_spec(path).map_err(|e| e.to_string())?;
+        let mut image = picture(image)?;
+        if let Some(orientation) = orientation(&spec) {
+            image.apply_orientation(orientation);
+        }
+        image
     } else {
         let reader = ImageReader::open(path)
             .and_then(ImageReader::with_guessed_format)
@@ -235,6 +243,18 @@ fn at_most(mut image: DynamicImage, side: u32) -> image::RgbaImage {
     image.into_rgba8()
 }
 
+fn picture(image: av_image::RgbImage) -> Result<DynamicImage, String> {
+    let (width, height) = (image.width as u32, image.height as u32);
+    image::RgbImage::from_raw(width, height, image.pixels.into_flattened())
+        .map(DynamicImage::ImageRgb8)
+        .ok_or_else(|| "an image of another size than it says".into())
+}
+
+fn orientation(spec: &av_image::ImageSpec) -> Option<Orientation> {
+    let number = spec.metadata.get("Orientation")?.parse().ok()?;
+    Orientation::from_exif(number)
+}
+
 /// A camera RAW image; a thumbnail is of the picture the camera stored in it, which is
 /// quicker to read.
 fn raw(path: &Path, side: u32) -> Result<(ColorImage, [usize; 2]), String> {
@@ -250,18 +270,12 @@ fn raw(path: &Path, side: u32) -> Result<(ColorImage, [usize; 2]), String> {
             av_image::read_rgb(path, &colors).map_err(|e| e.to_string())?
         }
     };
-    let (width, height) = (image.width as u32, image.height as u32);
-    let mut image = image::RgbImage::from_raw(width, height, image.pixels.into_flattened())
-        .map(DynamicImage::ImageRgb8)
-        .ok_or("an image of another size than it says")?;
-    if width.max(height) > side {
+    let mut image = picture(image)?;
+    if image.width().max(image.height()) > side {
         image = image.thumbnail(side, side);
     }
     let mut size = [spec.width as usize, spec.height as usize];
-    let orientation = (spec.metadata.get("Orientation"))
-        .and_then(|o| o.parse().ok())
-        .and_then(Orientation::from_exif);
-    if let Some(orientation) = orientation {
+    if let Some(orientation) = orientation(&spec) {
         image.apply_orientation(orientation);
         if orientation.to_exif() >= 5 {
             size.reverse();
@@ -321,5 +335,17 @@ mod tests {
         assert!(decode(&dir.join("missing.jpg"), 64).is_err());
         assert!(decode(&dir.join("missing.CR2"), 64).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Turned as the file says. Only macOS is sure to read such photos.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn heic_photos_are_shown_upright() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../av-image/tests/data/turned.heic");
+        let (picture, size) = decode(&path, 48).unwrap();
+        assert_eq!((picture.resolution(), size), ([32, 48], [64, 96]));
+        // What is stored at the lower left, blue, is at the upper left.
+        let [r, g, b, _] = picture.pixels()[32 * 12 + 8].to_array();
+        assert!(b > 200 && r < 60 && g < 60, "{r} {g} {b}");
     }
 }

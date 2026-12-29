@@ -15,7 +15,7 @@ use super::{
 use crate::run;
 
 /// Not needed for all that Meshroom does, but installed unless the user says otherwise.
-const RECOMMENDED: [&str; 7] = [
+const RECOMMENDED: [&str; 9] = [
     // A driver for Vulkan. NVIDIA's own has one, too.
     "mesa-vulkan-drivers | vulkan-icd",
     // Dialogs to open and save files.
@@ -26,6 +26,9 @@ const RECOMMENDED: [&str; 7] = [
     "gstreamer1.0-plugins-bad",
     "gstreamer1.0-libav",
     "libgstreamer1.0-0t64 | libgstreamer1.0-0",
+    // HEIC photos. Older releases have the second one in the first.
+    "libheif1",
+    "libheif-plugin-libde265",
 ];
 /// The preview of scenes draws meshes with it.
 const SUGGESTED: &str = "blender, gstreamer1.0-plugins-ugly";

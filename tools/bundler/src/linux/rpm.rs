@@ -15,7 +15,7 @@ use super::{DESCRIPTION, HOMEPAGE, LOADED, Package, mode, walk, wrap};
 
 /// Installed unless the user says otherwise. The first names are Fedora's, those after them
 /// openSUSE's: `dnf` and `zypper` leave out what they do not know.
-const RECOMMENDED: [&str; 12] = [
+const RECOMMENDED: [&str; 15] = [
     "mesa-vulkan-drivers",
     "xdg-desktop-portal",
     "gstreamer1-plugins-base",
@@ -26,6 +26,10 @@ const RECOMMENDED: [&str; 12] = [
     "gstreamer-plugins-good",
     "gstreamer-plugins-bad",
     "gstreamer-plugins-libav",
+    // HEIC photos. The second one, which decodes them, is in RPM Fusion.
+    "libheif",
+    "libheif-freeworld",
+    "libheif1",
     "libvulkan_radeon",
     "libvulkan_intel",
 ];

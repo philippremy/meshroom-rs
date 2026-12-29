@@ -5,6 +5,7 @@
 mod color;
 mod fill;
 pub mod filters;
+mod heif;
 mod linear;
 mod map;
 mod metadata;
@@ -26,10 +27,12 @@ pub use fill::fill_holes;
 pub use linear::{LinearImage, read_linear};
 pub use map::{Map, Map8, read_exr_labels, read_exr_map, read_png_gray, write_png_gray};
 pub use metadata::{
-    ImageSpec, is_image, is_raw, is_unread_image, read as read_spec, read_exr_doubles,
+    ImageSpec, is_heif, is_image, is_raw, is_unread_image, read as read_spec, read_exr_doubles,
 };
 pub use output::{Channels, Output, write_image};
-pub use pixels::{GrayImage, Mask, RgbImage, read_gray, read_mask, read_rgb, to_linear};
+pub use pixels::{
+    GrayImage, Mask, RgbImage, read_gray, read_mask, read_rgb, read_stored_rgb, to_linear,
+};
 pub use raw::{RawOptions, read_raw_preview};
 pub use remap::{contains, remap, remap_by, sample_linear};
 pub use resize::{Filter, Taps, downscale, downscale_with, resize_with};
@@ -81,6 +84,8 @@ pub enum Error {
     Color { path: PathBuf, source: ocio::Error },
     #[error("cannot read the camera RAW file '{path}': {message}")]
     Raw { path: PathBuf, message: String },
+    #[error("cannot read the photo '{path}': {message}")]
+    Heif { path: PathBuf, message: String },
     #[error("cannot read the image '{path}': its colors are {space}, not linear")]
     NotLinear { path: PathBuf, space: String },
     #[error("cannot read the image '{0}': its format is not supported")]
@@ -104,6 +109,10 @@ impl Error {
 /// The width and height of an image in pixels, as stored: an orientation in its metadata is not
 /// applied. Only the header of the file is read.
 pub fn dimensions(path: &Path) -> Result<(u64, u64), Error> {
+    if heif::is_file(path)? {
+        let header = heif::header(path)?;
+        return Ok((header.width.into(), header.height.into()));
+    }
     let size = imagesize::size(path).map_err(|source| Error::size(path, source))?;
     Ok((size.width as u64, size.height as u64))
 }

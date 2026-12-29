@@ -17,7 +17,7 @@ use exr::meta::MetaData;
 use exr::meta::attribute::AttributeValue;
 use imagesize::ImageType;
 
-use crate::{Error, raw};
+use crate::{Error, heif, raw};
 use format::{general, list};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -38,13 +38,13 @@ const RAW_EXTENSIONS: &[&str] = &[
 
 /// Extensions of the image formats that are read.
 const EXTENSIONS: &[&str] = &[
-    "exr", "jfi", "jfif", "jif", "jpe", "jpeg", "jpg", "png", "tif", "tiff", "tx", "webp",
+    "exr", "heic", "heif", "jfi", "jfif", "jif", "jpe", "jpeg", "jpg", "png", "tif", "tiff", "tx",
+    "webp",
 ];
 
 /// Extensions of image formats that upstream reads and this does not.
 const UNREAD_EXTENSIONS: &[&str] = &[
-    "bmp", "dpx", "gif", "hdr", "heic", "heif", "j2k", "jp2", "pbm", "pgm", "pnm", "ppm", "psd",
-    "tga",
+    "bmp", "dpx", "gif", "hdr", "j2k", "jp2", "pbm", "pgm", "pnm", "ppm", "psd", "tga",
 ];
 
 fn extension_of(path: &Path) -> Option<String> {
@@ -53,6 +53,11 @@ fn extension_of(path: &Path) -> Option<String> {
 
 pub fn is_raw(path: &Path) -> bool {
     extension_of(path).is_some_and(|e| RAW_EXTENSIONS.contains(&e.as_str()))
+}
+
+/// Whether the file name is one of a HEIF photo.
+pub fn is_heif(path: &Path) -> bool {
+    extension_of(path).is_some_and(|e| e == "heic" || e == "heif")
 }
 
 /// Whether the file name is one of an image, readable or not.
@@ -75,6 +80,19 @@ pub fn read(path: &Path) -> Result<ImageSpec, Error> {
     let mut file = BufReader::new(File::open(path).map_err(io_error)?);
     let mut start = [0; 16];
     file.read_exact(&mut start).map_err(io_error)?;
+    if heif::is_heif(&start) {
+        let header = heif::header(path)?;
+        let mut metadata = BTreeMap::new();
+        file.rewind().map_err(io_error)?;
+        add_exif(path, &mut file, &mut metadata);
+        let orientation = header.orientation.to_exif().to_string();
+        metadata.insert("Orientation".into(), orientation);
+        return Ok(ImageSpec {
+            width: header.width.into(),
+            height: header.height.into(),
+            metadata,
+        });
+    }
     let format = imagesize::image_type(&start).map_err(|e| Error::size(path, e))?;
     file.rewind().map_err(io_error)?;
 
