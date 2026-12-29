@@ -606,7 +606,7 @@ Two tests in `camera_tracking.rs` film something far away with a camera that tur
 
 ### A scan of the place
 
-`sfmPoseInjecting`, `sfmSurveyInjecting`, `sfmSplitReconstructed`, `maskProcessing`, `maskEroding`, `sfmBootstrapping --method mesh` and `mesh_single`, and `sfmExpanding --meshFilename` complete Meshroom's template for camera tracking with LiDAR, but for the segmentation of its videos (`VideoSegmentationSam3`). One frame's pose in the scan is given; the others follow from it, in the scan's place and size.
+`sfmPoseInjecting`, `sfmSurveyInjecting`, `sfmSplitReconstructed`, `maskProcessing`, `maskEroding`, `sfmBootstrapping --method mesh` and `mesh_single`, and `sfmExpanding --meshFilename` complete Meshroom's template for camera tracking with LiDAR, together with the segmentation plugin's `VideoSegmentationSam3` ([plugins.md](plugins.md)). One frame's pose in the scan is given; the others follow from it, in the scan's place and size.
 
 - **Points on the mesh** (`av-sfm/src/triangulation.rs`): a track that cannot be triangulated gets its point where the ray of one of its views meets the mesh (`av_mesh::RayMesh`), that which most of its images agree with. `--ignoreMultiviewOnPrior` does so for all tracks. In the bundle adjustment (`bundle.rs`) such a point is a direction from that view, so it stays on the mesh while the view moves.
 - **Survey points**, known places marked in images, are held by residuals of their own.

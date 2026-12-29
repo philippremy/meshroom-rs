@@ -609,6 +609,19 @@ Fixed:
 - **Images whose names are the same** in different folders overwrite each other's masks; ours stops and says to turn off `keepFilename`.
 - **Pixels that are not square** are corrected after the image was turned, so along the wrong side of one turned by 90 degrees.
 
+### VideoSegmentationSam3 (mrSegmentation, and Meta's SAM 3 that it runs)
+
+Fixed:
+
+- **Only the first line of the prompt** counts, though the node says one item per line. Ours follows all of them.
+- **An empty prompt** stops the node with an error. In ours nothing is masked, as in the image node.
+- **Going backward**, of two masks that cover each other, one that was never hidden before loses against one that was. Ours keeps both, as forward.
+- **Two that are followed but are the same** are not noticed as such where they overlap by 80 % or more, because what is ambiguous for corrections is left out of that check too. Ours notices, as Hugging Face's port does, and drops the later one.
+- **Things that appeared in the same image** are treated as one: when one of them is corrected, the others' masks count as given too, and how well one was seen decides for all what is remembered. Ours treats each on its own, as Meta's code does what is alone.
+- **The order of the images** is that of their names, so `10` comes before `9`. Ours takes the frames' numbers, if all have one of their own.
+
+Different: the colors in the colored masks, but for the first three.
+
 ## Not ported yet
 
 To be fixed when color profiles (DCP) are ported:

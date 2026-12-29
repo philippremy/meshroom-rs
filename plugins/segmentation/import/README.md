@@ -1,6 +1,6 @@
 # How the models got here
 
-Only needed for another version of SAM 3 or of `burn`. `src/sam3/*.rs` and `*.weights` are generated; do not edit them.
+Only needed for another version of SAM 3 or of `burn`. `src/sam3/*.rs` and `*.weights` are generated, but for `tracker.rs`; do not edit them.
 
 The ONNX files are only for the networks' code. The weights that the plugin uses are Meta's own, and `map_weights` checks that they are the same.
 
@@ -13,3 +13,13 @@ The ONNX files are only for the networks' code. The weights that the plugin uses
 The same for `text_encoder` and `prompt_decoder`. The full-precision files in between take about 7 GB.
 
 `cargo run --release --example compare` compares the result with ONNX Runtime's. It needs that one's inputs and outputs as raw little-endian numbers, `sam_NAME_{in,logits,presence,masks}.bin`: the image as SAM 3 takes it, and what the prompt decoder gives. `src/sam3/words.txt` has the tokens of some prompts from Hugging Face's `tokenizers`; `SAM3_MODEL=FOLDER cargo test -- --ignored` compares with them.
+
+## The tracker
+
+`src/sam3/tracker.rs` is written by hand, after `modeling_sam3_tracker_video.py` in Hugging Face's `transformers`. `cargo run --release --example compare_tracker -- MODEL_FOLDER DATA_FOLDER` compares it step by step with that. The data are raw little-endian numbers from PyTorch, `NAME.bin`, for three images and a mask:
+
+- `features0` to `2`: the image encoder's `last_hidden_state`, as 1024 planes of 72 by 72.
+- `mask`: 288 by 288 numbers, positive where the object is in the first image.
+- `pointer0`: `_single_frame_forward` with that mask, enlarged to 1008 pixels and cut at 0, through `mask_downsample`, and with `multimask_output=False`.
+- `memory0`: `_encode_new_memory` with the mask enlarged to 1152 pixels, `is_mask_from_pts=True`.
+- `score`, `logits`, `pointer` and `memory`, each `1` and `2`: `_prepare_memory_conditioned_features` with what came before and `num_total_frames=20`, `_single_frame_forward`, and `_encode_new_memory` with `is_mask_from_pts=False`.

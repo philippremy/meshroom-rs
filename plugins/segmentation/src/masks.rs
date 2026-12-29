@@ -240,6 +240,20 @@ pub fn add(
     }
 }
 
+/// Gives an image's pixels `color` where an instance is, a square of `side` rows that is
+/// positive there.
+pub fn paint(
+    image: &mut [[f32; 3]],
+    size: (usize, usize),
+    instance: &[f32],
+    side: usize,
+    color: [f32; 3],
+) {
+    if let Some(part) = enlarge(instance, side, size) {
+        part.on(size.0, |i| image[i] = color);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

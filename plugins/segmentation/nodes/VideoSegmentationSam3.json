@@ -1,0 +1,236 @@
+{
+ "name": "VideoSegmentationSam3",
+ "version": "2.0",
+ "category": "Masks/Video Segmentation",
+ "documentation": "Based on the Segment Anything model 3, the node generates a binary mask and a colored mask from a text prompt, for the images of a video.\nWhat is found in one image is followed through the next ones, so it is also masked where it cannot be recognized in a single image.\nThe prompt names what to find, one concept per line, such as \"person\" or \"red car\".",
+ "kind": "commandLine",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "videoSegmentationSam3 {allParams}",
+ "size": {
+  "views": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input",
+   "description": "SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "StringParam",
+   "name": "prompt",
+   "label": "Prompt",
+   "description": "Text prompt, 1 concept per line.\nIf it is empty, nothing is masked.",
+   "semantic": "multiline",
+   "value": "person"
+  },
+  {
+   "type": "File",
+   "name": "segmentationModelPath",
+   "label": "Segmentation Model",
+   "description": "The folder with the segmentation model, as Meshroom downloads it.",
+   "enabledExpr": "prompt != ''",
+   "exposed": true,
+   "value": "${RDS_SAM3_MODEL_PATH}"
+  },
+  {
+   "type": "BoolParam",
+   "name": "combineFwdAndBwdSeg",
+   "label": "Combine Forward and Backward Segmentation",
+   "description": "Go through the video in both directions and combine the masks.\nThat also masks what is recognized late in the images before, and takes twice as long.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "timeSlicing",
+   "label": "Time Slicing",
+   "description": "Start anew every few images, instead of following everything to the end.",
+   "value": false
+  },
+  {
+   "type": "IntParam",
+   "name": "sliceSize",
+   "label": "Slice Size",
+   "description": "Number of images after which it starts anew.",
+   "enabledExpr": "timeSlicing",
+   "value": 16,
+   "range": [
+    1,
+    1000,
+    1
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "enableBonding",
+   "label": "Enable Masks Bonding",
+   "description": "Enable bonding where instances overlap.",
+   "value": true
+  },
+  {
+   "type": "IntParam",
+   "name": "bondingKernelSize",
+   "label": "Bonding Kernel Size",
+   "description": "Kernel size for morphological processing applied for masks bonding.",
+   "enabledExpr": "enableBonding",
+   "value": 11,
+   "range": [
+    1,
+    255,
+    2
+   ]
+  },
+  {
+   "type": "BoolParam",
+   "name": "maskInvert",
+   "label": "Invert Masks",
+   "description": "Invert mask values.\nIf selected, the pixels corresponding to the mask will be set to 0 instead of 255.",
+   "value": false
+  },
+  {
+   "type": "BoolParam",
+   "name": "keepFilename",
+   "label": "Keep Filename",
+   "description": "Keep the filename of the inputs for the outputs.",
+   "value": true
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "extensionOut",
+   "label": "Output File Extension",
+   "description": "Output image file extension.",
+   "value": "exr",
+   "values": [
+    "exr",
+    "png",
+    "jpg"
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Masks Folder",
+   "description": "Output path for the masks.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "masks",
+   "label": "Masks",
+   "description": "Generated segmentation masks.",
+   "semantic": "image",
+   "exposed": true,
+   "commandLineGroup": "",
+   "valueExpr": "'{nodeCacheFolder}/' + ('<FILESTEM>' if keepFilename else '<VIEW_ID>') + '.' + extensionOut"
+  },
+  {
+   "type": "File",
+   "name": "colorMasks",
+   "label": "Colored Masks",
+   "description": "The masks with a color for each thing that is followed.",
+   "semantic": "image",
+   "exposed": true,
+   "commandLineGroup": "",
+   "valueExpr": "'{nodeCacheFolder}/colorMask_' + ('<FILESTEM>' if keepFilename else '<VIEW_ID>') + '.png'"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "prompt": {
+    "type": "StringParam",
+    "value": "person"
+   },
+   "segmentationModelPath": {
+    "type": "File",
+    "value": "${RDS_SAM3_MODEL_PATH}"
+   },
+   "combineFwdAndBwdSeg": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "timeSlicing": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "sliceSize": {
+    "type": "IntParam",
+    "value": 16
+   },
+   "enableBonding": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "bondingKernelSize": {
+    "type": "IntParam",
+    "value": 11
+   },
+   "maskInvert": {
+    "type": "BoolParam",
+    "value": false
+   },
+   "keepFilename": {
+    "type": "BoolParam",
+    "value": true
+   },
+   "extensionOut": {
+    "type": "ChoiceParam",
+    "value": "exr",
+    "values": [
+     "exr",
+     "png",
+     "jpg"
+    ]
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "masks": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<FILESTEM>.exr"
+   },
+   "colorMasks": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/colorMask_<FILESTEM>.png"
+   }
+  }
+ }
+}

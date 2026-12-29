@@ -7,11 +7,13 @@ mod prompt_decoder;
 #[allow(warnings, clippy::all)]
 #[rustfmt::skip]
 mod text_encoder;
+/// Written by hand, after another project.
+pub mod tracker;
 #[allow(warnings, clippy::all)]
 #[rustfmt::skip]
 mod vision_encoder;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use anyhow::{Context, Result, anyhow, ensure};
@@ -41,7 +43,12 @@ fn float() -> DType {
 }
 
 /// What the image encoder makes of an image.
-pub struct Features([Tensor<4>; 3]);
+pub struct Features {
+    /// In three sizes, for what finds things.
+    sizes: [Tensor<4>; 3],
+    /// As they were before, for the tracker.
+    pub whole: Tensor<4>,
+}
 
 /// What the text encoder makes of a prompt.
 pub struct Prompt {
@@ -59,6 +66,7 @@ pub struct Instance {
 }
 
 pub struct Sam3 {
+    folder: PathBuf,
     device: Device,
     vision: vision_encoder::Model,
     text: text_encoder::Model,
@@ -98,6 +106,7 @@ impl Sam3 {
         let map = include_str!("sam3/prompt_decoder.weights");
         weights::load(&mut decoder, file, map, float())?;
         Ok(Self {
+            folder: folder.to_owned(),
             device,
             vision,
             text,
@@ -106,12 +115,28 @@ impl Sam3 {
         })
     }
 
+    pub fn device(&self) -> &Device {
+        &self.device
+    }
+
+    /// The part that follows things through a video, from the same file.
+    pub fn tracker(&self) -> Result<tracker::Tracker> {
+        tracker::Tracker::load(
+            &mut SafetensorsStore::from_file(self.folder.join(MODEL)),
+            &self.device,
+        )
+    }
+
     /// Looks at an image: red, then green, then blue, each `IMAGE_SIDE` rows of as many
     /// values from -1 to 1.
     pub fn image(&self, values: Vec<f32>) -> Features {
         let data = TensorData::new(values, [1, 3, IMAGE_SIDE, IMAGE_SIDE]);
-        let (large, middle, small) = self.vision.forward(Tensor::from_data(data, &self.device));
-        Features([large, middle, small])
+        let (large, middle, small, whole) =
+            self.vision.forward(Tensor::from_data(data, &self.device));
+        Features {
+            sizes: [large, middle, small],
+            whole,
+        }
     }
 
     /// Reads a prompt. What is too long is cut off.
@@ -133,7 +158,7 @@ impl Sam3 {
 
     /// What the prompt names in the image, with a score above `threshold`.
     pub fn find(&self, image: &Features, prompt: &Prompt, threshold: f32) -> Result<Vec<Instance>> {
-        let [large, middle, small] = image.0.clone();
+        let [large, middle, small] = image.sizes.clone();
         let (masks, _boxes, scores, presence, _) = self.decoder.forward(
             large,
             middle,

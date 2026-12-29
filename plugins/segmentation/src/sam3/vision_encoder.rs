@@ -7585,7 +7585,7 @@ impl Submodule22 {
         }
     }
     #[allow(clippy::let_and_return, clippy::approx_constant)]
-    pub fn forward(&self, add156_out1: Tensor<4>) -> (Tensor<4>, Tensor<4>, Tensor<4>) {
+    pub fn forward(&self, add156_out1: Tensor<4>) -> (Tensor<4>, Tensor<4>, Tensor<4>, Tensor<4>) {
         let layernormalization64_out1 = {
             let dtype = add156_out1.clone().dtype();
             self.layernormalization64
@@ -7712,9 +7712,9 @@ impl Submodule22 {
             .forward(transpose219_out1.clone());
         let conv2d4_out1 = self.conv2d4.forward(convtranspose2d3_out1);
         let conv2d5_out1 = self.conv2d5.forward(conv2d4_out1);
-        let conv2d6_out1 = self.conv2d6.forward(transpose219_out1);
+        let conv2d6_out1 = self.conv2d6.forward(transpose219_out1.clone());
         let conv2d7_out1 = self.conv2d7.forward(conv2d6_out1);
-        (conv2d3_out1, conv2d5_out1, conv2d7_out1)
+        (conv2d3_out1, conv2d5_out1, conv2d7_out1, transpose219_out1)
     }
 }
 
@@ -7799,7 +7799,7 @@ impl Model {
     }
 
     #[allow(clippy::let_and_return, clippy::approx_constant)]
-    pub fn forward(&self, pixel_values: Tensor<4>) -> (Tensor<4>, Tensor<4>, Tensor<4>) {
+    pub fn forward(&self, pixel_values: Tensor<4>) -> (Tensor<4>, Tensor<4>, Tensor<4>, Tensor<4>) {
         let add6_out1 = self.submodule1.forward(pixel_values);
         let add14_out1 = self.submodule2.forward(add6_out1);
         let add21_out1 = self.submodule3.forward(add14_out1);
@@ -7821,9 +7821,9 @@ impl Model {
         let add141_out1 = self.submodule19.forward(add134_out1);
         let add149_out1 = self.submodule20.forward(add141_out1);
         let add156_out1 = self.submodule21.forward(add149_out1);
-        let (conv2d3_out1, conv2d5_out1, conv2d7_out1) = self
+        let (conv2d3_out1, conv2d5_out1, conv2d7_out1, transpose219_out1) = self
             .submodule22
             .forward(add156_out1);
-        (conv2d3_out1, conv2d5_out1, conv2d7_out1)
+        (conv2d3_out1, conv2d5_out1, conv2d7_out1, transpose219_out1)
     }
 }

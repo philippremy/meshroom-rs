@@ -1,4 +1,4 @@
-//! Computes the segmentation plugin's node and what uses its masks, through Meshroom's engine.
+//! Computes the segmentation plugin's nodes and what uses their masks, through Meshroom's engine.
 //! Needs a GPU, the camera RAW test images in `tmp/datasets/raw`, the port's links, the plugin
 //! as `cargo bundler plugins` makes it and the model: set `RDS_SAM3_MODEL_PATH` to its folder.
 //! Without them the test says so and passes.
@@ -77,6 +77,14 @@ fn the_plugins_masks_are_used() {
     assert_eq!(plugins::installed().failed, []);
     let node = registry().get("ImageSegmentationSam3").expect("the plugin");
 
+    // The template that follows cars through a video has the node.
+    let template = tmp.join("../tools/bundler/data/templates/cameraTrackingLidar.mgt");
+    let template = Project::load(&template).unwrap();
+    let nodes: HashMap<_, _> = evaluate(&template, registry(), &Context::default())
+        .into_iter()
+        .collect();
+    assert!(nodes["VideoSegmentationSam3_1"].is_ok());
+
     let path = work.join("project.mg");
     let graph = json!({
         "ImageSegmentationSam3_1": {
@@ -84,6 +92,10 @@ fn the_plugins_masks_are_used() {
             "inputs": {
                 "input": scene, "prompt": "ball\nsculpture\n\nplush toy", "maskInvert": true
             }
+        },
+        "VideoSegmentationSam3_1": {
+            "nodeType": "VideoSegmentationSam3", "position": [0, 100],
+            "inputs": {"input": scene, "prompt": "ball", "combineFwdAndBwdSeg": true}
         },
         "ExportImages_1": {
             "nodeType": "ExportImages", "position": [200, 0],
@@ -95,7 +107,10 @@ fn the_plugins_masks_are_used() {
     });
     let header = json!({
         "releaseVersion": "2025.1.0", "fileVersion": "2.0",
-        "nodesVersions": {"ImageSegmentationSam3": node.version, "ExportImages": "1.1"},
+        "nodesVersions": {
+            "ImageSegmentationSam3": node.version, "VideoSegmentationSam3": "2.0",
+            "ExportImages": "1.1"
+        },
     });
     let text = json!({"header": header, "graph": graph}).to_string();
     fs::write(&path, text).unwrap();
@@ -105,9 +120,16 @@ fn the_plugins_masks_are_used() {
         environment: HashMap::from([(model.into(), model_path)]),
         ..Context::default()
     };
-    let target = ["ExportImages_1".to_owned()];
+    let target = ["ExportImages_1", "VideoSegmentationSam3_1"].map(str::to_owned);
     let nodes = plan(&project, registry(), &context, &target, Options::default()).unwrap();
-    assert_eq!(nodes, ["ImageSegmentationSam3_1", "ExportImages_1"]);
+    let mut sorted = nodes.clone();
+    sorted.sort();
+    let expected = [
+        "ExportImages_1",
+        "ImageSegmentationSam3_1",
+        "VideoSegmentationSam3_1",
+    ];
+    assert_eq!(sorted, expected);
     let (sender, events) = mpsc::channel();
     let computation = Computation::start(
         project.clone(),
@@ -140,6 +162,10 @@ fn the_plugins_masks_are_used() {
     for name in ["D750", "EOS_R6", "X_T3"] {
         let mask = folder("ImageSegmentationSam3_1").join(format!("{name}.exr"));
         assert!(mask.is_file(), "{name}");
+        for file in [format!("{name}.exr"), format!("colorMask_{name}.png")] {
+            let mask = folder("VideoSegmentationSam3_1").join(&file);
+            assert!(mask.is_file(), "{file}");
+        }
     }
     let exported = fs::read_dir(folder("ExportImages_1")).unwrap().flatten();
     let images = exported.filter(|e| e.path().extension().is_some_and(|e| e == "exr"));

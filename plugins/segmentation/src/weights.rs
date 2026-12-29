@@ -33,6 +33,43 @@ pub fn load<M: ModuleSnapshot>(
     Ok(())
 }
 
+/// Fills `model` with the weights of the same names in `file`, after `prefix`. `names` has the
+/// parts that are called otherwise there.
+pub fn load_named<M: ModuleSnapshot>(
+    model: &mut M,
+    file: &mut SafetensorsStore,
+    prefix: &str,
+    names: &[(&str, &str)],
+    float: DType,
+) -> Result<()> {
+    let line = |name: &str, shape: &[usize]| {
+        let mut source = name.replace(".gamma", ".weight").replace(".beta", ".bias");
+        for (ours, theirs) in names {
+            source = source.replace(ours, theirs);
+        }
+        let shape_text: Vec<String> = shape.iter().map(usize::to_string).collect();
+        // Only a linear layer has a `weight` with two sides, which is transposed there.
+        let turned = if shape.len() == 2 && name.ends_with(".weight") {
+            " T"
+        } else {
+            ""
+        };
+        format!("{name} {} {prefix}{source}{turned}", shape_text.join("x"))
+    };
+    let map: Vec<String> = (model.collect(None, None, true).iter())
+        .map(|t| line(&t.name, &t.shape.iter().copied().collect::<Vec<_>>()))
+        .collect();
+    load(model, file, &map.join("\n"), float)
+}
+
+/// The numbers of a tensor as they are in the file.
+pub fn numbers(file: &mut SafetensorsStore, name: &str) -> Result<Vec<f32>> {
+    let found = file.get_tensor(name)?;
+    let found = found.with_context(|| format!("the file does not have '{name}'"))?;
+    ensure!(found.dtype == DType::F32, "'{name}' has another type");
+    Ok(floats(&found.to_bytes()?))
+}
+
 /// The tensor of one line: `NAME SHAPE SOURCE`, with `T` at the end if it is transposed there,
 /// `NAME SHAPE @ TABLE` for one that is worked out, or `NAME SHAPE = TYPE HEX` for a constant.
 fn tensor(file: &mut SafetensorsStore, line: &str, float: DType) -> Result<Tensor> {
@@ -111,7 +148,7 @@ pub fn table(name: &str, count: usize) -> Result<Vec<f32>> {
     match name {
         "cos" => Ok(rotary(count, f64::cos)),
         "sin" => Ok(rotary(count, f64::sin)),
-        "position" => Ok(position(count)),
+        "position" => Ok(position(256, (count / 256).isqrt())),
         _ => bail!("unknown table"),
     }
 }
@@ -136,25 +173,23 @@ fn rotary(count: usize, wave: fn(f64) -> f64) -> Vec<f32> {
     (0..count).map(value).collect()
 }
 
-/// `Sam3SinePositionEmbedding`: 256 planes of a square, the first half of them for the row and
-/// the second for the column.
-fn position(count: usize) -> Vec<f32> {
-    const PLANES: usize = 256;
-    let side = (count / PLANES).isqrt();
+/// `Sam3SinePositionEmbedding`: planes of a square, the first half of them for the row and the
+/// second for the column.
+pub fn position(planes: usize, side: usize) -> Vec<f32> {
     let area = side * side;
     let value = |i: usize| {
         let (plane, row, column) = (i / area, i % area / side, i % side);
-        let at = if plane < PLANES / 2 { row } else { column };
-        let k = plane % (PLANES / 2);
+        let at = if plane < planes / 2 { row } else { column };
+        let k = plane % (planes / 2);
         let angle = (at + 1) as f64 / (side as f64 + 1e-6) * TAU;
-        let angle = angle / 10_000_f64.powf((k / 2 * 2) as f64 / (PLANES / 2) as f64);
+        let angle = angle / 10_000_f64.powf((k / 2 * 2) as f64 / (planes / 2) as f64);
         (if k.is_multiple_of(2) {
             angle.sin()
         } else {
             angle.cos()
         }) as f32
     };
-    (0..count).map(value).collect()
+    (0..planes * area).map(value).collect()
 }
 
 fn hex(digits: &str) -> Result<Vec<u8>> {

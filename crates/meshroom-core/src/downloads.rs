@@ -433,6 +433,8 @@ mod tests {
     fn scratch(name: &str) -> PathBuf {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../tmp/meshroom-test/downloads")
+            // The bundler has these tests too, which may run at the same time.
+            .join(env!("CARGO_PKG_NAME"))
             .join(name);
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).unwrap();

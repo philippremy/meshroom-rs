@@ -227,7 +227,6 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | Dynamic outputs have no value, and computing writes no values file for them | They are read from what a computation wrote | `meshroom-core` |
 | Upstream's plugins do not load: their nodes are unknown, and their project data is kept | They are Python; ours have a format of their own ([plugins.md](plugins.md)) | `meshroom-core/src/plugins.rs` |
 | Meshroom's own node types but `CopyFiles` and `InputFile` (`Backdrop`, among others) are unknown too, as are those of other plugins (`MoGe`); AliceVision's pipelines use both | Only AliceVision's descriptions and those in the export's `OWN` list were exported | `meshroom-core/nodes` |
-| `VideoSegmentationSam3` (mrSegmentation) is missing: the template `cameraTrackingLidar` cannot be computed as it is, only without its masks | Not ported yet: SAM 3 for videos | `plugins` |
 | A node linked to one of an unknown type gets no id, command line or attributes in the node editor | Its values depend on what that node gives | `meshroom-core/src/evaluate.rs` |
 
 ## Segmentation plugin
@@ -235,9 +234,12 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | Gap | Why | Where |
 | --- | --- | --- |
 | `ImageSegmentationSam3` takes no boxes (`positiveBoxes`, `negativeBoxes`, `splitBoxPrompt`, `bboxFolder`), and writes no file with the boxes it found | The ONNX export that the networks' code was generated from takes text only; Meshroom cannot draw shapes yet either | `plugins/segmentation` |
-| It only runs on a GPU: there is no `useGpu` | On a CPU an image would take minutes | `plugins/segmentation/src/sam3.rs` |
-| It has only run on an Apple M4 Pro, with Metal. For Windows and Linux, with Vulkan, the code was type-checked, nothing more | No such machine here | `plugins/neural/src/gpu.rs` |
-| mrSegmentation's other nodes (BiRefNet, detection, tracking in video and more) are missing | Not looked at; `burn` ran BiRefNet in a trial | `plugins/segmentation` |
+| `VideoSegmentationSam3` takes no clicks and boxes (`positiveClicks`, `negativeClicks`, `boxPrompt`) and writes no Cryptomatte (`outputCryptomatte`) | Text is all that the templates need; Meshroom cannot draw shapes yet | `plugins/segmentation/src/video_program.rs` |
+| Its colored masks have no gaps closed between things (`enableBonding`), only the plain ones | They are for looking at | `plugins/segmentation/src/video_program.rs` |
+| It keeps the masks of all images in memory until the end, some 10 to 100 KB for each thing in each image | What turns out to be nothing is removed from earlier images too, and both directions are combined | `plugins/segmentation/src/video.rs` |
+| They only run on a GPU: there is no `useGpu` | On a CPU an image would take minutes | `plugins/segmentation/src/sam3.rs` |
+| They have only run on an Apple M4 Pro, with Metal. For Windows and Linux, with Vulkan, the code was type-checked, nothing more | No such machine here | `plugins/neural/src/gpu.rs` |
+| mrSegmentation's other nodes (`VideoSegmentationSam3Text`, `VideoSegmentationSam3Boxes`, `MaskMerging`, BiRefNet, detection and more) are missing | Not looked at; `burn` ran BiRefNet in a trial | `plugins/segmentation` |
 
 ## Depth estimation plugin
 

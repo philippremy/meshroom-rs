@@ -11,7 +11,11 @@ use crate::sam3::{MASK_SIDE, Prompt, Sam3};
 use crate::{masks, picture};
 use anyhow::{Context, Result, ensure};
 use av_image::{Attribute, ColorConfig, Storage, write_exr_channel, write_png_gray, write_rgb8};
+use av_sfmdata::View;
 use clap::{Arg, ArgMatches, Command, value_parser};
+
+/// What the masks say they were made with.
+const VERSION: &str = "sam3";
 
 fn command() -> Command {
     let text = |name: &'static str| Arg::new(name).long(name);
@@ -78,11 +82,20 @@ fn command() -> Command {
 
 /// Runs the program with these arguments, those after its name.
 pub fn run(arguments: Vec<OsString>) -> ExitCode {
-    let matches = match av_cli::parse(command(), arguments) {
+    run_with(command(), segment, arguments)
+}
+
+/// Runs a program that has this command line.
+pub(crate) fn run_with(
+    command: Command,
+    program: fn(&ArgMatches) -> Result<()>,
+    arguments: Vec<OsString>,
+) -> ExitCode {
+    let matches = match av_cli::parse(command, arguments) {
         Ok(matches) => matches,
         Err(code) => return code,
     };
-    let result = segment(&matches);
+    let result = program(&matches);
     if let Err(error) = &result {
         tracing::error!("{error:#}");
     }
@@ -91,6 +104,61 @@ pub fn run(arguments: Vec<OsString>) -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(_) => ExitCode::FAILURE,
+    }
+}
+
+/// How the masks' files are called.
+pub(crate) struct Names {
+    folder: PathBuf,
+    /// As the images, and not by the views' numbers.
+    keep: bool,
+    extension: String,
+}
+
+impl Names {
+    pub fn new(arguments: &ArgMatches) -> Self {
+        let text = |name| arguments.get_one::<String>(name).expect("has a value");
+        Self {
+            folder: text("output").into(),
+            keep: *arguments.get_one("keepFilename").expect("has a default"),
+            extension: text("extensionOut").clone(),
+        }
+    }
+
+    fn name(&self, view: &View) -> String {
+        if self.keep {
+            let stem = Path::new(&view.image.path).file_stem().unwrap_or_default();
+            stem.to_string_lossy().into_owned()
+        } else {
+            view.id.to_string()
+        }
+    }
+
+    pub fn mask(&self, view: &View) -> PathBuf {
+        let name = format!("{}.{}", self.name(view), self.extension);
+        self.folder.join(name)
+    }
+
+    /// The mask with a color for each thing.
+    pub fn colors(&self, view: &View) -> PathBuf {
+        let name = format!("colorMask_{}.png", self.name(view));
+        self.folder.join(name)
+    }
+
+    /// Fails if views would replace each other's masks.
+    pub fn check<'a>(&self, views: impl Iterator<Item = &'a View>) -> Result<()> {
+        let mut names = HashSet::new();
+        let twice: Vec<_> = (views.map(|view| self.mask(view)))
+            .filter(|path| !names.insert(path.clone()))
+            .collect();
+        ensure!(
+            twice.is_empty(),
+            "{} images have the same name as another, so their masks would replace each other, \
+             such as '{}': turn off keepFilename",
+            twice.len(),
+            twice[0].display()
+        );
+        Ok(())
     }
 }
 
@@ -127,26 +195,9 @@ fn segment(arguments: &ArgMatches) -> Result<()> {
     fs::create_dir_all(folder)
         .with_context(|| format!("cannot create the folder '{}'", folder.display()))?;
 
-    let file = |view: &av_sfmdata::View| -> PathBuf {
-        let name = if flag("keepFilename") {
-            let stem = Path::new(&view.image.path).file_stem().unwrap_or_default();
-            stem.to_string_lossy().into_owned()
-        } else {
-            view.id.to_string()
-        };
-        folder.join(format!("{name}.{}", text("extensionOut")))
-    };
-    let mut names = HashSet::new();
-    let twice: Vec<_> = (scene.views.values().map(file))
-        .filter(|path| !names.insert(path.clone()))
-        .collect();
-    ensure!(
-        twice.is_empty(),
-        "{} images have the same name as another, so their masks would replace each other, such \
-         as '{}': turn off keepFilename",
-        twice.len(),
-        twice[0].display()
-    );
+    let names = Names::new(arguments);
+    names.check(scene.views.values())?;
+    let file = |view: &View| names.mask(view);
     let views: Vec<_> = scene.views.values().skip(skip).take(take).collect();
     if views.is_empty() {
         tracing::warn!("Nothing to segment.");
@@ -161,7 +212,13 @@ fn segment(arguments: &ArgMatches) -> Result<()> {
             let path = Path::new(&view.image.path);
             let spec = av_image::read_spec(path)?;
             let size = (spec.width as usize, spec.height as usize);
-            write(&file(view), size, &vec![true; size.0 * size.1], &lines)?;
+            write(
+                &file(view),
+                size,
+                &vec![true; size.0 * size.1],
+                VERSION,
+                &lines,
+            )?;
         }
         return Ok(());
     }
@@ -250,10 +307,17 @@ fn one(
         mask.iter_mut().for_each(|on| *on = !*on);
     }
     let prompts: Vec<&str> = settings.prompts.iter().map(|p| p.0).collect();
-    write(output, size, &mask, &prompts)
+    write(output, size, &mask, VERSION, &prompts)
 }
 
-fn write(path: &Path, size: (usize, usize), mask: &[bool], prompts: &[&str]) -> Result<()> {
+/// Writes a mask, with the prompts it was made from and the version of the model.
+pub(crate) fn write(
+    path: &Path,
+    size: (usize, usize),
+    mask: &[bool],
+    version: &str,
+    prompts: &[&str],
+) -> Result<()> {
     let value = |&on: &bool| if on { 1.0 } else { 0.0 };
     match path.extension().and_then(|e| e.to_str()) {
         Some("png") => {
@@ -270,7 +334,7 @@ fn write(path: &Path, size: (usize, usize), mask: &[bool], prompts: &[&str]) -> 
             let attributes = BTreeMap::from(
                 [
                     ("DeepModelName", text("SegmentAnything")),
-                    ("DeepModelVersion", text("sam3")),
+                    ("DeepModelVersion", text(version)),
                     ("Prompt", text(&prompts.join(";"))),
                 ]
                 .map(|(name, v)| (format!("Meshroom:mrSegmentation:{name}"), v)),
