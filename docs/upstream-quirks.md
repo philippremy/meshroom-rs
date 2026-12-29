@@ -545,6 +545,17 @@ Found while building upstream's backend as the reference and porting it.
 
 - **Uninitialised landmark type.** Upstream fails on such a landmark, which it can get from a `.ply` or `.usd` input, because it has no name for the type. The port writes `unknown`.
 
+### LiDAR
+
+| What happens upstream | Cause | Where |
+| --- | --- | --- |
+| `importE57 --maxDensity` leaves holes and thin spots where a scan is denser than asked for: of the example `pump` 94 000 points are left at 1 cm, where 215 000 can be that far apart | A point is dropped for any neighbour nearer to its scanner, even one that is dropped itself. The port only counts neighbours that stay | `av-mesh/src/scans.rs` |
+| `importE57` leaves out scans without rows and columns, with spherical coordinates or without intensities, with an error in the log, and succeeds | Not needed: the port reads them | `av-ingest/src/scans.rs` |
+| `importE57` leaves out a file it cannot read and all files after it, and succeeds | Taken for the end of the list | `av-ingest/src/scans.rs` |
+| `importE57 --minIntensity`, from 0 to 1, has next to no effect on scans whose intensities are in another unit | Compared as they are. The port brings them to 0 to 1 by the limits in the file, if those go beyond 1 | `av-ingest/src/scans.rs` |
+| `lidarMeshing --boundingBox` (Meshroom's `Custom Bounding Box`) does nothing | Never used. The port only takes the points inside | `programs/lidar_meshing.rs` |
+| A region without a surface ends `lidarDecimating` with an error | An empty mesh is one. The port leaves it empty | `programs/lidar_decimating.rs` |
+
 ## Meshroom
 
 | What happens | Cause | Kept or fixed |

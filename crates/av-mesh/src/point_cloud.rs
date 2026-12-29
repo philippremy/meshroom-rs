@@ -85,6 +85,8 @@ pub struct CloudSettings {
     pub densify_front: i32,
     pub densify_back: i32,
     pub densify_scale: f64,
+    /// Replaces the size of a pixel at the landmarks of the scene, if the views are no images.
+    pub force_pixel_size: Option<f32>,
     /// `None` seeds the helper points' noise from the clock.
     pub seed: Option<u32>,
 }
@@ -96,6 +98,7 @@ impl Default for CloudSettings {
             densify_front: 0,
             densify_back: 0,
             densify_scale: 1.0,
+            force_pixel_size: None,
             seed: None,
         }
     }
@@ -439,7 +442,7 @@ impl PointCloud {
             self.fuse_from_depth_maps(cameras, folder, cams, Some(h), params, progress)?;
         }
         if landmarks {
-            self.add_points_from_sfm(cameras, sfm, h);
+            self.add_points_from_sfm(cameras, sfm, h, settings.force_pixel_size);
         }
         self.add_points_from_camera_centres(cameras, cams);
         self.densify_with_helper_points(cameras, settings);
@@ -748,7 +751,13 @@ impl PointCloud {
         Ok(())
     }
 
-    fn add_points_from_sfm(&mut self, cameras: &Cameras, sfm: &SfmData, hexahedron: &Hexahedron) {
+    fn add_points_from_sfm(
+        &mut self,
+        cameras: &Cameras,
+        sfm: &SfmData,
+        hexahedron: &Hexahedron,
+        pixel_size: Option<f32>,
+    ) {
         let before = self.coords.len();
         for landmark in sfm.landmarks.values() {
             let p = landmark.position;
@@ -763,7 +772,7 @@ impl PointCloud {
                 .collect();
             let info = VertexInfo {
                 nrc: landmark.observations.len() as i32,
-                pix_size: min_pixel_size(cameras, &p, &cams) as f32,
+                pix_size: pixel_size.unwrap_or_else(|| min_pixel_size(cameras, &p, &cams) as f32),
                 cams,
             };
             self.coords.push(p);

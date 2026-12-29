@@ -8,4 +8,5 @@ pub mod flow;
 pub mod image_processing;
 pub mod intrinsics;
 pub mod keyframes;
+pub mod scans;
 pub mod views;

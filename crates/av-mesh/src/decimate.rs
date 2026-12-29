@@ -17,12 +17,7 @@ pub fn decimate(mesh: &Mesh, target: usize) -> Mesh {
     if count <= target || mesh.triangles.is_empty() {
         return mesh;
     }
-    // Single precision is enough for the errors, if the mesh is not far from the origin.
-    let sum: Vector3<f64> = mesh.points.iter().sum();
-    let middle = sum / count as f64;
-    let positions: Vec<f32> = (mesh.points.iter())
-        .flat_map(|p| <[f64; 3]>::from(p - middle).map(|v| v as f32))
-        .collect();
+    let positions = centered(&mesh);
 
     // Edges are collapsed until a number of triangles is left. How many points those have
     // depends on the mesh, so the number is corrected by what comes out.
@@ -68,6 +63,46 @@ pub fn decimate(mesh: &Mesh, target: usize) -> Mesh {
         };
     }
     best.expect("there is at least one pass")
+}
+
+/// The mesh with as few points as keep its surface within `error` of where it was, in the unit of
+/// the points.
+pub fn decimate_within(mesh: &Mesh, error: f64) -> Mesh {
+    let (mesh, _) = remove_free_points(mesh);
+    if mesh.triangles.is_empty() || error <= 0.0 {
+        return mesh;
+    }
+    let positions = centered(&mesh);
+    let indices = mesh.triangles.as_flattened();
+    let mut collapsed = vec![0u32; indices.len()];
+    let length = meshoptimizer::simplify(
+        &mut collapsed,
+        indices,
+        indices.len(),
+        &positions,
+        mesh.points.len(),
+        3 * size_of::<f32>(),
+        0,
+        error as f32,
+        meshoptimizer::SIMPLIFY_ERROR_ABSOLUTE,
+        None,
+    )
+    .expect("the buffers have the sizes given and the triangles refer to points");
+    let found = Mesh {
+        points: mesh.points,
+        triangles: collapsed[..length].as_chunks::<3>().0.to_vec(),
+    };
+    remove_free_points(&found).0
+}
+
+/// The points around the origin. Single precision is enough for the errors, if the mesh is not
+/// far from it.
+fn centered(mesh: &Mesh) -> Vec<f32> {
+    let sum: Vector3<f64> = mesh.points.iter().sum();
+    let middle = sum / mesh.points.len() as f64;
+    (mesh.points.iter())
+        .flat_map(|p| <[f64; 3]>::from(p - middle).map(|v| v as f32))
+        .collect()
 }
 
 #[cfg(test)]
@@ -118,6 +153,28 @@ mod tests {
             assert!(center.norm() > 0.97, "{}", center.norm());
             assert!((b - a).cross(&(c - a)).dot(&center) > 0.0, "turned over");
         }
+    }
+
+    #[test]
+    fn the_error_allowed_decides_how_many_points_stay() {
+        let (mesh, middle) = sphere(60, 100);
+        let fine = decimate_within(&mesh, 0.001);
+        let coarse = decimate_within(&mesh, 0.02);
+        assert!(fine.points.len() < mesh.points.len());
+        assert!(coarse.points.len() < fine.points.len() / 3);
+        for t in &coarse.triangles {
+            let center = t
+                .iter()
+                .map(|&i| mesh_point(&coarse, i))
+                .sum::<Vector3<f64>>()
+                / 3.0;
+            assert!(((center - middle).norm() - 1.0).abs() < 0.06);
+        }
+        assert_eq!(decimate_within(&mesh, 0.0).triangles, mesh.triangles);
+    }
+
+    fn mesh_point(mesh: &Mesh, i: u32) -> Vector3<f64> {
+        mesh.points[i as usize]
     }
 
     #[test]

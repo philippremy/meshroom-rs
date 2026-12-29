@@ -92,6 +92,9 @@ kamadak-exif = "0.6"
 # The text prompt's tokens (segmentation plugin). Only what reads SAM 3's tokenizer.json, in
 # pure Rust.
 tokenizers = { version = "1.0.1", default-features = false, features = ["bpe", "convert", "normalizers", "regex"] }
+# Laser scans, .e57 files.
+# crc32c: checks the pages with the processor's own instructions.
+e57 = { version = "0.11.15", features = ["crc32c"] }
 # Mesh simplification, meshoptimizer's in Rust; stands in for OpenMesh.
 meshopt-pure = "1.3.0"
 nalgebra = "0.35"

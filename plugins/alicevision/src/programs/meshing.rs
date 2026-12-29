@@ -449,6 +449,7 @@ fn mesh_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         densify_front: value(arguments, "densifyNbFront"),
         densify_back: value(arguments, "densifyNbBack"),
         densify_scale: value(arguments, "densifyScale"),
+        force_pixel_size: None,
         seed: (seed != 0).then_some(seed),
     };
     let graph_settings = GraphSettings {

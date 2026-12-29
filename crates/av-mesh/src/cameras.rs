@@ -6,8 +6,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use av_camera::Intrinsic;
 use av_core::IndexT;
-use av_sfmdata::SfmData;
+use av_sfmdata::{Pose, SfmData};
 use nalgebra::{Matrix3, Matrix3x4, Vector2, Vector3};
 
 use crate::geometry::{inverse, lines_meet};
@@ -219,6 +220,24 @@ impl Cameras {
         })
     }
 
+    /// The cameras of views that have no images, such as the places of a laser scanner.
+    pub fn without_images(sfm: &SfmData) -> Result<Self, Error> {
+        let mut cameras = Vec::new();
+        for (&id, view) in &sfm.views {
+            let Some((intrinsic, pose)) = sfm.camera(view) else {
+                continue;
+            };
+            let size = (view.image.width as u32, view.image.height as u32);
+            let projection = projection(intrinsic, &pose, 1.0);
+            let camera = Camera::new(id, PathBuf::from(&view.image.path), 1, size, projection);
+            cameras.push(camera.ok_or(Error::Projection(id))?);
+        }
+        Ok(Self {
+            cameras,
+            downscale: 1,
+        })
+    }
+
     fn load_with(
         sfm: &SfmData,
         downscale: u32,
@@ -274,20 +293,7 @@ impl Cameras {
                 }
                 // As the image's size in the file has to do with the scene's, so does the
                 // projection the scene gives.
-                None => {
-                    let mut calibration = intrinsic.calibration_matrix();
-                    calibration
-                        .rows_mut(0, 2)
-                        .iter_mut()
-                        .for_each(|v| *v /= factor);
-                    let translation = -(pose.rotation * pose.center);
-                    let mut extrinsic = Matrix3x4::zeros();
-                    extrinsic
-                        .fixed_view_mut::<3, 3>(0, 0)
-                        .copy_from(&pose.rotation);
-                    extrinsic.set_column(3, &translation);
-                    calibration * extrinsic
-                }
+                None => projection(intrinsic, &pose, factor),
             };
             let total = (scale * u64::from(downscale)) as u32;
             cameras
@@ -300,6 +306,22 @@ impl Cameras {
     pub fn of_view(&self, view: IndexT) -> Option<usize> {
         self.cameras.binary_search_by_key(&view, |c| c.view).ok()
     }
+}
+
+/// From the world to pixels of an image `factor` times smaller than the camera's.
+fn projection(intrinsic: &Intrinsic, pose: &Pose, factor: f64) -> Matrix3x4<f64> {
+    let mut calibration = intrinsic.calibration_matrix();
+    calibration
+        .rows_mut(0, 2)
+        .iter_mut()
+        .for_each(|v| *v /= factor);
+    let translation = -(pose.rotation * pose.center);
+    let mut extrinsic = Matrix3x4::zeros();
+    extrinsic
+        .fixed_view_mut::<3, 3>(0, 0)
+        .copy_from(&pose.rotation);
+    extrinsic.set_column(3, &translation);
+    calibration * extrinsic
 }
 
 fn image_files(folder: &Path) -> Result<Vec<PathBuf>, Error> {

@@ -55,6 +55,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | Eigen's `JacobiSVD` | `faer`'s, through `av_core::svd`. `nalgebra`'s SVD is wrong in the sixth digit or later for a few matrices in ten thousand |
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
+| libE57Format | `e57`, pure Rust, with its feature `crc32c` for the processor's checksum instructions |
 | OpenMesh, for simplifying meshes | `meshopt-pure`, meshoptimizer in Rust; the triangles differ from OpenMesh's |
 | OpenCV's `VideoCapture`, that is FFmpeg | the system's decoder (`av-video`): AVFoundation on macOS through `objc2-av-foundation`, `objc2-core-media` and `objc2-core-video`. Media Foundation on Windows through `windows`. GStreamer on Linux, from the distribution, with declarations of our own for the functions needed. Both are loaded when a video is opened, through `libloading` |
 | OpenImageIO's reader of HEIC (libheif) | the system's decoder (`av-image/src/heif.rs`): ImageIO on macOS through `objc2-image-io` and `objc2-core-graphics`, the Imaging Component on Windows through `windows`, libheif on Linux, loaded when needed (`libloading`). HEVC is patented, so we ship no decoder |
@@ -545,6 +546,14 @@ Steps, each checked against upstream on Monstree's six views before the next:
 5. **Texture generation**: per triangle the best cameras by projected area and vertex support, assigned to frequency bands; per camera a Laplacian pyramid (Gaussian downscale by `--multiBandDownscale`, via `av_image::resize::Taps` with a Gaussian kernel, OpenImageIO's arithmetic); rasterised into per-band accumulators. Upstream's loop over triangles writes shared border texels from several threads; the port splits the texture into bands of rows so no two threads write the same texel, and processes atlases in chunks as memory allows (an 8192-pixel atlas with 4 bands is 4 GB of accumulators).
 6. **Output**: edge padding or hole filling, optional downscale, working to output colour space (OCIO), EXR (half) / PNG / JPEG / TIFF through the existing writers.
 7. **Program**: the options of upstream's `main_texturing.cpp`, Meshroom's node names.
+
+### Laser scans
+
+Meshroom's template `lidarMeshing` is ported: `importE57` reads the scans (`av-ingest/src/scans.rs`), thins them out and divides the space into regions of at most `--maxPointsPerBlock` points (`av-mesh/src/scans.rs`); `lidarMeshing` makes a mesh of each region as `meshing` does from landmarks, with the scanner's places as cameras; `lidarDecimating` leaves out points as long as the surface stays within `--errorLimit`; `lidarMerging` puts the regions together. The regions are listed in a JSON file, which is upstream's.
+
+`cargo test --release -p alicevision --test laser_scans` scans a made-up room from two places: each wall of the mesh has 97 to 103 % of its area. With `-- --ignored` it runs the template through Meshroom's engine. Two scans of [libE57's examples](http://www.libe57.org/data.html), at 1 cm: `pump` (5 places, 1.2 million valid points) takes 7 s, `manitou` (5 places, 1.1 million) 32 s. `Trimble_StSulpice-Cloud-50mm` (5 places, 8.5 million, no rows and columns), at 5 cm in 25 regions, takes 4 minutes, 9 s of them for the import.
+
+`cargo run --release -p alicevision --example phone_scan -- <recording> <output.e57>` turns a recording of the iPhone app Stray Scanner into scans, one for every 15th frame, whose intensity is the confidence (`--minIntensity 0.9` takes only the best). The mesh of a living room recorded for 96 s is recognisable but rough: the phone's own positions drift, and depths measured more than 600 frames apart differ by 6 cm in the middle case.
 
 LSCM and ABF unwrapping come from Geogram upstream. Different (valid) UVs from a pure-Rust crate are accepted: `uvunwrap` (0.3.0) was benchmarked against `foil` on Monstree's mesh and chosen (faster, fuller atlas, less stretch). It does both LSCM and ABF; `av-mesh/src/unwrap.rs` converts its pages to atlases and flips v to the OBJ convention.
 

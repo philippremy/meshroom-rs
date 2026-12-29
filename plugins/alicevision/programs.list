@@ -52,3 +52,7 @@ distortionCalibration distortion_calibration 6.1
 imageProcessing image_processing 4.2
 colorCheckerDetection color_checker_detection 2.0
 colorCheckerCorrection color_checker_correction 2.0
+importE57 import_e57 1.0
+lidarMeshing lidar_meshing 1.1
+lidarDecimating lidar_decimating 1.0
+lidarMerging lidar_merging 1.0
