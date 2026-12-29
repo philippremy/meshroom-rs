@@ -1,0 +1,20 @@
+[package]
+name = "plugin-neural"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "What Meshroom's plugins with neural networks share: not a plugin itself"
+
+[dependencies]
+anyhow.workspace = true
+burn.workspace = true
+meshroom-plugin.workspace = true
+tracing.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+burn = { workspace = true, features = ["metal"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+burn = { workspace = true, features = ["vulkan"] }

@@ -3422,6 +3422,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "930c7171c8df9fb1782bdf9b918ed9ed2d33d1d22300abb754f9085bc48bf8e8"
 
 [[package]]
+name = "depth"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "av-camera",
+ "av-cli",
+ "av-image",
+ "av-sfmdata",
+ "av-telemetry",
+ "burn",
+ "burn-store",
+ "clap",
+ "meshroom-plugin",
+ "plugin-neural",
+ "rayon",
+ "tracing",
+]
+
+[[package]]
 name = "der"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8230,6 +8249,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "plugin-neural"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "burn",
+ "meshroom-plugin",
+ "tracing",
+]
+
+[[package]]
 name = "ply-rs-bw"
 version = "4.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9356,6 +9385,7 @@ dependencies = [
  "clap",
  "half",
  "meshroom-plugin",
+ "plugin-neural",
  "rayon",
  "tokenizers",
  "tracing",

@@ -29,8 +29,8 @@ const DESCRIPTION: &str = "\
 Meshroom turns photos of an object or a place into a textured 3D model. It also tracks cameras in \
 films, stitches panoramas, merges exposures to HDR images and calibrates colors.\n\
 \n\
-This is a port of AliceVision's Meshroom to Rust, with AliceVision, image segmentation and the \
-preview of scenes built in. Computing depth needs a graphics card with Vulkan.";
+This is a port of AliceVision's Meshroom to Rust, with AliceVision, image segmentation, \
+depth estimation and the preview of scenes built in. Computing depth needs a graphics card with Vulkan.";
 const HOMEPAGE: &str = "https://github.com/philippremy/meshroom-rs";
 /// GitHub's address that takes no mail.
 pub const MAINTAINER: &str = "Philipp Remy <philippremy@users.noreply.github.com>";

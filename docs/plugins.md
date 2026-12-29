@@ -98,7 +98,7 @@ It runs the named program and returns its exit code; 126 if it does not know `ve
 
 ## Segmentation
 
-`plugins/segmentation` is a plugin that comes with Meshroom: `ImageSegmentationSam3`, a node of [mrSegmentation](https://github.com/meshroomHub/mrSegmentation), rewritten on [`burn`](https://github.com/tracel-ai/burn) with SAM 3. Only it links `burn` and its some hundred crates, though all share one workspace and lock file. One of them wants `rc.exe` for Windows' MSVC target: to only run Clippy for that elsewhere, an `rc.exe` on the `PATH` that writes an empty file does. `cargo bundler plugins` builds all plugins into `tmp/bundle/plugins`, and the worker, for a Meshroom run by Cargo in release mode with `MESHROOM_PLUGINS_PATH` set to that.
+`plugins/segmentation` is a plugin that comes with Meshroom: `ImageSegmentationSam3`, a node of [mrSegmentation](https://github.com/meshroomHub/mrSegmentation), rewritten on [`burn`](https://github.com/tracel-ai/burn) with SAM 3. Only it and depth estimation link `burn` and its some hundred crates, though all share one workspace and lock file. One of them wants `rc.exe` for Windows' MSVC target: to only run Clippy for that elsewhere, an `rc.exe` on the `PATH` that writes an empty file does. `cargo bundler plugins` builds all plugins into `tmp/bundle/plugins`, and the worker, for a Meshroom run by Cargo in release mode with `MESHROOM_PLUGINS_PATH` set to that.
 
 - **The model** is Meta's own `model.safetensors` (3.4 GB) with its tokenizer, under Meta's SAM License, which excludes some uses (military and weapons among them). [Meta's page](https://huggingface.co/facebook/sam3) gives it only after a request that is approved by hand, so it comes from the [copy on ModelScope](https://modelscope.cn/models/facebook/sam3) that upstream's plugin uses too. `plugin.json` has the SHA-256 that Meta's page lists for it, so no other file is accepted. One got from Meta works as well: set `RDS_SAM3_MODEL_PATH` to a folder with both files.
 - **Nothing is converted beforehand**: the program reads the weights from that file and rounds them to half precision while it loads them. `src/sam3/*.weights` says where each one is.
@@ -106,6 +106,19 @@ It runs the named program and returns its exit code; 126 if it does not know `ve
 - **Checked** against ONNX Runtime running that export in full precision, on three photos: the same instances are found, with scores within 0.002, and the masks overlap by 99.9 % or more. The prompt's tokens equal those of Hugging Face's Python library.
 - **Cost** on an Apple M4 Pro: about 2 s per image of 6 to 8 megapixels plus reading it, some 6 s more to load the model, and 7 GB of memory at the peak. The first run ever takes 45 s longer, in which `burn` finds out which of its GPU programs are fastest; that is kept in the system's cache folder (`MESHROOM_SEGMENTATION_CACHE` chooses another).
 - **Prompts** are English: `hand` finds hands, the French `main` finds nothing.
+
+## Depth estimation
+
+`plugins/depth` is a plugin that comes with Meshroom: `DepthAnything3` estimates the depth of each image on its own with [Depth Anything 3](https://github.com/ByteDance-Seed/Depth-Anything-3), on `burn`. It is not a port of upstream's [mrDepthEstimation](https://github.com/meshroomHub/mrDepthEstimation), whose node `DepthEstimation` has other settings and writes inverse depths, so it has a name of its own.
+
+- **The model** is its makers' `model.safetensors` (1.3 GB) of [DA3METRIC-LARGE](https://huggingface.co/depth-anything/DA3METRIC-LARGE), under the Apache License 2.0. Upstream's default, MoGe, was passed over as its weights are for non-commercial use only. The program reads the file as it is, in full precision: half precision changes depths by up to 3 % and saves a quarter of the time.
+- **The depth maps** are `depth_<image>.exr`, as AliceVision's `depthmapTracksInjecting` looks for them: the distance along the camera's axis in meters, infinite where there is sky. They are as large as what the network looks at, 504 pixels on the longer side unless the node says otherwise, and turned as the image is stored.
+- **Meters** need the focal length, which is the scene's (`CameraInit` estimates one if the photo names none). Without a camera there is a warning, and the depths only have the right proportions.
+- **Checked** against PyTorch running the network's own code, with the same input: off by less than 0.0001 % on average (`examples/compare.rs` and `reference.py`).
+- **Cost** on an Apple M4 Pro: 0.4 s per image plus reading it. The first image of each size ever takes up to 45 s longer, as with segmentation (`MESHROOM_DEPTH_CACHE` chooses the cache folder).
+- **They are estimates**: on 21 photos of a glossy white table, its top was even to 5 mm in each depth map, but 38 mm off the measured one in the median, by another amount in each photo. Fitted to measured points they are much closer.
+
+`plugins/neural` is no plugin, but what these two share: opening the GPU, the cache of its programs, and turning images the right way up.
 
 ## Scene preview
 

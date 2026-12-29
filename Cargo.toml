@@ -38,8 +38,12 @@ av-telemetry = { path = "crates/av-telemetry" }
 av-video = { path = "crates/av-video" }
 meshroom-core = { path = "crates/meshroom-core" }
 meshroom-plugin = { path = "crates/meshroom-plugin" }
+plugin-neural = { path = "plugins/neural" }
 
 anyhow = "1"
+# Neural networks (the plugins with them only, through plugins/neural, which adds the backend).
+burn = { version = "0.22.1", default-features = false, features = ["std", "cubecl", "fusion", "autotune", "persistence"] }
+burn-store = "0.22.1"
 # Exact 3D Delaunay tetrahedralisation (MPL-2.0 OR commercial); stands in for Geogram.
 axiolid-core = "0.3.5"
 axiolid-tetrahedralize = "0.1.2"

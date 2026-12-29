@@ -230,7 +230,11 @@ fn one(
             scores.join(", ")
         ));
         let logits: Vec<Vec<f32>> = (instances.iter())
-            .map(|i| picture.orientation.as_stored(&i.logits, MASK_SIDE))
+            .map(|i| {
+                picture
+                    .orientation
+                    .as_stored(&i.logits, (MASK_SIDE, MASK_SIDE))
+            })
             .collect();
         masks::add(&mut mask, size, &logits, MASK_SIDE, settings.bonding);
     }

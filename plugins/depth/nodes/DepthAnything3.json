@@ -1,0 +1,120 @@
+{
+ "name": "DepthAnything3",
+ "version": "1.0",
+ "category": "Depth Estimation",
+ "documentation": "Estimates the depth of each image on its own with Depth Anything 3, a neural network.\nThe depth maps have the distance along the camera's axis in meters, worked out with the camera's focal length. The sky is infinitely far away.\nThe depths are estimates: images of the same scene do not agree exactly, neither in size nor in shape.",
+ "kind": "commandLine",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "depthAnything3 {allParams}",
+ "commandLineRange": "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}",
+ "size": {
+  "views": "input"
+ },
+ "parallelization": {
+  "blockSize": 50,
+  "staticNbBlocks": 0
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "Input",
+   "description": "SfMData file.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "modelPath",
+   "label": "Model",
+   "description": "The folder with the model, as Meshroom downloads it.",
+   "exposed": true,
+   "value": "${DA3_METRIC_MODEL_PATH}"
+  },
+  {
+   "type": "IntParam",
+   "name": "resolution",
+   "label": "Resolution",
+   "description": "The longer side of the image that the model looks at, and of the depth map, in pixels: rounded to a multiple of 14.\nThe model was made for 504. More shows finer edges, but takes longer and more memory, and large surfaces may come out less even.",
+   "value": 504,
+   "range": [
+    252,
+    1008,
+    14
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Depth Maps Folder",
+   "description": "Output folder for the depth maps.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "depthMaps",
+   "label": "Depth Maps",
+   "description": "Generated depth maps.",
+   "semantic": "image",
+   "exposed": true,
+   "commandLineGroup": "",
+   "value": "{nodeCacheFolder}/depth_<FILESTEM>.exr"
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "modelPath": {
+    "type": "File",
+    "value": "${DA3_METRIC_MODEL_PATH}"
+   },
+   "resolution": {
+    "type": "IntParam",
+    "value": 504
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "depthMaps": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/depth_<FILESTEM>.exr"
+   }
+  }
+ }
+}

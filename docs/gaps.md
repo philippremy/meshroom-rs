@@ -231,8 +231,17 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | --- | --- | --- |
 | `ImageSegmentationSam3` takes no boxes (`positiveBoxes`, `negativeBoxes`, `splitBoxPrompt`, `bboxFolder`), and writes no file with the boxes it found | The ONNX export that the networks' code was generated from takes text only; Meshroom cannot draw shapes yet either | `plugins/segmentation` |
 | It only runs on a GPU: there is no `useGpu` | On a CPU an image would take minutes | `plugins/segmentation/src/sam3.rs` |
-| It has only run on an Apple M4 Pro, with Metal. For Windows and Linux, with Vulkan, the code was type-checked, nothing more | No such machine here | `plugins/segmentation/src/sam3.rs` |
+| It has only run on an Apple M4 Pro, with Metal. For Windows and Linux, with Vulkan, the code was type-checked, nothing more | No such machine here | `plugins/neural/src/gpu.rs` |
 | mrSegmentation's other nodes (BiRefNet, detection, tracking in video and more) are missing | Not looked at; `burn` ran BiRefNet in a trial | `plugins/segmentation` |
+
+## Depth estimation plugin
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| Nothing uses its depth maps yet: `depthmapTracksInjecting` and `sfmBootstrapping --method depth` are not ported, and depth maps are not filled with them | Next | `plugins/depth` |
+| mrDepthEstimation's node `DepthEstimation` and the `MoGe` of Meshroom's template for camera tracking with depth are missing | MoGe's weights are for non-commercial use only; Video Depth Anything was not looked at | `plugins/depth` |
+| Each image is estimated on its own, so depths flicker in films | The model knows single images only | `plugins/depth/src/network.rs` |
+| It only runs on a GPU, and has only run on an Apple M4 Pro, with Metal | As the segmentation plugin | `plugins/neural/src/gpu.rs` |
 
 ## Scene preview plugin
 

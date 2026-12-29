@@ -11,16 +11,14 @@ mod text_encoder;
 #[rustfmt::skip]
 mod vision_encoder;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::OnceLock;
-use std::time::UNIX_EPOCH;
 
 use anyhow::{Context, Result, anyhow, ensure};
-use burn::cubecl::config::cache::CacheConfig;
-use burn::cubecl::config::{CubeClRuntimeConfig, RuntimeConfig};
 use burn::prelude::*;
-use burn::tensor::{DType, DeviceKind, FloatDType, IntDType, TensorData};
+use burn::tensor::{DType, TensorData};
 use burn_store::SafetensorsStore;
+use plugin_neural::{gpu, values};
 use tokenizers::{EncodeOptions, Tokenizer};
 
 use crate::weights;
@@ -68,71 +66,6 @@ pub struct Sam3 {
     tokenizer: Tokenizer,
 }
 
-/// Where the GPU programs are kept once compiled, and which of them are fastest: finding that
-/// out takes about a minute.
-fn cache_folder() -> Option<PathBuf> {
-    let some = |name| {
-        std::env::var_os(name)
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-    };
-    if let Some(folder) = some("MESHROOM_SEGMENTATION_CACHE") {
-        return Some(folder);
-    }
-    let caches = if cfg!(target_os = "macos") {
-        some("HOME")?.join("Library/Caches")
-    } else if cfg!(windows) {
-        some("LOCALAPPDATA")?
-    } else {
-        some("XDG_CACHE_HOME").or_else(|| some("HOME").map(|h| h.join(".cache")))?
-    };
-    let folder = caches.join("AliceVision/Meshroom/Segmentation");
-    Some(match build() {
-        Some(build) if cfg!(windows) => folder.join(build),
-        _ => folder,
-    })
-}
-
-/// What tells this build of the library from others. CubeCL keeps compiled programs by the
-/// build that made them, but on Windows it asks the executable, which is Meshroom's worker.
-fn build() -> Option<String> {
-    let library = std::env::var_os(meshroom_plugin::LIBRARY_VARIABLE)?;
-    let file = std::fs::metadata(library).ok()?;
-    let time = file.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
-    Some(format!("{:x}-{:x}", file.len(), time.as_nanos()))
-}
-
-/// The GPU, set to half precision where it has that.
-fn device() -> Result<Device> {
-    let mut config = CubeClRuntimeConfig::default();
-    if let Some(folder) = cache_folder() {
-        config.environment.path = CacheConfig::Directory(folder);
-        config.compilation.cache = true;
-    }
-    CubeClRuntimeConfig::set(config);
-    #[cfg(target_os = "macos")]
-    let mut device = Device::metal(DeviceKind::DefaultDevice);
-    #[cfg(not(target_os = "macos"))]
-    let mut device = Device::vulkan(DeviceKind::DefaultDevice);
-    let float = match device.configure((FloatDType::F16, IntDType::I32)) {
-        Ok(()) => DType::F16,
-        Err(error) => {
-            tracing::debug!("no half precision: {error}");
-            (device.configure((FloatDType::F32, IntDType::I32)))
-                .map_err(|e| anyhow!("the GPU cannot be used: {e}"))?;
-            DType::F32
-        }
-    };
-    let _ = FLOAT.set(float);
-    tracing::info!("GPU: {device:?}, {float:?}");
-    Ok(device)
-}
-
-fn values<const D: usize>(tensor: Tensor<D>) -> Result<Vec<f32>> {
-    let data = tensor.into_data().convert::<f32>();
-    data.try_to_vec::<f32>().map_err(|e| anyhow!("{e:?}"))
-}
-
 fn sigmoid(x: f32) -> f32 {
     1.0 / (1.0 + (-x).exp())
 }
@@ -150,7 +83,8 @@ impl Sam3 {
         }
         let tokenizer = tokenizers::from_file(folder.join(TOKENIZER))
             .map_err(|e| anyhow!("cannot read {TOKENIZER}: {e}"))?;
-        let device = device()?;
+        let (device, float_type) = gpu::open("Segmentation", true)?;
+        let _ = FLOAT.set(float_type);
         // The file has full precision: the GPU gets it in the one it calculates with.
         let mut file = SafetensorsStore::from_file(folder.join(MODEL));
         let file = &mut file;

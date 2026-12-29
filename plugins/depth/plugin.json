@@ -1,0 +1,27 @@
+{
+ "name": "DepthEstimation",
+ "version": "1.0.0",
+ "description": "Depth from single images, with Depth Anything 3.",
+ "license": "MPL-2.0",
+ "library": "DepthEstimation",
+ "downloads": [
+  {
+   "name": "Depth Anything 3 Model",
+   "purpose": "Depth estimation uses it to tell how far away things in an image are.",
+   "variable": "DA3_METRIC_MODEL_PATH",
+   "folder": "da3metric-large-bbea5b0b",
+   "license": {
+    "name": "Apache License 2.0",
+    "file": "licenses/LICENSE-Apache2-DepthAnything3.txt"
+   },
+   "files": [
+    {
+     "file": "model.safetensors",
+     "url": "https://huggingface.co/depth-anything/DA3METRIC-LARGE/resolve/4010e39f3634a45bc60553321fb49fb760bd594e/model.safetensors",
+     "sha256": "bbea5b0b3ee389849cffa7ddae89de064a90abd2b055fc5aa99aac68db324776",
+     "size": 1336734448
+    }
+   ]
+  }
+ ]
+}
