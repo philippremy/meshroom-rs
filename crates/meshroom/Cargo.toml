@@ -27,6 +27,7 @@ eframe = { workspace = true }
 egui_commonmark = { workspace = true }
 egui_dock = { workspace = true }
 egui_plot = { workspace = true }
+winit = { workspace = true }
 exr = { workspace = true }
 # ico: the window icon on Windows (build.rs).
 image = { workspace = true, features = ["ico"] }

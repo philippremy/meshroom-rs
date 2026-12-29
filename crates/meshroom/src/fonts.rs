@@ -1,7 +1,8 @@
 //! The system's own interface fonts, so that Meshroom reads like the other
 //! programs on it: San Francisco on macOS, Segoe UI on Windows, and what
-//! fontconfig calls `sans-serif` and `monospace` elsewhere. egui's own fonts
-//! stay behind them for characters they lack, and the icons last.
+//! fontconfig calls `sans-serif` and `monospace` elsewhere, then the icons.
+//! For characters that these lack, eframe looks for another of the system's
+//! fonts (`system_fonts`). egui's own fonts are not built in.
 
 use std::{
     path::{Path, PathBuf},
@@ -13,24 +14,28 @@ use eframe::egui::{self, FontData, FontDefinitions, FontFamily};
 use crate::icons;
 
 pub fn install(ctx: &egui::Context) {
-    let mut fonts = FontDefinitions::default();
-    for (family, name, found) in [
-        (FontFamily::Proportional, "system sans-serif", load(&sans())),
-        (FontFamily::Monospace, "system monospace", load(&mono())),
-    ] {
-        match found {
+    let mut fonts = FontDefinitions::empty();
+    let mut found = Vec::new();
+    for (name, faces) in [("system sans-serif", sans()), ("system monospace", mono())] {
+        match load(&faces) {
             Some((path, data)) => {
                 tracing::debug!("{name}: {}", path.display());
                 fonts.font_data.insert(name.into(), Arc::new(data));
-                fonts
-                    .families
-                    .entry(family)
-                    .or_default()
-                    .insert(0, name.into());
+                found.push(name);
             }
-            None => tracing::debug!("no {name} font found: using egui's"),
+            None => tracing::warn!("no {name} font found"),
         }
     }
+    // Each with the other behind it: the icon font has blank letters, which
+    // would be taken where there is no other font.
+    fonts.families.insert(
+        FontFamily::Proportional,
+        found.iter().map(|&name| name.into()).collect(),
+    );
+    fonts.families.insert(
+        FontFamily::Monospace,
+        found.iter().rev().map(|&name| name.into()).collect(),
+    );
     fonts
         .font_data
         .insert("icons".into(), Arc::new(icons::font()));
@@ -127,6 +132,7 @@ fn sans() -> Vec<Face> {
             Face::at("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
             Face::at("/usr/share/fonts/TTF/DejaVuSans.ttf"),
         ])
+        .chain(installed("sans"))
         .collect()
 }
 
@@ -138,7 +144,48 @@ fn mono() -> Vec<Face> {
             Face::at("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"),
             Face::at("/usr/share/fonts/TTF/DejaVuSansMono.ttf"),
         ])
+        .chain(installed("mono"))
         .collect()
+}
+
+/// The installed fonts, the likeliest for text first: for systems without
+/// `fc-match`. The folders are only read when the faces before are missing.
+#[cfg(not(any(target_os = "macos", windows)))]
+fn installed(kind: &'static str) -> impl Iterator<Item = Face> {
+    std::iter::once_with(move || {
+        let home = std::env::var_os("HOME").map(|home| Path::new(&home).join(".local/share/fonts"));
+        let mut folders: Vec<PathBuf> = ["/usr/share/fonts", "/usr/local/share/fonts"]
+            .map(PathBuf::from)
+            .into_iter()
+            .chain(home)
+            .collect();
+        let mut files = Vec::new();
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+                match entry.file_type() {
+                    Ok(kind) if kind.is_dir() => folders.push(entry.path()),
+                    _ => files.push(entry.path()),
+                }
+            }
+        }
+        files.sort_by_cached_key(|file| (unlikeliness(file, kind), file.clone()));
+        files.into_iter().map(Face::at)
+    })
+    .flatten()
+}
+
+/// How little a font file's name suggests a regular face of this kind (`sans`, `mono`).
+/// The shorter name of two is likelier: Noto has a font for each script, `NotoSansAdlam`
+/// and so on, without Latin letters.
+#[cfg_attr(any(target_os = "macos", windows), allow(dead_code))]
+fn unlikeliness(file: &Path, kind: &str) -> (usize, usize) {
+    let name = file.file_stem().unwrap_or_default().to_string_lossy();
+    let name = name.to_ascii_lowercase();
+    let other = ["bold", "italic", "oblique", "symbol", "emoji", "icon"];
+    let words = 4 * other.iter().filter(|word| name.contains(**word)).count()
+        + 2 * usize::from(!name.contains(kind))
+        + usize::from(kind != "mono" && name.contains("mono"));
+    (words, name.len())
 }
 
 /// What fontconfig gives for a generic family, asked of `fc-match` so that
@@ -182,6 +229,25 @@ mod tests {
         );
         assert_eq!(face.index, 2);
         assert!(parse_fc_match("").is_none());
+    }
+
+    #[test]
+    fn regular_faces_first() {
+        let first = |kind| {
+            let names = [
+                "NotoColorEmoji.ttf",
+                "LiberationSans-Bold.ttf",
+                "NotoSansMono-Regular.ttf",
+                "LiberationMono-Regular.ttf",
+                "NotoSansAdlam-Regular.ttf",
+                "NotoSans-Regular.ttf",
+            ];
+            names
+                .into_iter()
+                .min_by_key(|name| unlikeliness(Path::new(name), kind))
+        };
+        assert_eq!(first("sans"), Some("NotoSans-Regular.ttf"));
+        assert_eq!(first("mono"), Some("NotoSansMono-Regular.ttf"));
     }
 
     #[test]

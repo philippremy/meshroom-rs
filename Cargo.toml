@@ -43,7 +43,20 @@ axiolid-core = "0.3.5"
 axiolid-tetrahedralize = "0.1.2"
 clap = { version = "4", features = ["string"] }
 # Meshroom only. egui_dock and egui_plot have to be built for the same egui as eframe.
-eframe = "=0.38.1"
+# Without `default_fonts`: Meshroom draws with the system's fonts, and egui's are under licenses of their own
+# (UFL, OFL, Bitstream Vera). The rest are its default features.
+eframe = { version = "=0.38.1", default-features = false, features = [
+    "accesskit",
+    "clipboard",
+    "links",
+    "system_fonts",
+    "wayland",
+    "web_screen_reader",
+    "wgpu",
+    "x11",
+] }
+# Only for its default features, which eframe's turn on: window frames on Wayland among them.
+winit = "0.30"
 egui_commonmark = { version = "0.27", default-features = false, features = ["pulldown_cmark"] }
 egui_dock = "=0.23.0"
 egui_plot = "=0.39.0"
