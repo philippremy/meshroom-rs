@@ -158,7 +158,6 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | --- | --- | --- |
 | `panoramaRefining` and `panoramaRigging` are missing | Not ported; Meshroom's panorama templates do not use them | `plugins/alicevision` |
 | Panoramas are written as EXR by rows, not by tiles, and only as EXR (`PanoramaMerging` also offers jpg, png and tif) | The `exr` crate writes only what it has whole in tiles. The port reads either; upstream's `panoramaPostProcessing` needs tiles | `av-image/src/strips.rs` |
-| `--compressionMethod dwaa` and `dwab` write zip, with a warning; `--compressionLevel` has no effect | The `exr` crate cannot write them | `programs/panorama_post_processing.rs` |
 | A panorama in the camera's own colors (`no_conversion`) is refused by `panoramaPostProcessing` | Needs DCP profiles, see `cameraInit` | `programs/panorama_post_processing.rs` |
 | `panoramaEstimation` does not write `BA_before.abc`, `BA_after.abc`, its HTML report or graphs | For debugging; nothing reads them | `programs/panorama_estimation.rs` |
 | Tried only on made-up photos: no real ones, so the direction in which `panoramaPrepareImages` turns images by `raw:flip` is not verified | No data set here | `plugins/alicevision/tests/panorama.rs` |

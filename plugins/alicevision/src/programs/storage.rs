@@ -1,6 +1,6 @@
-//! `--storageDataType`: how the numbers of an EXR file are stored.
+//! `--storageDataType` and the options for the compression: how an EXR file is stored.
 
-use av_image::Storage;
+use av_image::{Packing, Storage};
 use rayon::prelude::*;
 
 /// Half precision's largest value.
@@ -66,4 +66,26 @@ impl StorageType {
             }
         }
     }
+}
+
+/// Upstream's names of the ways to compress an EXR file.
+pub const PACKINGS: [&str; 11] = [
+    "none", "auto", "rle", "zip", "zips", "piz", "pxr24", "b44", "b44a", "dwaa", "dwab",
+];
+
+/// The way with this name, with a level for those that lose something. `None` for `auto`.
+pub fn packing(name: &str, level: u32) -> Option<Packing> {
+    Some(match name.to_ascii_lowercase().as_str() {
+        "none" => Packing::None,
+        "rle" => Packing::Rle,
+        "zip" => Packing::Zip,
+        "zips" => Packing::Zips,
+        "piz" => Packing::Piz,
+        "pxr24" => Packing::Pxr24,
+        "b44" => Packing::B44,
+        "b44a" => Packing::B44a,
+        "dwaa" => Packing::Dwaa(level),
+        "dwab" => Packing::Dwab(level),
+        _ => return None,
+    })
 }

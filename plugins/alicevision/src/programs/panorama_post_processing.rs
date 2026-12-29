@@ -13,7 +13,7 @@ use av_image::{
 use av_panorama::finish::finish;
 use clap::{Arg, ArgMatches, Command};
 
-use super::storage::StorageType;
+use super::storage::{PACKINGS, StorageType, packing};
 use super::warped::{self, get, integer, path_argument, text};
 
 /// The width of the preview if the one asked for does not do.
@@ -33,15 +33,15 @@ fn command() -> Command {
         .arg(
             Arg::new("compressionMethod")
                 .long("compressionMethod")
-                .value_parser([
-                    "none", "auto", "rle", "zip", "zips", "piz", "pxr24", "b44", "b44a", "dwaa",
-                    "dwab",
-                ])
+                .value_parser(PACKINGS)
                 .ignore_case(true)
                 .default_value("auto")
-                .help("How to compress the files. auto is zip, and so are dwaa and dwab for now."),
+                .help("How to compress the files. auto is zip."),
         )
-        .arg(integer("compressionLevel", "0").help("Has no effect so far."))
+        .arg(
+            integer("compressionLevel", "0")
+                .help("How much dwaa and dwab may lose, from 1; 0 is the usual level, 45."),
+        )
         .arg(av_cli::boolean("fillHoles", false).help("Fill what no image shows."))
         .arg(av_cli::boolean("exportLevels", false).help("Write smaller versions, too."))
         .arg(integer("lastLevelMaxSize", "3840").help("Largest width of the smallest version."))
@@ -72,23 +72,6 @@ pub fn run(args: Vec<OsString>) -> ExitCode {
         Err(code) => return code,
     };
     av_cli::finish(post_process(&matches))
-}
-
-fn packing(method: &str) -> Packing {
-    match method {
-        "none" => Packing::None,
-        "rle" => Packing::Rle,
-        "zips" => Packing::Zips,
-        "piz" => Packing::Piz,
-        "pxr24" => Packing::Pxr24,
-        "b44" => Packing::B44,
-        "b44a" => Packing::B44a,
-        "dwaa" | "dwab" => {
-            tracing::warn!("{method} compression cannot be written yet; zip is used");
-            Packing::Zip
-        }
-        _ => Packing::Zip,
-    }
 }
 
 /// How often the panorama has to be halved to be no wider than `last`.
@@ -138,7 +121,8 @@ fn post_process(arguments: &ArgMatches) -> anyhow::Result<()> {
     } else {
         0
     };
-    let packing = packing(&text(arguments, "compressionMethod").to_lowercase());
+    let level = u32::try_from(get::<i64>(arguments, "compressionLevel")).unwrap_or(0);
+    let packing = packing(text(arguments, "compressionMethod"), level).unwrap_or(Packing::Zip);
     let mut writers = Vec::new();
     for k in 0..=versions {
         let size = (width >> k, height >> k);

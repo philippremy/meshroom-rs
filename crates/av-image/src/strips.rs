@@ -36,10 +36,15 @@ pub enum Packing {
     Pxr24,
     B44,
     B44a,
+    /// Lossy, by a level: 0 is the usual one, 45, and higher ones lose more.
+    Dwaa(u32),
+    /// The same for more rows together.
+    Dwab(u32),
 }
 
 impl Packing {
-    fn compression(self) -> Compression {
+    pub(crate) fn compression(self) -> Compression {
+        let level = |level: u32| (level > 0).then_some(level as f32);
         match self {
             Self::None => Compression::Uncompressed,
             Self::Rle => Compression::RLE,
@@ -49,6 +54,8 @@ impl Packing {
             Self::Pxr24 => Compression::PXR24,
             Self::B44 => Compression::B44,
             Self::B44a => Compression::B44A,
+            Self::Dwaa(n) => Compression::DWAA(level(n)),
+            Self::Dwab(n) => Compression::DWAB(level(n)),
         }
     }
 }
