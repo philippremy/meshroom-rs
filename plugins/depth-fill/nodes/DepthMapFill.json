@@ -1,0 +1,169 @@
+{
+ "name": "DepthMapFill",
+ "version": "1.0",
+ "category": "Depth Estimation",
+ "documentation": "Fills what is missing in depth maps with depths estimated from single images, for surfaces with too little texture to be measured, such as plain walls and tables.\nThe estimated depths of all images are fitted together to the measured ones and to each other. Only what no image has measured, and what other images have at the same place, is filled; measured depths stay as they are.\nPut it between DepthMapFilter and Meshing. For large plain surfaces, also turn off Estimate Space From SfM in Meshing, which leaves out what is far from the reconstruction's points, and set Filter Large Triangles Factor in MeshFiltering to 0, which removes the large triangles of even surfaces.\nFilled surfaces are estimates: do not measure on them.",
+ "kind": "commandLine",
+ "mrNodeType": "COMMANDLINE",
+ "commandLine": "depthMapFill {allParams}",
+ "size": {
+  "views": "input"
+ },
+ "inputs": [
+  {
+   "type": "File",
+   "name": "input",
+   "label": "SfMData",
+   "description": "SfMData file of the depth maps, as DepthMapFilter has it.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "depthMapsFolder",
+   "label": "Depth Maps Folder",
+   "description": "The measured depth maps, as DepthMapFilter leaves them.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "estimatedInput",
+   "label": "Estimated SfMData",
+   "description": "SfMData file that the estimated depths were made from: the input of DepthAnything3. It needs the cameras, with their distortion, so take it from after the reconstruction.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "File",
+   "name": "estimatedFolder",
+   "label": "Estimated Depth Maps Folder",
+   "description": "The estimated depth maps, as DepthAnything3 writes them.",
+   "exposed": true,
+   "value": ""
+  },
+  {
+   "type": "IntParam",
+   "name": "minViews",
+   "label": "Min Views",
+   "description": "How many other images have to have a place at the same depth for it to be filled. More is safer but fills less.",
+   "value": 2,
+   "range": [
+    1,
+    16,
+    1
+   ]
+  },
+  {
+   "type": "FloatParam",
+   "name": "tolerance",
+   "label": "Tolerance",
+   "description": "How far off the other images may have it, in percent of its depth.",
+   "value": 1.0,
+   "range": [
+    0.1,
+    10.0,
+    0.1
+   ]
+  },
+  {
+   "type": "ChoiceParam",
+   "name": "verboseLevel",
+   "label": "Verbose Level",
+   "description": "Verbosity level (fatal, error, warning, info, debug, trace).",
+   "value": "info",
+   "values": [
+    "fatal",
+    "error",
+    "warning",
+    "info",
+    "debug",
+    "trace"
+   ]
+  }
+ ],
+ "outputs": [
+  {
+   "type": "File",
+   "name": "output",
+   "label": "Depth Maps Folder",
+   "description": "Output folder for the filled depth maps.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}"
+  },
+  {
+   "type": "File",
+   "name": "depth",
+   "label": "Depth Maps",
+   "description": "Filled depth maps.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap.exr",
+   "semantic": "image",
+   "commandLineGroup": ""
+  },
+  {
+   "type": "File",
+   "name": "sim",
+   "label": "Sim Maps",
+   "description": "Similarity maps: 0 where a depth was filled.",
+   "exposed": true,
+   "value": "{nodeCacheFolder}/<VIEW_ID>_simMap.exr",
+   "semantic": "image",
+   "commandLineGroup": ""
+  }
+ ],
+ "fileDescription": {
+  "inputs": {
+   "input": {
+    "type": "File",
+    "value": ""
+   },
+   "depthMapsFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "estimatedInput": {
+    "type": "File",
+    "value": ""
+   },
+   "estimatedFolder": {
+    "type": "File",
+    "value": ""
+   },
+   "minViews": {
+    "type": "IntParam",
+    "value": 2
+   },
+   "tolerance": {
+    "type": "FloatParam",
+    "value": 1.0
+   },
+   "verboseLevel": {
+    "type": "ChoiceParam",
+    "value": "info",
+    "values": [
+     "fatal",
+     "error",
+     "warning",
+     "info",
+     "debug",
+     "trace"
+    ]
+   }
+  },
+  "outputs": {
+   "output": {
+    "type": "File",
+    "value": "{nodeCacheFolder}"
+   },
+   "depth": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_depthMap.exr"
+   },
+   "sim": {
+    "type": "File",
+    "value": "{nodeCacheFolder}/<VIEW_ID>_simMap.exr"
+   }
+  }
+ }
+}

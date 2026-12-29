@@ -118,7 +118,18 @@ It runs the named program and returns its exit code; 126 if it does not know `ve
 - **Cost** on an Apple M4 Pro: 0.4 s per image plus reading it. The first image of each size ever takes up to 45 s longer, as with segmentation (`MESHROOM_DEPTH_CACHE` chooses the cache folder).
 - **They are estimates**: on 21 photos of a glossy white table, its top was even to 5 mm in each depth map, but 38 mm off the measured one in the median, by another amount in each photo. Fitted to measured points they are much closer.
 
-`plugins/neural` is no plugin, but what these two share: opening the GPU, the cache of its programs, and turning images the right way up.
+`plugins/neural` is no plugin, but what segmentation and depth estimation share: opening the GPU, the cache of its programs, and turning images the right way up.
+
+## Depth map filling
+
+`plugins/depth-fill` is a plugin that comes with Meshroom: `DepthMapFill` goes between `DepthMapFilter` and `Meshing` and fills what is missing in measured depth maps with those of `DepthAnything3`, for surfaces with too little texture to be measured. It is a plugin of its own so that AliceVision's nodes stay as upstream has them, and needs neither a network nor a GPU.
+
+- **The fit** (`fill.rs`): each image's estimated depths get a coarse grid of factors. All grids are solved for together, so that the depths match the measured ones and images agree on what they both see. Near measured depths, of any image, they are then moved onto those.
+- **Filled** is only what no other two images measured, what at least two others (`minViews`) have at the same place to 1 % (`tolerance`), and what is not at an edge or masked. Measured depths never change.
+- **Inputs**: besides the depth maps and their scene, the estimated depth maps and the scene they were made from, whose cameras still have their distortion.
+- **Other nodes' settings** matter as much for large plain surfaces: `Meshing` leaves out what is far from the reconstruction's points unless `estimateSpaceFromSfM` is off, and `MeshFiltering` removes the large triangles of even surfaces unless `filterLargeTrianglesFactor` is 0.
+- **Measured** on two sets of photos, with those settings: of a plain white wall (15 photos), 93 % was in the mesh to 3 cm and 81 % to 1 cm, against 55 % without filling; of a glossy white table (21 photos), 99 % to 1 cm against 97 %, and 93 % to 5 mm with and without. Filling took 5 s.
+- **Limits**: filled surfaces are estimates, not for measuring. Where nothing was measured nearby, thin steps of some millimeters stay between the parts of different photos.
 
 ## Scene preview
 

@@ -1,0 +1,7 @@
+{
+ "name": "DepthMapFilling",
+ "version": "1.0.0",
+ "description": "Fills what is missing in measured depth maps, such as plain walls, with estimated depths.",
+ "license": "MPL-2.0",
+ "library": "DepthMapFilling"
+}

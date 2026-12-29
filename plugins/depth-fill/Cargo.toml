@@ -1,0 +1,29 @@
+[package]
+name = "depth-fill"
+version = "1.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Meshroom plugin: fills what is missing in measured depth maps with estimated depths"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "depthMapFill"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+av-camera.workspace = true
+av-cli.workspace = true
+av-image.workspace = true
+av-mesh.workspace = true
+av-sfmdata.workspace = true
+av-telemetry.workspace = true
+clap.workspace = true
+meshroom-plugin.workspace = true
+nalgebra.workspace = true
+rayon.workspace = true
+tracing.workspace = true

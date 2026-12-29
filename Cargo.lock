@@ -3441,6 +3441,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "depth-fill"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "av-camera",
+ "av-cli",
+ "av-image",
+ "av-mesh",
+ "av-sfmdata",
+ "av-telemetry",
+ "clap",
+ "meshroom-plugin",
+ "nalgebra",
+ "rayon",
+ "tracing",
+]
+
+[[package]]
 name = "der"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -238,10 +238,18 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Nothing uses its depth maps yet: `depthmapTracksInjecting` and `sfmBootstrapping --method depth` are not ported, and depth maps are not filled with them | Next | `plugins/depth` |
+| Camera tracking does not use its depth maps yet: `depthmapTracksInjecting` and `sfmBootstrapping --method depth` are not ported | Next | `plugins/depth` |
 | mrDepthEstimation's node `DepthEstimation` and the `MoGe` of Meshroom's template for camera tracking with depth are missing | MoGe's weights are for non-commercial use only; Video Depth Anything was not looked at | `plugins/depth` |
 | Each image is estimated on its own, so depths flicker in films | The model knows single images only | `plugins/depth/src/network.rs` |
 | It only runs on a GPU, and has only run on an Apple M4 Pro, with Metal | As the segmentation plugin | `plugins/neural/src/gpu.rs` |
+
+## Depth map filling plugin
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| No template uses it: the nodes have to be added and two settings of `Meshing` and `MeshFiltering` changed by hand | To be decided | `plugins/depth-fill` |
+| All images are fitted at once, in memory, so it cannot be split over machines | They depend on each other; only small maps are kept | `plugins/depth-fill/src/fill.rs` |
+| Tried on two sets of photos only | No others with plain surfaces at hand | `plugins/depth-fill` |
 
 ## Scene preview plugin
 
