@@ -37,6 +37,9 @@ use edition::Edition;
 const WORKER: &str = "MeshroomWorker";
 const DESCRIPTION: &str = "Photogrammetry: a Rust port of AliceVision's Meshroom";
 
+/// The Cargo profile that packages are built with, unless another is asked for.
+const RELEASE: &str = "release";
+
 #[derive(Parser)]
 #[command(about = "Builds Meshroom's application bundle and installers, into tmp/bundle")]
 struct Cli {
@@ -101,6 +104,9 @@ struct Options {
     /// x86_64-pc-windows-gnullvm for Windows elsewhere).
     #[arg(long)]
     target: Option<String>,
+    /// The Cargo profile to build with: `nightly` is faster to build.
+    #[arg(long, default_value = RELEASE)]
+    profile: String,
 }
 
 /// The repository, and where packages go.
@@ -109,6 +115,8 @@ struct Context {
     out: PathBuf,
     version: String,
     edition: Edition,
+    /// The Cargo profile.
+    profile: String,
 }
 
 fn main() -> Result<()> {
@@ -127,7 +135,7 @@ fn main() -> Result<()> {
             p12,
         } => {
             let target = options.target.clone().unwrap_or(host()?);
-            let context = Context::new(root, "macos")?.edition(edition);
+            let context = Context::new(root, "macos")?.with(edition, options.profile);
             macos::bundle(&context, &target, p12.as_deref())
         }
         Commands::Windows { options, edition } => {
@@ -139,7 +147,7 @@ fn main() -> Result<()> {
                     "x86_64-pc-windows-gnullvm".into()
                 }
             });
-            let context = Context::new(root, "windows")?.edition(edition);
+            let context = Context::new(root, "windows")?.with(edition, options.profile);
             windows::bundle(&context, &target)
         }
         Commands::Linux {
@@ -148,7 +156,7 @@ fn main() -> Result<()> {
             maintainer,
         } => {
             let target = options.target.clone().unwrap_or(host()?);
-            let context = Context::new(root, "linux")?.edition(edition);
+            let context = Context::new(root, "linux")?.with(edition, options.profile);
             linux::bundle(&context, &target, &maintainer)
         }
         Commands::Icons => [false, true]
@@ -169,7 +177,9 @@ fn main() -> Result<()> {
         }
         Commands::Alicevision { options } => {
             let target = options.target.clone().unwrap_or(host()?);
-            legacy::install(&Context::new(root, "alicevision")?, &target)
+            let context =
+                Context::new(root, "alicevision")?.with(Edition::default(), options.profile);
+            legacy::install(&context, &target)
         }
     }
 }
@@ -181,11 +191,16 @@ impl Context {
             version: version(&root)?,
             root,
             edition: Edition::default(),
+            profile: RELEASE.to_owned(),
         })
     }
 
-    fn edition(self, edition: Edition) -> Self {
-        Self { edition, ..self }
+    fn with(self, edition: Edition, profile: String) -> Self {
+        Self {
+            edition,
+            profile,
+            ..self
+        }
     }
 
     /// Builds these executables for `target`, and gives the folder they are
@@ -215,7 +230,9 @@ impl Context {
     ) -> Result<PathBuf> {
         let host = host()?;
         let mut cargo = Command::new(std::env::var_os("CARGO").unwrap_or("cargo".into()));
-        cargo.current_dir(folder).args([command, "--release"]);
+        cargo
+            .current_dir(folder)
+            .args([command, "--profile", &self.profile]);
         if target != host {
             cargo.args(["--target", target]);
         }
@@ -239,7 +256,12 @@ impl Context {
         if target != host {
             built.push(target);
         }
-        Ok(built.join("release"))
+        // Cargo names the folder after the profile, but for this one.
+        built.push(match &*self.profile {
+            "dev" => "debug",
+            profile => profile,
+        });
+        Ok(built)
     }
 
     /// The path with a `windres` first that runs llvm-mingw's, which has the

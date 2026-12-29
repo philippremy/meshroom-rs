@@ -146,7 +146,7 @@ jobs:
                 if [[ "${{ matrix.os == 'windows' }}" == "true" ]]; then
                     export PATH="$(pwd)/tmp/llvm-mingw/bin:${PATH}"
                 fi
-                cargo bundler ${{ matrix.os }} --nightly --target ${{ matrix.target }}
+                cargo bundler ${{ matrix.os }} --nightly --profile nightly --target ${{ matrix.target }}
 
             # Build the Linux packages in a container with an old glibc, so that they run on older distributions
             - id: build-linux-packages
@@ -154,7 +154,7 @@ jobs:
               if: ${{ matrix.os == 'linux' }}
               run: |
                 docker build -t meshroom-linux tools/bundler/linux -f tools/bundler/linux/Containerfile
-                docker run --rm -v "$(pwd)":/src meshroom-linux cargo bundler linux --nightly
+                docker run --rm -v "$(pwd)":/src meshroom-linux cargo bundler linux --nightly --profile nightly
 
             # Compress the built bundles (macOS-only)
             - id: compress-bundles

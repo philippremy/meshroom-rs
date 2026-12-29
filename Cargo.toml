@@ -146,3 +146,10 @@ incremental = false
 debug = false
 debug-assertions = false
 overflow-checks = false
+
+# For nightly builds (`cargo bundler … --profile nightly`): links in parallel, which takes much less
+# time on the runners than the release's.
+[profile.nightly]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
