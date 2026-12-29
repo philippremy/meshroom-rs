@@ -167,7 +167,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating`, `tracksMerging`, `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate`, `checkerboardDetection`, `distortionCalibration`, `nodalSfM` and `imageProcessing` exist | Work in progress | `plugins/alicevision` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating`, `tracksMerging`, `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate`, `checkerboardDetection`, `distortionCalibration`, `nodalSfM`, `imageProcessing`, `colorCheckerDetection` and `colorCheckerCorrection` exist | Work in progress | `plugins/alicevision` |
 | `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmColorizing` and `imageMatching`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
@@ -291,6 +291,15 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | Only exr, jpg, png and tif can be written; an image in another format needs `--extension` | Meshroom offers no others | `av-image/src/output.rs` |
 | `--exrCompressionLevel` has no effect on zip and zips (that on dwaa and dwab has); it only changes the size | The `exr` crate has one level | `av-image/src/strips.rs` |
 | The filters, resizing and turning are compared with OpenImageIO 3.2 and OpenCV 5.1 themselves, not with a run of upstream. Undistortion, vignetting, chromatic aberration and `--rawAutoBright` are only tested on their own | No baseline where it was ported | `baseline/compare_filters.py` |
+
+## colorCheckerDetection and colorCheckerCorrection
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| The neural network in `--modelFolder` is not used, with a warning; charts are looked for without | It is a TensorFlow model, a separate download upstream ([ColorchartDetectionModel](https://gitlab.com/alicevision/ColorchartDetectionModel)), that only narrows down where to look | `programs/color_checker_detection.rs` |
+| `--debug` draws the outlines (SVG and JPG), but writes no masks of the patches | The outlines show the same | `programs/color_checker_detection.rs` |
+| RAW images are read only with the camera's white balance, whatever the scene says | See `imageProcessing` | `av-image/src/raw.rs` |
+| Compared with OpenCV 5.1 itself, not with a run of upstream; one real photo of a classic chart, none of the others | No baseline where it was ported, no more photos | `baseline/compare_color_checkers.py` |
 
 ## meshFiltering
 

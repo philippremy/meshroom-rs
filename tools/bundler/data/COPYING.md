@@ -11,7 +11,7 @@ Much of the code follows these projects, or was translated from them:
 - [VLFeat](https://www.vlfeat.org), under a BSD license: `derived/VLFeat.txt`.
 - [Ceres Solver](http://ceres-solver.org), under a BSD license: `derived/Ceres-Solver.txt`.
 - [OpenImageIO](https://github.com/AcademySoftwareFoundation/OpenImageIO), under the Apache License 2.0 and, for older parts, a BSD license: `derived/OpenImageIO.txt`.
-- [OpenCV](https://opencv.org) and its contributed modules, under a BSD license: `derived/OpenCV.txt`.
+- [OpenCV](https://opencv.org) and its contributed modules, under a BSD license, with parts under the MIT license: `derived/OpenCV.txt`.
 - [FLANN](https://github.com/flann-lib/flann), under a BSD license: `derived/FLANN.txt`.
 - [Geogram](https://github.com/BrunoLevy/geogram), under a BSD license: `derived/Geogram.txt`.
 - [LEMON](https://lemon.cs.elte.hu), under the Boost Software License 1.0.

@@ -83,6 +83,7 @@ python3 -I baseline/compare_panorama.py      # seams and blending of panoramas; 
 python3 -I baseline/compare_rotation_averaging.py  # panoramaEstimation's rotations; needs no baseline
 python3 -I baseline/compare_checkerboards.py  # corners of checkerboards, against the release 3.4.0; needs no baseline
 python3 -I baseline/compare_filters.py  # imageProcessing's filters, against OpenImageIO and OpenCV from PyPI; needs no baseline
+python3 -I baseline/compare_color_checkers.py  # finding color checkers and correcting by them, against OpenCV from PyPI; needs no baseline
 python3 -I baseline/compare_camera_init.py   # cameraInit against upstream's (uses macOS's sips)
 python3 -I baseline/compare_decode.py        # decoded gray values (--full after a decoder upgrade)
 python3 -I baseline/compare_sift.py          # every stage of the VLFeat port (--full: a whole photo too)

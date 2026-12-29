@@ -228,7 +228,27 @@ Found while building upstream's backend as the reference and porting it.
 | `--fillHoles` multiplies the colors by alpha, also where it is neither 0 nor 1 | So that hidden colors do not count | `av-image/src/filters.rs` |
 | Poses and observations in the scene stay as they are when images are resized or turned. Ours warns | Only the views and cameras are updated | `programs/image_processing.rs` |
 
+### colorCheckerDetection
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| The outline of a chart can be off by some percent of a patch; the colors are those of the middle of each patch, so it rarely matters | OpenCV puts the outline around what it found by lines through the patches' corners | `av-ingest/src/color_checker/search.rs` |
+| The mean color of a patch is that of its sRGB values, not of the light | The image is read in sRGB | `av-ingest/src/color_checker/mod.rs` |
+
 ## Fixed
+
+### colorCheckerDetection and colorCheckerCorrection
+
+- **The chart's colors** are taken from sRGB to linear twice, so every correction is too strong or too weak.
+- **Other things are taken for a chart**, such as another chart (the ColorChecker Video) or the print on a bag, as OpenCV hardly looks at how bright patches are. Ours leaves out, with a warning, what is more than 10 off (CIEDE2000) after the best correction; charts are about 1 off, the wrong finds seen so far 26 to 32.
+- **The Digital SG and the Vinyl chart** are measured in the places of the classic chart's 24 patches. Ours has the layout of each. OpenCV also finds the Digital SG upside down, as its table of colors goes down the columns and its places along the rows.
+- **Which lines go around a chart** is left to rounding, and OpenCV looks at only a quarter of the corners. Ours looks at all and counts those on a line, so all computers find the same. On made-up pictures the outlines are a little closer to the true ones.
+- **A color of the classic chart** (bluish green) has a sign wrong in OpenCV's table for the search.
+- **The serial numbers** of body and lens are swapped in the file.
+- **Charts partly outside of the image** give colors that are not numbers. Ours leaves them out.
+- **A file without charts** crashes the correction. Ours leaves the images as they are and warns.
+- **A folder as `--input`** has no images for the detection unless `--processAllImages 0` is given, as an empty filter fits nothing.
+- **Images with the same name** in different folders overwrite each other with `--keepImageName`. Ours refuses to start, as it does if the output would overwrite the input.
 
 ### imageProcessing
 

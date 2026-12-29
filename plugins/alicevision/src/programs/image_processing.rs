@@ -14,8 +14,8 @@ use av_camera::Intrinsic;
 use av_core::{IdHasher, IndexT};
 use av_image::filters::{Noise, NonLocalMeans};
 use av_image::{
-    Attribute, Channels, ColorConfig, Output, Packing, RawOptions, color_space, exr_attributes,
-    is_raw, read_rgba, read_spec, write_image,
+    Channels, ColorConfig, Output, Packing, RawOptions, color_space, is_raw, read_rgba, read_spec,
+    write_image,
 };
 use av_ingest::image_processing::{Bilateral, Equalize, Resize, Sharpen, Square, Steps};
 use av_sfmdata::{ImageInfo, Parts, SfmData};
@@ -23,12 +23,7 @@ use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 use rayon::prelude::*;
 
 use super::part;
-use super::storage::{PACKINGS, StorageType, packing};
-
-/// The formats that can be written.
-const EXTENSIONS: [&str; 6] = ["exr", "jpg", "jpeg", "png", "tif", "tiff"];
-/// What JPEG files get without `--jpegCompress`: what OpenImageIO does if not told a quality.
-const BEST_JPEG: u8 = 98;
+use super::storage::{BEST_JPEG, EXTENSIONS, PACKINGS, StorageType, header, packing};
 
 fn option(name: &'static str, default: &'static str) -> Arg {
     Arg::new(name).long(name).default_value(default)
@@ -582,39 +577,6 @@ fn metadata(settings: &Settings, job: &Job) -> anyhow::Result<BTreeMap<String, S
     Ok(spec.metadata)
 }
 
-/// The attributes of an EXR file for these metadata, and the pixel aspect ratio.
-fn header(metadata: BTreeMap<String, String>) -> (BTreeMap<String, Attribute>, f32) {
-    let ratio = match metadata.get("PixelAspectRatio") {
-        None => 1.0,
-        Some(text) => match text.trim().parse::<f32>() {
-            Ok(ratio) if ratio.is_finite() && ratio > 0.0 => ratio,
-            _ => {
-                tracing::warn!("The pixel aspect ratio '{text}' is not valid and not written.");
-                1.0
-            }
-        },
-    };
-    let metadata: BTreeMap<String, String> = metadata
-        .into_iter()
-        .map(|(name, value)| {
-            // Other names like this would be taken for a part of a RAW file and dropped.
-            if name.starts_with("raw") {
-                (format!("AliceVision:{name}"), value)
-            } else {
-                (name, value)
-            }
-        })
-        .collect();
-    let mut attributes = exr_attributes(&metadata);
-    // These are numbers in EXR files.
-    for name in ["ExposureTime", "FNumber", "XResolution"] {
-        if let Some(value) = metadata.get(name).and_then(|v| v.parse::<f32>().ok()) {
-            attributes.insert(name.to_owned(), Attribute::Float(value));
-        }
-    }
-    (attributes, ratio)
-}
-
 fn process_image(settings: &Settings, job: &Job) -> anyhow::Result<()> {
     let source = job.source();
     let mut info = job.image.clone();
@@ -888,26 +850,5 @@ mod tests {
         let arguments = command().get_matches_from(["x", "-i", "a.sfm", "-o", "b"]);
         let steps = steps(&arguments, &SfmData::default()).unwrap();
         assert_eq!(format!("{steps:?}"), format!("{:?}", Steps::default()));
-    }
-
-    #[test]
-    fn metadata_become_attributes() {
-        let of = |pairs: &[(&str, &str)]| {
-            header(
-                pairs
-                    .iter()
-                    .map(|(a, b)| ((*a).into(), (*b).into()))
-                    .collect(),
-            )
-        };
-        let (attributes, ratio) = of(&[
-            ("PixelAspectRatio", "1.5"),
-            ("raw:flip", "3"),
-            ("ExposureTime", "0.01"),
-        ]);
-        assert_eq!(ratio, 1.5);
-        assert!(attributes.contains_key("AliceVision:raw:flip"));
-        assert!(matches!(attributes["ExposureTime"], Attribute::Float(v) if v == 0.01));
-        assert_eq!(of(&[("PixelAspectRatio", "wide")]).1, 1.0);
     }
 }

@@ -1,7 +1,15 @@
-//! `--storageDataType` and the options for the compression: how an EXR file is stored.
+//! How images are written: `--storageDataType` and the options for the compression, and what is in the
+//! header of an EXR file.
 
-use av_image::{Packing, Storage};
+use std::collections::BTreeMap;
+
+use av_image::{Attribute, Packing, Storage, exr_attributes};
 use rayon::prelude::*;
+
+/// The formats that can be written.
+pub const EXTENSIONS: [&str; 6] = ["exr", "jpg", "jpeg", "png", "tif", "tiff"];
+/// What JPEG files get without `--jpegCompress`: what OpenImageIO does if not told a quality.
+pub const BEST_JPEG: u8 = 98;
 
 /// Half precision's largest value.
 const HALF_MAX: f32 = 65504.0;
@@ -88,4 +96,63 @@ pub fn packing(name: &str, level: u32) -> Option<Packing> {
         "dwab" => Packing::Dwab(level),
         _ => return None,
     })
+}
+
+/// The attributes of an EXR file for these metadata, and the pixel aspect ratio.
+pub fn header(metadata: BTreeMap<String, String>) -> (BTreeMap<String, Attribute>, f32) {
+    let ratio = match metadata.get("PixelAspectRatio") {
+        None => 1.0,
+        Some(text) => match text.trim().parse::<f32>() {
+            Ok(ratio) if ratio.is_finite() && ratio > 0.0 => ratio,
+            _ => {
+                tracing::warn!("The pixel aspect ratio '{text}' is not valid and not written.");
+                1.0
+            }
+        },
+    };
+    let metadata: BTreeMap<String, String> = metadata
+        .into_iter()
+        .map(|(name, value)| {
+            // Other names like this would be taken for a part of a RAW file and dropped.
+            if name.starts_with("raw") {
+                (format!("AliceVision:{name}"), value)
+            } else {
+                (name, value)
+            }
+        })
+        .collect();
+    let mut attributes = exr_attributes(&metadata);
+    // These are numbers in EXR files.
+    for name in ["ExposureTime", "FNumber", "XResolution"] {
+        if let Some(value) = metadata.get(name).and_then(|v| v.parse::<f32>().ok()) {
+            attributes.insert(name.to_owned(), Attribute::Float(value));
+        }
+    }
+    (attributes, ratio)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn metadata_become_attributes() {
+        let of = |pairs: &[(&str, &str)]| {
+            header(
+                pairs
+                    .iter()
+                    .map(|(a, b)| ((*a).into(), (*b).into()))
+                    .collect(),
+            )
+        };
+        let (attributes, ratio) = of(&[
+            ("PixelAspectRatio", "1.5"),
+            ("raw:flip", "3"),
+            ("ExposureTime", "0.01"),
+        ]);
+        assert_eq!(ratio, 1.5);
+        assert!(attributes.contains_key("AliceVision:raw:flip"));
+        assert!(matches!(attributes["ExposureTime"], Attribute::Float(v) if v == 0.01));
+        assert_eq!(of(&[("PixelAspectRatio", "wide")]).1, 1.0);
+    }
 }
