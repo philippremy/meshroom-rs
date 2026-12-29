@@ -137,7 +137,7 @@ Found while building upstream's backend as the reference and porting it.
 
 | What happens | Cause | Where |
 | --- | --- | --- |
-| Two runs give two meshes: with the default seed of -1 the helper points' noise is random. On Monstree's six views two runs' vertices differ by 0.7 mm in the median; the port's differ from either's by 2.4 mm. `--seed` fixes it | `random_device` | `fuseCut/PointCloud.cpp`, `addGridHelperPoints` |
+| Two runs give two meshes: with the default `--seed 0` the helper points' noise is random. On Monstree's six views two runs' vertices differ by 0.7 mm in the median; the port's differ from either's by 2.4 mm. Any other seed gives the same mesh every time, in the port with any number of threads too | `random_device` | `fuseCut/PointCloud.cpp`, `addGridHelperPoints` |
 | The pixel size filter runs in parallel on arrays it changes: a point reads the sizes other threads have set to -1 or not yet, so which points survive depends on the threads' order. Dropped points stay in the kd-tree at the origin and can take valid points near it with them. The port goes through the points in index order and builds the tree from the valid ones | | `PointCloud.cpp`, `filterByPixSize` |
 | The vertices move while the depth maps are read, in the order the threads get to them; a depth's distance is that to where its vertex has got to by then, found in a tree of where the vertices were. The result depends on the order. The port measures every distance to where the vertices began the pass and averages the points that contribute | | `PointCloud.cpp`, `createVerticesWithVisibilities` |
 | The same loops index the cameras with the loop's counter, not `cams[c]`; the same unless views are left out. The port uses `cams[c]` | | The same |
