@@ -205,6 +205,16 @@ jobs:
                 retention-days: 1
                 archive: false
 
+            - id: upload-linux-flatpak
+              name: Upload Meshroom package (Flatpak)
+              if: ${{ matrix.os == 'linux' }}
+              uses: actions/upload-artifact@v7
+              with:
+                path: tmp/bundle/linux/meshroom-nightly-*.flatpak
+                if-no-files-found: error
+                retention-days: 1
+                archive: false
+
             - id: upload-linux-archive
               name: Upload Meshroom archive (tar.gz)
               if: ${{ matrix.os == 'linux' }}
@@ -276,6 +286,8 @@ jobs:
                 meshroom-nightly_*_arm64.deb|Linux, Debian and Ubuntu (ARM64, LGPL)
                 meshroom-nightly-*.x86_64.rpm|Linux, Fedora and openSUSE (x86_64, LGPL)
                 meshroom-nightly-*.aarch64.rpm|Linux, Fedora and openSUSE (ARM64, LGPL)
+                meshroom-nightly-*.x86_64.flatpak|Linux, Flatpak (x86_64, LGPL)
+                meshroom-nightly-*.aarch64.flatpak|Linux, Flatpak (ARM64, LGPL)
                 meshroom-nightly-*-linux-x86_64.tar.gz|Linux, other distributions (x86_64, LGPL)
                 meshroom-nightly-*-linux-aarch64.tar.gz|Linux, other distributions (ARM64, LGPL)
                 EOF

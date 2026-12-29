@@ -68,9 +68,9 @@ enum Commands {
         #[command(flatten)]
         edition: Edition,
     },
-    /// Meshroom for Linux: a .deb, an .rpm and a .tar.gz to unpack anywhere. Built on Linux, best
+    /// Meshroom for Linux: a .deb, an .rpm, a .flatpak and a .tar.gz to unpack anywhere. Built on Linux, best
     /// in the container of tools/bundler/linux, so that they also run on older systems. Needs
-    /// readelf (binutils) and dpkg-deb.
+    /// readelf (binutils), dpkg-deb and flatpak.
     Linux {
         #[command(flatten)]
         options: Options,

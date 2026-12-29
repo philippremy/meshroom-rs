@@ -1,4 +1,4 @@
-//! Meshroom for Linux: a `.deb`, an `.rpm` and a `.tar.gz`, all with the same files.
+//! Meshroom for Linux: a `.deb`, an `.rpm`, a `.flatpak` and a `.tar.gz`, all with the same files.
 //!
 //! `usr/lib/meshroom` has Meshroom, its worker, `templates` and `plugins`, as Meshroom finds
 //! them, and `usr/bin/meshroom` is a link to it. The rest is what desktops read: the launcher,
@@ -10,6 +10,7 @@
 
 mod deb;
 mod elf;
+mod flatpak;
 mod rpm;
 
 use std::{
@@ -130,13 +131,14 @@ pub fn bundle(context: &Context, target: &str, maintainer: &str) -> Result<()> {
         library.check_glibc(NEWEST_GLIBC)?;
     }
     settle(&package.root, seconds)?;
-    let folder = context.fresh("deb")?;
+    let (folder, flatpak) = (context.fresh("deb")?, context.fresh("flatpak")?);
     // Compressing takes long: all at once.
     let files = std::thread::scope(|scope| {
         [
             scope.spawn(|| archive(&package, &context.out)),
             scope.spawn(|| rpm::write(&package, &context.out)),
             scope.spawn(|| deb::write(&package, &folder, &context.out)),
+            scope.spawn(|| flatpak::write(&package, &flatpak, &context.out)),
         ]
         .map(|thread| thread.join().expect("does not panic"))
     });

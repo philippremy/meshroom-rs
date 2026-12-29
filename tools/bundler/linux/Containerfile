@@ -9,12 +9,12 @@
 # (or `docker`, or Apple's `container`).
 FROM docker.io/library/almalinux:9
 
-# binutils (readelf): what the programs need. dpkg: writes the .deb. The checks: desktop-file-utils,
+# binutils (readelf): what the programs need. dpkg: writes the .deb. flatpak: the .flatpak. The checks: desktop-file-utils,
 # appstream (appstreamcli) and shared-mime-info.
 RUN dnf install -y epel-release \
     && dnf install -y \
-        appstream binutils desktop-file-utils dpkg gcc gcc-c++ git gzip make openssl-devel perl-core \
-        pkgconf-pkg-config shared-mime-info tar xz \
+        appstream binutils desktop-file-utils dpkg flatpak gcc gcc-c++ git gzip make openssl-devel \
+        perl-core pkgconf-pkg-config shared-mime-info tar xz \
     && dnf clean all
 
 ENV CARGO_HOME=/usr/local/cargo RUSTUP_HOME=/usr/local/rustup PATH=/usr/local/cargo/bin:$PATH
