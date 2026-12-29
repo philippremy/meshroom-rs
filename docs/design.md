@@ -77,7 +77,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | TBB, OpenMP | `rayon` |
 | Ceres, for bundle adjustment | our own Levenberg-Marquardt on `faer`'s dense factorisations (`av-solver`): see "Bundle adjustment" below |
 | FLANN | our own randomised k-d forest, built the same way as FLANN's; matches differ, recall is about the same |
-| SIMD | `std::arch`, picked at run time: dot products on arm64, AVX2 on x86_64 |
+| SIMD | `std::arch`, picked at run time: dot products on arm64, AVX2 on x86_64; the rest is left to the compiler, for [x86-64-v3](#x86-64-v3) |
 | LEMON, for tracks | our own union-find: the numbering of tracks comes from how LEMON's lists them, which no crate reproduces |
 | `system::MemoryInfo` | `sysinfo` |
 | Boost.Geometry, for the area of a convex hull | our own, some twenty lines |
@@ -121,6 +121,14 @@ Provisional code that stands in until a choice above is made.
 | OpenCV | `opencv` bindings, which need an installed OpenCV. |
 
 Crate versions and download counts were checked on crates.io on 2026-12-18. That shows they exist and are used, not that they do our job.
+
+## x86-64-v3
+
+On Windows and Linux, x86-64 programs are compiled for x86-64-v3 (AVX2, FMA; Intel Core from 2013 on, AMD Ryzen): `.cargo/config.toml`, for all builds, so that tests run what is shipped. Not on macOS, as Rosetta hides AVX2 unless asked. In a virtual machine or emulator that hides it, x86-64 builds do not run either (CrossOver: `ROSETTA_ADVERTISE_AVX=1`).
+
+Measured on a Core i5-11320H under Windows, without link-time optimization, against builds for any x86-64: extracting features 1.98 times as fast, image filters 1.30, texturing 1.27, undistorting 1.09, and the depth filter 0.93 (not looked into); matching, camera positions, meshing and mesh filtering the same. All ten stages together took 246 s instead of 288 s, with the same results (meshing's not compared: random seed).
+
+An older processor would end the programs without a word, so `av_core::check_processor!()` in each `main.rs` has the processor checked before anything else runs, and a message shown (`av-core/src/processor.rs`): on Windows in a box for Meshroom's window. On Linux it goes to the error output only, which a desktop does not show.
 
 ## Meshroom
 

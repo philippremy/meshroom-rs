@@ -2,6 +2,8 @@
 
 use std::process::ExitCode;
 
+av_core::check_processor!();
+
 fn main() -> ExitCode {
     scene_preview::program::run(std::env::args_os().skip(1).collect())
 }

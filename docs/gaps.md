@@ -71,7 +71,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | `--matchFromKnownCameraPoses` can match one point to two places | Its matches do not pass the duplicate filter, as upstream. Proposed: the same one-match-per-position rule, ranked by distance ratio; not measured | `av-matching/src/known_poses.rs` |
 | `--guidedMatching` with `fundamental_matrix`, `fundamental_with_distortion` or `essential_matrix` can match one point to two places | The same | `av-matching/src/geometry/guided.rs` |
 | `--matchFromKnownCameraPoses` takes time in proportion to the product of the two feature counts | Every feature is tested against every epipolar line; upstream's shortcut misses matches | `av-matching/src/known_poses.rs` |
-| The speed on x86_64 is not measured, and processors without AVX2 use much slower code | Only run under Rosetta; no kernel for SSE | `av-matching/src/search` |
+| On an x86-64 Mac, processors without AVX2 use much slower code; elsewhere they are not supported ([x86-64-v3](design.md#x86-64-v3)) | No kernel for SSE | `av-matching/src/search` |
 | Pairs of equidistant (fisheye) cameras are not compared with upstream | No test images | `baseline/compare_matching.py` |
 
 ## relativePoseEstimating

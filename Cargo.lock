@@ -3444,6 +3444,7 @@ dependencies = [
  "anyhow",
  "av-camera",
  "av-cli",
+ "av-core",
  "av-image",
  "av-sfmdata",
  "av-telemetry",
@@ -3463,6 +3464,7 @@ dependencies = [
  "anyhow",
  "av-camera",
  "av-cli",
+ "av-core",
  "av-image",
  "av-mesh",
  "av-sfmdata",
@@ -6608,6 +6610,7 @@ dependencies = [
 name = "meshroom-cli"
 version = "2026.1.0-develop"
 dependencies = [
+ "av-core",
  "av-telemetry",
  "clap",
  "ctrlc",
@@ -6651,6 +6654,7 @@ version = "2026.1.0-develop"
 name = "meshroom-worker"
 version = "2026.1.0-develop"
 dependencies = [
+ "av-core",
  "av-telemetry",
  "libloading 0.9.1",
  "meshroom-core",
@@ -9364,6 +9368,7 @@ dependencies = [
  "anyhow",
  "av-camera",
  "av-cli",
+ "av-core",
  "av-image",
  "av-mesh",
  "av-sfmdata",
@@ -9435,6 +9440,7 @@ version = "1.7.2"
 dependencies = [
  "anyhow",
  "av-cli",
+ "av-core",
  "av-image",
  "av-sfmdata",
  "av-telemetry",

@@ -22,6 +22,8 @@ The project can currently run a full photogrammetry pipeline in pure Rust, with 
 
 Check [docs/gaps.md](docs/gaps.md) for information of what is missing.
 
+On Windows and Linux, x86-64 processors need AVX2: Intel Core from 2013 on, AMD Ryzen, or newer.
+
 ## Similarity with upstream
 
 The project aims to be compatible with upstream Meshroom and AliceVision where it is feasable and makes sense. Upstream has some bugs and quirks which are fixed in the port. While upstream AliceVision is machine-, OS- and compiler-dependant, the port aims to be deterministic.

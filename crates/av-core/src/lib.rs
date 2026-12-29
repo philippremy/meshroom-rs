@@ -4,6 +4,8 @@
 
 mod format;
 mod hash;
+#[doc(hidden)]
+pub mod processor;
 pub mod progress;
 pub mod svd;
 

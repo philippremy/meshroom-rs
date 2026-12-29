@@ -14,6 +14,8 @@ use std::process::exit;
 use libloading::Library;
 use meshroom_plugin::{LIBRARY_VARIABLE, NOT_LOADED, Run, SYMBOL, VERSION};
 
+av_core::check_processor!();
+
 fn main() {
     let mut arguments = env::args_os().skip(1);
     let (Some(library), Some(program)) = (arguments.next(), arguments.next()) else {

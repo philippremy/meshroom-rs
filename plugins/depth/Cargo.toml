@@ -18,6 +18,7 @@ path = "src/main.rs"
 anyhow.workspace = true
 av-camera.workspace = true
 av-cli.workspace = true
+av-core.workspace = true
 av-image.workspace = true
 av-sfmdata.workspace = true
 av-telemetry.workspace = true
