@@ -132,10 +132,19 @@ pub fn bundle(context: &Context, target: &str, maintainer: &str) -> Result<()> {
     }
     settle(&package.root, seconds)?;
     let (folder, flatpak) = (context.fresh("deb")?, context.fresh("flatpak")?);
+    let installer = context.fresh("installer")?;
+    let script = context.root.join("crates/meshroom/bundle/linux/install.sh");
+    let script = fs::read_to_string(script)?
+        .replace("@NAME@", context.edition.product())
+        .replace("@COMMAND@", context.edition.command())
+        .replace("@ID@", context.edition.identifier())
+        .replace("@LIBRARIES@", &LOADED.map(|(library, _)| library).join(" "));
+    write_text(&installer.join("install.sh"), &script)?;
+    settle(&installer, seconds)?;
     // Compressing takes long: all at once.
     let files = std::thread::scope(|scope| {
         [
-            scope.spawn(|| archive(&package, &context.out)),
+            scope.spawn(|| archive(&package, &installer, &context.out)),
             scope.spawn(|| rpm::write(&package, &context.out)),
             scope.spawn(|| deb::write(&package, &folder, &context.out)),
             scope.spawn(|| flatpak::write(&package, &flatpak, &context.out)),
@@ -299,10 +308,11 @@ fn is_elf(file: &Path) -> Result<bool> {
     Ok(start == b"\x7fELF")
 }
 
-/// Whether to run a file: programs, not libraries.
+/// Whether to run a file: programs and scripts, not libraries.
 fn mode(file: &Path) -> Result<u32> {
     let library = file.extension().is_some_and(|e| e == "so");
-    Ok(if file.is_dir() || (is_elf(file)? && !library) {
+    let script = file.extension().is_some_and(|e| e == "sh");
+    Ok(if file.is_dir() || script || (is_elf(file)? && !library) {
         0o755
     } else {
         0o644
@@ -335,9 +345,9 @@ fn settle(_: &Path, _: i64) -> Result<()> {
     bail!("packages for Linux are made on Linux")
 }
 
-/// The files without a package: unpacked anywhere, or into `/usr/local` or `~/.local`, where
-/// desktops find the launcher.
-fn archive(package: &Package, out: &Path) -> Result<PathBuf> {
+/// The files without a package, to run from any folder, or to install with the script in the folder
+/// `installer`.
+fn archive(package: &Package, installer: &Path, out: &Path) -> Result<PathBuf> {
     let folder = format!(
         "{}-{}-linux-{}",
         package.name(),
@@ -355,11 +365,17 @@ fn archive(package: &Package, out: &Path) -> Result<PathBuf> {
         ])
         .args(["--numeric-owner", "--format=gnu"])
         .arg(format!("--transform=flags=r;s,^usr,{folder},"))
+        .arg(format!(
+            "--transform=flags=r;s,^install.sh,{folder}/install.sh,"
+        ))
         .arg("--file")
         .arg(&file)
         .arg("--directory")
         .arg(&package.root)
-        .arg("usr"))?;
+        .arg("usr")
+        .arg("--directory")
+        .arg(installer)
+        .arg("install.sh"))?;
     Ok(file)
 }
 
