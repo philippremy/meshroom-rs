@@ -5,10 +5,10 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use anyhow::{Context, bail};
-use av_matching::tracks::{self, StoredTracks};
+use av_matching::tracks;
 use av_sfm::bootstrap::Tracks;
 use av_sfm::bundle::BundleOptions;
-use av_sfm::expand::{self, expand};
+use av_sfm::expand::{self, Depths, expand};
 use av_sfm::{resection, smoothness, triangulation};
 use av_sfmdata::{Parts, SfmData};
 use clap::{Arg, ArgMatches, Command, value_parser};
@@ -217,6 +217,11 @@ fn options(arguments: &ArgMatches) -> expand::Options {
             max_pair_error: number("maxTriangulationError"),
             min_angle: number("minAngleForTriangulation"),
         },
+        depths: match (flag("enableDepthPrior"), flag("ignoreMultiviewOnPrior")) {
+            (false, _) => Depths::Ignored,
+            (true, false) => Depths::Added,
+            (true, true) => Depths::Preferred,
+        },
         bundle: BundleOptions {
             max_iterations: count(arguments, "maxIterationCount"),
             huber: number("lossParameter"),
@@ -254,7 +259,7 @@ fn options(arguments: &ArgMatches) -> expand::Options {
 }
 
 /// Fails on what the scene or the arguments ask for that is not ported.
-fn check(arguments: &ArgMatches, sfm: &SfmData, tracks: &StoredTracks) -> anyhow::Result<()> {
+fn check(arguments: &ArgMatches, sfm: &SfmData) -> anyhow::Result<()> {
     if !get::<String>(arguments, "meshFilename").is_empty() {
         bail!("taking points from a mesh is not ported yet (--meshFilename)");
     }
@@ -270,14 +275,6 @@ fn check(arguments: &ArgMatches, sfm: &SfmData, tracks: &StoredTracks) -> anyhow
     }
     if !sfm.rigs.is_empty() {
         bail!("camera rigs are not ported yet");
-    }
-    let has_depths = || {
-        tracks
-            .values()
-            .any(|track| track.observations.iter().any(|(_, o)| o.depth >= 0.0))
-    };
-    if get(arguments, "enableDepthPrior") && has_depths() {
-        bail!("depths in tracks are not ported yet; --enableDepthPrior 0 leaves them out");
     }
     Ok(())
 }
@@ -331,7 +328,7 @@ fn expand_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     let file: String = get(arguments, "tracksFilename");
     let all = tracks::load(Path::new(&file))
         .with_context(|| format!("cannot read the tracks file '{file}'"))?;
-    check(arguments, &sfm, &all)?;
+    check(arguments, &sfm)?;
     let per_view = tracks::per_view(&all);
     let tracks = Tracks {
         all: &all,

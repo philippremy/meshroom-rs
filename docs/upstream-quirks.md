@@ -330,6 +330,12 @@ Found while building upstream's backend as the reference and porting it.
 
 - **Points in a line** are not caught when finding a pose from three: the test takes its second difference from the point (1, 1, 1) instead of the first point.
 - **A scene that cannot be written** is reported as a success.
+- **Depths in tracks** count with a deviation of 0.1 in the scene's units, whatever the distance, and without limiting outliers (`BundleAdjustmentCeres`, with the comment "10 cm ?"). That suits a room in meters; depths estimated for something far away pull too hard. Kept.
+- **A depth of zero** in a track makes a point at the camera's center (`processTrackWithPrior` leaves out only negative ones). The port leaves it out.
+
+### depthmapTracksInjecting
+
+- **Depth maps that are missing or cannot be read** are skipped without a word, even all of them. The port warns, and fails if there is none at all or one is damaged.
 
 ### Panoramas
 
@@ -441,6 +447,8 @@ Found while building upstream's backend as the reference and porting it.
 - **The weight of the coarsest grid** in a pair's score wraps around to infinity. It only shows for points outside the image.
 - **An unknown `--method`** ends in a crash.
 - **A scene that cannot be written** is reported as a success.
+- **`--method depth` with a first view that has a pose already** keeps that pose, though the points are placed as if the camera were at the origin. The port puts it there.
+- **`--method depth` ignores the angles** (`minAngleSoftInitialPair` and the others): with depths the images need not be taken from different places. The same in the port.
 
 ### nodalSfM
 

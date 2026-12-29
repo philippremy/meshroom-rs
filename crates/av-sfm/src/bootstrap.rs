@@ -6,12 +6,16 @@ use av_core::IndexT;
 use av_core::progress::Progress;
 use av_matching::tracks::{self, StoredTrack, StoredTracks};
 use av_multiview::triangulate_in_front;
+use av_robust::random::Mt19937;
 use av_sfmdata::{CameraPose, Landmark, Observation, Pose, SfmData, View};
 use nalgebra::{Vector2, Vector3};
 use rayon::prelude::*;
 
+use crate::bundle::BundleOptions;
 use crate::coverage_score;
 use crate::relative_pose::RelativePose;
+use crate::resection::{self, Correspondences, Resection, resect};
+use crate::triangulation::point_at;
 
 /// A pair's `errorMax` is the error of one of its points, which is an inlier. Computed again
 /// it can come out a little larger.
@@ -21,6 +25,8 @@ const ROUNDING: f64 = 1.0 + 1e-9;
 pub enum Error {
     #[error("view {0} of a pair is not a view of the scene with a camera and a pose id")]
     IncompleteView(IndexT),
+    #[error(transparent)]
+    Bundle(#[from] crate::bundle::Error),
 }
 
 /// The angles in degrees under which the two cameras of a pair may see its points. The
@@ -184,6 +190,17 @@ pub fn best_pair<'p>(
     Ok(best)
 }
 
+/// What a view sees of a track, without its depth.
+fn observation(track: &StoredTrack, view: IndexT) -> Option<Observation> {
+    let o = track.observation(view)?;
+    Some(Observation {
+        feature: Some(o.feature),
+        position: o.coords.into(),
+        scale: o.scale,
+        ..Observation::default()
+    })
+}
+
 /// Gives the two views of the pair their poses, the reference camera at the origin, and
 /// adds a landmark for every track both see in front of them.
 pub fn start(sfm: &mut SfmData, tracks: &Tracks, pair: &RelativePose) -> Result<(), Error> {
@@ -202,16 +219,7 @@ pub fn start(sfm: &mut SfmData, tracks: &Tracks, pair: &RelativePose) -> Result<
         };
         let observations = [reference.id, next.id]
             .into_iter()
-            .filter_map(|view| {
-                let o = track.observation(view)?;
-                let observation = Observation {
-                    feature: Some(o.feature),
-                    position: o.coords.into(),
-                    scale: o.scale,
-                    ..Observation::default()
-                };
-                Some((view, observation))
-            })
+            .filter_map(|view| Some((view, observation(track, view)?)))
             .collect();
         landmarks.push((
             number as IndexT,
@@ -227,17 +235,18 @@ pub fn start(sfm: &mut SfmData, tracks: &Tracks, pair: &RelativePose) -> Result<
         ));
     }
 
-    let poses = [
-        (reference.pose_id, Pose::default()),
-        (
-            next.pose_id,
-            Pose {
-                rotation,
-                center: -rotation.transpose() * translation,
-            },
-        ),
-    ];
-    for (id, pose) in poses {
+    let pose = Pose {
+        rotation,
+        center: -rotation.transpose() * translation,
+    };
+    place(sfm, [reference.pose_id, next.pose_id], pose);
+    sfm.landmarks.extend(landmarks);
+    Ok(())
+}
+
+/// Puts the first camera at the origin and the second at `pose`.
+fn place(sfm: &mut SfmData, [first, second]: [IndexT; 2], pose: Pose) {
+    for (id, pose) in [(first, Pose::default()), (second, pose)] {
         let pose = CameraPose {
             pose,
             locked: false,
@@ -247,6 +256,146 @@ pub fn start(sfm: &mut SfmData, tracks: &Tracks, pair: &RelativePose) -> Result<
         };
         sfm.poses.insert(id, pose);
     }
+}
+
+/// Two views to start from by the depths of the first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DepthPair {
+    pub reference: IndexT,
+    pub next: IndexT,
+    /// How many points of the first fit the second.
+    pub inliers: usize,
+}
+
+/// Points with the numbers of their tracks.
+type TrackPoints = Vec<(usize, Vector3<f64>)>;
+
+/// Finds where the second view was from what it sees of the points that the first view has at
+/// their measured depths, in the first camera's frame. Also the tracks of those points.
+fn locate(
+    reference: &Side,
+    next: &Side,
+    tracks: &Tracks,
+    iterations: usize,
+    seed: u32,
+) -> Result<Option<(Resection, TrackPoints)>, Error> {
+    let mut seen = Correspondences::default();
+    let mut points = Vec::new();
+    for (number, track) in tracks.common(reference.id, next.id) {
+        let (Some(own), Some(other)) = (track.observation(reference.id), next.position(track))
+        else {
+            continue;
+        };
+        if own.depth > 0.0 {
+            let point = point_at(reference.camera, own.coords.into(), own.depth);
+            seen.points.push(point);
+            seen.observed.push(other);
+            seen.kinds.push(track.describer);
+            points.push((number, point));
+        }
+    }
+    if points.len() < 3 {
+        return Ok(None);
+    }
+    let options = resection::Options {
+        iterations,
+        ..resection::Options::default()
+    };
+    // Each pair has its own random numbers, so the result does not depend on the threads.
+    let mut generator = Mt19937::from_seed_sequence(&[seed, reference.id, next.id]);
+    let found = resect(
+        &options,
+        &BundleOptions::default(),
+        next.camera,
+        &seen,
+        &mut generator,
+    )?;
+    Ok(found.map(|found| (found, points)))
+}
+
+/// The pair to start from by depths: the view whose points fit the views it is paired with
+/// best, and of those the one that most fit.
+pub fn best_depth_pair(
+    sfm: &SfmData,
+    tracks: &Tracks,
+    pairs: &[RelativePose],
+    seed: u32,
+    progress: &Progress,
+) -> Result<Option<DepthPair>, Error> {
+    // Each pair in both directions.
+    let mut both: Vec<(IndexT, IndexT)> = (pairs.iter())
+        .flat_map(|p| [(p.reference, p.next), (p.next, p.reference)])
+        .collect();
+    both.sort_unstable();
+    both.dedup();
+    progress.start().set_total(both.len() as u64);
+    let found: Vec<DepthPair> = both
+        .par_iter()
+        .map(|&(reference, next)| {
+            let sides = (Side::new(sfm, reference)?, Side::new(sfm, next)?);
+            let located = locate(&sides.0, &sides.1, tracks, 1024, seed)?;
+            progress.add(1);
+            Ok(DepthPair {
+                reference,
+                next,
+                inliers: located.map_or(0, |(r, _)| r.inliers),
+            })
+        })
+        .collect::<Result<_, Error>>()?;
+    let mut best: Option<(usize, DepthPair)> = None;
+    for of_view in found.chunk_by(|a, b| a.reference == b.reference) {
+        let total = of_view.iter().map(|p| p.inliers).sum();
+        // The first of several.
+        let pair = of_view.iter().rev().max_by_key(|p| p.inliers);
+        if let Some(&pair) = pair
+            && total > best.map_or(0, |(most, _)| most)
+        {
+            best = Some((total, pair));
+        }
+    }
+    Ok(best.map(|(_, pair)| pair))
+}
+
+/// Gives the two views their poses, the first camera at the origin, and adds a landmark for
+/// every depth of the first that fits the second. False if the second cannot be placed.
+pub fn start_from_depths(
+    sfm: &mut SfmData,
+    tracks: &Tracks,
+    pair: DepthPair,
+    seed: u32,
+) -> Result<bool, Error> {
+    let reference = Side::new(sfm, pair.reference)?;
+    let next = Side::new(sfm, pair.next)?;
+    let Some((found, points)) = locate(&reference, &next, tracks, 50_000, seed)? else {
+        return Ok(false);
+    };
+    let landmarks: Vec<_> = (points.into_iter())
+        .filter_map(|(number, position)| {
+            let track = &tracks.all[&number];
+            let seen = next.camera.project(found.pose.to_camera(position));
+            let error = (seen - next.position(track)?).norm();
+            if error.is_nan() || error > found.error_max {
+                return None;
+            }
+            let observations = [reference.id, next.id]
+                .into_iter()
+                .filter_map(|view| Some((view, observation(track, view)?)))
+                .collect();
+            let landmark = Landmark {
+                describer: track.describer,
+                // Its depth does not come from the angle it is seen under.
+                parallax_robust: true,
+                locked: false,
+                reference_view: None,
+                color: [255; 3],
+                position,
+                observations,
+            };
+            Some((number as IndexT, landmark))
+        })
+        .collect();
+    let poses = [reference.pose_id, next.pose_id];
+    place(sfm, poses, found.pose);
     sfm.landmarks.extend(landmarks);
-    Ok(())
+    Ok(true)
 }

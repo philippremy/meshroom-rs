@@ -7,7 +7,8 @@
 //! Takes minutes and a GPU, so it is only run when asked for:
 //! `cargo test --release -p alicevision --test camera_tracking -- --ignored --nocapture`. Needs
 //! the port built with the same profile, with its links. The previews are only made if the
-//! plugin for them is found (`MESHROOM_PLUGINS_PATH`), with Blender.
+//! plugin for them is found (`MESHROOM_PLUGINS_PATH`), with Blender. The template with depths needs
+//! the plugin that estimates them and its model, whose folder `DA3_METRIC_MODEL_PATH` names.
 
 mod common;
 
@@ -28,6 +29,9 @@ const NAME: &str = "test-camera-tracking";
 const LENS_NAME: &str = "test-lens";
 const NODAL_NAME: &str = "test-nodal-tracking";
 const NODAL_FRAMES: usize = 24;
+
+/// Names the folder of the model that estimates depths.
+const DEPTH_MODEL: &str = "DA3_METRIC_MODEL_PATH";
 
 /// A lens that bends lines by some 30 pixels at the corners.
 fn lens() -> Undistortion {
@@ -224,12 +228,17 @@ fn compute_template(
     work: &Path,
     images: &[PathBuf],
     grids: Option<&[PathBuf]>,
+    depth_model: Option<String>,
 ) -> HashMap<String, PathBuf> {
-    let template = match grids {
-        Some(_) => "cameraTracking.mgt",
-        None => "cameraTrackingWithoutCalibration.mgt",
+    let template = match (grids, &depth_model) {
+        (_, Some(_)) => "cameraTrackingDepth.mgt",
+        (Some(_), None) => "cameraTracking.mgt",
+        (None, None) => "cameraTrackingWithoutCalibration.mgt",
     };
-    let (mut project, context) = open(NAME, template);
+    let (mut project, mut context) = open(NAME, template);
+    if let Some(model) = depth_model {
+        context.environment.insert(DEPTH_MODEL.into(), model);
+    }
     add_images(&mut project, &context, NAME, "CameraInit_1", images);
     if let Some(grids) = grids {
         add_images(&mut project, &context, NAME, "CameraInit_2", grids);
@@ -275,13 +284,24 @@ fn files(folder: &Path, end: &str) -> Vec<PathBuf> {
 #[test]
 #[ignore = "takes minutes and a GPU"]
 fn the_template_follows_the_camera() {
-    follow(None);
+    follow(None, None);
 }
 
 #[test]
 #[ignore = "takes minutes and a GPU"]
 fn the_template_with_a_calibration_follows_the_camera() {
-    follow(Some(&lens()));
+    follow(Some(&lens()), None);
+}
+
+#[test]
+#[ignore = "takes minutes, a GPU, the depth estimation plugin and its model"]
+fn the_template_with_depths_follows_the_camera() {
+    let model = std::env::var(DEPTH_MODEL).ok();
+    if model.is_none() || registry().get("DepthAnything3").is_none() {
+        println!("skipped: no depth estimation plugin or model");
+        return;
+    }
+    follow(Some(&lens()), model);
 }
 
 #[test]
@@ -396,7 +416,7 @@ fn follow_turning(lens: Option<&Undistortion>) {
     assert!(worst < 0.1 && sfm.landmarks.len() > 500);
 }
 
-fn follow(lens: Option<&Undistortion>) {
+fn follow(lens: Option<&Undistortion>, depth_model: Option<String>) {
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let work = prepare(NAME);
     for folder in ["masks", "grids"] {
@@ -404,7 +424,7 @@ fn follow(lens: Option<&Undistortion>) {
     }
     let images = film(&work, lens);
     let grids = lens.map(|lens| take_grids(&work, lens));
-    let folders = compute_template(&work, &images, grids.as_deref());
+    let folders = compute_template(&work, &images, grids.as_deref(), depth_model);
     if let Some(lens) = lens {
         has_lens(&files(&folders["DistortionCalibration_1"], ".sfm")[0], lens);
     }

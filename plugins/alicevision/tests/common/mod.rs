@@ -179,6 +179,10 @@ pub fn compute(name: &str, project: &Project, context: &Context) -> HashMap<Stri
     // Of nodes that do the same, in one folder, only the first is computed.
     let mut seen = HashSet::new();
     for node in nodes.iter().filter(|&node| seen.insert(&folders[node])) {
+        // Meshroom does this one itself, without a program that could report.
+        if node.starts_with("SfMFilter_") {
+            continue;
+        }
         reported_all(telemetry, node);
     }
     folders

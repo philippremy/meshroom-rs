@@ -15,6 +15,7 @@ convertSfMFormat convert_sfm_format 2.0
 sfmTransfer sfm_transfer 2.2
 tracksBuilding tracks_building 1.0
 tracksMerging tracks_merging 1.0
+depthmapTracksInjecting depthmap_tracks_injecting 1.0
 sfmBootstrapping sfm_bootstrapping 4.3
 sfmExpanding sfm_expanding 2.8
 sfmMerge sfm_merge 3.1

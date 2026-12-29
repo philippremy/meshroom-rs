@@ -505,6 +505,46 @@
                 "outputs": {}
             }
         },
+        "DepthAnything3": {
+            "1.0": {
+                "inputs": {
+                    "input": {
+                        "type": "File",
+                        "value": ""
+                    },
+                    "modelPath": {
+                        "type": "File",
+                        "value": "${DA3_METRIC_MODEL_PATH}"
+                    },
+                    "resolution": {
+                        "type": "IntParam",
+                        "value": 504
+                    },
+                    "verboseLevel": {
+                        "type": "ChoiceParam",
+                        "value": "info",
+                        "values": [
+                            "fatal",
+                            "error",
+                            "warning",
+                            "info",
+                            "debug",
+                            "trace"
+                        ]
+                    }
+                },
+                "outputs": {
+                    "output": {
+                        "type": "File",
+                        "value": "{nodeCacheFolder}"
+                    },
+                    "depthMaps": {
+                        "type": "File",
+                        "value": "{nodeCacheFolder}/depth_<FILESTEM>.exr"
+                    }
+                }
+            }
+        },
         "DepthMap": {
             "5.1": {
                 "inputs": {
@@ -2433,131 +2473,6 @@
                 }
             }
         },
-        "MoGe": {
-            "2.0": {
-                "inputs": {
-                    "inputImages": {
-                        "type": "File",
-                        "value": ""
-                    },
-                    "automaticFoVEstimation": {
-                        "type": "BoolParam",
-                        "value": true
-                    },
-                    "horizontalFoV": {
-                        "type": "FloatParam",
-                        "value": 50.0
-                    },
-                    "foVEstimationMode": {
-                        "type": "ChoiceParam",
-                        "value": "Full Auto",
-                        "values": [
-                            "Full Auto",
-                            "Metadata"
-                        ]
-                    },
-                    "halfSizeModel": {
-                        "type": "BoolParam",
-                        "value": false
-                    },
-                    "resolutionLevel": {
-                        "type": "IntParam",
-                        "value": 9
-                    },
-                    "threshold": {
-                        "type": "FloatParam",
-                        "value": 0.04
-                    },
-                    "outputDepth": {
-                        "type": "BoolParam",
-                        "value": true
-                    },
-                    "outputNormals": {
-                        "type": "BoolParam",
-                        "value": true
-                    },
-                    "outputPoints": {
-                        "type": "BoolParam",
-                        "value": false
-                    },
-                    "outputMask": {
-                        "type": "BoolParam",
-                        "value": false
-                    },
-                    "saveVisuImages": {
-                        "type": "BoolParam",
-                        "value": false
-                    },
-                    "saveMesh": {
-                        "type": "BoolParam",
-                        "value": false
-                    },
-                    "meshFormat": {
-                        "type": "ChoiceParam",
-                        "value": "glb",
-                        "values": [
-                            "ply",
-                            "glb",
-                            "both"
-                        ]
-                    },
-                    "blockSize": {
-                        "type": "IntParam",
-                        "value": 50
-                    },
-                    "verboseLevel": {
-                        "type": "ChoiceParam",
-                        "value": "info",
-                        "values": [
-                            "fatal",
-                            "error",
-                            "warning",
-                            "info",
-                            "debug",
-                            "trace"
-                        ]
-                    }
-                },
-                "outputs": {
-                    "output": {
-                        "type": "File",
-                        "value": "{nodeCacheFolder}"
-                    },
-                    "normalMap": {
-                        "type": "File",
-                        "value": "{nodeCacheFolder}/normals_<FILESTEM>.exr"
-                    },
-                    "normalMapColor": {
-                        "type": "File",
-                        "value": "{nodeCacheFolder}/normals_vis_<FILESTEM>.png"
-                    },
-                    "depthMap": {
-                        "type": "File",
-                        "value": "{nodeCacheFolder}/depth_<FILESTEM>.exr"
-                    },
-                    "depthMapColor": {
-                        "type": "File",
-                        "value": "{nodeCacheFolder}/depth_vis_<FILESTEM>.png"
-                    },
-                    "mask": {
-                        "type": "File",
-                        "value": "{nodeCacheFolder}/mask_<FILESTEM>.exr"
-                    },
-                    "fov": {
-                        "type": "File",
-                        "value": "{nodeCacheFolder}/fov_<FILESTEM>.json"
-                    },
-                    "meshPly": {
-                        "type": "File",
-                        "value": "{nodeCacheFolder}/mesh_<FILESTEM>.ply"
-                    },
-                    "meshGlb": {
-                        "type": "File",
-                        "value": "{nodeCacheFolder}/mesh_<FILESTEM>.glb"
-                    }
-                }
-            }
-        },
         "RelativePoseEstimating": {
             "3.2": {
                 "inputs": {
@@ -3905,6 +3820,20 @@
                 ]
             }
         },
+        "DepthAnything3_1": {
+            "nodeType": "DepthAnything3",
+            "version": "1.0",
+            "position": [
+                600,
+                -157
+            ],
+            "inputs": {
+                "input": "{SfMFilter_1.outputSfMData_selected}"
+            },
+            "internalInputs": {
+                "color": "#ff7000"
+            }
+        },
         "DepthMapFilter_1": {
             "nodeType": "DepthMapFilter",
             "version": "4.0",
@@ -3930,7 +3859,7 @@
             "inputs": {
                 "input": "{TracksBuilding_1.input}",
                 "tracksFilename": "{TracksBuilding_1.output}",
-                "depthSource": "{MoGe_1.output}"
+                "depthSource": "{DepthAnything3_1.output}"
             },
             "internalInputs": {
                 "color": "#ff7000"
@@ -3946,7 +3875,7 @@
             "inputs": {
                 "input": "{TracksBuilding_2.input}",
                 "tracksFilename": "{TracksMerging_1.output}",
-                "depthSource": "{MoGe_1.output}"
+                "depthSource": "{DepthAnything3_1.output}"
             },
             "internalInputs": {
                 "color": "#ff7000"
@@ -4283,22 +4212,6 @@
             },
             "internalInputs": {
                 "color": "#3f3138"
-            }
-        },
-        "MoGe_1": {
-            "nodeType": "MoGe",
-            "version": "2.0",
-            "position": [
-                600,
-                -157
-            ],
-            "inputs": {
-                "inputImages": "{SfMFilter_1.outputSfMData_selected}",
-                "foVEstimationMode": "Metadata",
-                "outputNormals": false
-            },
-            "internalInputs": {
-                "color": "#ff7000"
             }
         },
         "RelativePoseEstimating_1": {

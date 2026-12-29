@@ -190,16 +190,20 @@ fn triangulate_track(
     })
 }
 
+/// Whether the point lies ahead of every camera that observes it.
+fn is_ahead(landmark: &Landmark, cameras: &BTreeMap<IndexT, Camera>) -> bool {
+    landmark.observations.iter().all(|(view, o)| {
+        let camera = &cameras[view];
+        let direction = camera.intrinsic.back_project(o.position);
+        direction.dot(&camera.pose.to_camera(landmark.position).normalize()) >= 0.0
+    })
+}
+
 /// Whether the point lies ahead of every camera that observes it, and two of them see it
 /// under a large enough angle.
 fn is_sound(options: &Options, landmark: &Landmark, cameras: &BTreeMap<IndexT, Camera>) -> bool {
     let position = &landmark.position;
-    let ahead = landmark.observations.iter().all(|(view, o)| {
-        let camera = &cameras[view];
-        let direction = camera.intrinsic.back_project(o.position);
-        direction.dot(&camera.pose.to_camera(*position).normalize()) >= 0.0
-    });
-    if !ahead {
+    if !is_ahead(landmark, cameras) {
         return false;
     }
     let rays: Vec<Vector3<f64>> = landmark
@@ -251,6 +255,76 @@ pub fn triangulate_tracks(
             let landmark = triangulate_track(options, track, &seen, &mut own)
                 .filter(|landmark| is_sound(options, landmark, cameras));
             Some(Triangulated { number, landmark })
+        })
+        .collect()
+}
+
+/// The point of one track at one of its measured depths: that which most of its views agree on.
+fn place_track(
+    options: &Options,
+    track: &StoredTrack,
+    seen: &[(IndexT, &Camera, &av_matching::tracks::Observation)],
+) -> Option<Landmark> {
+    let mut best: Option<Landmark> = None;
+    for (_, camera, o) in seen.iter().filter(|(_, _, o)| o.depth > 0.0) {
+        let point = point_at(camera.intrinsic, o.coords.into(), o.depth);
+        let position = camera.pose.rotation.transpose() * point + camera.pose.center;
+        let observations: BTreeMap<_, _> = (seen.iter())
+            .filter(|(_, camera, o)| {
+                let projected = camera.intrinsic.project(camera.pose.to_camera(position));
+                (projected - Vector2::from(o.coords)).norm() / o.scale <= options.max_error
+            })
+            .map(|(view, _, o)| {
+                let observation = Observation {
+                    feature: Some(o.feature),
+                    position: o.coords.into(),
+                    scale: o.scale,
+                    depth: o.depth,
+                };
+                (*view, observation)
+            })
+            .collect();
+        if observations.len() > best.as_ref().map_or(1, |b| b.observations.len()) {
+            best = Some(Landmark {
+                describer: track.describer,
+                // Its depth does not come from the angle it is seen under.
+                parallax_robust: true,
+                locked: false,
+                reference_view: None,
+                color: [255; 3],
+                position,
+                observations,
+            });
+        }
+    }
+    best.filter(|landmark| landmark.observations.len() >= options.min_observations)
+}
+
+/// Where a pixel's point is in the camera's frame, at a distance along the camera's axis.
+pub(crate) fn point_at(intrinsic: &Intrinsic, pixel: Vector2<f64>, depth: f64) -> Vector3<f64> {
+    let on_plane = intrinsic.remove_distortion(intrinsic.image_to_camera(pixel));
+    on_plane.push(1.0) * depth
+}
+
+/// The points of the tracks `numbers` at their measured depths, where they have one that at
+/// least another view agrees with.
+pub fn place_tracks(
+    options: &Options,
+    cameras: &BTreeMap<IndexT, Camera>,
+    tracks: &StoredTracks,
+    numbers: &[usize],
+) -> Vec<(usize, Landmark)> {
+    numbers
+        .par_iter()
+        .filter_map(|&number| {
+            let track = tracks.get(&number)?;
+            let seen: Vec<_> = track
+                .observations
+                .iter()
+                .filter_map(|(view, o)| Some((*view, cameras.get(view)?, o)))
+                .collect();
+            let landmark = place_track(options, track, &seen)?;
+            is_ahead(&landmark, cameras).then_some((number, landmark))
         })
         .collect()
 }

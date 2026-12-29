@@ -559,6 +559,17 @@ USD files hold a prim for each 2D constraint, tens of thousands in a panorama. `
 
 `plugins/alicevision/tests/camera_tracking.rs` films a made-up wall, in front of which a masked ball moves, and computes the template through Meshroom's engine (`cargo test --release -p alicevision --test camera_tracking -- --ignored`, four and a half minutes, needs a GPU). All 48 cameras are within 0.0023 of where they were, at a distance of 4, and the middle of the simplified mesh within 0.04 of the wall. A second test films it through a lens that distorts and gives the template with a calibration four pictures of a checkerboard (six minutes): the lens is found to 0.03 pixels, the cameras to 0.0025. A third computes only the template `distortionCalibration`, in seconds. Masks it makes itself stand in for the segmentation, and images are matched without the vocabulary tree.
 
+### Depths
+
+`depthmapTracksInjecting`, `sfmBootstrapping --method depth` and the depths in `sfmExpanding` complete Meshroom's template for camera tracking with depth. They help where a camera hardly moves, so that nothing can be triangulated.
+
+- **The start** (`av-sfm/src/bootstrap.rs`): the points one image has at its depths are looked for in the images it is paired with, each of which gets its pose from them. The image whose points fit the others best is taken, with the one that fits it best.
+- **Growing** (`triangulation.rs`): a track that cannot be triangulated gets its point from one of its depths, that which most of its images agree with. `--ignoreMultiviewOnPrior` does so for all tracks. The bundle adjustment holds the points near their depths (`bundle.rs`), so the scene is in the depths' units, usually meters.
+
+Tried on a film with the depths of `DepthAnything3`, 8 frames at a time, against the cameras found from all 112: where the camera moved by 0.1 and 0.4 % of the distance to the scene, `--method classic` found no pair to start from, and with depths all 8 frames got a camera, though with movements that small the path is only roughly right: its cameras are typically 7 to 26 % of the path's own extent off. At 9.5 % both ways work and are 1 to 2 % off. On two sets of ordinary photos the cameras with and without depths are 0.1 to 0.3 % of the scene's extent apart.
+
+A test in `camera_tracking.rs` computes the template on the film of the wall, if the plugin and its model are there (`the_template_with_depths_follows_the_camera`, five minutes). All 48 cameras are within 0.011 of where they were, at a distance of 4. Without depths it is 0.0023: where the camera moves enough, depths estimated by a network make the result a little worse.
+
 ### A camera that only turns
 
 `nodalSfM` completes Meshroom's two templates for nodal camera tracking. Without translation there is nothing to triangulate, so points are directions, at a distance of 1 from a camera that stays at the origin (`av-sfm/src/nodal.rs`). It starts from the pair with the best score, finds one view after the other from the directions known so far, the one that sees the most first, and adds what each view sees. Then the bundle adjustment refines rotations, camera and directions until no outlier is left. The robust rotation is that of the panoramas, the adjustment that of `sfmExpanding` with the camera's position held.

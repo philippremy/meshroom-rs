@@ -15,7 +15,7 @@ use crate::bootstrap::Tracks;
 use crate::bundle::{self, BundleOptions, States, adjust};
 use crate::filters::{self, Support};
 use crate::resection::{self, Correspondences, Resection};
-use crate::triangulation::{self, Triangulated, cameras, triangulate_tracks};
+use crate::triangulation::{self, Triangulated, cameras, place_tracks, triangulate_tracks};
 use crate::{coverage_score, local, smoothness};
 
 /// A view is only added along with a better one if it sees this many reconstructed tracks.
@@ -25,10 +25,21 @@ const SCORE_LEVELS: u32 = 5;
 /// The local strategy is for scenes with this many poses.
 const LOCAL_FROM: usize = 100;
 
+/// What the depths measured for observations in the tracks are for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Depths {
+    Ignored,
+    /// They place the points that triangulation cannot.
+    Added,
+    /// They place every point they can, also those that were triangulated.
+    Preferred,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
     pub resection: resection::Options,
     pub triangulation: triangulation::Options,
+    pub depths: Depths,
     pub bundle: BundleOptions,
     /// A view whose pose has fewer inliers waits, if another view of its group has more.
     pub weak_resection: usize,
@@ -52,6 +63,7 @@ impl Default for Options {
         Self {
             resection: resection::Options::default(),
             triangulation: triangulation::Options::default(),
+            depths: Depths::Added,
             bundle: BundleOptions::default(),
             weak_resection: 100,
             group_size: 30,
@@ -397,6 +409,15 @@ impl Expansion<'_> {
             &mut generator,
             &Progress::new("triangulate"),
         );
+        let placed = match self.options.depths {
+            Depths::Ignored => Vec::new(),
+            _ => place_tracks(
+                &self.options.triangulation,
+                &cameras,
+                self.tracks.all,
+                &numbers,
+            ),
+        };
         drop(cameras);
         for Triangulated { number, landmark } in made {
             let id = number as IndexT;
@@ -404,6 +425,12 @@ impl Expansion<'_> {
                 Some(landmark) => sfm.landmarks.insert(id, landmark),
                 None => sfm.landmarks.remove(&id),
             };
+        }
+        for (number, landmark) in placed {
+            let id = number as IndexT;
+            if self.options.depths == Depths::Preferred || !sfm.landmarks.contains_key(&id) {
+                sfm.landmarks.insert(id, landmark);
+            }
         }
     }
 
@@ -462,11 +489,13 @@ impl Expansion<'_> {
 
 #[cfg(test)]
 mod tests {
-    use av_camera::{CameraModel, DistortionKind, UndistortionKind};
+    use av_camera::{CameraModel, DistortionKind, Intrinsic, UndistortionKind};
     use av_matching::tracks::{Observation, StoredTrack, per_view};
 
     use super::*;
+    use crate::bootstrap::{best_depth_pair, start_from_depths};
     use crate::bundle::tests::{cameras as every_camera, name, scene};
+    use crate::relative_pose::RelativePose;
 
     #[test]
     fn a_scene_grows_from_two_views_with_all_kinds_of_cameras() {
@@ -553,5 +582,82 @@ mod tests {
                 }
             }
         });
+    }
+
+    /// Cameras a hair's breadth apart, where points cannot be triangulated: with depths that are
+    /// a little off the scene is found all the same, and in the depths' units.
+    #[test]
+    fn a_scene_grows_from_depths_without_parallax() {
+        let mut camera = Intrinsic::new(CameraModel::Pinhole, None, None, 4000, 3000);
+        camera.scale = Vector2::new(3000.0, 3000.0);
+        let mut sfm = scene(&camera);
+        let mut truth = std::mem::take(&mut sfm.poses);
+        let middle = truth[&0].pose.center;
+        for camera in truth.values_mut() {
+            camera.pose.center = middle + (camera.pose.center - middle) * 0.01;
+        }
+        for view in sfm.views.values_mut() {
+            view.image.width = 4000;
+            view.image.height = 3000;
+        }
+        let mut all = StoredTracks::new();
+        for (id, landmark) in std::mem::take(&mut sfm.landmarks) {
+            let observations = (landmark.observations.keys())
+                .filter_map(|&view| {
+                    let pose = &truth[&sfm.views[&view].pose?].pose;
+                    let seen = pose.to_camera(landmark.position);
+                    let off = 1.0 + 0.02 * f64::from(id * 7 + view * 3).sin();
+                    let o = Observation {
+                        feature: id,
+                        coords: camera.project(seen).into(),
+                        scale: 1.0,
+                        depth: seen.z * off,
+                    };
+                    Some((view, o))
+                })
+                .collect();
+            let describer = landmark.describer;
+            let track = StoredTrack {
+                describer,
+                observations,
+            };
+            all.insert(id as usize, track);
+        }
+        let pairs: Vec<_> = (sfm.views.keys())
+            .flat_map(|&a| sfm.views.keys().map(move |&b| (a, b)))
+            .filter(|(a, b)| a < b)
+            .map(|(reference, next)| RelativePose {
+                reference,
+                next,
+                rotation: [0.0; 3],
+                translation: [0.0; 3],
+                score: 0.0,
+                error_max: 0.0,
+            })
+            .collect();
+        let per_view = per_view(&all);
+        let tracks = Tracks {
+            all: &all,
+            per_view: &per_view,
+        };
+        let progress = Progress::new("");
+        let pair = best_depth_pair(&sfm, &tracks, &pairs, 1, &progress).unwrap();
+        assert!(start_from_depths(&mut sfm, &tracks, pair.unwrap(), 1).unwrap());
+        assert_eq!(sfm.poses.len(), 2);
+        let mut options = Options::default();
+        options.resection.iterations = 512;
+        options.min_landmark_angle = 0.5;
+        expand(&mut sfm, &tracks, &options, &progress).unwrap();
+        assert_eq!(sfm.poses.len(), truth.len());
+
+        let first = pair.unwrap().reference;
+        let pose_of = |view: IndexT| sfm.views[&view].pose.unwrap();
+        let from = &truth[&pose_of(first)].pose;
+        let own = &sfm.poses[&pose_of(first)].pose;
+        for (id, found) in &sfm.poses {
+            let expected = from.to_camera(truth[id].pose.center);
+            let error = (own.to_camera(found.pose.center) - expected).norm();
+            assert!(error < 0.01, "{id}: {error} of {}", expected.norm());
+        }
     }
 }

@@ -7,6 +7,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context, bail};
 use av_core::IndexT;
+use av_core::progress::Progress;
 use av_matching::tracks;
 use av_sfm::bootstrap::{self, Angles, Tracks};
 use av_sfm::relative_pose::{self, RelativePose};
@@ -46,7 +47,7 @@ fn command() -> Command {
                 .required(true)
                 .value_parser(["classic", "mesh", "mesh_single", "depth"])
                 .ignore_case(true)
-                .help("How to start. Only classic, from the pairs' relative poses, is ported."),
+                .help("How to start: classic, from the pairs' relative poses, or depth, from the depths in the tracks. The others are not ported."),
         )
         .arg(
             Arg::new("tracksFilename")
@@ -172,7 +173,7 @@ pub(super) fn read_pairs(folder: &Path) -> anyhow::Result<Vec<RelativePose>> {
 
 fn bootstrap_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
     let method = get(arguments, "method").to_ascii_lowercase();
-    if method != "classic" {
+    if !["classic", "depth"].contains(&method.as_str()) {
         bail!("the method '{method}' is not ported yet");
     }
     let [reading, choosing, starting, writing] = av_cli::progress().steps([
@@ -215,6 +216,13 @@ fn bootstrap_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         .build_global()
         .context("cannot start the threads")?;
 
+    if method == "depth" {
+        reading.then(&choosing);
+        start_from_depths(&mut sfm, &tracks, &pairs, super::seed(arguments), &choosing)?;
+        choosing.then(&starting);
+        return write(arguments, sfm, &starting, &writing);
+    }
+
     let angle = |name: &str| *arguments.get_one::<f64>(name).expect("has a default");
     let angles = Angles {
         hard_minimum: angle("minAngleHardInitialPair"),
@@ -237,11 +245,46 @@ fn bootstrap_scene(arguments: &ArgMatches) -> anyhow::Result<()> {
         choice.angle
     );
 
+    write(arguments, sfm, &starting, &writing)
+}
+
+/// Starts from the depths that the tracks hold.
+fn start_from_depths(
+    sfm: &mut SfmData,
+    tracks: &Tracks,
+    pairs: &[RelativePose],
+    seed: u32,
+    choosing: &Progress,
+) -> anyhow::Result<()> {
+    let has_depths =
+        (tracks.all.values()).any(|track| track.observations.iter().any(|(_, o)| o.depth > 0.0));
+    if !has_depths {
+        bail!("the tracks have no depths: depthmapTracksInjecting adds them");
+    }
+    let pair = bootstrap::best_depth_pair(sfm, tracks, pairs, seed, choosing)?
+        .context("no pair is usable to start from")?;
+    if !bootstrap::start_from_depths(sfm, tracks, pair, seed)? {
+        bail!("the second image of the best pair cannot be placed");
+    }
+    tracing::info!("starting from the depths of the first image of:");
+    for view in [pair.reference, pair.next] {
+        tracing::info!(" - {}", sfm.views[&view].image.path);
+    }
+    tracing::info!("{} landmarks", sfm.landmarks.len());
+    Ok(())
+}
+
+fn write(
+    arguments: &ArgMatches,
+    mut sfm: SfmData,
+    starting: &Progress,
+    writing: &Progress,
+) -> anyhow::Result<()> {
     for view in posed(&sfm) {
         sfm.views.get_mut(&view).expect("was just listed").resection = Some(0);
     }
 
-    starting.then(&writing);
+    starting.then(writing);
     let output = get(arguments, "output");
     av_sfmdata::save(&sfm, Path::new(output), Parts::ALL)
         .with_context(|| format!("cannot write '{output}'"))?;

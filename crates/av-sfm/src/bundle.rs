@@ -3,7 +3,7 @@
 //! All camera models, reprojection errors, and for panoramas the matches between views that
 //! only turn (`constraints_2d`) and the priors on their rotations; for videos, a smooth path of
 //! the camera. What else upstream's
-//! adjuster knows is refused: rigs, depths, landmarks held in a view's frame, surveys and
+//! adjuster knows is refused: rigs, landmarks held in a view's frame, surveys and
 //! constraints of points.
 
 use std::collections::BTreeMap;
@@ -403,8 +403,50 @@ impl CostFunction for RelativeRotation {
     }
 }
 
+/// How far a point is from its measured distance along the camera's axis.
+struct Depth {
+    measured: f64,
+}
+
+impl Depth {
+    /// In the scene's units: 10 cm if those are meters, as upstream takes them to be.
+    const DEVIATION: f64 = 0.1;
+}
+
+impl CostFunction for Depth {
+    fn residual_size(&self) -> usize {
+        1
+    }
+
+    /// By the pose, `[rotation vector, center]`, and the point.
+    fn evaluate(
+        &self,
+        parameters: &[&[f64]],
+        residuals: &mut [f64],
+        jacobians: Option<&mut [&mut [f64]]>,
+    ) {
+        let turn = turn_of(parameters[0]);
+        let center = Vector3::new(parameters[0][3], parameters[0][4], parameters[0][5]);
+        let point = Vector3::new(parameters[1][0], parameters[1][1], parameters[1][2]);
+        let rotation = rotation_exp(&turn);
+        let seen = rotation * (point - center);
+        residuals[0] = (seen.z - self.measured) / Self::DEVIATION;
+        let Some(jacobians) = jacobians else {
+            return;
+        };
+        let by_turn = -seen.cross_matrix() * left_jacobian(&turn);
+        for i in 0..3 {
+            let by_point = rotation[(2, i)] / Self::DEVIATION;
+            jacobians[0][i] = by_turn[(2, i)] / Self::DEVIATION;
+            jacobians[0][3 + i] = -by_point;
+            jacobians[1][i] = by_point;
+        }
+    }
+}
+
 enum Cost {
     Reprojection(Reprojection),
+    Depth(Depth),
     Match(Box<Match>),
     Rotation(Box<RelativeRotation>),
     Smoothness(Box<Smoothness>),
@@ -414,6 +456,7 @@ impl CostFunction for Cost {
     fn residual_size(&self) -> usize {
         match self {
             Self::Reprojection(cost) => cost.residual_size(),
+            Self::Depth(cost) => cost.residual_size(),
             Self::Match(cost) => cost.residual_size(),
             Self::Rotation(cost) => cost.residual_size(),
             Self::Smoothness(cost) => cost.residual_size(),
@@ -428,6 +471,7 @@ impl CostFunction for Cost {
     ) {
         match self {
             Self::Reprojection(cost) => cost.evaluate(parameters, residuals, jacobians),
+            Self::Depth(cost) => cost.evaluate(parameters, residuals, jacobians),
             Self::Match(cost) => cost.evaluate(parameters, residuals, jacobians),
             Self::Rotation(cost) => cost.evaluate(parameters, residuals, jacobians),
             Self::Smoothness(cost) => cost.evaluate(parameters, residuals, jacobians),
@@ -662,9 +706,6 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
             problem.set_constant(point);
         }
         for (&view_id, observation) in &landmark.observations {
-            if observation.depth > 0.0 {
-                return Err(Error::Unsupported("depths"));
-            }
             let incomplete = || Error::IncompleteView(view_id);
             let view = data.views.get(&view_id).ok_or_else(incomplete)?;
             if !view.is_pose_independent() {
@@ -684,6 +725,12 @@ fn build(data: &SfmData, options: &BundleOptions, states: &States) -> Result<Bun
             );
             let blocks = [own.block, distortion.block, pose.block, point];
             problem.add_residual(Cost::Reprojection(cost), loss, &blocks);
+            if observation.depth > 0.0 {
+                let cost = Depth {
+                    measured: observation.depth,
+                };
+                problem.add_residual(Cost::Depth(cost), Loss::SQUARED, &[pose.block, point]);
+            }
         }
         landmarks.insert(
             id,
@@ -988,6 +1035,25 @@ pub(crate) mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn a_depth_has_the_derivatives_of_its_residual() {
+        let cost = Depth { measured: 4.0 };
+        let (pose, point) = ([0.3, -0.2, 0.5, 0.4, -0.1, 0.2], [0.5, 0.7, 5.0]);
+        let (mut by_pose, mut by_point) = ([0.0; 6], [0.0; 3]);
+        let mut residual = [0.0];
+        cost.evaluate(
+            &[&pose, &point],
+            &mut residual,
+            Some(&mut [&mut by_pose, &mut by_point]),
+        );
+        let seen = pose_from(&pose).to_camera(Vector3::from(point));
+        assert!((residual[0] - 10.0 * (seen.z - 4.0)).abs() < 1e-12);
+        let expected = numeric(&pose, 1, |x, out| cost.evaluate(&[x, &point], out, None));
+        close(&by_pose, &expected, "pose");
+        let expected = numeric(&point, 1, |x, out| cost.evaluate(&[&pose, x], out, None));
+        close(&by_point, &expected, "point");
     }
 
     fn close(a: &[f64], b: &[f64], what: &str) {

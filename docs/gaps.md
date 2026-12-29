@@ -81,16 +81,15 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| `--method depth` is refused (Meshroom's camera tracking with depth) | Not ported; resection, which it needs, now is | `av-sfm` |
 | `--method mesh` and `mesh_single` are refused (Meshroom's camera tracking with LiDAR) | Need mesh reading and ray casting, upstream's from Geogram, not yet chosen | `av-sfm` |
 
 ## sfmExpanding
 
 | Gap | Why | Where |
 | --- | --- | --- |
+| Depths in tracks (`depthmapTracksInjecting`, `sfmBootstrapping --method depth`, `--enableDepthPrior`) are not compared with upstream, only with scenes whose cameras are known | The baseline was not built when they were ported | `av-sfm` |
 | Camera rigs are refused | Calibrating a rig and adjusting it are not ported | `av-sfm` |
 | `--meshFilename` is refused (Meshroom's camera tracking with LiDAR) | Needs mesh reading and ray casting, as `sfmBootstrapping` | `av-sfm` |
-| Tracks with depths are refused unless `--enableDepthPrior 0` | Depths are not part of the port's adjustment | `av-sfm/src/expand.rs`, `bundle.rs` |
 | `--enableObservationsWeighting` is refused, and with `--useTemporalConstraint` a `--tscLand2ViewsRegWeight` or `--tscTrajLengthRegWeight` other than 0; all are off by default | Not ported | `programs/sfm_expanding.rs` |
 | The local bundle adjustment, which starts at 100 poses, is not compared with upstream | No test set that large | `av-sfm/src/local.rs` |
 | On macOS the peak memory on 41 views is 2.5 GB, of which about 2 GB was freed and is still held by the system allocator: with `MallocLargeCache=0` it is 0.4 GB (0.8 GB writing `.sfm`), in the same time. Still below upstream's 3.7 to 4.1 GB (2.7 GB with the same setting) | As in `featureExtraction`; the adjustment allocates its arrays anew each time, ever larger | `av-solver`, `av-sfm` |
@@ -167,7 +166,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating`, `tracksMerging`, `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate`, `checkerboardDetection`, `distortionCalibration`, `nodalSfM`, `imageProcessing`, `colorCheckerDetection` and `colorCheckerCorrection` exist | Work in progress | `plugins/alicevision` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating`, `tracksMerging`, `depthmapTracksInjecting`, `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate`, `checkerboardDetection`, `distortionCalibration`, `nodalSfM`, `imageProcessing`, `colorCheckerDetection` and `colorCheckerCorrection` exist | Work in progress | `plugins/alicevision` |
 | `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmColorizing` and `imageMatching`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
@@ -238,8 +237,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Camera tracking does not use its depth maps yet: `depthmapTracksInjecting` and `sfmBootstrapping --method depth` are not ported | Next | `plugins/depth` |
-| mrDepthEstimation's node `DepthEstimation` and the `MoGe` of Meshroom's template for camera tracking with depth are missing | MoGe's weights are for non-commercial use only; Video Depth Anything was not looked at | `plugins/depth` |
+| mrDepthEstimation's nodes `DepthEstimation` and `MoGe` are missing. In Meshroom's template for camera tracking with depth, `DepthAnything3` takes the place of `MoGe` | MoGe's weights are for non-commercial use only; Video Depth Anything was not looked at | `plugins/depth` |
 | Each image is estimated on its own, so depths flicker in films | The model knows single images only | `plugins/depth/src/network.rs` |
 | It only runs on a GPU, and has only run on an Apple M4 Pro, with Metal | As the segmentation plugin | `plugins/neural/src/gpu.rs` |
 
