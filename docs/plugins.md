@@ -10,7 +10,7 @@ ImageSegmentation/
   nodes/*.json   its node types, if it has any
   bin/           its library (ImageSegmentation.dll, libImageSegmentation.so or .dylib)
                  and executables
-  licenses/      whatever its licences ask for
+  licenses/      whatever its licences ask for; the bundler adds those of what is built in
 ```
 
 or, on macOS, a loadable bundle:

@@ -30,7 +30,9 @@ Check [docs/upstream-quirks.md](docs/upstream-quirks.md) for upstream behavior w
 
 ## Camera RAW and licences
 
-The project is under the MPL-2.0. Camera RAW files are read with [rawler](https://github.com/dnglab/dnglab), which is under the LGPL-2.1. It is behind the Cargo feature `lgpl`, which is on by default. To build without any LGPL code, and without support for RAW files:
+The project is under the MPL-2.0, as are AliceVision and Meshroom, which it is derived from. Their original notices, and those of other projects whose code it follows, are in [licenses](licenses). Packages contain them in `licenses`, with a `COPYING.md` that lists all libraries they are built with, and these libraries' licences.
+
+Camera RAW files are read with [rawler](https://github.com/dnglab/dnglab), which is under the LGPL-2.1. It is behind the Cargo feature `lgpl`, which is on by default. To build without any LGPL code, and without support for RAW files:
 
 ```sh
 cargo build --release -p alicevision --no-default-features

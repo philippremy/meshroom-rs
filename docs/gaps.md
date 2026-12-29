@@ -209,6 +209,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | The gallery has no list layout, search, view IDs, context menu, intrinsics table or SfMTransform centre badge, and cannot add or remove images | Not built yet | `meshroom/src/gallery.rs` |
 | Thumbnails are made from the whole decoded image and kept in memory only; upstream keeps them on disk | Decoding JPEG at a reduced size needs another decoder | `meshroom/src/images.rs` |
 | Images whose files change are only read again on F5 | Files are not watched | `meshroom` |
+| Windows packages built with llvm-mingw do not contain the notices of its runtime (mingw-w64, compiler-rt, libunwind), which is linked in | The bundler collects those of crates only | `tools/bundler/src/licenses.rs` |
 | System fonts were only seen on macOS; the Windows code was type-checked, the Linux one not built | No Windows or Linux machine here | `meshroom/src/fonts.rs` |
 | File dialogs are not children of the window: an overlay keeps the window from being used meanwhile. On Linux they need an XDG desktop portal; without one, none opens | `rfd` runs on a thread of its own, which cannot hold the window's handle; GTK is left out | `meshroom/src/dialogs.rs` |
 | `--import`, `--importRecursive`, `--save`, `--new`, `--latest`, `--output`, `--submitLabel` and `--env-help` are refused | Not built yet | `meshroom/src/cli.rs` |

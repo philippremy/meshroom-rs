@@ -14,6 +14,7 @@
 #[path = "../../../crates/meshroom-core/src/downloads.rs"]
 mod downloads;
 mod legacy;
+mod licenses;
 mod macos;
 mod plugins;
 mod windows;
@@ -218,14 +219,18 @@ impl Context {
         Ok(std::env::join_paths(paths)?)
     }
 
-    /// Stages Meshroom's own data. What upstream has in its repository is in
-    /// `tools/bundler/data`.
-    fn stage_resources(&self, resources: &Path) -> Result<()> {
-        let data = self.root.join("tools/bundler/data");
-        for folder in ["templates", "licenses"] {
-            copy_folder(&data.join(folder), &resources.join(folder))?;
-        }
-        Ok(())
+    /// Stages Meshroom's own data: the templates, which upstream has in its
+    /// repository, and the licenses.
+    fn stage_resources(&self, target: &str, resources: &Path) -> Result<()> {
+        let templates = self.root.join("tools/bundler/data/templates");
+        copy_folder(&templates, &resources.join("templates"))?;
+        let licenses = resources.join("licenses");
+        let packages = ["-p", "meshroom", "-p", "meshroom-worker"];
+        self.stage_licenses(PRODUCT, &self.root, target, &packages, &licenses)?;
+        put(
+            &(self.root).join("crates/meshroom/assets/MaterialIcons-LICENSE.txt"),
+            &licenses.join("derived/MaterialIcons.txt"),
+        )
     }
 
     /// The file, downloaded unless an earlier run did. Each version has its

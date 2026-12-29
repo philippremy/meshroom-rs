@@ -6,7 +6,7 @@ use std::{fs, path::Path};
 
 use anyhow::{Context as _, Result};
 
-use crate::{Context, copy_folder, plugins::executable_suffix, put};
+use crate::{Context, plugins::executable_suffix, put};
 
 pub fn install(context: &Context, target: &str) -> Result<()> {
     let built = context.cargo(&context.root, target, &["-p", "alicevision"])?;
@@ -20,7 +20,8 @@ pub fn install(context: &Context, target: &str) -> Result<()> {
     let share = root.join("share/aliceVision");
     let source = context.root.join("plugins/alicevision");
     context.stage_data(&source, &share)?;
-    copy_folder(&source.join("licenses"), &share.join("licenses"))?;
+    let licenses = share.join("licenses");
+    context.stage_licenses("AliceVision", &source, target, &[], &licenses)?;
     tracing::info!("made {}", root.display());
     Ok(())
 }

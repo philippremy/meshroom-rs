@@ -25,7 +25,7 @@ pub fn bundle(context: &Context, target: &str) -> Result<()> {
         &bin.join(format!("{WORKER}.exe")),
     )?;
     let resources = stage.join("resources");
-    context.stage_resources(&resources)?;
+    context.stage_resources(target, &resources)?;
     let plugins = resources.join("plugins");
     context.stage_plugins(target, &plugins, false)?;
 

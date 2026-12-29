@@ -27,6 +27,7 @@ A Rust rewrite of [AliceVision](https://github.com/alicevision/AliceVision). A v
 
 - `crates/`: what gets linked in: `meshroom*` (the interface, its engine, the worker that runs plugins' libraries and what they export) and one `av-*` library per group of upstream modules. `docs/design.md` has the planned dependencies between them; add each one when code needs it.
 - `plugins/`: what Meshroom loads, in the same workspace (`docs/plugins.md`). `plugins/alicevision` has the ported programs (the binary and its library).
+- `licenses/`: the original notices of AliceVision, Meshroom and other projects the port is derived from; the bundler puts them into every package. Add those of any other project whose code is ported.
 - `tools/bundler`: builds Meshroom's packages (`cargo bundler --help`), a workspace of its own.
 - `baseline/`: scripts that build upstream AliceVision to compare the port against. See `baseline/README.md`.
 - `tmp/`: everything generated (ignored by git). Upstream sources are in `tmp/upstream/AliceVision`, Cargo's output in `tmp/target`, the Monstree test images ([dataset_monstree](https://github.com/alicevision/dataset_monstree)) in `tmp/datasets/monstree`.

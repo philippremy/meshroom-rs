@@ -5,9 +5,8 @@ Copied from [AliceVision](https://github.com/alicevision/AliceVision) (MPL-2.0) 
 | Here | Upstream |
 | --- | --- |
 | `templates/` | `meshroom/*.mgt` |
-| `licenses/` | `COPYING.md`, `LICENSE-MPL2.md`, `LICENSE-MIT-libmv.md` |
 
-`licenses/LICENSE-LGPL-2.1-rawler.txt` is that of [rawler](https://github.com/dnglab/dnglab), which reads camera RAW files and is linked into Meshroom and all plugins (the Cargo feature `lgpl`). The plugins have their own copies.
+`COPYING.md` and `standard-licenses/` are ours: see `src/licenses.rs`.
 
 Unchanged but for `cameraTracking.mgt` and the object templates (`photogrammetryObject*.mgt`), whose segmentation asked for `main`, which finds nothing: their `prompt` is empty, and the turntable's `FeatureExtraction` has the `maskExtension` of its masks, `exr`. The one for two sides had 120 of its author's photos in the second `CameraInit`; they are removed. In `cameraTracking.mgt`, `SfMTriangulation` took the input of `SfMTransfer`, which has no poses, instead of its output. See `docs/upstream-quirks.md`.
 

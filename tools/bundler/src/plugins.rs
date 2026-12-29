@@ -120,6 +120,8 @@ impl Context {
                 copy_folder(&source.join(folder), &place.data.join(folder))?;
             }
         }
+        let licenses = place.data.join("licenses");
+        self.stage_licenses(&name, source, target, &[], &licenses)?;
         if bundle {
             let version = text("version").context("a plugin has no version")?;
             information(&name, &version, main.as_deref())

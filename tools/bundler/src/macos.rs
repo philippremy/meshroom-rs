@@ -44,7 +44,7 @@ pub fn bundle(context: &Context, target: &str, p12: Option<&Path>) -> Result<()>
     // Staged under the name the bundle runs.
     put(&built.join("meshroom"), &bin.join(PRODUCT))?;
     let resources = stage.join("resources");
-    context.stage_resources(&resources)?;
+    context.stage_resources(target, &resources)?;
 
     let app = context.out.join(format!("{PRODUCT}.app"));
     if app.exists() {
