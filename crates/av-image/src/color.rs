@@ -238,6 +238,34 @@ impl ColorConfig {
         )
     }
 
+    /// The same for pixels that are multiplied by their alpha, if there is one: converted are
+    /// the colors without it, as OpenImageIO does.
+    pub(crate) fn convert_visible(
+        &self,
+        path: &Path,
+        source: &str,
+        target: &str,
+        (width, height): (usize, usize),
+        has_alpha: bool,
+        pixels: &mut [[f32; 4]],
+    ) -> Result<(), Error> {
+        let divisor = |a: f32| if a >= f32::MIN_POSITIVE { a } else { 1.0 };
+        if has_alpha {
+            for p in &mut *pixels {
+                let a = divisor(p[3]);
+                p[..3].iter_mut().for_each(|v| *v /= a);
+            }
+        }
+        self.convert(path, source, target, width, height, pixels)?;
+        if has_alpha {
+            for p in pixels {
+                let a = divisor(p[3]);
+                p[..3].iter_mut().for_each(|v| *v *= a);
+            }
+        }
+        Ok(())
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn convert_packed(
         &self,

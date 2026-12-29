@@ -48,3 +48,4 @@ convertDistortion convert_distortion 1.0
 keyframeSelection keyframe_selection 5.2
 checkerboardDetection checkerboard_detection 2.1
 distortionCalibration distortion_calibration 6.1
+imageProcessing image_processing 4.2

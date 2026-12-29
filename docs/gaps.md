@@ -167,7 +167,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 
 | Gap | Why | Where |
 | --- | --- | --- |
-| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating`, `tracksMerging`, `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate`, `checkerboardDetection`, `distortionCalibration` and `nodalSfM` exist | Work in progress | `plugins/alicevision` |
+| Only `cameraInit`, `featureExtraction`, `imageMatching`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmTransform`, `sfmColorizing`, `convertSfMFormat`, `intrinsicsTransforming`, `exportImages`, `depthMapEstimation`, `depthMapFiltering`, `meshing`, `meshFiltering`, `texturing`, `LdrToHdrSampling`, `LdrToHdrCalibration`, `LdrToHdrMerge`, `panoramaPrepareImages`, `panoramaInit`, `panoramaEstimation`, `panoramaWarping`, `panoramaSeams`, `panoramaCompositing`, `panoramaMerging`, `panoramaPostProcessing`, `sfmMerge`, `sfmTriangulating`, `tracksMerging`, `keyframeSelection`, `applyCalibration`, `sfmTransfer`, `sfmTriangulation`, `convertDistortion`, `exportDistortion`, `meshDecimate`, `checkerboardDetection`, `distortionCalibration`, `nodalSfM` and `imageProcessing` exist | Work in progress | `plugins/alicevision` |
 | `--maxCoresAvailable` only affects `featureExtraction`, `featureMatching`, `tracksBuilding`, `relativePoseEstimating`, `sfmBootstrapping`, `sfmExpanding`, `sfmColorizing` and `imageMatching`, `--maxMemoryAvailable` only the first | `featureMatching` loads the features of its pairs at once, as upstream does; the rest runs on one thread | `av-cli` |
 | Only built and tested on macOS (arm64); `featureMatching` also under Rosetta, and it type-checks for Windows | No other machine or baseline | whole workspace |
 | Meshroom nodes that import `pyalicevision` do not work | No Python bindings; needs the deferred C/C++ API | not started |
@@ -280,6 +280,17 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | The image orientation and colour profile are not applied, as upstream | | `av-image/src/rgba.rs` |
 | `colorInteropID` is not in the written files | See the quirk: it is wrong for linear data | `av-image/src/write.rs` |
 | The options other than the defaults, the scale target, `--exportFullROD` and `--evCorrection` are untested against upstream: masks, naming modes other than `viewid`, range chunks, `--storageDataType` float and auto | Time | `programs/export_images.rs` |
+
+## imageProcessing
+
+| Gap | Why | Where |
+| --- | --- | --- |
+| RAW images are read only with the camera's white balance: other values of `--rawColorInterpretation` and `--applyDcpMetadata` are refused, `--highlightMode` is ignored with a warning, `--demosaicingAlgo` without | Color profiles (DCP) are not ported; `av-image` has one way to demosaic each kind of sensor | `programs/image_processing.rs`, `av-image/src/raw.rs` |
+| Vignetting and chromatic aberration are corrected only if the metadata have the parameters, which only upstream's `cameraInit` writes | Lens profiles (LCP) are not ported, see `cameraInit` | `av-ingest/src/image_processing.rs` |
+| jpg, png and tif files have no metadata, so nothing in them says that `--outputColorSpace` was not the usual one | See `exportImages` | `av-image/src/output.rs` |
+| Only exr, jpg, png and tif can be written; an image in another format needs `--extension` | Meshroom offers no others | `av-image/src/output.rs` |
+| `--exrCompressionLevel` has no effect on zip and zips (that on dwaa and dwab has); it only changes the size | The `exr` crate has one level | `av-image/src/strips.rs` |
+| The filters, resizing and turning are compared with OpenImageIO 3.2 and OpenCV 5.1 themselves, not with a run of upstream. Undistortion, vignetting, chromatic aberration and `--rawAutoBright` are only tested on their own | No baseline where it was ported | `baseline/compare_filters.py` |
 
 ## meshFiltering
 

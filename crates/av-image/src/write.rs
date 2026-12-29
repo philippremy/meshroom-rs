@@ -18,8 +18,8 @@ use exr::prelude::{
 };
 use rayon::prelude::*;
 
-use crate::Error;
 use crate::pixels::to_srgb;
+use crate::{Error, Packing};
 
 /// The value of one header attribute.
 #[derive(Debug, Clone, PartialEq)]
@@ -125,7 +125,7 @@ pub fn write_exr_channel(
         (width, height),
         vec![("Y", samples(values.iter().copied(), storage))],
         attributes,
-        None,
+        Look::default(),
         None,
     )
 }
@@ -144,7 +144,7 @@ pub fn write_exr_labels(
         (width, height),
         channels,
         &BTreeMap::new(),
-        None,
+        Look::default(),
         None,
     )
 }
@@ -164,7 +164,7 @@ pub fn write_exr_rgb(
         (width, height),
         vec![("R", channel(0)), ("G", channel(1)), ("B", channel(2))],
         attributes,
-        None,
+        Look::default(),
         None,
     )
 }
@@ -178,6 +178,42 @@ pub fn write_exr_rgba(
     storage: Storage,
     attributes: &BTreeMap<String, Attribute>,
     windows: Option<Windows>,
+) -> Result<(), Error> {
+    let look = Look {
+        windows,
+        ..Look::default()
+    };
+    write_exr_pixels(path, (width, height), pixels, 4, storage, attributes, look)
+}
+
+/// What of a file is not its samples.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Look {
+    pub windows: Option<Windows>,
+    pub packing: Packing,
+    pub pixel_aspect_ratio: f32,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            windows: None,
+            packing: Packing::Zips,
+            pixel_aspect_ratio: 1.0,
+        }
+    }
+}
+
+/// Writes an image of the first 1, 3 or 4 of each pixel's values: `Y`, or `R`, `G`, `B` and
+/// `A`.
+pub(crate) fn write_exr_pixels(
+    path: &Path,
+    (width, height): (usize, usize),
+    pixels: &[[f32; 4]],
+    count: usize,
+    storage: Storage,
+    attributes: &BTreeMap<String, Attribute>,
+    look: Look,
 ) -> Result<(), Error> {
     assert_eq!(pixels.len(), width * height);
     // The samples are made a line at a time while the file is written; the channels given
@@ -193,7 +229,7 @@ pub fn write_exr_rgba(
     };
     let lines = move |y: usize, line: &mut Vec<u8>| {
         let row = &pixels[y * width..(y + 1) * width];
-        for k in [3, 2, 1, 0] {
+        for k in (0..count).rev() {
             match storage {
                 Storage::Float => line.extend(row.iter().flat_map(|p| p[k].to_ne_bytes())),
                 Storage::Half => {
@@ -205,14 +241,14 @@ pub fn write_exr_rgba(
     write_exr_channels(
         path,
         (width, height),
-        vec![
-            placeholder("R"),
-            placeholder("G"),
-            placeholder("B"),
-            placeholder("A"),
-        ],
+        match count {
+            1 => vec![placeholder("Y")],
+            _ => (["R", "G", "B", "A"].into_iter().take(count))
+                .map(placeholder)
+                .collect(),
+        },
         attributes,
-        windows,
+        look,
         Some(&lines),
     )
 }
@@ -296,13 +332,15 @@ fn write_exr_channels(
     size: (usize, usize),
     channels: Vec<(&str, FlatSamples)>,
     attributes: &BTreeMap<String, Attribute>,
-    windows: Option<Windows>,
+    look: Look,
     lines: Option<&LineSource>,
 ) -> Result<(), Error> {
-    let layer = layer(size, channels, attributes, windows, Compression::ZIP1);
+    let compression = look.packing.compression();
+    let layer = layer(size, channels, attributes, look.windows, compression);
     let temporary = temporary(path);
     let mut image = Image::from_layer(layer);
-    if let Some(windows) = windows {
+    image.attributes.pixel_aspect = look.pixel_aspect_ratio;
+    if let Some(windows) = look.windows {
         image.attributes.display_window = IntegerBounds::new(
             Vec2(windows.display_origin.0, windows.display_origin.1),
             Vec2(windows.display_size.0, windows.display_size.1),
@@ -325,7 +363,7 @@ fn write_exr_channels(
     written
 }
 
-/// Writes an image of scan lines of one line each, like the library's own writer does, but
+/// Writes an image of scan lines, like the library's own writer does, but
 /// with the lines taken from the samples and compressed on all threads of the current rayon
 /// pool: the library does it on threads of its own, and on one in effect, for it prepares
 /// the lines one after the other.
@@ -347,12 +385,13 @@ fn write_blocks(
         |meta, chunk_writer| {
             // Lines are compressed a batch at a time, which bounds what is held.
             const BATCH: usize = 256;
+            let together = layer.encoding.compression.scan_lines_per_block();
             let finish = |y: usize, data: Vec<u8>| {
                 UncompressedBlock {
                     index: BlockIndex {
                         layer: 0,
                         pixel_position: Vec2(0, y),
-                        pixel_size: Vec2(width, 1),
+                        pixel_size: Vec2(width, together.min(height - y)),
                         level: Vec2(0, 0),
                     },
                     data,
@@ -360,33 +399,37 @@ fn write_blocks(
                 .compress_to_chunk(&meta.headers)
             };
             for first in (0..height).step_by(BATCH) {
-                let chunks = (first..(first + BATCH).min(height))
-                    .into_par_iter()
-                    .map(|y| {
+                let blocks: Vec<usize> = (first..(first + BATCH).min(height))
+                    .step_by(together)
+                    .collect();
+                let chunks = (blocks.par_iter())
+                    .map(|&top| {
                         let mut data = Vec::new();
-                        if let Some(lines) = lines {
-                            lines(y, &mut data);
-                            return finish(y, data);
-                        }
-                        for channel in channels {
-                            let at = y * width..(y + 1) * width;
-                            match &channel.sample_data {
-                                FlatSamples::F16(v) => {
-                                    data.extend(v[at].iter().flat_map(|s| s.to_ne_bytes()));
-                                }
-                                FlatSamples::F32(v) => {
-                                    data.extend(v[at].iter().flat_map(|s| s.to_ne_bytes()));
-                                }
-                                FlatSamples::U32(v) => {
-                                    data.extend(v[at].iter().flat_map(|s| s.to_ne_bytes()));
+                        for y in top..(top + together).min(height) {
+                            if let Some(lines) = lines {
+                                lines(y, &mut data);
+                                continue;
+                            }
+                            for channel in channels {
+                                let at = y * width..(y + 1) * width;
+                                match &channel.sample_data {
+                                    FlatSamples::F16(v) => {
+                                        data.extend(v[at].iter().flat_map(|s| s.to_ne_bytes()));
+                                    }
+                                    FlatSamples::F32(v) => {
+                                        data.extend(v[at].iter().flat_map(|s| s.to_ne_bytes()));
+                                    }
+                                    FlatSamples::U32(v) => {
+                                        data.extend(v[at].iter().flat_map(|s| s.to_ne_bytes()));
+                                    }
                                 }
                             }
                         }
-                        finish(y, data)
+                        finish(top, data)
                     })
                     .collect::<exr::error::Result<Vec<_>>>()?;
-                for (k, chunk) in chunks.into_iter().enumerate() {
-                    chunk_writer.write_chunk(first + k, chunk)?;
+                for (top, chunk) in blocks.into_iter().zip(chunks) {
+                    chunk_writer.write_chunk(top / together, chunk)?;
                 }
             }
             Ok(())
@@ -443,43 +486,90 @@ pub fn write_rgba(
     (width, height): (usize, usize),
     pixels: &[[f32; 4]],
 ) -> Result<(), Error> {
-    use image::{ImageBuffer, ImageError, Rgb, Rgba};
+    assert_eq!(pixels.len(), width * height);
+    let extension = path.extension().unwrap_or_default().to_ascii_lowercase();
+    if extension != "jpg" && extension != "png" {
+        return write_plain(path, (width, height), pixels, 4, JPEG_QUALITY);
+    }
+    // The colors are taken to be multiplied by the alpha, but for one of 0.
+    let encoded: Vec<[f32; 4]> = (pixels.par_iter())
+        .map(|&[r, g, b, alpha]| {
+            let scale = if alpha == 0.0 { 1.0 } else { alpha };
+            let [r, g, b] = [r, g, b].map(|v| to_srgb(v / scale) * scale);
+            [r, g, b, alpha]
+        })
+        .collect();
+    write_plain(path, (width, height), &encoded, 4, JPEG_QUALITY)
+}
+
+const JPEG_QUALITY: u8 = 90;
+
+/// Writes the first 1, 3 or 4 of each pixel's values as OpenImageIO does, by the extension:
+/// JPEG with 8 bits and without an alpha, PNG with 16 bits, any other, such as TIFF, as they
+/// are. Colors with an alpha are multiplied by it; PNG has them without. Without metadata.
+pub(crate) fn write_plain(
+    path: &Path,
+    (width, height): (usize, usize),
+    pixels: &[[f32; 4]],
+    count: usize,
+    jpeg_quality: u8,
+) -> Result<(), Error> {
+    use image::{ExtendedColorType, ImageError};
 
     assert_eq!(pixels.len(), width * height);
     let extension = path.extension().unwrap_or_default().to_ascii_lowercase();
-    let (width, height) = (width as u32, height as u32);
-    // The colors are taken to be multiplied by the alpha, but for one of 0.
-    let scale = |alpha: f32| if alpha == 0.0 { 1.0 } else { alpha };
-    let encoded = |p: &[f32; 4]| [0, 1, 2].map(|k| to_srgb(p[k] / scale(p[3])));
-    let steps = |v: f32, most: f32| v.clamp(0.0, 1.0) * most + 0.5;
-    let whole = "the buffer has the size of the image";
-
     let own = format!("{}.{}", std::process::id(), extension.to_string_lossy());
     let temporary = path.with_extension(own);
-    let written = if extension == "jpg" {
+    let steps = |v: f32, most: f32| v.clamp(0.0, 1.0) * most + 0.5;
+    let (across, down) = (width as u32, height as u32);
+
+    let written = if extension == "jpg" || extension == "jpeg" {
+        let colors = count.min(3);
         let bytes: Vec<u8> = (pixels.par_iter())
-            .flat_map_iter(|p| encoded(p).map(|v| steps(v * scale(p[3]), 255.0) as u8))
+            .flat_map_iter(|p| p[..colors].iter().map(|&v| steps(v, 255.0) as u8))
             .collect();
-        let image = ImageBuffer::<Rgb<u8>, _>::from_raw(width, height, bytes).expect(whole);
+        let kind = if colors == 1 {
+            ExtendedColorType::L8
+        } else {
+            ExtendedColorType::Rgb8
+        };
         let file = fs::File::create(&temporary).map_err(ImageError::IoError);
         file.and_then(|file| {
             let file = std::io::BufWriter::new(file);
-            let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(file, 90);
-            image.write_with_encoder(encoder)
+            image::codecs::jpeg::JpegEncoder::new_with_quality(file, jpeg_quality.clamp(1, 100))
+                .encode(&bytes, across, down, kind)
         })
     } else if extension == "png" {
         let values: Vec<u16> = (pixels.par_iter())
             .flat_map_iter(|p| {
-                let [r, g, b] = encoded(p);
-                [r, g, b, p[3]].map(|v| steps(v, 65535.0) as u16)
+                let alpha = if count == 4 && p[3] != 0.0 { p[3] } else { 1.0 };
+                let [r, g, b, a] = *p;
+                let p = [r / alpha, g / alpha, b / alpha, a];
+                p.into_iter().take(count).map(|v| steps(v, 65535.0) as u16)
             })
             .collect();
-        let image = ImageBuffer::<Rgba<u16>, _>::from_raw(width, height, values).expect(whole);
-        image.save(&temporary)
+        let kind = match count {
+            1 => ExtendedColorType::L16,
+            3 => ExtendedColorType::Rgb16,
+            _ => ExtendedColorType::Rgba16,
+        };
+        let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_ne_bytes()).collect();
+        image::save_buffer(&temporary, &bytes, across, down, kind)
     } else {
-        let values = pixels.as_flattened();
-        let image = ImageBuffer::<Rgba<f32>, _>::from_raw(width, height, values).expect(whole);
-        image.save(&temporary)
+        // `image` has no gray one in floats.
+        let channels = count.max(3);
+        let bytes: Vec<u8> = (pixels.iter())
+            .flat_map(|p| {
+                let p = if count == 1 { [p[0]; 4] } else { *p };
+                p.into_iter().take(channels).flat_map(f32::to_ne_bytes)
+            })
+            .collect();
+        let kind = if channels == 3 {
+            ExtendedColorType::Rgb32F
+        } else {
+            ExtendedColorType::Rgba32F
+        };
+        image::save_buffer(&temporary, &bytes, across, down, kind)
     };
     let moved = written.and_then(|()| fs::rename(&temporary, path).map_err(ImageError::IoError));
     moved.map_err(|error| {

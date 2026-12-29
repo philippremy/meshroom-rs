@@ -57,6 +57,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
 | OpenMesh, for simplifying meshes | `meshopt-pure`, meshoptimizer in Rust; the triangles differ from OpenMesh's |
 | OpenCV's `VideoCapture`, that is FFmpeg | the system's decoder (`av-video`): AVFoundation on macOS through `objc2-av-foundation`, `objc2-core-media` and `objc2-core-video`. Media Foundation on Windows through `windows`. GStreamer on Linux, from the distribution, with declarations of our own for the functions needed. Both are loaded when a video is opened, through `libloading` |
+| OpenImageIO's and OpenCV's image filters, for `imageProcessing` | our own (`av-image/src/filters.rs`), with the same results: `baseline/compare_filters.py` |
 | OpenCV's DeepFlow | our own (`av-ingest/src/flow.rs`), with the same scores for keyframes |
 | Assimp, for PLY point clouds | `ply-rs-bw` |
 | Assimp, for mesh files | `stl_io` (read STL), `gltf` and `gltf-json` (read and write glTF and GLB), `fbxcel` (write FBX) and `fbxcel-dom` (read FBX); PLY by `ply-rs-bw` to read and by hand to write; STL is written by hand (`stl_io` wants the whole list at once) |

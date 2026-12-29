@@ -4,9 +4,11 @@
 
 mod color;
 mod fill;
+pub mod filters;
 mod linear;
 mod map;
 mod metadata;
+mod output;
 mod pixels;
 mod raw;
 mod remap;
@@ -26,11 +28,12 @@ pub use map::{Map, Map8, read_exr_labels, read_exr_map, read_png_gray, write_png
 pub use metadata::{
     ImageSpec, is_image, is_raw, is_unread_image, read as read_spec, read_exr_doubles,
 };
+pub use output::{Channels, Output, write_image};
 pub use pixels::{GrayImage, Mask, RgbImage, read_gray, read_mask, read_rgb, to_linear};
-pub use raw::read_raw_preview;
+pub use raw::{RawOptions, read_raw_preview};
 pub use remap::{contains, remap, remap_by, sample_linear};
 pub use resize::{Filter, Taps, downscale, downscale_with, resize_with};
-pub use rgba::{RgbaImage, read_linear_rgba, read_rgba_in};
+pub use rgba::{RgbaImage, read_linear_rgba, read_rgba, read_rgba_in};
 pub use sensor_db::{Sensor, SensorDatabase};
 pub use strips::{Packing, StripReader, StripWriter};
 pub use write::{
@@ -82,6 +85,8 @@ pub enum Error {
     NotLinear { path: PathBuf, space: String },
     #[error("cannot read the image '{0}': its format is not supported")]
     Unsupported(PathBuf),
+    #[error("cannot write the image '{0}': only exr, jpg, png and tif can be written")]
+    UnsupportedOutput(PathBuf),
 }
 
 impl Error {

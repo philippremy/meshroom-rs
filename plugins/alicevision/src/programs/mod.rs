@@ -16,6 +16,7 @@ pub mod feature_extraction;
 pub mod feature_matching;
 mod hdr;
 pub mod image_matching;
+pub mod image_processing;
 pub mod import_alembic;
 pub mod intrinsics_transforming;
 pub mod keyframe_selection;

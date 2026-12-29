@@ -22,6 +22,7 @@ fn random(x: i64, y: i64, z: i64, seed: u64) -> f64 {
 }
 
 /// Between 0 and 1, smoothly.
+#[allow(dead_code, reason = "not every test makes up a texture")]
 pub fn noise(p: Vector3<f64>, seed: u64) -> f64 {
     let floor = p.map(f64::floor);
     let part = (p - floor).map(|v| v * v * (3.0 - 2.0 * v));

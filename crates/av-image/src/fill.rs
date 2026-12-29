@@ -14,7 +14,20 @@ pub fn fill_holes(width: usize, height: usize, rgb: &mut [f32], alpha: &[f32]) {
     for (colour, &a) in rgb.as_chunks::<3>().0.iter().zip(alpha) {
         top.extend_from_slice(&[colour[0], colour[1], colour[2], a]);
     }
-    let mut levels = vec![(width, height, top)];
+    fill_holes_rgba(width, height, &mut top);
+    for (colour, pixel) in rgb
+        .as_chunks_mut::<3>()
+        .0
+        .iter_mut()
+        .zip(top.as_chunks::<4>().0)
+    {
+        colour.copy_from_slice(&pixel[..3]);
+    }
+}
+
+/// The same for pixels of four values, the alpha last, which is filled as well.
+pub(crate) fn fill_holes_rgba(width: usize, height: usize, pixels: &mut Vec<f32>) {
+    let mut levels = vec![(width, height, std::mem::take(pixels))];
     // Push: smaller and smaller, the defined part spreading out.
     while levels.last().is_some_and(|&(w, h, _)| w > 1 || h > 1) {
         let (w, h, pixels) = levels.last().expect("there is a level");
@@ -46,15 +59,7 @@ pub fn fill_holes(width: usize, height: usize, rgb: &mut [f32], alpha: &[f32]) {
             }
         }
     }
-    let (_, _, top) = &levels[0];
-    for (colour, pixel) in rgb
-        .as_chunks_mut::<3>()
-        .0
-        .iter_mut()
-        .zip(top.as_chunks::<4>().0)
-    {
-        colour.copy_from_slice(&pixel[..3]);
-    }
+    *pixels = levels.swap_remove(0).2;
 }
 
 #[cfg(test)]

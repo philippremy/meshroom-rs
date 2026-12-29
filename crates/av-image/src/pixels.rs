@@ -6,7 +6,7 @@ use std::path::Path;
 
 use image::{DynamicImage, ImageFormat, ImageReader};
 
-use crate::{ColorConfig, Error, is_raw, linear, raw};
+use crate::{ColorConfig, Error, RawOptions, is_raw, linear, raw};
 
 /// Upstream's weights of red, green and blue (Rec. 709).
 const WEIGHTS: [f32; 3] = [0.2126, 0.7152, 0.0722];
@@ -37,7 +37,7 @@ pub(crate) enum Alpha {
 /// Reads an image as gray values. `colors` is only needed for linear images.
 pub fn read_gray(path: &Path, colors: &ColorConfig) -> Result<GrayImage, Error> {
     if is_raw(path) {
-        let image = raw::develop(path)?;
+        let image = raw::develop(path, RawOptions::default())?;
         return Ok(GrayImage {
             width: image.width,
             height: image.height,
@@ -64,7 +64,7 @@ pub struct RgbImage {
 /// Reads an image as 8-bit colors; gray is repeated. `colors` is only needed for linear images.
 pub fn read_rgb(path: &Path, colors: &ColorConfig) -> Result<RgbImage, Error> {
     if is_raw(path) {
-        let image = raw::develop(path)?;
+        let image = raw::develop(path, RawOptions::default())?;
         return Ok(RgbImage {
             width: image.width,
             height: image.height,

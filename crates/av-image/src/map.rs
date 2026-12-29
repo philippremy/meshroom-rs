@@ -113,14 +113,6 @@ impl Map {
         let width = (size.ceil() as i32).max(1) | 1;
         let radius = width / 2;
         let inverse = 2.0 / size;
-        let gauss = |x: f32| {
-            let x = x.abs();
-            if x < 1.0 {
-                fast_exp(-2.0 * (x * x))
-            } else {
-                0.0
-            }
-        };
         let mut kernel = Vec::with_capacity((width * width) as usize);
         for y in -radius..=radius {
             for x in -radius..=radius {
@@ -159,6 +151,16 @@ impl Map {
             height: self.height,
             values,
         }
+    }
+}
+
+/// OpenImageIO's `gaussian` filter, which ends at a distance of 1.
+pub(crate) fn gauss(x: f32) -> f32 {
+    let x = x.abs();
+    if x < 1.0 {
+        fast_exp(-2.0 * (x * x))
+    } else {
+        0.0
     }
 }
 

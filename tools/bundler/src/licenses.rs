@@ -380,6 +380,7 @@ mod tests {
             "AliceVision/COPYING.md",
             "AliceVision/LICENSE-MIT-libmv.md",
             "Meshroom/COPYING.md",
+            "derived/OpenImageIO.txt",
             "derived/VLFeat.txt",
         ] {
             assert!(out.join(original).is_file(), "{original}");

@@ -8,6 +8,7 @@ mod intrinsic;
 mod lie;
 pub mod projection;
 mod projector;
+mod resize;
 mod undistort;
 mod undistort_parameters;
 mod visibility;

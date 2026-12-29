@@ -27,8 +27,61 @@ pub(crate) fn spec(path: &Path) -> Result<ImageSpec, Error> {
     imp::spec(path)
 }
 
-pub(crate) fn develop(path: &Path) -> Result<Developed, Error> {
-    imp::develop(path)
+/// How a RAW file is developed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RawOptions {
+    /// What the light is multiplied by, from 0.25 to 8. What gets brighter than white is cut.
+    pub exposure: f32,
+    /// Makes the image so bright that a hundredth of its pixels is white.
+    pub auto_bright: bool,
+}
+
+impl Default for RawOptions {
+    fn default() -> Self {
+        Self {
+            exposure: 1.0,
+            auto_bright: false,
+        }
+    }
+}
+
+pub(crate) fn develop(path: &Path, options: RawOptions) -> Result<Developed, Error> {
+    let options = RawOptions {
+        exposure: options.exposure.clamp(0.25, 8.0),
+        ..options
+    };
+    let mut image = imp::develop(path, options)?;
+    if options.auto_bright {
+        brighten(&mut image.pixels);
+    }
+    Ok(image)
+}
+
+/// LibRaw's automatic brightness: the brightest of the three levels that a hundredth of the
+/// pixels exceed, each in one color, becomes white.
+fn brighten(pixels: &mut [[f32; 3]]) {
+    use rayon::prelude::*;
+
+    const LEVELS: usize = 0x2000;
+    let level = |v: f32| ((v * 65535.0) as usize >> 3).min(LEVELS - 1);
+    let most = (pixels.len() as f64 * 0.01) as u64;
+    let white = (0..3)
+        .map(|c| {
+            let mut histogram = vec![0u64; LEVELS];
+            pixels.iter().for_each(|p| histogram[level(p[c])] += 1);
+            let mut total = 0;
+            (33..LEVELS)
+                .rev()
+                .find(|&k| {
+                    total += histogram[k];
+                    total > most
+                })
+                .unwrap_or(32)
+        })
+        .max()
+        .unwrap_or(LEVELS);
+    let scale = 65535.0 / (white * 8) as f32;
+    (pixels.par_iter_mut().flatten()).for_each(|v| *v = (*v * scale).min(1.0));
 }
 
 #[cfg(not(feature = "lgpl"))]
@@ -50,7 +103,7 @@ mod imp {
         refuse(path)
     }
 
-    pub fn develop(path: &Path) -> Result<Developed, Error> {
+    pub fn develop(path: &Path, _: RawOptions) -> Result<Developed, Error> {
         refuse(path)
     }
 }
@@ -260,11 +313,11 @@ mod imp {
         }
     }
 
-    pub fn develop(path: &Path) -> Result<Developed, Error> {
+    pub fn develop(path: &Path, options: RawOptions) -> Result<Developed, Error> {
         let (file, decoder) = open(path)?;
         let raw = (decoder.raw_image(&file, &RawDecodeParams::default(), false))
             .map_err(|e| failed(path, e))?;
-        develop_raw(raw).map_err(|e| failed(path, e))
+        develop_raw(raw, options.exposure).map_err(|e| failed(path, e))
     }
 
     /// The matrix from the camera's colors to sRGB's, and the gains that make daylight white.
@@ -326,18 +379,18 @@ mod imp {
         gains.map(|v| v / least)
     }
 
-    fn develop_raw(raw: RawImage) -> Result<Developed, String> {
+    fn develop_raw(raw: RawImage, exposure: f32) -> Result<Developed, String> {
         let area = area(&raw)?;
         let (width, height, samples) = (raw.width, raw.height, raw.cpp);
         let (to_srgb, daylight) = colors(&raw);
-        let gains = balance(raw.wb_coeffs, daylight);
+        let gains = balance(raw.wb_coeffs, daylight).map(|gain| gain * exposure);
         let plane = |colors: &PlaneColor, color| colors.colors.iter().position(|c| *c == color);
         // The gain of a sample: its color's.
         let gain = |row: usize, column: usize, sample: usize| match &raw.photometric {
             Kind::Cfa(config) => plane(&config.colors, config.cfa.cfa_color_at(row, column))
-                .map_or(1.0, |p| gains[p]),
+                .map_or(exposure, |p| gains[p]),
             Kind::LinearRaw if samples >= 3 => gains[sample],
-            _ => 1.0,
+            _ => exposure,
         };
 
         let (black, white) = (raw.blacklevel.as_vec(), raw.whitelevel.as_vec());
@@ -580,7 +633,7 @@ mod imp {
                 assert_eq!(spec.metadata["Orientation"], "6");
 
                 // Balanced, so that grey is grey and what is clipped is white. Not turned.
-                let image = develop(&path).unwrap();
+                let image = develop(&path, RawOptions::default()).unwrap();
                 assert_eq!((image.width, image.height), (24, 16));
                 assert_eq!(image.pixels.len(), 24 * 16);
                 for (row, expected) in [(0, 0.25), (4, 0.25), (12, 1.0), (15, 1.0)] {
@@ -593,7 +646,10 @@ mod imp {
                 }
             }
             std::fs::write(&path, b"not an image, whatever its name says").unwrap();
-            assert!(matches!(develop(&path), Err(Error::Raw { .. })));
+            assert!(matches!(
+                develop(&path, RawOptions::default()),
+                Err(Error::Raw { .. })
+            ));
             std::fs::remove_dir_all(&folder).unwrap();
         }
 

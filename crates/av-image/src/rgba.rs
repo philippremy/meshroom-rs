@@ -7,7 +7,7 @@ use image::DynamicImage;
 use crate::color::NO_CONVERSION;
 use crate::linear::{read_stored, stored_space};
 use crate::pixels::{Alpha, decode, is_exr};
-use crate::{ColorConfig, Error, is_raw, metadata, raw};
+use crate::{ColorConfig, Error, RawOptions, is_raw, metadata, raw};
 
 /// An image of red, green, blue and alpha, row by row from the top.
 #[derive(Debug, Clone, PartialEq)]
@@ -27,11 +27,24 @@ pub fn read_linear_rgba(path: &Path, colors: &ColorConfig) -> Result<RgbaImage, 
 
 /// The same in the color space `target`, a name `color_space` gives.
 pub fn read_rgba_in(path: &Path, target: &str, colors: &ColorConfig) -> Result<RgbaImage, Error> {
+    read_rgba(path, None, target, RawOptions::default(), colors)
+}
+
+/// The same, with `source` for the color space the values of the file are in, whatever it says
+/// itself, unless it is a RAW file, which `raw` says how to develop.
+pub fn read_rgba(
+    path: &Path,
+    source: Option<&str>,
+    target: &str,
+    raw: RawOptions,
+    colors: &ColorConfig,
+) -> Result<RgbaImage, Error> {
     let convertible = |space: &str| {
-        !space.eq_ignore_ascii_case(target) && !target.eq_ignore_ascii_case(NO_CONVERSION)
+        let kept = |name: &str| name.eq_ignore_ascii_case(NO_CONVERSION);
+        !space.eq_ignore_ascii_case(target) && !kept(target) && !kept(space)
     };
     if is_raw(path) {
-        let image = raw::develop(path)?;
+        let image = raw::develop(path, raw)?;
         let mut pixels: Vec<[f32; 4]> = (image.pixels.iter())
             .map(|&[r, g, b]| [r, g, b, 1.0])
             .collect();
@@ -69,22 +82,16 @@ pub fn read_rgba_in(path: &Path, target: &str, colors: &ColorConfig) -> Result<R
         (width, height, pixels, has_alpha, file_space(path, colors)?)
     };
 
+    let space = source.map_or(space, str::to_owned);
     if convertible(&space) {
-        // As OpenImageIO, convert colors that are not multiplied by their alpha.
-        let divisor = |a: f32| if a >= f32::MIN_POSITIVE { a } else { 1.0 };
-        if has_alpha {
-            for p in &mut pixels {
-                let a = divisor(p[3]);
-                p[..3].iter_mut().for_each(|v| *v /= a);
-            }
-        }
-        colors.convert(path, &space, target, width, height, &mut pixels)?;
-        if has_alpha {
-            for p in &mut pixels {
-                let a = divisor(p[3]);
-                p[..3].iter_mut().for_each(|v| *v *= a);
-            }
-        }
+        colors.convert_visible(
+            path,
+            &space,
+            target,
+            (width, height),
+            has_alpha,
+            &mut pixels,
+        )?;
     }
     Ok(RgbaImage {
         width,

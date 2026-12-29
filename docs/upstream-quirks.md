@@ -219,7 +219,31 @@ Found while building upstream's backend as the reference and porting it.
 - **The angle of a second corner** is checked twice, against the same neighbour.
 - **The directions of a corner's edges** are fitted without the pixels on one diagonal of the patch around it.
 
+### imageProcessing
+
+| What happens | Cause | Where |
+| --- | --- | --- |
+| `--nlmFilter` reduces images to 8 bits, of linear colors, so dark areas get visible steps | OpenCV's filter wants bytes | `av-image/src/filters/non_local_means.rs` |
+| `--claheFilter` cuts colors to 0 to 1 | OpenCV's conversion to L\*a\*b\* | `av-image/src/filters/lab.rs` |
+| `--fillHoles` multiplies the colors by alpha, also where it is neither 0 nor 1 | So that hidden colors do not count | `av-image/src/filters.rs` |
+| Poses and observations in the scene stay as they are when images are resized or turned. Ours warns | Only the views and cameras are updated | `programs/image_processing.rs` |
+
 ## Fixed
+
+### imageProcessing
+
+- **`--storageDataType` has no effect**: the extension looked at is that of the output folder. EXR files are always written as floats.
+- **`--parFilter`** is not looked at once images are resized for another reason: pixels are always made square. And the result can be wider than `--maxWidth`, which ours keeps to.
+- **`--bilateralFilter`** takes its last two values as SigmaColor and SigmaSpace, but the help and Meshroom have them the other way round. Ours does as they say.
+- **The clip limit of `--claheFilter`** is cut to a whole number.
+- **`--contrast 0`** makes every value NaN. Ours leaves the image alone, which is what small factors come to. Contrast, noise and vignetting change alpha, too; ours only the colors.
+- **`--exposureCompensation`** gives black or negative images if an exposure is not known. Ours leaves them alone and warns.
+- **Lens correction** keeps the distortion in the camera, so that the next program removes it a second time. Chromatic aberration uses values that were never set if the metadata lack them, and makes images opaque.
+- **`--reorient`** does not turn the camera's focal lengths, centre and lens model with the image, and leaves the orientation in the metadata of images turned by 180 degrees or mirrored, which are then turned again.
+- **Sizes** can be a pixel too small (0.7 times 1000 is 699), and the camera's can differ from the image's.
+- **Views without a camera** crash the first chunk.
+- **`.jpeg` files** with `--outputColorSpace auto` are written linear, unlike `.jpg`.
+- **Images with the same name** in different folders, such as a rig's, overwrite each other with `--keepImageFilename`. Ours refuses to start, as it does if the output would overwrite the input.
 
 ### checkerboardDetection (release 3.4.0)
 
@@ -546,3 +570,6 @@ To be fixed when the mesh methods of `sfmBootstrapping` are ported:
 - **A mesh that cannot be read** is reported as a success.
 - **`mesh`** files the observation of the view it locates under the second view of the pair, also when it located the first.
 
+To be fixed when color profiles (DCP) are ported:
+
+- **`imageProcessing`** decides whether to correct the color temperature before it knows how the RAW images are read, so `--correlatedColorTemperature` never applies.
