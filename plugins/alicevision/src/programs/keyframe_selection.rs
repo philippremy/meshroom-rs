@@ -13,8 +13,8 @@ use av_image::{
     Attribute, ColorConfig, SensorDatabase, exr_attributes, read_linear_rgba, read_spec, to_linear,
     write_exr_rgb, write_rgb8,
 };
-use av_ingest::flow::Plane;
-use av_ingest::keyframes::{
+use av_keyframe::flow::Plane;
+use av_keyframe::selection::{
     CameraHint, Error, Frames, Media, ScoreOptions, Scores, list_frames, match_masks,
     ordered_views, scenes_from_images, score, select_by_motion, select_evenly, split_scene,
 };

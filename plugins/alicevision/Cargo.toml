@@ -19,6 +19,7 @@ vulkan = ["av-depthmap/vulkan"]
 
 [dependencies]
 av-fusecut.workspace = true
+av-keyframe.workspace = true
 av-mvs.workspace = true
 av-numeric.workspace = true
 av-system.workspace = true

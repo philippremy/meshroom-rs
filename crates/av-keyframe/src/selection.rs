@@ -13,8 +13,8 @@ use av_video::Video;
 use rayon::prelude::*;
 
 use crate::flow::{Plane, dense_flow};
-use crate::intrinsics;
-use crate::views::{self, ViewIds, add_views, new_view, number_in_name};
+use av_ingest::intrinsics;
+use av_ingest::views::{self, ViewIds, add_views, new_view, number_in_name};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

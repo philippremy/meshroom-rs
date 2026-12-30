@@ -14,7 +14,6 @@ av-features.workspace = true
 av-image.workspace = true
 av-sfmdata.workspace = true
 av-system.workspace = true
-av-video.workspace = true
 e57.workspace = true
 nalgebra.workspace = true
 rayon.workspace = true

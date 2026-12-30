@@ -28,6 +28,7 @@ av-hdr = { path = "crates/av-hdr" }
 # Its default feature, `lgpl`, is chosen by the executables.
 av-image = { path = "crates/av-image", default-features = false }
 av-ingest = { path = "crates/av-ingest" }
+av-keyframe = { path = "crates/av-keyframe" }
 av-matching = { path = "crates/av-matching" }
 av-mesh = { path = "crates/av-mesh" }
 av-multiview = { path = "crates/av-multiview" }

@@ -27,7 +27,8 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-camera` | camera, geometry | core, image, robust |
 | `av-multiview` | multiview, linearProgramming | core, robust, camera |
 | `av-sfmdata` | sfmData, sfmDataIO | core, image, camera, features |
-| `av-ingest` | cameraInit, dataio, featureEngine, imageProcessing, keyframe | video, sfmdata and below |
+| `av-ingest` | cameraInit, dataio, featureEngine, imageProcessing | sfmdata and below |
+| `av-keyframe` | keyframe | video, ingest and below |
 | `av-mvs` | mvsData, mvsUtils, the depth map filter of fuseCut | sfmdata and below |
 | `av-mesh` | mesh, sfmMvsUtils | mvs and below |
 | `av-fusecut` | fuseCut | mesh, graph and below |
@@ -64,7 +65,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | OpenCV's `VideoCapture`, that is FFmpeg | the system's decoder (`av-video`): AVFoundation on macOS through `objc2-av-foundation`, `objc2-core-media` and `objc2-core-video`. Media Foundation on Windows through `windows`. GStreamer on Linux, from the distribution, with declarations of our own for the functions needed. Both are loaded when a video is opened, through `libloading` |
 | OpenImageIO's reader of HEIC (libheif) | the system's decoder (`av-image/src/heif.rs`): ImageIO on macOS through `objc2-image-io` and `objc2-core-graphics`, the Imaging Component on Windows through `windows`, libheif on Linux, loaded when needed (`libloading`). HEVC is patented, so we ship no decoder |
 | OpenImageIO's and OpenCV's image filters, for `imageProcessing` | our own (`av-image/src/filters.rs`), with the same results: `baseline/compare_filters.py` |
-| OpenCV's DeepFlow | our own (`av-ingest/src/flow.rs`), with the same scores for keyframes |
+| OpenCV's DeepFlow | our own (`av-keyframe/src/flow.rs`), with the same scores for keyframes |
 | Assimp, for PLY point clouds | `ply-rs-bw` |
 | Assimp, for mesh files | `stl_io` (read STL), `gltf` and `gltf-json` (read and write glTF and GLB), `fbxcel` (write FBX) and `fbxcel-dom` (read FBX); PLY by `ply-rs-bw` to read and by hand to write; STL is written by hand (`stl_io` wants the whole list at once) |
 | OpenImageIO, for image sizes | `imagesize`, the same as upstream on JPEG, PNG and TIFF |
