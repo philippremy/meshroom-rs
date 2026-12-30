@@ -28,4 +28,5 @@ const ALICEVISION_VERSION: [u32; 3] = [3, 4, 0];
 pub(crate) const MAX_ID: u32 = av_core::UNDEFINED_INDEX;
 
 #[cfg(test)]
+#[path = "../../tests/unit/abc/mod.rs"]
 mod tests;

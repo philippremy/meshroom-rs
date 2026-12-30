@@ -16,4 +16,5 @@ pub use write::{to_value, write};
 pub const VERSION: Version = Version::new(1, 2, 14);
 
 #[cfg(test)]
+#[path = "../../tests/unit/json/mod.rs"]
 mod tests;

@@ -154,4 +154,5 @@ fn resize(image: &RgbImage, width: usize, height: usize) -> RgbImage {
 }
 
 #[cfg(test)]
+#[path = "../../tests/unit/checkerboard/mod.rs"]
 mod tests;

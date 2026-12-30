@@ -10,6 +10,7 @@ mod patches;
 mod prepare;
 mod search;
 #[cfg(test)]
+#[path = "../../tests/unit/color_checker/mod.rs"]
 mod tests;
 
 pub use chart::ChartKind;

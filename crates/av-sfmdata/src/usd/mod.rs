@@ -65,4 +65,5 @@ fn matrix_rotation(matrix: &Mat3d) -> Matrix3<f64> {
 }
 
 #[cfg(test)]
+#[path = "../../tests/unit/usd/mod.rs"]
 mod tests;

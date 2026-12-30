@@ -350,4 +350,5 @@ fn check(summary: &Summary) -> Result<(), Error> {
 }
 
 #[cfg(test)]
+#[path = "../../tests/unit/lens/mod.rs"]
 mod tests;

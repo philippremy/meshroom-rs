@@ -21,4 +21,5 @@ pub use nview::point_from_rays;
 pub use relative::{Motion, motion_from_essential, rotation, triangulate, triangulate_in_front};
 
 #[cfg(test)]
+#[path = "../tests/unit/lib.rs"]
 mod tests;
