@@ -1,6 +1,6 @@
 # Known bugs
 
-Defects found in the code by reading all of it, and not fixed yet: 7 high, 27 medium and 40 low, and 11 wrong statements in docs and comments. The change that fixes one takes it out here and in [../bugs.md](../bugs.md). What is missing is in [gaps.md](gaps.md), what upstream does wrong in [upstream-quirks.md](upstream-quirks.md); a bug that upstream has too gets its line there when it is fixed.
+Defects found in the code by reading all of it, and not fixed yet: 7 high, 27 medium and 44 low, and 11 wrong statements in docs and comments. The change that fixes one takes it out here and in [../bugs.md](../bugs.md). What is missing is in [gaps.md](gaps.md), what upstream does wrong in [upstream-quirks.md](upstream-quirks.md); a bug that upstream has too gets its line there when it is fixed.
 
 - **Severity:** high is wrong results, lost work or a failure in ordinary use; medium the same in plausible use; low is rare or cosmetic.
 - **Evidence:** *reproduced* was shown with the built programs, *read* follows from the code, *likely* depends on something that was not tried.
@@ -326,6 +326,15 @@ Low, likely. `view3d.rs:851` (`add`)
 - **Fix:** Mark it to be read once more.
 - **Test:** `add` twice with a change in between.
 
+### I17. The features overlay can wait for the next input
+
+Low, read. `meshroom/src/features.rs:600` (`update`)
+
+The thread asks for a new frame before it ends. That frame may still see it running, and nothing asks for another.
+
+- **Fix:** Send the result through a channel and ask after that.
+- **Test:** A thread that ends late: its result is shown without moving the mouse.
+
 ## Options of the programs (`plugins/alicevision`, `av-cli`)
 
 ### O1. Lists of numbers are refused if the first is negative
@@ -396,6 +405,15 @@ No sheet is made without the file of a panorama head.
 - **Fix:** A warning.
 - **Test:** Run it without `--config`.
 - **Upstream:** the same.
+
+### O8. The help of `--backend` has gaps in its text
+
+Low, read. `programs/mod.rs:132` (`backend_argument`)
+
+The text was joined without a line continuation, so runs of spaces are printed in five places.
+
+- **Fix:** Join the lines.
+- **Test:** No help text of a program has two spaces in a row.
 
 ## Images and scenes (`av-image`, `av-alembic`, `av-sfmdata`)
 
@@ -607,6 +625,15 @@ Anamorphic images have square pixels afterwards.
 - **Test:** Keyframes of a sequence with ratio 2.
 - **Upstream:** writes it.
 
+### C5. The fit of an undistortion uses a center half a pixel off its model for odd sizes
+
+Low, read. `av-calibration/src/undistortion.rs:69` (`Radial::evaluate`)
+
+Derivatives are taken around half the size, `Undistortion::frame` cuts that to whole pixels. Only the steps of the solver are affected, not what it aims for.
+
+- **Fix:** Take the center from `frame`.
+- **Test:** Derivatives against differences for an image of 101 by 77.
+
 ## Depth maps and meshes (`av-mvs`, `av-fusecut`, `av-mesh`)
 
 ### D1. Meshing takes too many points
@@ -770,6 +797,15 @@ LLVM-MinGW is fetched without a checksum and links the installers.
 
 - **Fix:** `--fail` and a pinned SHA-256.
 - **Test:** A wrong sum stops the job.
+
+### T8. A panic in a plugin's library ends the worker
+
+Low, read. `meshroom-plugin/src/lib.rs:95`, `Cargo.toml:164`
+
+`catch_unwind` is there to turn a panic into exit code 101, but release and nightly builds have `panic = "abort"`, where it has no effect. The node fails either way.
+
+- **Fix:** Unwind in the profile of the libraries, or drop the promise.
+- **Test:** A program that panics, run by a release build of the worker.
 
 ## Docs and comments that are wrong
 

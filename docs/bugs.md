@@ -1,6 +1,6 @@
 # Known bugs
 
-A sweep through all of the code found 74 bugs that are not fixed yet: 7 serious, 27 medium and 40 small ones, and 11 wrong statements in docs and comments. The [complete list](agents/bugs.md) says for each where it is, why it happens, how to fix it and how to test that. The most important:
+A sweep through all of the code found 78 bugs that are not fixed yet: 7 serious, 27 medium and 44 small ones, and 11 wrong statements in docs and comments. The [complete list](agents/bugs.md) says for each where it is, why it happens, how to fix it and how to test that. The most important:
 
 ## Work can be lost
 
