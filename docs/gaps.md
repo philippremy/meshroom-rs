@@ -323,7 +323,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | Gap | Why | Where |
 | --- | --- | --- |
 | RAW images are read only with the camera's white balance: other values of `--rawColorInterpretation` and `--applyDcpMetadata` are refused, `--highlightMode` is ignored with a warning, `--demosaicingAlgo` without | Color profiles (DCP) are not ported; `av-image` has one way to demosaic each kind of sensor | `programs/image_processing.rs`, `av-image/src/raw.rs` |
-| Vignetting and chromatic aberration are corrected only if the metadata have the parameters, which only upstream's `cameraInit` writes | Lens profiles (LCP) are not ported, see `cameraInit` | `av-ingest/src/image_processing.rs` |
+| Vignetting and chromatic aberration are corrected only if the metadata have the parameters, which only upstream's `cameraInit` writes | Lens profiles (LCP) are not ported, see `cameraInit` | `av-imageproc/src/lib.rs` |
 | jpg, png and tif files have no metadata, so nothing in them says that `--outputColorSpace` was not the usual one | See `exportImages` | `av-image/src/output.rs` |
 | Only exr, jpg, png and tif can be written; an image in another format needs `--extension` | Meshroom offers no others | `av-image/src/output.rs` |
 | `--exrCompressionLevel` has no effect on zip and zips (that on dwaa and dwab has); it only changes the size | The `exr` crate has one level | `av-image/src/strips.rs` |

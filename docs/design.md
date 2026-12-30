@@ -27,7 +27,8 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-camera` | camera, geometry | core, image, robust |
 | `av-multiview` | multiview, linearProgramming | core, robust, camera |
 | `av-sfmdata` | sfmData, sfmDataIO | core, image, camera, features |
-| `av-ingest` | cameraInit, dataio, featureEngine, imageProcessing | sfmdata and below |
+| `av-ingest` | cameraInit, dataio, featureEngine | sfmdata and below |
+| `av-imageproc` | imageProcessing | sfmdata and below |
 | `av-keyframe` | keyframe | video, ingest and below |
 | `av-mvs` | mvsData, mvsUtils, the depth map filter of fuseCut | sfmdata and below |
 | `av-mesh` | mesh, sfmMvsUtils | mvs and below |

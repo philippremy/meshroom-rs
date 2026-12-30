@@ -17,7 +17,7 @@ use av_image::{
     Channels, ColorConfig, Output, Packing, RawOptions, color_space, is_heif, is_raw, read_rgba,
     read_spec, write_image,
 };
-use av_ingest::image_processing::{Bilateral, Equalize, Resize, Sharpen, Square, Steps};
+use av_imageproc::{Bilateral, Equalize, Resize, Sharpen, Square, Steps};
 use av_sfmdata::{ImageInfo, Parts, SfmData};
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 use rayon::prelude::*;

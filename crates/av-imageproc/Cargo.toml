@@ -1,0 +1,16 @@
+[package]
+name = "av-imageproc"
+description = "The steps imageProcessing takes an image through"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+av-camera.workspace = true
+av-image.workspace = true
+av-sfmdata.workspace = true
+nalgebra.workspace = true
+rayon.workspace = true
+tracing.workspace = true

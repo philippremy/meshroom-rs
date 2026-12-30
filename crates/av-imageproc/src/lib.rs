@@ -1,5 +1,7 @@
 //! The steps `imageProcessing` takes an image through, and what becomes of its size, metadata
 //! and camera.
+//!
+//! Ports the upstream module imageProcessing.
 
 use av_camera::Intrinsic;
 use av_image::filters::{self, Noise, NonLocalMeans, Pixel, Size};
