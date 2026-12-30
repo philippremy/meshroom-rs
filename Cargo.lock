@@ -946,10 +946,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "av-photometry"
-version = "3.4.0-develop"
-
-[[package]]
 name = "av-robust"
 version = "3.4.0-develop"
 dependencies = [
