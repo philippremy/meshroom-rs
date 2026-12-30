@@ -33,8 +33,8 @@ pub fn set_version(version: String) {
 }
 
 /// The program's progress, which whoever runs it is shown: split it into steps and count.
-pub fn progress() -> &'static av_core::progress::Progress {
-    av_core::progress::root()
+pub fn progress() -> &'static av_system::progress::Progress {
+    av_system::progress::root()
 }
 
 /// How a program ends: its progress complete, or the error logged.

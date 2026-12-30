@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use av_camera::Intrinsic;
 use av_core::IndexT;
-use av_core::progress::Progress;
 use av_image::{ColorConfig, RgbImage, SensorDatabase, read_rgb};
 use av_sfmdata::{ImageGroupKind, Rig, RigMember, SfmData, SubPose, SubPoseStatus};
+use av_system::progress::Progress;
 use av_video::Video;
 use rayon::prelude::*;
 

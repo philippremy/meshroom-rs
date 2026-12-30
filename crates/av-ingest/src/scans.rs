@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
 
-use av_core::progress::Progress;
+use av_system::progress::Progress;
 use e57::{CartesianCoordinate, E57Reader, PointCloud, RecordName};
 use nalgebra::{Point3, Quaternion, UnitQuaternion, Vector3};
 

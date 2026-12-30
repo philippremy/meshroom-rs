@@ -8,10 +8,10 @@ license.workspace = true
 publish = false
 
 [dependencies]
+av-system.workspace = true
 clap = { workspace = true }
 ctrlc = { workspace = true }
 meshroom-core = { workspace = true }
-av-core = { workspace = true }
 av-telemetry = { workspace = true }
 regex = { workspace = true }
 serde_json = { workspace = true }

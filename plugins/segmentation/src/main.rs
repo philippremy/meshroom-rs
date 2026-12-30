@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-av_core::check_processor!();
+av_system::check_processor!();
 
 fn main() -> ExitCode {
     let mut arguments = std::env::args_os();

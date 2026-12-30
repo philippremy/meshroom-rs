@@ -251,6 +251,7 @@ dependencies = [
  "av-robust",
  "av-sfm",
  "av-sfmdata",
+ "av-system",
  "av-telemetry",
  "av-video",
  "clap",
@@ -760,7 +761,7 @@ dependencies = [
 name = "av-cli"
 version = "3.4.0-develop"
 dependencies = [
- "av-core",
+ "av-system",
  "av-telemetry",
  "clap",
  "sysinfo 0.40.5",
@@ -855,6 +856,7 @@ dependencies = [
  "av-features",
  "av-image",
  "av-sfmdata",
+ "av-system",
  "av-video",
  "e57",
  "nalgebra",
@@ -876,6 +878,7 @@ dependencies = [
  "av-robust",
  "av-sfmdata",
  "av-solver",
+ "av-system",
  "nalgebra",
  "rayon",
  "serde",
@@ -892,6 +895,7 @@ dependencies = [
  "av-image",
  "av-robust",
  "av-sfmdata",
+ "av-system",
  "axiolid-core",
  "axiolid-tetrahedralize",
  "fbxcel",
@@ -923,9 +927,9 @@ name = "av-panorama"
 version = "3.4.0-develop"
 dependencies = [
  "av-camera",
- "av-core",
  "av-image",
  "av-robust",
+ "av-system",
  "nalgebra",
  "rayon",
  "roxmltree",
@@ -979,6 +983,7 @@ dependencies = [
  "av-robust",
  "av-sfmdata",
  "av-solver",
+ "av-system",
  "nalgebra",
  "rayon",
  "serde",
@@ -1013,10 +1018,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "av-system"
+version = "3.4.0-develop"
+
+[[package]]
 name = "av-telemetry"
 version = "3.4.0-develop"
 dependencies = [
- "av-core",
+ "av-system",
  "serde",
  "serde_json",
  "sysinfo 0.40.5",
@@ -3448,9 +3457,9 @@ dependencies = [
  "anyhow",
  "av-camera",
  "av-cli",
- "av-core",
  "av-image",
  "av-sfmdata",
+ "av-system",
  "av-telemetry",
  "burn",
  "burn-store",
@@ -3468,10 +3477,10 @@ dependencies = [
  "anyhow",
  "av-camera",
  "av-cli",
- "av-core",
  "av-image",
  "av-mesh",
  "av-sfmdata",
+ "av-system",
  "av-telemetry",
  "clap",
  "meshroom-plugin",
@@ -6598,6 +6607,7 @@ dependencies = [
  "av-mesh",
  "av-sfm",
  "av-sfmdata",
+ "av-system",
  "av-telemetry",
  "clap",
  "eframe",
@@ -6624,7 +6634,7 @@ dependencies = [
 name = "meshroom-cli"
 version = "2026.1.0-develop"
 dependencies = [
- "av-core",
+ "av-system",
  "av-telemetry",
  "clap",
  "ctrlc",
@@ -6668,7 +6678,7 @@ version = "2026.1.0-develop"
 name = "meshroom-worker"
 version = "2026.1.0-develop"
 dependencies = [
- "av-core",
+ "av-system",
  "av-telemetry",
  "libloading 0.9.1",
  "meshroom-core",
@@ -9382,10 +9392,10 @@ dependencies = [
  "anyhow",
  "av-camera",
  "av-cli",
- "av-core",
  "av-image",
  "av-mesh",
  "av-sfmdata",
+ "av-system",
  "av-telemetry",
  "clap",
  "meshroom-plugin",
@@ -9454,9 +9464,9 @@ version = "1.7.2"
 dependencies = [
  "anyhow",
  "av-cli",
- "av-core",
  "av-image",
  "av-sfmdata",
+ "av-system",
  "av-telemetry",
  "burn",
  "burn-store",

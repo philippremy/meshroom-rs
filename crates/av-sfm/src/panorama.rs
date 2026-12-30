@@ -4,7 +4,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use av_camera::{Intrinsic, Projection, rotation_vector};
 use av_core::IndexT;
-use av_core::progress::Progress;
 use av_core::svd::svd;
 use av_features::DescriberType;
 use av_matching::matches::PairwiseMatches;
@@ -15,6 +14,7 @@ use av_robust::acransac;
 use av_robust::graph::largest_two_edge_component;
 use av_robust::random::Mt19937;
 use av_sfmdata::{CameraPose, Constraint2d, Landmark, Observation, Pose, RotationPrior, SfmData};
+use av_system::progress::Progress;
 use nalgebra::{Matrix3, Vector2, Vector3};
 use rayon::prelude::*;
 

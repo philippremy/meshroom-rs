@@ -9,12 +9,12 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 
 use av_camera::{FisheyeCircle, Projection};
-use av_core::progress::Progress;
 use av_features::sift::Describer;
 use av_features::vlfeat::Buffers;
 use av_features::{PointFeature, Regions};
 use av_image::{ColorConfig, Mask};
 use av_sfmdata::{SfmData, View};
+use av_system::progress::Progress;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

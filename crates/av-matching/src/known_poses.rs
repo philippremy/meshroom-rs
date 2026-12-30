@@ -7,8 +7,8 @@
 
 use av_camera::Intrinsic;
 use av_core::IndexT;
-use av_core::progress::Progress;
 use av_sfmdata::{Pose, SfmData};
+use av_system::progress::Progress;
 use nalgebra::{Matrix3, Vector2};
 use rayon::prelude::*;
 

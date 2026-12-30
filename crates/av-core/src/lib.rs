@@ -1,12 +1,9 @@
-//! Shared foundations: system information, containers, numerics.
+//! Shared foundations: identifiers, hashing, versions, enums with names, numbers as text.
 //!
 //! Ports the upstream modules: system, stl, utils, numeric.
 
 mod format;
 mod hash;
-#[doc(hidden)]
-pub mod processor;
-pub mod progress;
 pub mod svd;
 
 use std::fmt;

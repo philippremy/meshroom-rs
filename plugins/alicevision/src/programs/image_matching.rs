@@ -10,7 +10,6 @@ use std::str::FromStr;
 use anyhow::{Context, bail, ensure};
 use av_camera::CameraModel;
 use av_core::IndexT;
-use av_core::progress::Progress;
 use av_features::{DescriberType, Descriptors, read_descriptors};
 use av_matching::image_matching::{
     between, exhaustive, keyframes_window, mirrored, sequential, similar,
@@ -18,6 +17,7 @@ use av_matching::image_matching::{
 use av_matching::pairs::{self, Pairs};
 use av_matching::voctree::{Database, Document, VocabularyTree};
 use av_sfmdata::{Parts, SfmData};
+use av_system::progress::Progress;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 use rayon::prelude::*;
 

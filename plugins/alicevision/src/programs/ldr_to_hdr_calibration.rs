@@ -8,10 +8,10 @@ use std::process::ExitCode;
 
 use anyhow::{Context, ensure};
 use av_core::IndexT;
-use av_core::progress::Progress;
 use av_hdr::brackets::{Luminance, write_statistics};
 use av_hdr::sampling::{Sample, Selection, read};
 use av_hdr::{Curve, Function, calibration};
+use av_system::progress::Progress;
 use clap::{Arg, ArgMatches, Command, value_parser};
 use rayon::prelude::*;
 

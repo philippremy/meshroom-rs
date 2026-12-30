@@ -10,7 +10,6 @@ use std::str::FromStr;
 
 use anyhow::{Context, ensure};
 use av_core::IndexT;
-use av_core::progress::Progress;
 use av_features::{DescriberType, Regions};
 use av_matching::geometry::{self, Estimator, FilterKind};
 use av_matching::image_matching::exhaustive;
@@ -21,6 +20,7 @@ use av_matching::regions::{AllRegions, folder_with};
 use av_matching::{filtering, known_poses};
 use av_robust::random::Mt19937;
 use av_sfmdata::SfmData;
+use av_system::progress::Progress;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 use rayon::prelude::*;
 

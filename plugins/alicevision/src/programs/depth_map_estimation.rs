@@ -13,7 +13,6 @@ use std::str::FromStr;
 use std::time::Instant;
 
 use anyhow::{Context, bail, ensure};
-use av_core::progress::Progress;
 use av_depthmap::{
     Client, DepthList, DepthListSettings, Image, OptimizeSettings, Pyramid, RefineSettings,
     RetrieveSettings, SgmSettings, SimilaritySettings, depth_list, image_pyramid, refine,
@@ -24,6 +23,7 @@ use av_mesh::{
     nearest_cameras_in_image, one_tile, tile_regions,
 };
 use av_sfmdata::SfmData;
+use av_system::progress::Progress;
 use clap::{Arg, ArgAction, ArgMatches, Command};
 
 /// A numeric option.

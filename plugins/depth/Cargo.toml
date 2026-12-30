@@ -15,10 +15,10 @@ name = "depthAnything3"
 path = "src/main.rs"
 
 [dependencies]
+av-system.workspace = true
 anyhow.workspace = true
 av-camera.workspace = true
 av-cli.workspace = true
-av-core.workspace = true
 av-image.workspace = true
 av-sfmdata.workspace = true
 av-telemetry.workspace = true

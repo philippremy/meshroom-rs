@@ -7,8 +7,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use av_core::progress::Progress;
 use av_image::{ColorConfig, Filter, Storage, downscale_with, read_linear_rgba, write_exr_rgb};
+use av_system::progress::Progress;
 use nalgebra::{Vector2, Vector3};
 use rayon::prelude::*;
 

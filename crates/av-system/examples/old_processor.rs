@@ -2,13 +2,13 @@
 //! processor, it has to say so and return 1 (not be ended by a signal):
 //!
 //! ```sh
-//! cargo build --release -p av-core --example old_processor --target x86_64-unknown-linux-musl
+//! cargo build --release -p av-system --example old_processor --target x86_64-unknown-linux-musl
 //! qemu-x86_64 -cpu Nehalem old_processor   # also SandyBridge (AVX only) and Haswell (all of it)
 //! ```
 
 use std::process::ExitCode;
 
-av_core::check_processor!(window);
+av_system::check_processor!(window);
 
 fn main() -> ExitCode {
     let values: Vec<f32> = (0..64).map(|i| i as f32).collect();

@@ -77,7 +77,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         &regions,
         &putative,
         base_seed,
-        &av_core::progress::Progress::new(""),
+        &av_system::progress::Progress::new(""),
     )?;
     matches::save(&found, Path::new(output), false, "0.")?;
     Ok(())

@@ -4,13 +4,13 @@ use std::collections::BTreeMap;
 
 use av_camera::Intrinsic;
 use av_core::IndexT;
-use av_core::progress::Progress;
 use av_matching::tracks::{StoredTrack, StoredTracks};
 use av_mesh::RayMesh;
 use av_multiview::point_from_rays;
 use av_robust::random::Mt19937;
 use av_robust::{Kernel, LeastSquaresKernel, lo_ransac};
 use av_sfmdata::{Landmark, Observation, Pose, SfmData};
+use av_system::progress::Progress;
 use nalgebra::{Matrix3x4, Vector2, Vector3, Vector4};
 use rayon::prelude::*;
 

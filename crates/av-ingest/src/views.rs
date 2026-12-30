@@ -6,11 +6,11 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use av_core::progress::Progress;
 use av_core::{IdHasher, IndexT, UNDEFINED_INDEX};
 use av_sfmdata::{
     ImageGroupKind, ImageInfo, Rig, RigMember, SfmData, SubPose, SubPoseStatus, View,
 };
+use av_system::progress::Progress;
 use regex::Regex;
 
 #[derive(Debug, thiserror::Error)]

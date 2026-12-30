@@ -6,9 +6,9 @@
 
 use std::path::{Path, PathBuf};
 
-use av_core::progress::Progress;
 use av_image::{Map, read_exr_map, read_png_gray};
 use av_sfmdata::SfmData;
+use av_system::progress::Progress;
 use kiddo::{ImmutableKdTree, SquaredEuclidean};
 use nalgebra::{Vector2, Vector3};
 use rayon::prelude::*;

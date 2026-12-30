@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use av_core::progress::Progress;
+use av_system::progress::Progress;
 use nalgebra::Vector3;
 use rayon::prelude::*;
 

@@ -256,7 +256,7 @@ fn report(
         };
         let now_instant = Instant::now();
         if connection.is_some() && (finishing || now_instant >= next_progress) {
-            let task = Task::from(&av_core::progress::root().snapshot());
+            let task = Task::from(&av_system::progress::root().snapshot());
             if last_progress.as_ref() != Some(&task) {
                 send(&mut connection, &Report::Progress { task: task.clone() });
                 last_progress = Some(task);
@@ -268,7 +268,7 @@ fn report(
             if let Some(file) = &mut file
                 && (file.push(&sample) || finishing)
             {
-                file.set_progress(Task::from(&av_core::progress::root().snapshot()));
+                file.set_progress(Task::from(&av_system::progress::root().snapshot()));
                 let _ = file.write(now());
             }
             send(&mut connection, &Report::Sample { sample });

@@ -5,8 +5,8 @@
 //! where the images look alike, at coarse scales first: each image in turn takes over the
 //! pixels that make the borders better, which is a minimum cut.
 
-use av_core::progress::Progress;
 use av_robust::MaxFlow;
+use av_system::progress::Progress;
 use rayon::prelude::*;
 
 use crate::feather::feather;

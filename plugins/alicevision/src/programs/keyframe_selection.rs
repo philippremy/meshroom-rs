@@ -9,7 +9,6 @@ use std::process::ExitCode;
 
 use anyhow::{Context, ensure};
 use av_core::format_g;
-use av_core::progress::Progress;
 use av_image::{
     Attribute, ColorConfig, SensorDatabase, exr_attributes, read_linear_rgba, read_spec, to_linear,
     write_exr_rgb, write_rgb8,
@@ -21,6 +20,7 @@ use av_ingest::keyframes::{
 };
 use av_robust::random::Mt19937;
 use av_sfmdata::{Parts, SfmData};
+use av_system::progress::Progress;
 use av_video::Video;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 use rayon::prelude::*;

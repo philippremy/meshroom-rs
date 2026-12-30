@@ -4,7 +4,7 @@
 //! Every program reports the same way, through `av-cli` (which starts reporting) and the
 //! `alicevision` binary's `main` (which finishes it):
 //!
-//! - **Progress** is the tree of [`av_core::progress`]: the program's whole, split into
+//! - **Progress** is the tree of [`av_system::progress`]: the program's whole, split into
 //!   weighted steps that count items, so that a watcher shows both how far the whole is and
 //!   what the program is doing now.
 //! - **Resource use** is sampled on a thread of its own ([`sample`]): the machine's CPU cores,
@@ -87,7 +87,7 @@ mod tests {
         tracing::subscriber::with_default(subscriber, || {
             tracing::warn!(views = 3, "careful");
         });
-        let [load, work] = av_core::progress::root().steps([("Load", 1.0), ("Work", 3.0)]);
+        let [load, work] = av_system::progress::root().steps([("Load", 1.0), ("Work", 3.0)]);
         load.start().finish();
         work.start().set_total(4);
         work.add(2);

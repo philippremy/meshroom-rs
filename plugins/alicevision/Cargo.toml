@@ -18,6 +18,7 @@ rocm = ["av-depthmap/rocm"]
 vulkan = ["av-depthmap/vulkan"]
 
 [dependencies]
+av-system.workspace = true
 anyhow.workspace = true
 av-camera.workspace = true
 av-cli.workspace = true

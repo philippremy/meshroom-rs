@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use av_core::IndexT;
-use av_core::progress::Progress;
 use av_sfmdata::SfmData;
+use av_system::progress::Progress;
 
 use crate::pairs::Pairs;
 use crate::voctree::{Database, Document};

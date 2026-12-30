@@ -6,12 +6,12 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use anyhow::Context;
-use av_core::progress::Progress;
 use av_mesh::space::BoundingBox;
 use av_mesh::{
     Cameras, CloudSettings, GraphFiller, GraphSettings, HallucinationFilter, Mesh, MeshFormat,
     Mesher, PointCloud, Tetrahedralization, hexahedron, post_process,
 };
+use av_system::progress::Progress;
 use clap::{Arg, ArgMatches, Command, value_parser};
 
 use super::lidar::{self, Part};

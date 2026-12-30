@@ -45,7 +45,7 @@ use std::{process::ExitCode, time::Instant};
 
 use eframe::egui::{ViewportBuilder, viewport::IconData};
 
-av_core::check_processor!(window);
+av_system::check_processor!(window);
 
 fn main() -> ExitCode {
     let environment = meshroom_core::bundle::set_environment();

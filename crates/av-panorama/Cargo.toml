@@ -9,9 +9,9 @@ publish = false
 
 [dependencies]
 av-camera.workspace = true
-av-core.workspace = true
 av-image.workspace = true
 av-robust.workspace = true
+av-system.workspace = true
 nalgebra.workspace = true
 rayon.workspace = true
 roxmltree.workspace = true

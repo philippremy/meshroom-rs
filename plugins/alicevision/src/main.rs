@@ -9,7 +9,7 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::process::ExitCode;
 
-av_core::check_processor!();
+av_system::check_processor!();
 
 /// Splits a command line into the requested program and that program's arguments.
 fn split_invocation(mut args: Vec<OsString>) -> Option<(String, Vec<OsString>)> {

@@ -7,11 +7,11 @@ use std::process::ExitCode;
 
 use anyhow::{Context, bail};
 use av_core::IndexT;
-use av_core::progress::Progress;
 use av_matching::tracks;
 use av_sfm::bootstrap::{self, Angles, Tracks};
 use av_sfm::relative_pose::{self, RelativePose};
 use av_sfmdata::{Parts, SfmData};
+use av_system::progress::Progress;
 use clap::{Arg, ArgMatches, Command, value_parser};
 
 fn command() -> Command {

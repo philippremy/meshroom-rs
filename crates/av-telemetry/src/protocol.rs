@@ -8,7 +8,7 @@
 
 use std::time::Duration;
 
-use av_core::progress::{Snapshot, State};
+use av_system::progress::{Snapshot, State};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// The version of this protocol.
@@ -191,7 +191,7 @@ pub enum TaskState {
     Finished,
 }
 
-/// A task and its steps, see [`av_core::progress`].
+/// A task and its steps, see [`av_system::progress`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
@@ -338,7 +338,7 @@ mod tests {
 
     #[test]
     fn the_running_steps_are_found() {
-        let progress = av_core::progress::Progress::new("p");
+        let progress = av_system::progress::Progress::new("p");
         let [a, b] = progress.steps([("a", 1.0), ("b", 1.0)]);
         a.finish();
         b.start();

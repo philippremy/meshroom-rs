@@ -6,7 +6,7 @@
 //! again, so a long step reports progress of its own while the whole moves on smoothly.
 //!
 //! ```
-//! # use av_core::progress::Progress;
+//! # use av_system::progress::Progress;
 //! let progress = Progress::new("featureExtraction");
 //! let [load, extract] = progress.steps([("Load the views", 1.0), ("Extract", 9.0)]);
 //! load.start();

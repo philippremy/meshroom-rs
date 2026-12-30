@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use av_core::IndexT;
-use av_core::progress::Progress;
 use av_image::{ColorConfig, read_rgb};
 use av_sfmdata::SfmData;
+use av_system::progress::Progress;
 use rayon::prelude::*;
 
 #[derive(Debug, thiserror::Error)]

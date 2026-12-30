@@ -1,0 +1,10 @@
+[package]
+name = "av-system"
+description = "What programs need of the system they run on: progress and the processor check"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]

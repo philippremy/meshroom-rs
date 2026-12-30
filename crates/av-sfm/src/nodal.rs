@@ -5,12 +5,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use av_camera::{Intrinsic, Projection};
 use av_core::IndexT;
-use av_core::progress::Progress;
 use av_matching::tracks::StoredTrack;
 use av_multiview::kernels::RotationKernel;
 use av_robust::acransac;
 use av_robust::random::Mt19937;
 use av_sfmdata::{CameraPose, Landmark, Observation, Pose, SfmData};
+use av_system::progress::Progress;
 use nalgebra::{Matrix3, Vector2, Vector3};
 
 use crate::bootstrap::{self, Tracks};

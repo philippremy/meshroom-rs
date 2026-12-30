@@ -24,6 +24,7 @@ av-matching = { workspace = true }
 av-mesh = { workspace = true }
 av-sfm = { workspace = true }
 av-sfmdata = { workspace = true }
+av-system.workspace = true
 av-telemetry = { workspace = true }
 clap = { workspace = true }
 eframe = { workspace = true }

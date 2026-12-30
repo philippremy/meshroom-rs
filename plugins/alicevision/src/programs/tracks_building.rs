@@ -7,10 +7,10 @@ use std::process::ExitCode;
 
 use anyhow::{Context, ensure};
 use av_core::IndexT;
-use av_core::progress::Progress;
 use av_features::{DescriberType, read_features};
 use av_matching::regions::folder_with;
 use av_matching::{matches, tracks};
+use av_system::progress::Progress;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 use rayon::prelude::*;
 
