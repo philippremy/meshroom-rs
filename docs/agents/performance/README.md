@@ -1,8 +1,16 @@
 # Speed-ups
 
-Proposals, none of them built. The [short version](../performance.md) is for people. Rule: what runs on the CPU must give the same bits, whatever the number of threads. The GPU may differ by rounding, no more than upstream does against itself.
+Proposals, none of them built. The [short version](../../performance.md) is for people. Rule: what runs on the CPU must give the same bits, whatever the number of threads. The GPU may differ by rounding, no more than upstream does against itself.
 
-**Incomplete.** Measured or prototyped so far: resection, exact descriptor search on the GPU, a GPU crate. Not yet analysed: matching and its geometric filter, bundle adjustment, images and scenes, panoramas, depth maps within a view, meshing, texturing, Meshroom itself, start of programs, build profiles.
+**Incomplete.** Measured or prototyped so far: resection, exact descriptor search on the GPU, a GPU crate (all below), and [Meshroom, its engine, writing scenes and the start of programs](meshroom.md). Not yet analysed: matching and its geometric filter, bundle adjustment, images and scenes, panoramas, depth maps within a view, meshing, texturing.
+
+## Order
+
+1. Buffered writing of USD scenes: three lines, 0.8 s less for each scene with landmarks of 41 photos, over a minute at 3,000 ([meshroom.md](meshroom.md), 1).
+2. Resection (1 below): the largest gain in reconstruction.
+3. Counting views without reading whole scenes in Meshroom's window ([meshroom.md](meshroom.md), 2), and finding images by a map (3 there).
+4. The small ones of [meshroom.md](meshroom.md): 5 to 9.
+5. The GPU crate, with the next kernel.
 
 ## Where the time goes
 
