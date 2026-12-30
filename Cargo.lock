@@ -811,6 +811,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "av-graph"
+version = "3.4.0-develop"
+dependencies = [
+ "av-core",
+]
+
+[[package]]
 name = "av-hdr"
 version = "3.4.0-develop"
 dependencies = [
@@ -891,8 +898,8 @@ version = "3.4.0-develop"
 dependencies = [
  "av-camera",
  "av-core",
+ "av-graph",
  "av-image",
- "av-robust",
  "av-sfmdata",
  "av-system",
  "axiolid-core",
@@ -934,9 +941,9 @@ name = "av-panorama"
 version = "3.4.0-develop"
 dependencies = [
  "av-camera",
+ "av-graph",
  "av-image",
  "av-numeric",
- "av-robust",
  "av-system",
  "nalgebra",
  "rayon",
@@ -949,7 +956,6 @@ dependencies = [
 name = "av-robust"
 version = "3.4.0-develop"
 dependencies = [
- "av-core",
  "av-numeric",
 ]
 
@@ -981,6 +987,7 @@ dependencies = [
  "av-camera",
  "av-core",
  "av-features",
+ "av-graph",
  "av-image",
  "av-matching",
  "av-mesh",

@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use av_camera::{rotation_exp, rotation_vector};
 use av_core::IndexT;
+use av_graph::largest_component;
 use av_numeric::svd::svd;
-use av_robust::graph::largest_component;
 use av_solver::{Loss, Options, Problem, Robust, Termination};
 use nalgebra::{DMatrix, DVector, Matrix3, Vector3};
 

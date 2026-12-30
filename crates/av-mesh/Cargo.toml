@@ -10,8 +10,8 @@ publish = false
 [dependencies]
 av-camera.workspace = true
 av-core.workspace = true
+av-graph.workspace = true
 av-image.workspace = true
-av-robust.workspace = true
 av-sfmdata.workspace = true
 av-system.workspace = true
 axiolid-core.workspace = true

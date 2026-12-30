@@ -1,6 +1,6 @@
 [package]
 name = "av-robust"
-description = "Robust estimation and graph helpers"
+description = "Robust estimation"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,5 +8,4 @@ license.workspace = true
 publish = false
 
 [dependencies]
-av-core.workspace = true
 av-numeric.workspace = true

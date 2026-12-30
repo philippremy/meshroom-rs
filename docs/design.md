@@ -21,7 +21,8 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-telemetry` | none: Meshroom's `core/stats.py`, and the channel described under [Telemetry](#telemetry) | core |
 | `av-image` | image, lensCorrectionProfile, sensorDB, imageMasking | core |
 | `av-video` | none: what upstream reads videos with OpenCV for | |
-| `av-robust` | robustEstimation, graph | numeric |
+| `av-graph` | graph | core |
+| `av-robust` | robustEstimation | numeric |
 | `av-features` | feature | core, image |
 | `av-camera` | camera, geometry | core, image, robust |
 | `av-multiview` | multiview, linearProgramming | core, robust, camera |

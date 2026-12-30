@@ -4,7 +4,7 @@
 //! camera are empty, the cells just behind it are full. The cells and the faces between them
 //! become the nodes and edges of a graph, and a minimum cut of it separates empty from full.
 
-use av_robust::MaxFlow;
+use av_graph::MaxFlow;
 use av_system::progress::Progress;
 use std::sync::atomic::{AtomicU32, Ordering};
 

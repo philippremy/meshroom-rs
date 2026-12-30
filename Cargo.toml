@@ -22,6 +22,7 @@ av-core = { path = "crates/av-core" }
 av-depthmap = { path = "crates/av-depthmap", default-features = false }
 av-features = { path = "crates/av-features" }
 av-gpu = { path = "crates/av-gpu" }
+av-graph = { path = "crates/av-graph" }
 av-hdr = { path = "crates/av-hdr" }
 # Its default feature, `lgpl`, is chosen by the executables.
 av-image = { path = "crates/av-image", default-features = false }

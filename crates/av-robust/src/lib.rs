@@ -1,15 +1,12 @@
-//! Robust estimation and graph helpers.
+//! Robust estimation: models from data points of which many are wrong.
 //!
-//! Ports the upstream modules: robustEstimation, graph.
+//! Ports the upstream module robustEstimation.
 
 mod acransac;
-pub mod graph;
 mod loransac;
-mod max_flow;
 
 pub use acransac::{Estimate, acransac};
 pub use loransac::lo_ransac;
-pub use max_flow::MaxFlow;
 
 /// A model to be estimated from data points, most of which may not fit it.
 pub trait Kernel {
