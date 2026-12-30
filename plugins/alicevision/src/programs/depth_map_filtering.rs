@@ -9,7 +9,7 @@ use std::str::FromStr;
 use std::time::Instant;
 
 use anyhow::{Context, bail, ensure};
-use av_mesh::{
+use av_mvs::{
     Cameras, DepthSimMaps, FilterSettings, TileParams, ViewAngles, ViewMaps, consistent_views,
     filter, nearest_cameras,
 };

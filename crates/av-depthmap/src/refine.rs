@@ -16,7 +16,7 @@ use cubecl::server::Handle;
 use half::f16;
 use rayon::prelude::*;
 
-use av_mesh::Region;
+use av_mvs::Region;
 
 use crate::camera::{Camera, point};
 use crate::math::{Float3, cross, dot, float3, length, normalize, scale, sub};

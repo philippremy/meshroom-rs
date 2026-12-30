@@ -6,8 +6,8 @@
 
 use std::ops::Range;
 
-use av_mesh::geometry::{angle_between, line_in_image};
-use av_mesh::{Camera, Cameras, Region, ViewAngles};
+use av_mvs::geometry::{angle_between, line_in_image};
+use av_mvs::{Camera, Cameras, Region, ViewAngles};
 use av_sfmdata::{Observation, SfmData};
 use nalgebra::{Vector2, Vector3};
 

@@ -18,7 +18,7 @@ use av_depthmap::{
     RetrieveSettings, SgmSettings, SimilaritySettings, depth_list, image_pyramid, refine,
     semi_global_matching,
 };
-use av_mesh::{
+use av_mvs::{
     Cameras, DepthSimMaps, Region, TileMerge, TileParams, ViewAngles, nearest_cameras,
     nearest_cameras_in_image, one_tile, tile_regions,
 };
@@ -308,7 +308,7 @@ fn fitting_downscale(size: (u32, u32), scale: u32, fit: (u32, u32)) -> u32 {
 /// The settings, adjusted to the images as upstream adjusts them.
 fn settings(arguments: &ArgMatches, cameras: &Cameras) -> anyhow::Result<Settings> {
     let largest =
-        |side: fn(&av_mesh::Camera) -> u32| cameras.cameras.iter().map(side).max().unwrap_or(0);
+        |side: fn(&av_mvs::Camera) -> u32| cameras.cameras.iter().map(side).max().unwrap_or(0);
     let size = (largest(|c| c.width), largest(|c| c.height));
 
     let angles = ViewAngles {
@@ -515,7 +515,7 @@ impl Tile {
     }
 }
 
-fn tiles_of(camera: &av_mesh::Camera, settings: &Settings) -> Vec<Region> {
+fn tiles_of(camera: &av_mvs::Camera, settings: &Settings) -> Vec<Region> {
     tile_regions(
         &settings.tiles,
         settings.largest,
@@ -611,7 +611,7 @@ struct Merged {
 }
 
 impl Merged {
-    fn new(camera: &av_mesh::Camera, apart: u32, tiles: &TileParams) -> Self {
+    fn new(camera: &av_mvs::Camera, apart: u32, tiles: &TileParams) -> Self {
         Self {
             merge: TileMerge::new(camera.width, camera.height, apart, tiles),
             apart,
@@ -722,7 +722,7 @@ fn match_view(
 }
 
 fn maps_of<'a>(
-    camera: &'a av_mesh::Camera,
+    camera: &'a av_mvs::Camera,
     metadata: &'a BTreeMap<String, String>,
     tiles: TileParams,
     map: &'a Map,

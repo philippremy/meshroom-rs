@@ -10,7 +10,7 @@ publish = false
 [dependencies]
 av-core.workspace = true
 av-image.workspace = true
-av-mesh.workspace = true
+av-mvs.workspace = true
 av-sfmdata.workspace = true
 av-telemetry.workspace = true
 cubecl.workspace = true

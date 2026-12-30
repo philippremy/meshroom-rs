@@ -9,8 +9,8 @@ use nalgebra::{Matrix3, Matrix4, UnitQuaternion, Vector2, Vector3, Vector4};
 
 use rayon::prelude::*;
 
-use crate::cameras::{Camera, Cameras};
 use crate::hexahedron::{self, Hexahedron};
+use av_mvs::{Camera, Cameras};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

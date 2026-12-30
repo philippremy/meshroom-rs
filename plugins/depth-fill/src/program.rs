@@ -8,7 +8,7 @@ use std::sync::Mutex;
 
 use anyhow::{Context, Result, ensure};
 use av_camera::Intrinsic;
-use av_mesh::{Camera, Cameras, DepthSimMaps, TileParams};
+use av_mvs::{Camera, Cameras, DepthSimMaps, TileParams};
 use clap::{Arg, ArgMatches, Command, value_parser};
 use nalgebra::{Matrix3, Vector2, Vector3};
 use rayon::prelude::*;

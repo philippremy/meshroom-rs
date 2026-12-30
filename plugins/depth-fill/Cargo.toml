@@ -15,12 +15,12 @@ name = "depthMapFill"
 path = "src/main.rs"
 
 [dependencies]
+av-mvs.workspace = true
 av-system.workspace = true
 anyhow.workspace = true
 av-camera.workspace = true
 av-cli.workspace = true
 av-image.workspace = true
-av-mesh.workspace = true
 av-sfmdata.workspace = true
 av-telemetry.workspace = true
 clap.workspace = true

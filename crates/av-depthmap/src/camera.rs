@@ -1,6 +1,6 @@
 //! A camera as the kernels see it.
 
-use av_mesh::geometry::inverse;
+use av_mvs::geometry::inverse;
 use cubecl::prelude::*;
 use nalgebra::{Matrix3x4, Vector3};
 
@@ -26,7 +26,7 @@ pub struct Camera {
 impl Camera {
     /// The camera of an image, at images `downscale` times smaller: upstream's
     /// `getCameraParameters`. `None` if its matrices cannot be inverted.
-    pub fn at_downscale(camera: &av_mesh::Camera, downscale: u32) -> Option<Self> {
+    pub fn at_downscale(camera: &av_mvs::Camera, downscale: u32) -> Option<Self> {
         let shrink = 1.0 / f64::from(downscale as f32);
         let mut calibration = camera.calibration;
         calibration

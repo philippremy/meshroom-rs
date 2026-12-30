@@ -5,7 +5,7 @@ use av_camera::Intrinsic;
 use av_sfmdata::SfmData;
 use nalgebra::{Vector2, Vector3};
 
-use crate::Cameras;
+use av_mvs::Cameras;
 
 /// The cameras of a scene with the intrinsics of their views.
 pub struct Views<'a> {

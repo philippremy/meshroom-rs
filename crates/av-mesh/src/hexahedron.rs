@@ -2,7 +2,7 @@
 
 use nalgebra::Vector3;
 
-use crate::geometry::oriented_point_plane_distance;
+use av_mvs::geometry::oriented_point_plane_distance;
 
 pub type Hexahedron = [Vector3<f64>; 8];
 

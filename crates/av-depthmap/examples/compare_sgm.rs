@@ -17,7 +17,7 @@ use av_depthmap::{
     Camera, DepthListSettings, DepthMap, Float3, OptimizeSettings, Pyramid, RetrieveSettings,
     SimilaritySettings, SimilarityVolume, View, depth_list,
 };
-use av_mesh::{Cameras, Region, ViewAngles, nearest_cameras, nearest_cameras_in_image};
+use av_mvs::{Cameras, Region, ViewAngles, nearest_cameras, nearest_cameras_in_image};
 use half::f16;
 
 mod common;

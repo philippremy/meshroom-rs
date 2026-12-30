@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use av_image::LinearImage;
-use av_mesh::Region;
+use av_mvs::Region;
 use cubecl::prelude::*;
 
 use crate::{
@@ -35,7 +35,7 @@ pub struct SgmSettings {
 /// A view: its camera and the pyramid of its image.
 #[derive(Clone, Copy)]
 pub struct Image<'a> {
-    pub camera: &'a av_mesh::Camera,
+    pub camera: &'a av_mvs::Camera,
     pub pyramid: &'a Pyramid,
 }
 

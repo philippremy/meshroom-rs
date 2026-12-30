@@ -7,9 +7,9 @@
 use nalgebra::Vector3;
 use rayon::prelude::*;
 
-use crate::geometry::{oriented_point_plane_distance, tetrahedron_solid_angle};
 use crate::point_cloud::PointCloud;
 use crate::tetra::{Facet, Index, NO_CELL, NO_VERTEX, Tetrahedralization};
+use av_mvs::geometry::{oriented_point_plane_distance, tetrahedron_solid_angle};
 
 /// The parameters of the post-processing, upstream's `hallucinationsFiltering.*`.
 #[derive(Debug, Clone)]

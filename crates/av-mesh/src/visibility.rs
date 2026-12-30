@@ -8,9 +8,9 @@ use kiddo::{ImmutableKdTree, SquaredEuclidean};
 use nalgebra::Vector3;
 use rayon::prelude::*;
 
-use crate::Cameras;
 use crate::bvh::TriangleBvh;
 use crate::mesher::Mesh;
+use av_mvs::Cameras;
 
 /// For each point, the indices of the cameras that see it.
 pub type Visibility = Vec<Vec<u32>>;

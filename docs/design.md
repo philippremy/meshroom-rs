@@ -28,8 +28,9 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-multiview` | multiview, linearProgramming | core, robust, camera |
 | `av-sfmdata` | sfmData, sfmDataIO | core, image, camera, features |
 | `av-ingest` | cameraInit, dataio, featureEngine, imageProcessing, keyframe | video, sfmdata and below |
-| `av-mesh` | mesh, mvsData, mvsUtils, fuseCut, sfmMvsUtils | sfmdata and below |
-| `av-depthmap` | depthMap | mesh and below |
+| `av-mvs` | mvsData, mvsUtils, the depth map filter of fuseCut | sfmdata and below |
+| `av-mesh` | mesh, fuseCut, sfmMvsUtils | mvs, graph and below |
+| `av-depthmap` | depthMap | mvs and below |
 | `av-hdr` | hdr | sfmdata and below, solver |
 | `av-matching` | matching, matchingImageCollection, imageMatching, voctree, track | ingest, multiview, solver and below |
 | `av-sfm` | sfm, calibration | matching and below, mesh, solver |
@@ -376,7 +377,7 @@ The port keeps the feature with the most matches. It leaves no view out, and lan
 
 ## DepthMap prototype
 
-`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds the normal map and all of semi-global matching, from a scene and its images to a depth map. `aliceVision_depthMapEstimation` runs the latter; its maps and their headers are upstream's (`av-mesh/src/maps.rs`), and `depthMapFiltering` and upstream's `meshing` read them.
+`av-depthmap` ports upstream's `depthMap` library with kernels written in Rust with [CubeCL](https://github.com/tracel-ai/cubecl) 0.11.4, on its native Metal backend (`metal-native`; its `metal` feature goes through wgpu), which turns fast math off. So far it holds the normal map and all of semi-global matching, from a scene and its images to a depth map. `aliceVision_depthMapEstimation` runs the latter; its maps and their headers are upstream's (`av-mvs/src/maps.rs`), and `depthMapFiltering` and upstream's `meshing` read them.
 
 The normal map:
 
@@ -433,7 +434,7 @@ Semi-global matching, against upstream's `_sgm` maps (`compare_depth_maps.py`):
 - The six take 3 s with the images cached (0.9 GB at the peak).
 - One 2016x1512 view as one tile (801 depths) takes 22 s and 5.3 GB, nearly all of it in the similarity volume; upstream's Metal build takes 50 s and 4.7 GB on one tile. In its default four tiles it needs 19 s, refinement included.
 
-Images larger than the tile buffer are cut into overlapping tiles (`av-mesh/src/tiles.rs`), each with its own views and, with `--sgmDepthListPerTile`, its own depths, and the tiles' maps are blended across the overlaps. Checked at `--downscale 8` with a 256x256 buffer and a padding of 32, six tiles per view:
+Images larger than the tile buffer are cut into overlapping tiles (`av-mvs/src/tiles.rs`), each with its own views and, with `--sgmDepthListPerTile`, its own depths, and the tiles' maps are blended across the overlaps. Checked at `--downscale 8` with a 256x256 buffer and a padding of 32, six tiles per view:
 
 - On two views, all 24 tiles (with and without per-tile depth lists) get the views, depth counts and depth ranges that upstream logs.
 - Depths differ from upstream's by more than 1 % on 9.0 % and 6.7 % of pixels, against 7.1 % and 4.1 % for one tile with the same step and views. The difference between the two is the optimisation: upstream runs its paths over the whole 64x64 buffer, starts the backward ones at the first slice and swaps the tile's offsets. With all three imitated (a temporary experiment), the figures were 7.1 % and 4.3 %, the same as one tile's.
@@ -455,7 +456,7 @@ Against upstream's CPU build on Monstree's six views at `--downscale 8` (`compar
 
 ### Filtering
 
-`aliceVision_depthMapFiltering` (`av-mesh/src/filter.rs`, `programs/depth_map_filtering.rs`) ports `Fuser::filterGroups` and `filterDepthMaps` on the CPU: each depth of the ten nearest views is placed in 3D and projected into the view, and the views whose depth lands within `pixToleranceFactor` pixel sizes of the view's own count; the count (`_nmodMap.png`) then decides which depths stay and which weak similarities become strong. `Cameras::load_depth_maps` takes the cameras from the maps' headers (`AliceVision:downscale`, `P`); `--computeNormalMaps` runs the GPU normal map kernel on the result.
+`aliceVision_depthMapFiltering` (`av-mvs/src/filter.rs`, `programs/depth_map_filtering.rs`) ports `Fuser::filterGroups` and `filterDepthMaps` on the CPU: each depth of the ten nearest views is placed in 3D and projected into the view, and the views whose depth lands within `pixToleranceFactor` pixel sizes of the view's own count; the count (`_nmodMap.png`) then decides which depths stay and which weak similarities become strong. `Cameras::load_depth_maps` takes the cameras from the maps' headers (`AliceVision:downscale`, `P`); `--computeNormalMaps` runs the GPU normal map kernel on the result.
 
 - Upstream does not clear its counts between views (`upstream-quirks.md`). With that put back for a test, the port's depth, similarity and count maps are equal to upstream's on Monstree's six views except for 0.5 % of one view's counts. The same holds with `--pixSizeBall 1 --pixSizeBallWithLowSimilarity 2 --minNumOfConsistentCams 4 --rangeStart 1 --rangeSize 2`; the normal maps of that run are those of the kernel, which equals upstream's on upstream's own depths.
 - It takes 0.13 s with warm caches (40 MB resident) for the six views, against 2.9 s (136 MB) for upstream's.

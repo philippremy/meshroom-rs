@@ -247,6 +247,7 @@ dependencies = [
  "av-ingest",
  "av-matching",
  "av-mesh",
+ "av-mvs",
  "av-numeric",
  "av-panorama",
  "av-sfm",
@@ -785,7 +786,7 @@ dependencies = [
  "av-core",
  "av-gpu",
  "av-image",
- "av-mesh",
+ "av-mvs",
  "av-sfmdata",
  "av-telemetry",
  "cubecl",
@@ -900,6 +901,7 @@ dependencies = [
  "av-core",
  "av-graph",
  "av-image",
+ "av-mvs",
  "av-sfmdata",
  "av-system",
  "axiolid-core",
@@ -926,6 +928,19 @@ dependencies = [
  "av-numeric",
  "av-robust",
  "nalgebra",
+]
+
+[[package]]
+name = "av-mvs"
+version = "3.4.0-develop"
+dependencies = [
+ "av-camera",
+ "av-core",
+ "av-image",
+ "av-sfmdata",
+ "nalgebra",
+ "rayon",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -3492,7 +3507,7 @@ dependencies = [
  "av-camera",
  "av-cli",
  "av-image",
- "av-mesh",
+ "av-mvs",
  "av-sfmdata",
  "av-system",
  "av-telemetry",

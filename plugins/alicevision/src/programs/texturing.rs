@@ -10,10 +10,10 @@ use anyhow::{Context, bail};
 use av_image::ColorConfig;
 use av_mesh::MeshFormat;
 use av_mesh::{
-    Cameras, Inputs, Material, Mesh, Remapping, TextureParams, TexturedMesh, UvAtlas, Views,
-    Visibility, generate_textures, pull, push, reference_points, subdivide, unwrap_basic,
-    unwrap_charts,
+    Inputs, Material, Mesh, Remapping, TextureParams, TexturedMesh, UvAtlas, Views, Visibility,
+    generate_textures, pull, push, reference_points, subdivide, unwrap_basic, unwrap_charts,
 };
+use av_mvs::Cameras;
 use clap::{Arg, ArgMatches, Command, value_parser};
 
 const FILE_TYPES: [&str; 5] = ["none", "exr", "jpg", "png", "tif"];

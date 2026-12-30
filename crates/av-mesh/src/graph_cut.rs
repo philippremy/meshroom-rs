@@ -10,11 +10,11 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use rayon::prelude::*;
 
-use crate::cameras::Cameras;
-use crate::filter::pixel_size;
 use crate::march::{Geometry, RayMarching};
 use crate::point_cloud::PointCloud;
 use crate::tetra::{Facet, Index, NO_CELL, Tetrahedralization};
+use av_mvs::Cameras;
+use av_mvs::pixel_size;
 
 #[derive(Debug, Clone)]
 pub struct GraphSettings {

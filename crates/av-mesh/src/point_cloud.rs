@@ -13,10 +13,10 @@ use kiddo::{ImmutableKdTree, SquaredEuclidean};
 use nalgebra::{Vector2, Vector3};
 use rayon::prelude::*;
 
-use crate::cameras::{Camera, Cameras};
-use crate::filter::pixel_size;
-use crate::geometry::angle_between_vectors;
 use crate::hexahedron::{self, Hexahedron};
+use av_mvs::geometry::angle_between_vectors;
+use av_mvs::pixel_size;
+use av_mvs::{Camera, Cameras};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
