@@ -168,16 +168,6 @@ pub(crate) fn read_mtl(path: &Path) -> std::io::Result<Vec<(String, Surface)>> {
     Ok(materials)
 }
 
-/// A linear value in sRGB, both from 0 to 1.
-pub(crate) fn to_srgb(v: f32) -> f32 {
-    let v = v.clamp(0.0, 1.0);
-    if v <= 0.003_130_8 {
-        v * 12.92
-    } else {
-        1.055 * v.powf(1.0 / 2.4) - 0.055
-    }
-}
-
 pub(crate) fn byte(v: f32) -> u8 {
     (v.clamp(0.0, 1.0) * 255.0).round() as u8
 }

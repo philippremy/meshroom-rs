@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 av-camera.workspace = true
 av-core.workspace = true
+av-graph.workspace = true
 av-image.workspace = true
 av-mvs.workspace = true
 av-numeric.workspace = true

@@ -32,6 +32,7 @@ pub use metadata::{
 pub use output::{Channels, Output, write_image};
 pub use pixels::{
     GrayImage, Mask, RgbImage, read_gray, read_mask, read_rgb, read_stored_rgb, to_linear,
+    to_linear_f64, to_srgb,
 };
 pub use raw::{RawOptions, read_raw_preview};
 pub use remap::{contains, remap, remap_by, sample_linear};

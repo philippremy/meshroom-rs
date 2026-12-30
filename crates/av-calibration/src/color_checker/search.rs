@@ -12,7 +12,7 @@ use super::chart::ChartKind;
 use super::contours::{Region, area, find_contours, is_convex, simplify};
 use super::geometry::{apply, between, fit};
 use super::prepare::{Prepared, dark, prepare};
-use super::srgb_to_linear;
+use av_image::to_linear_f64;
 
 type Point = Vector2<f64>;
 type Quad = [Point; 4];
@@ -305,7 +305,7 @@ impl<T: Copy> Table<T> {
 
 /// CIE L*a*b* of a color in sRGB, for the illuminant D65.
 fn lab(rgb: [u8; 3]) -> Vector3<f64> {
-    let [r, g, b] = rgb.map(|v| srgb_to_linear(f64::from(v) / 255.0));
+    let [r, g, b] = rgb.map(|v| to_linear_f64(f64::from(v) / 255.0));
     let f = |v: f64| {
         if v > 0.008856 {
             v.cbrt()

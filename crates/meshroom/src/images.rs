@@ -293,15 +293,7 @@ fn exr(path: &Path) -> Result<DynamicImage, String> {
         path,
         |size, _| image::RgbaImage::new(size.width() as u32, size.height() as u32),
         |pixels, at, (r, g, b, a): (f32, f32, f32, f32)| {
-            let srgb = |v: f32| {
-                let v = v.clamp(0.0, 1.0);
-                let v = if v <= 0.003_130_8 {
-                    v * 12.92
-                } else {
-                    1.055 * v.powf(1.0 / 2.4) - 0.055
-                };
-                (v * 255.0).round() as u8
-            };
+            let srgb = |v: f32| (av_image::to_srgb(v.clamp(0.0, 1.0)) * 255.0).round() as u8;
             let alpha = (a.clamp(0.0, 1.0) * 255.0).round() as u8;
             pixels.put_pixel(
                 at.x() as u32,

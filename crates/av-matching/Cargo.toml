@@ -11,6 +11,7 @@ publish = false
 av-camera.workspace = true
 av-core.workspace = true
 av-features.workspace = true
+av-graph.workspace = true
 av-multiview.workspace = true
 av-numeric.workspace = true
 av-robust.workspace = true

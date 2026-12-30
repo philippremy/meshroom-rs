@@ -1,5 +1,6 @@
 use super::contours::{area, find_contours, is_convex, simplify};
 use super::*;
+use av_image::to_linear_f64;
 use nalgebra::RowVector3;
 
 type Point = Vector2<f64>;
@@ -113,7 +114,7 @@ fn to_srgb(v: f64) -> f64 {
 /// A chart as a camera with other colors sees it.
 fn seen(kind: ChartKind, matrix: Matrix3<f64>) -> Checker {
     let see = |rgb: [f64; 3]| {
-        let color = RowVector3::from(rgb.map(|v| srgb_to_linear(v / 255.0))) * matrix;
+        let color = RowVector3::from(rgb.map(|v| to_linear_f64(v / 255.0))) * matrix;
         [color.x, color.y, color.z].map(to_srgb)
     };
     Checker {
@@ -131,7 +132,7 @@ fn corrected_colors_are_those_of_the_chart() {
         let correction = correction(&[(&checker, 1.0)], Method::Full).unwrap();
         let mut off = 0.0;
         for (color, patch) in checker.colors.iter().zip(kind.patches()) {
-            let [r, g, b] = color.map(|v| srgb_to_linear(v) as f32);
+            let [r, g, b] = color.map(|v| to_linear_f64(v) as f32);
             let out = correction.apply([r, g, b, 0.3]);
             assert_eq!(out[3], 0.3);
             for (v, expected) in out.iter().zip(patch.rgb) {
@@ -148,7 +149,7 @@ fn corrected_colors_are_those_of_the_chart() {
 fn the_gray_patch_gets_its_value() {
     let camera = Matrix3::from_diagonal(&nalgebra::Vector3::new(0.5, 0.8, 0.3));
     let checker = seen(ChartKind::Classic, camera);
-    let gray = checker.colors[21].map(|v| srgb_to_linear(v) as f32);
+    let gray = checker.colors[21].map(|v| to_linear_f64(v) as f32);
     let gray = [gray[0], gray[1], gray[2], 1.0];
     let target = 0.1946;
     let of = |method| correction(&[(&checker, 1.0)], method).unwrap().apply(gray);

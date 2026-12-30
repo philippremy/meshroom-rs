@@ -12,7 +12,9 @@ use gltf_json as json;
 use gltf_json::validation::{Checked, USize64};
 use json::Index;
 
-use crate::colored::{NONE, Surface, TextureSource, byte, texture_file, to_srgb};
+use av_image::to_srgb;
+
+use crate::colored::{NONE, Surface, TextureSource, byte, texture_file};
 
 use super::{Polygons, Scene, face_normal};
 
@@ -346,7 +348,7 @@ fn surface(path: &Path, material: &gltf::Material, blobs: &[Vec<u8>]) -> Surface
             });
     let [r, g, b, _] = pbr.base_color_factor();
     Surface {
-        color: [r, g, b].map(to_srgb),
+        color: [r, g, b].map(|v| to_srgb(v.clamp(0.0, 1.0))),
         texture,
     }
 }
@@ -432,7 +434,9 @@ pub(super) fn read(path: &Path, with_look: bool) -> Result<Polygons, String> {
                 corner(look.uvs.len() - before, before, &mut look.corner_uvs);
                 let before = look.colors.len();
                 if let Some(colors) = reader.read_colors(0) {
-                    let colors = colors.into_rgb_f32().map(|c| c.map(|v| byte(to_srgb(v))));
+                    let colors = colors
+                        .into_rgb_f32()
+                        .map(|c| c.map(|v| byte(to_srgb(v.clamp(0.0, 1.0)))));
                     look.colors.extend(colors);
                 }
                 corner(look.colors.len() - before, before, &mut look.corner_colors);

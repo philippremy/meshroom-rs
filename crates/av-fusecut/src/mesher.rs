@@ -10,6 +10,7 @@ use rayon::prelude::*;
 
 use crate::point_cloud::PointCloud;
 use crate::tetra::{Facet, Index, NO_CELL, NO_VERTEX, Tetrahedralization};
+use av_graph::DisjointSets;
 use av_mvs::geometry::{oriented_point_plane_distance, tetrahedron_solid_angle};
 
 /// The parameters of the post-processing, upstream's `hallucinationsFiltering.*`.
@@ -119,7 +120,7 @@ impl<'a, 'b> Mesher<'a, 'b> {
             return None;
         }
         let attrs = &self.cloud.attrs;
-        let mut groups = Groups::new(attrs.len());
+        let mut groups = DisjointSets::new(attrs.len());
         if max_size > 0 {
             for vi in 0..attrs.len() {
                 if attrs[vi].nrc > 0 || !on_surface[vi] {
@@ -417,48 +418,6 @@ impl<'a, 'b> Mesher<'a, 'b> {
     }
 }
 
-/// Groups of vertices, joined one pair at a time.
-struct Groups {
-    parent: Vec<usize>,
-    size: Vec<usize>,
-}
-
-impl Groups {
-    fn new(n: usize) -> Self {
-        Self {
-            parent: (0..n).collect(),
-            size: vec![1; n],
-        }
-    }
-
-    fn find(&mut self, mut x: usize) -> usize {
-        while self.parent[x] != x {
-            self.parent[x] = self.parent[self.parent[x]];
-            x = self.parent[x];
-        }
-        x
-    }
-
-    fn join(&mut self, a: usize, b: usize) {
-        let (a, b) = (self.find(a), self.find(b));
-        if a == b {
-            return;
-        }
-        let (big, small) = if self.size[a] >= self.size[b] {
-            (a, b)
-        } else {
-            (b, a)
-        };
-        self.parent[small] = big;
-        self.size[big] += self.size[small];
-    }
-
-    fn size(&mut self, x: usize) -> usize {
-        let root = self.find(x);
-        self.size[root]
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -524,17 +483,5 @@ mod tests {
             let r = (mesh.points[i as usize] - centre).norm();
             r > 0.15 && r < 0.45
         }));
-    }
-
-    #[test]
-    fn groups_join_and_count() {
-        let mut groups = Groups::new(6);
-        groups.join(0, 1);
-        groups.join(1, 2);
-        groups.join(4, 5);
-        assert_eq!(groups.size(0), 3);
-        assert_eq!(groups.size(2), 3);
-        assert_eq!(groups.size(3), 1);
-        assert_eq!(groups.size(5), 2);
     }
 }

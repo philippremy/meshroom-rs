@@ -13,6 +13,7 @@ use std::path::Path;
 
 use av_core::IndexT;
 use av_features::{DescriberType, PointFeature};
+use av_graph::DisjointSets;
 use serde::Deserialize;
 
 use crate::matches::PairwiseMatches;
@@ -104,11 +105,9 @@ pub fn build(matches: &PairwiseMatches, remove_forks: bool, min_length: usize) -
     result
 }
 
-/// Disjoint sets that list their members, and pick their representative, as LEMON's
-/// `UnionFindEnum` does.
+/// Disjoint sets that list their members in the order of LEMON's `UnionFindEnum`.
 struct Sets {
-    parent: Vec<usize>,
-    size: Vec<usize>,
+    sets: DisjointSets,
     /// The member after each, and the last member of each root's set.
     next: Vec<Option<usize>>,
     tail: Vec<usize>,
@@ -117,40 +116,21 @@ struct Sets {
 impl Sets {
     fn new(n: usize) -> Self {
         Self {
-            parent: (0..n).collect(),
-            size: vec![1; n],
+            sets: DisjointSets::new(n),
             next: vec![None; n],
             tail: (0..n).collect(),
         }
     }
 
     fn is_root(&self, k: usize) -> bool {
-        self.parent[k] == k
-    }
-
-    fn root(&mut self, mut k: usize) -> usize {
-        while self.parent[k] != k {
-            self.parent[k] = self.parent[self.parent[k]];
-            k = self.parent[k];
-        }
-        k
+        self.sets.is_root(k)
     }
 
     fn join(&mut self, a: usize, b: usize) {
-        let (a, b) = (self.root(a), self.root(b));
-        if a == b {
-            return;
+        if let Some((kept, absorbed)) = self.sets.join(a, b) {
+            self.next[self.tail[kept]] = Some(absorbed);
+            self.tail[kept] = self.tail[absorbed];
         }
-        // The larger set's root stays; of equal ones, that of the second.
-        let (kept, absorbed) = if self.size[a] > self.size[b] {
-            (a, b)
-        } else {
-            (b, a)
-        };
-        self.parent[absorbed] = kept;
-        self.size[kept] += self.size[absorbed];
-        self.next[self.tail[kept]] = Some(absorbed);
-        self.tail[kept] = self.tail[absorbed];
     }
 
     fn members(&self, root: usize) -> impl Iterator<Item = usize> {

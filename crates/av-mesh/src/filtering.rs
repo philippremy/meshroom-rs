@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use av_graph::DisjointSets;
 use av_system::progress::Progress;
 use nalgebra::Vector3;
 use rayon::prelude::*;
@@ -509,38 +510,25 @@ impl Mesh {
     /// The triangles of the connected piece with the most points, in order. Pieces tie to the
     /// one with the lowest point. A point no triangle uses is a piece of its own.
     pub fn largest_component_triangles(&self) -> Vec<u32> {
-        let mut parent: Vec<u32> = (0..self.points.len() as u32).collect();
-        fn find(parent: &mut [u32], mut i: u32) -> u32 {
-            while parent[i as usize] != i {
-                parent[i as usize] = parent[parent[i as usize] as usize];
-                i = parent[i as usize];
-            }
-            i
-        }
+        let mut pieces = DisjointSets::new(self.points.len());
         for t in &self.triangles {
             for k in 1..3 {
-                let (a, b) = (find(&mut parent, t[0]), find(&mut parent, t[k]));
-                // The lowest point is the root, so a piece is named by it.
-                match a.cmp(&b) {
-                    std::cmp::Ordering::Less => parent[b as usize] = a,
-                    std::cmp::Ordering::Greater => parent[a as usize] = b,
-                    std::cmp::Ordering::Equal => {}
-                }
+                pieces.join(t[0] as usize, t[k] as usize);
             }
         }
-        let mut size = vec![0usize; self.points.len()];
-        for i in 0..self.points.len() as u32 {
-            size[find(&mut parent, i) as usize] += 1;
-        }
-        let mut best: Option<u32> = None;
-        for (root, &count) in size.iter().enumerate() {
-            if count > 0 && best.is_none_or(|b| count > size[b as usize]) {
-                best = Some(root as u32);
+        // (the root, the number of points)
+        let mut best: Option<(usize, usize)> = None;
+        for i in 0..self.points.len() {
+            let size = pieces.size(i);
+            if best.is_none_or(|(_, most)| size > most) {
+                best = Some((pieces.root(i), size));
             }
         }
-        let Some(best) = best else { return Vec::new() };
+        let Some((best, _)) = best else {
+            return Vec::new();
+        };
         (0..self.triangles.len() as u32)
-            .filter(|&i| find(&mut parent, self.triangles[i as usize][0]) == best)
+            .filter(|&i| pieces.root(self.triangles[i as usize][0] as usize) == best)
             .collect()
     }
 

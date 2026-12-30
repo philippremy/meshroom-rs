@@ -949,6 +949,7 @@ dependencies = [
  "av-camera",
  "av-core",
  "av-features",
+ "av-graph",
  "av-multiview",
  "av-numeric",
  "av-robust",
@@ -968,6 +969,7 @@ version = "3.4.0-develop"
 dependencies = [
  "av-camera",
  "av-core",
+ "av-graph",
  "av-image",
  "av-mvs",
  "av-numeric",

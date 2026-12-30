@@ -111,7 +111,7 @@ impl ChartKind {
     pub(super) fn gray(self) -> (usize, f64) {
         match self {
             // Upstream takes this one from the patch's sRGB value.
-            Self::Classic => (21, super::srgb_to_linear(122.0 / 255.0)),
+            Self::Classic => (21, av_image::to_linear_f64(122.0 / 255.0)),
             Self::DigitalSg => (28, luminance(DIGITAL_SG[28].lab[0])),
             Self::Vinyl => (3, luminance(VINYL[3].lab[0])),
         }

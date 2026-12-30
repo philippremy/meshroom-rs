@@ -9,7 +9,8 @@ use std::str::FromStr;
 
 use nalgebra::{DMatrix, Matrix3, RowVector3, Vector3};
 
-use super::{ChartKind, Checker, srgb_to_linear};
+use super::{ChartKind, Checker};
+use av_image::to_linear_f64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Method {
@@ -65,7 +66,7 @@ pub fn correction(checkers: &[(&Checker, f64)], method: Method) -> Result<Correc
     }
     let colors: Vec<RowVector3<f64>> = (0..count)
         .map(|k| {
-            let linear = |c: &Checker| RowVector3::from(c.colors[k].map(srgb_to_linear));
+            let linear = |c: &Checker| RowVector3::from(c.colors[k].map(to_linear_f64));
             let sum: RowVector3<f64> = checkers.iter().map(|(c, w)| linear(c) * *w).sum();
             sum / total
         })

@@ -39,14 +39,6 @@ pub struct Checker {
     pub colors: Vec<[f64; 3]>,
 }
 
-fn srgb_to_linear(v: f64) -> f64 {
-    if v <= 0.04045 {
-        v / 12.92
-    } else {
-        ((v + 0.055) / 1.055).powf(2.4)
-    }
-}
-
 /// How far the patches may be from the chart's colors after the best correction (CIEDE2000).
 /// Charts are about 1 off, other things 20 and more.
 const MISFIT: f64 = 10.0;

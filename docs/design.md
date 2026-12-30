@@ -19,7 +19,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-solver` | none: what upstream uses Ceres for | |
 | `av-cli` | cmdline (and logging setup) | core, telemetry |
 | `av-telemetry` | none: Meshroom's `core/stats.py`, and the channel described under [Telemetry](#telemetry) | core |
-| `av-image` | image, lensCorrectionProfile, sensorDB, imageMasking | core |
+| `av-image` | image, lensCorrectionProfile, sensorDB, imageMasking | |
 | `av-video` | none: what upstream reads videos with OpenCV for | |
 | `av-graph` | graph | core |
 | `av-robust` | robustEstimation | numeric |

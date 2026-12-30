@@ -186,6 +186,15 @@ pub fn read_mask(path: &Path, colors: &ColorConfig) -> Result<Mask, Error> {
     })
 }
 
+/// The inverse of the sRGB transfer function, in double precision, whose results differ.
+pub fn to_linear_f64(v: f64) -> f64 {
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
+
 /// The inverse of the sRGB transfer function.
 pub fn to_linear(v: f32) -> f32 {
     if v <= 0.040_45 {
@@ -196,7 +205,7 @@ pub fn to_linear(v: f32) -> f32 {
 }
 
 /// The sRGB transfer function.
-pub(crate) fn to_srgb(v: f32) -> f32 {
+pub fn to_srgb(v: f32) -> f32 {
     if v <= 0.003_130_8 {
         v * 12.92
     } else {
