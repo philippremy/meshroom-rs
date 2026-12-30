@@ -3,14 +3,12 @@
 
 use std::collections::BTreeMap;
 
-use av_camera::{rotation_exp, rotation_vector};
+use av_camera::{inverse_left_jacobian, left_jacobian, rotation_exp, rotation_vector};
 use av_core::IndexT;
 use av_graph::largest_component;
 use av_numeric::svd::svd;
-use av_solver::{Loss, Options, Problem, Robust, Termination};
+use av_solver::{CostFunction, Loss, Options, Problem, Robust, Termination};
 use nalgebra::{DMatrix, DVector, Matrix3, Vector3};
-
-use crate::bundle::RelativeRotation;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Method {
@@ -38,6 +36,50 @@ struct Link {
     j: usize,
     rotation: Matrix3<f64>,
     weight: f64,
+}
+
+/// How far the rotation between two views, `[rotation vector, ...]` each, is from a given one:
+/// the rotation vector of `R2 R1' M'`, times a weight.
+pub struct RelativeRotation {
+    pub second_from_first: Matrix3<f64>,
+    pub weight: f64,
+}
+
+impl CostFunction for RelativeRotation {
+    fn residual_size(&self) -> usize {
+        3
+    }
+
+    fn evaluate(
+        &self,
+        parameters: &[&[f64]],
+        residuals: &mut [f64],
+        jacobians: Option<&mut [&mut [f64]]>,
+    ) {
+        let turns = [
+            Vector3::from_column_slice(&parameters[0][..3]),
+            Vector3::from_column_slice(&parameters[1][..3]),
+        ];
+        let between = rotation_exp(&turns[1]) * rotation_exp(&turns[0]).transpose();
+        let error = rotation_vector(&(between * self.second_from_first.transpose()));
+        residuals.copy_from_slice((error * self.weight).as_slice());
+        let Some(jacobians) = jacobians else {
+            return;
+        };
+        let by_turn = inverse_left_jacobian(&error) * self.weight;
+        let by = [
+            -by_turn * between * left_jacobian(&turns[0]),
+            by_turn * left_jacobian(&turns[1]),
+        ];
+        for (block, by) in by.iter().enumerate() {
+            let width = parameters[block].len();
+            for i in 0..3 {
+                for j in 0..3 {
+                    jacobians[block][i * width + j] = by[(i, j)];
+                }
+            }
+        }
+    }
 }
 
 /// The rotation of every camera, up to one common rotation. Only cameras of the largest part

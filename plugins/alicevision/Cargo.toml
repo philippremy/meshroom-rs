@@ -22,6 +22,7 @@ av-calibration.workspace = true
 av-fusecut.workspace = true
 av-imageproc.workspace = true
 av-keyframe.workspace = true
+av-multiview.workspace = true
 av-mvs.workspace = true
 av-numeric.workspace = true
 av-system.workspace = true

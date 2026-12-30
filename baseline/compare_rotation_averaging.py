@@ -7,7 +7,7 @@ headers: those in tmp/eigen/eigen-3.4.0, or the folder that EIGEN names. In Cere
 Gauss-Newton steps, on upstream's own cost function and Ceres's robust loss, until nothing moves; so
 does the port here, though its programs stop where Ceres does, up to 0.002 radians from there.
 
-    cargo build --release -p av-sfm --example rotation_averaging
+    cargo build --release -p av-multiview --example rotation_averaging
     python3 -I baseline/compare_rotation_averaging.py
 """
 

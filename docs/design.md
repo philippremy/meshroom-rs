@@ -25,7 +25,7 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-robust` | robustEstimation | numeric |
 | `av-features` | feature | core, image |
 | `av-camera` | camera, geometry | core, image, robust |
-| `av-multiview` | multiview, linearProgramming | core, robust, camera |
+| `av-multiview` | multiview, linearProgramming | robust, graph, camera, solver |
 | `av-sfmdata` | sfmData, sfmDataIO | core, image, camera, features |
 | `av-ingest` | cameraInit, dataio, featureEngine | sfmdata and below |
 | `av-imageproc` | imageProcessing | sfmdata and below |

@@ -1,5 +1,5 @@
 // Upstream's side of baseline/compare_rotation_averaging.py: its L2 rotation averaging, with the
-// refinement, on relations read from a file. The port's is crates/av-sfm/examples/rotation_averaging.rs.
+// refinement, on relations read from a file. The port's is crates/av-multiview/examples/rotation_averaging.rs.
 
 #include <aliceVision/multiview/rotationAveraging/l2.hpp>
 

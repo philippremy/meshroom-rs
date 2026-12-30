@@ -19,7 +19,7 @@ use nalgebra::{Matrix3, Vector2, Vector3};
 use rayon::prelude::*;
 
 use crate::bundle::{self, BundleOptions, States};
-use crate::rotation_averaging::{Method, Relation, average};
+use av_multiview::rotation_averaging::{Method, Relation, average};
 
 /// A model has to fit this many times the points that determine it.
 const SUPPORT: f64 = 2.5;

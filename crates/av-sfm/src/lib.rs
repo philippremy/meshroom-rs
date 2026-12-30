@@ -15,7 +15,6 @@ pub mod nodal;
 pub mod panorama;
 pub mod relative_pose;
 pub mod resection;
-pub mod rotation_averaging;
 mod score;
 pub mod similarity;
 pub mod smoothness;

@@ -14,6 +14,7 @@ use av_camera::{
 };
 use av_core::IndexT;
 use av_mesh::{Hit, RayMesh};
+use av_multiview::rotation_averaging::RelativeRotation;
 use av_sfmdata::{Pose, SfmData, SurveyPoint, View};
 use av_solver::{
     BlockId, CostFunction, Loss, Manifold, Options, Problem, Robust, Summary, Termination,
@@ -359,47 +360,6 @@ impl CostFunction for Match {
             for i in 0..3 {
                 add(poses[0], i, by_first.column(i).into_owned());
                 add(poses[1], i, by_second.column(i).into_owned());
-            }
-        }
-    }
-}
-
-/// How far the rotation between two views, `[rotation vector, ...]` each, is from a given one:
-/// the rotation vector of `R2 R1' M'`, times a weight.
-pub(crate) struct RelativeRotation {
-    pub second_from_first: Matrix3<f64>,
-    pub weight: f64,
-}
-
-impl CostFunction for RelativeRotation {
-    fn residual_size(&self) -> usize {
-        3
-    }
-
-    fn evaluate(
-        &self,
-        parameters: &[&[f64]],
-        residuals: &mut [f64],
-        jacobians: Option<&mut [&mut [f64]]>,
-    ) {
-        let turns = [turn_of(parameters[0]), turn_of(parameters[1])];
-        let between = rotation_exp(&turns[1]) * rotation_exp(&turns[0]).transpose();
-        let error = rotation_vector(&(between * self.second_from_first.transpose()));
-        residuals.copy_from_slice((error * self.weight).as_slice());
-        let Some(jacobians) = jacobians else {
-            return;
-        };
-        let by_turn = inverse_left_jacobian(&error) * self.weight;
-        let by = [
-            -by_turn * between * left_jacobian(&turns[0]),
-            by_turn * left_jacobian(&turns[1]),
-        ];
-        for (block, by) in by.iter().enumerate() {
-            let width = parameters[block].len();
-            for i in 0..3 {
-                for j in 0..3 {
-                    jacobians[block][i * width + j] = by[(i, j)];
-                }
             }
         }
     }

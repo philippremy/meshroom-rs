@@ -251,6 +251,7 @@ dependencies = [
  "av-keyframe",
  "av-matching",
  "av-mesh",
+ "av-multiview",
  "av-mvs",
  "av-numeric",
  "av-panorama",
@@ -987,8 +988,12 @@ dependencies = [
 name = "av-multiview"
 version = "3.4.0-develop"
 dependencies = [
+ "av-camera",
+ "av-core",
+ "av-graph",
  "av-numeric",
  "av-robust",
+ "av-solver",
  "nalgebra",
 ]
 

@@ -8,6 +8,10 @@ license.workspace = true
 publish = false
 
 [dependencies]
+av-camera.workspace = true
+av-core.workspace = true
+av-graph.workspace = true
 av-numeric.workspace = true
 av-robust.workspace = true
+av-solver.workspace = true
 nalgebra.workspace = true

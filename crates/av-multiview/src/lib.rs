@@ -11,6 +11,7 @@ mod linear;
 mod nview;
 mod polynomial;
 mod relative;
+pub mod rotation_averaging;
 
 pub use absolute::three_point_poses;
 pub use essential::{five_points, five_points_rays};

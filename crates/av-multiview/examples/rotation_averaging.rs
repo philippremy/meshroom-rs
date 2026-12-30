@@ -2,7 +2,7 @@
 //! reads the relations (first, second, weight and nine numbers by rows, a line each) from a file
 //! and prints each camera's rotation from that of the first.
 
-use av_sfm::rotation_averaging::{Method, Relation, average_until};
+use av_multiview::rotation_averaging::{Method, Relation, average_until};
 use av_solver::Options;
 use nalgebra::Matrix3;
 
