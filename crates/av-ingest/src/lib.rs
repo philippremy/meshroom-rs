@@ -1,4 +1,4 @@
-//! Turning input images and videos into views, intrinsics and features.
+//! Turning input images into views, intrinsics and features, and reading laser scans.
 //!
 //! Ports the upstream modules: cameraInit, dataio, featureEngine.
 

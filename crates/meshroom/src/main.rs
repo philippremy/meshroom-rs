@@ -1,5 +1,4 @@
-//! Meshroom: AliceVision's pipelines as a graph. So far it opens and shows
-//! projects, and changes nothing.
+//! Meshroom: AliceVision's pipelines as a graph, to edit, compute and look at.
 
 // A window, not a console, on Windows. Debug builds keep the console, for
 // the log.

@@ -1,5 +1,5 @@
-//! Writing images, so far those of one channel as depth maps are: EXR, with attributes in the
-//! header.
+//! Writing images: EXR with attributes in its header, of one channel, as depth maps are, or of
+//! colors, and JPEG, PNG and TIFF.
 
 use std::collections::BTreeMap;
 use std::fs;

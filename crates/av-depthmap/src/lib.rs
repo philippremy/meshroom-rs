@@ -1,6 +1,6 @@
 //! Depth maps on the GPU: upstream's `depthMap` library, with kernels in CubeCL.
 //!
-//! A prototype: the normal map kernel, and semi-global matching from the images to a depth map.
+//! From the images to a depth map by semi-global matching, its refinement, and the normal map.
 
 #[cfg(any(feature = "cuda", feature = "rocm", feature = "vulkan"))]
 use av_gpu as _;

@@ -1,6 +1,6 @@
 [package]
 name = "av-ingest"
-description = "Turning input images and videos into views, intrinsics and features"
+description = "Turning input images into views, intrinsics and features, and reading laser scans"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

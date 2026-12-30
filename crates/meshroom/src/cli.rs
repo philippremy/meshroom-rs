@@ -8,7 +8,7 @@ use tracing::Level;
 
 use crate::model::Document;
 
-/// Upstream's flags that are recognised but do nothing yet.
+/// Upstream's flags that are recognised, but refused.
 const NOT_YET: [(&str, &str); 10] = [
     ("import", "--import"),
     ("importRecursive", "--importRecursive"),

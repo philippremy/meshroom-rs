@@ -1,6 +1,6 @@
 [package]
 name = "av-core"
-description = "Shared foundations: system information, containers, numerics"
+description = "Shared foundations: identifiers, hashing, versions, enums with names"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

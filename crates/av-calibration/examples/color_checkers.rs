@@ -1,7 +1,7 @@
 //! Finds the charts in the images `baseline/compare_color_checkers.py` made, and the
 //! corrections for the colors it made.
 //!
-//! `cargo run --release -p av-ingest --example color_checkers -- <folder>`
+//! `cargo run --release -p av-calibration --example color_checkers -- <folder>`
 
 use std::path::Path;
 

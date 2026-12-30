@@ -1,6 +1,6 @@
 [package]
 name = "av-graph"
-description = "Graphs: connected parts and the minimum cut"
+description = "Graphs: connected parts, disjoint sets and the minimum cut"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

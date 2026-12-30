@@ -1,6 +1,6 @@
 [package]
 name = "av-numeric"
-description = "Numerics: singular values, projection matrices, random numbers"
+description = "Numerics: singular values, projection matrices, hulls, angles, random numbers"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

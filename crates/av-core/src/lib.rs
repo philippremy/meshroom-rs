@@ -1,6 +1,6 @@
 //! Shared foundations: identifiers, hashing, versions, enums with names, numbers as text.
 //!
-//! Ports the upstream modules: system, stl, utils, numeric.
+//! Ports the upstream modules: stl, utils.
 
 mod format;
 mod hash;

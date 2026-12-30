@@ -93,9 +93,9 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 # GPU kernels written in Rust. Backends are chosen per platform by av-depthmap.
 cubecl = { version = "0.11.4", default-features = false, features = ["std", "stdlib"] }
 exr = "1.74"
-# Only the dense factorisations; our own loops do the threading.
 # Half floats, the CubeCL type: depth map images are stored and interpolated in them.
 half = "2.7"
+# Only the dense factorisations; our own loops do the threading.
 faer = { version = "0.24", default-features = false, features = ["std", "linalg"] }
 kamadak-exif = "0.6"
 # The text prompt's tokens (segmentation plugin). Only what reads SAM 3's tokenizer.json, in

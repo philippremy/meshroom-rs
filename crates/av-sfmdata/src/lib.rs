@@ -72,7 +72,7 @@ pub struct View {
     pub image_group: Option<IndexT>,
     pub intrinsic: Option<IndexT>,
     pub resection: Option<IndexT>,
-    /// For a view in a rig: its pose is solved on its own for now.
+    /// For a view in a rig: its pose is solved on its own.
     pub independent_pose: bool,
     pub image: ImageInfo,
     pub ancestors: Vec<IndexT>,
