@@ -29,9 +29,8 @@ A Rust rewrite of [AliceVision](https://github.com/alicevision/AliceVision). A v
 
 ## Deferred
 
-- The DepthMap library and its software (CUDA only; upstream's AdaptiveCpp port for macOS has not landed).
-- CUDA dependencies such as PopSift.
-- A cross-platform GPGPU solution: to be discussed later.
+- CUDA code of upstream's such as PopSift. Depth maps are computed with CubeCL instead (`av-depthmap`).
+- A C or C++ API (`api/`).
 
 ## Layout
 
