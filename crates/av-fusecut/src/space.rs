@@ -175,12 +175,9 @@ fn seen_under_angle(sfm: &SfmData, landmark: &Landmark, least: f64) -> bool {
         })
         .collect();
     rays.iter().enumerate().any(|(i, a)| {
-        rays.iter().enumerate().any(|(j, b)| {
-            i != j && {
-                let cosine = a.dot(b) / (a.norm() * b.norm());
-                cosine.clamp(-1.0 + 1e-8, 1.0 - 1e-8).acos().to_degrees() >= least
-            }
-        })
+        rays.iter()
+            .enumerate()
+            .any(|(j, b)| i != j && av_numeric::angle_between(a, b) >= least)
     })
 }
 

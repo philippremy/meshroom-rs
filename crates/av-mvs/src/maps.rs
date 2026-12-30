@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use av_image::{Attribute, Storage, exr_attributes, write_exr_channel, write_exr_rgb};
+use av_numeric::inverse;
 use nalgebra::Matrix3;
 
-use crate::geometry::inverse;
 use crate::{Camera, TileParams};
 
 /// The maps of one view, one value per `step` pixels of the processed image each way.

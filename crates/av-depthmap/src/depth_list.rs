@@ -6,8 +6,9 @@
 
 use std::ops::Range;
 
-use av_mvs::geometry::{angle_between, line_in_image};
+use av_mvs::geometry::line_in_image;
 use av_mvs::{Camera, Cameras, Region, ViewAngles};
+use av_numeric::angle_or_zero;
 use av_sfmdata::{Observation, SfmData};
 use nalgebra::{Vector2, Vector3};
 
@@ -201,7 +202,7 @@ fn epipolar_depths(
         if !tc.contains(pixel) {
             continue;
         }
-        let angle = angle_between(&ray, &tc.ray(pixel)) as f32;
+        let angle = angle_or_zero(&ray, &tc.ray(pixel)) as f32;
         if angle < settings.angles.min || angle > settings.angles.max {
             continue;
         }

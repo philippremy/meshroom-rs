@@ -3,7 +3,6 @@
 //! Ports the upstream module sfm.
 
 pub mod align;
-mod area;
 pub mod bootstrap;
 pub mod bundle;
 pub mod colorize;
@@ -22,5 +21,4 @@ pub mod statistics;
 pub mod transfer;
 pub mod triangulation;
 
-pub use area::hull_area;
 pub use score::coverage_score;

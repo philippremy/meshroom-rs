@@ -8,10 +8,11 @@ use std::path::{Path, PathBuf};
 
 use av_camera::Intrinsic;
 use av_core::IndexT;
+use av_numeric::{inverse, projection::decompose_by_rows};
 use av_sfmdata::{Pose, SfmData};
 use nalgebra::{Matrix3, Matrix3x4, Vector2, Vector3};
 
-use crate::geometry::{inverse, lines_meet};
+use crate::geometry::lines_meet;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -61,7 +62,7 @@ impl Camera {
         (width, height): (u32, u32),
         projection: Matrix3x4<f64>,
     ) -> Option<Self> {
-        let (calibration, rotation, center) = decompose(&projection)?;
+        let (calibration, rotation, center) = decompose_by_rows(&projection)?;
         let inverse_rotation = inverse(&rotation)?;
         let pixel_to_ray = inverse_rotation * inverse(&calibration)?;
         Some(Self {
@@ -124,46 +125,6 @@ impl Camera {
             other_ray + other.center,
         )
     }
-}
-
-/// Splits a projection matrix into calibration, rotation and center, with a positive focal
-/// length along both axes.
-fn decompose(p: &Matrix3x4<f64>) -> Option<(Matrix3<f64>, Matrix3<f64>, Vector3<f64>)> {
-    let h: Matrix3<f64> = p.fixed_view::<3, 3>(0, 0).into_owned();
-    let row = |i: usize| Vector3::new(h[(i, 0)], h[(i, 1)], h[(i, 2)]);
-    // Gram-Schmidt from the last row up gives the rotation's rows; the dot products with them
-    // give the upper triangular calibration.
-    let (a1, a2, a3) = (row(2), row(1), row(0));
-    let projected = |onto: Vector3<f64>, v: Vector3<f64>| onto * (onto.dot(&v) / onto.dot(&onto));
-    let e1 = a1.normalize();
-    let e2 = (a2 - projected(e1, a2)).normalize();
-    let e3 = (a3 - projected(e1, a3) - projected(e2, a3)).normalize();
-    let mut rotation = Matrix3::from_rows(&[e3.transpose(), e2.transpose(), e1.transpose()]);
-    let mut calibration = Matrix3::new(
-        e3.dot(&a3),
-        e2.dot(&a3),
-        e1.dot(&a3),
-        0.0,
-        e2.dot(&a2),
-        e1.dot(&a2),
-        0.0,
-        0.0,
-        e1.dot(&a1),
-    );
-    let scale = calibration[(2, 2)];
-    if scale == 0.0 {
-        return None;
-    }
-    calibration /= scale.abs();
-    for (axis, flip) in [(0, [-1.0, -1.0, 1.0]), (1, [1.0, -1.0, -1.0])] {
-        if calibration[(axis, axis)] < 0.0 {
-            let d = Matrix3::from_diagonal(&Vector3::from(flip));
-            calibration *= d;
-            rotation = d * rotation;
-        }
-    }
-    let center = inverse(&-h)? * p.column(3);
-    Some((calibration, rotation, center))
 }
 
 /// The cameras of all views that have a pose and an intrinsic, in the order of their views.
@@ -338,24 +299,4 @@ fn image_files(folder: &Path) -> Result<Vec<PathBuf>, Error> {
     }
     files.sort();
     Ok(files)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn decomposing_gives_the_parts_back() {
-        let calibration = Matrix3::new(800.0, 0.0, 320.0, 0.0, 790.0, 240.0, 0.0, 0.0, 1.0);
-        let rotation = *nalgebra::Rotation3::from_euler_angles(0.3, -0.2, 1.1).matrix();
-        let center = Vector3::new(1.0, -2.0, 0.5);
-        let mut extrinsic = Matrix3x4::zeros();
-        extrinsic.fixed_view_mut::<3, 3>(0, 0).copy_from(&rotation);
-        extrinsic.set_column(3, &-(rotation * center));
-        // A projection matrix is the same camera at any scale.
-        let (k, r, c) = decompose(&(calibration * extrinsic * 2.5)).unwrap();
-        assert!((k - calibration).norm() < 1e-9);
-        assert!((r - rotation).norm() < 1e-12);
-        assert!((c - center).norm() < 1e-12);
-    }
 }

@@ -124,28 +124,6 @@ pub(super) fn area(polygon: &[Vector2<f64>]) -> f64 {
     twice.abs() / 2.0
 }
 
-/// The area of the convex hull.
-pub(super) fn hull_area(points: &[Vector2<f64>]) -> f64 {
-    let mut sorted = points.to_vec();
-    sorted.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
-    let mut hull: Vec<Vector2<f64>> = Vec::new();
-    let half = |points: &mut dyn Iterator<Item = &Vector2<f64>>, hull: &mut Vec<_>| {
-        let start = hull.len();
-        for &p in points {
-            while let [.., a, b] = hull[start..]
-                && cross(b - a, p - b) <= 0.0
-            {
-                hull.pop();
-            }
-            hull.push(p);
-        }
-        hull.pop();
-    };
-    half(&mut sorted.iter(), &mut hull);
-    half(&mut sorted.iter().rev(), &mut hull);
-    area(&hull)
-}
-
 /// Whether a polygon turns only one way, and at each corner.
 pub(super) fn is_convex(polygon: &[Vector2<f64>]) -> bool {
     let count = polygon.len();

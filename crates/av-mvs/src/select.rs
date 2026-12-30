@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use av_numeric::angle_between;
 use av_sfmdata::{Observation, SfmData, View};
 use nalgebra::Vector3;
 
@@ -29,14 +30,6 @@ fn ray(sfm: &SfmData, view: &View, observation: &Observation) -> Option<Vector3<
     let (intrinsic, pose) = sfm.camera(view)?;
     let ray = intrinsic.back_project(observation.position);
     Some((pose.rotation.transpose() * ray).normalize())
-}
-
-fn angle(a: &Vector3<f64>, b: &Vector3<f64>) -> f64 {
-    let cosine = a.dot(b) / (a.norm() * b.norm());
-    cosine
-        .clamp(-1.0 + 1.0e-8, 1.0 - 1.0e-8)
-        .acos()
-        .to_degrees()
 }
 
 /// Calls `pair` with the index of another camera and the angle between the rays, for every
@@ -68,7 +61,7 @@ fn shared_points(
                 continue;
             };
             if let Some(other_ray) = ray(sfm, &sfm.views[&other_id], other) {
-                pair(index, angle(&own_ray, &other_ray));
+                pair(index, angle_between(&own_ray, &other_ray));
             }
         }
     }

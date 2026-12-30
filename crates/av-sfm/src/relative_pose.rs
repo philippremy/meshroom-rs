@@ -6,12 +6,10 @@ use av_camera::{Intrinsic, rotation_exp, rotation_log};
 use av_core::IndexT;
 use av_multiview::kernels::RayKernel;
 use av_multiview::motion_from_essential;
-use av_numeric::random::Mt19937;
+use av_numeric::{hull_area, random::Mt19937};
 use av_robust::acransac;
 use nalgebra::{Matrix3, Vector2, Vector3};
 use serde::{Deserialize, Serialize};
-
-use crate::hull_area;
 
 #[derive(Clone, Debug)]
 pub struct Options {

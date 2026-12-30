@@ -11,6 +11,7 @@ publish = false
 av-core.workspace = true
 av-image.workspace = true
 av-mvs.workspace = true
+av-numeric.workspace = true
 av-sfmdata.workspace = true
 av-telemetry.workspace = true
 cubecl.workspace = true

@@ -1,6 +1,6 @@
 //! A camera as the kernels see it.
 
-use av_mvs::geometry::inverse;
+use av_numeric::inverse;
 use cubecl::prelude::*;
 use nalgebra::{Matrix3x4, Vector3};
 

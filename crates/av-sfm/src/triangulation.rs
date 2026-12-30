@@ -7,7 +7,7 @@ use av_core::IndexT;
 use av_matching::tracks::{StoredTrack, StoredTracks};
 use av_mesh::RayMesh;
 use av_multiview::point_from_rays;
-use av_numeric::random::Mt19937;
+use av_numeric::{angle_between, random::Mt19937};
 use av_robust::{Kernel, LeastSquaresKernel, lo_ransac};
 use av_sfmdata::{Landmark, Observation, Pose, SfmData};
 use av_system::progress::Progress;
@@ -52,12 +52,6 @@ pub fn cameras(sfm: &SfmData) -> BTreeMap<IndexT, Camera<'_>> {
             Some((id, Camera { intrinsic, pose }))
         })
         .collect()
-}
-
-/// The angle between two directions, in degrees, kept just off 0 and 180 as upstream does.
-pub fn angle_between(a: &Vector3<f64>, b: &Vector3<f64>) -> f64 {
-    let cosine = a.dot(b) / (a.norm() * b.norm());
-    cosine.clamp(-1.0 + 1e-8, 1.0 - 1e-8).acos().to_degrees()
 }
 
 /// One track's observations in views that have a camera.

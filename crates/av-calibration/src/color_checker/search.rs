@@ -4,11 +4,12 @@
 //! After OpenCV's `mcc` module, by P. D. Marrero Fernández and others ("Fast and Robust Multiple
 //! ColorChecker Detection using Deep Convolutional Neural Networks", 2018), without the network.
 
+use av_numeric::hull_area;
 use nalgebra::{Matrix3, Vector2, Vector3};
 use rayon::prelude::*;
 
 use super::chart::ChartKind;
-use super::contours::{Region, area, find_contours, hull_area, is_convex, simplify};
+use super::contours::{Region, area, find_contours, is_convex, simplify};
 use super::geometry::{apply, between, fit};
 use super::prepare::{Prepared, dark, prepare};
 use super::srgb_to_linear;

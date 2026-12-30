@@ -14,9 +14,9 @@ use nalgebra::{Vector2, Vector3};
 use rayon::prelude::*;
 
 use crate::hexahedron::{self, Hexahedron};
-use av_mvs::geometry::angle_between_vectors;
 use av_mvs::pixel_size;
 use av_mvs::{Camera, Cameras};
+use av_numeric::angle_or_zero_divided;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -660,7 +660,7 @@ impl PointCloud {
                         if a == b {
                             continue;
                         }
-                        let angle = angle_between_vectors(
+                        let angle = angle_or_zero_divided(
                             &(cameras.cameras[a as usize].center - coords[i]),
                             &(cameras.cameras[b as usize].center - coords[i]),
                         );

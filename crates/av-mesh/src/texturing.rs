@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use av_image::{ColorConfig, Filter, Storage, downscale_with, read_linear_rgba, write_exr_rgb};
+use av_numeric::angle_or_zero_divided;
 use av_system::progress::Progress;
 use nalgebra::{Vector2, Vector3};
 use rayon::prelude::*;
@@ -275,7 +276,7 @@ fn choose(
         }
         if params.angle_hard_threshold != 0.0 {
             let to_camera = (views.cameras.cameras[camera].center - centre).normalize();
-            if angle_between(&normal, &to_camera) > params.angle_hard_threshold {
+            if angle_or_zero_divided(&normal, &to_camera) > params.angle_hard_threshold {
                 continue;
             }
         }
@@ -311,17 +312,6 @@ fn choose(
         k += 1;
     }
     out
-}
-
-/// The angle in degrees between two directions.
-fn angle_between(a: &Vector3<f64>, b: &Vector3<f64>) -> f64 {
-    let (a, b) = (a.normalize(), b.normalize());
-    let angle = a.dot(&b).acos();
-    if angle.is_nan() {
-        0.0
-    } else {
-        (angle / (std::f64::consts::PI / 180.0)).abs()
-    }
 }
 
 /// A triangle ready to be drawn into a texture.

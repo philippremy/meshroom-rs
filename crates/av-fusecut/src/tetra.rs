@@ -289,7 +289,7 @@ impl<'a> Tetrahedralization<'a> {
         let normal = (b - a).normalize().cross(&(c - a).normalize()).normalize();
         let acute = |centre: Vector3<f64>| {
             let mut angle =
-                av_mvs::geometry::angle_between_vectors(&normal, &(a - centre).normalize()).abs();
+                av_numeric::angle_or_zero_divided(&normal, &(a - centre).normalize()).abs();
             if angle > 90.0 {
                 angle = 180.0 - angle;
             }

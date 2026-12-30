@@ -11,6 +11,7 @@ publish = false
 av-camera.workspace = true
 av-core.workspace = true
 av-image.workspace = true
+av-numeric.workspace = true
 av-sfmdata.workspace = true
 nalgebra.workspace = true
 rayon.workspace = true
