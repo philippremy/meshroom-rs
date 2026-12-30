@@ -82,4 +82,4 @@ Each has the modules of upstream that belong together. A crate may use those abo
 
 ## More
 
-The details are in [agents](agents/README.md), by topic.
+The details are in [agents](agents/README.md), by topic. [Known bugs](bugs.md) have a page of their own.

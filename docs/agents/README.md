@@ -20,4 +20,5 @@ What to know before changing something, by topic. The pages in [docs](..) are th
 | Meshroom: engine, interface, packages, command line | [meshroom.md](meshroom.md) |
 | Segmentation, depth estimation, depth map filling, scene preview | [plugins.md](plugins.md) |
 | Everything that is missing | [gaps.md](gaps.md) |
+| Known bugs, with fixes and tests | [bugs.md](bugs.md) |
 | Upstream's bugs and quirks, kept and fixed | [upstream-quirks.md](upstream-quirks.md) |
