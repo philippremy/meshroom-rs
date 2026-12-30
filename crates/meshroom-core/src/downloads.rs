@@ -521,9 +521,10 @@ mod tests {
     #[test]
     #[ignore]
     fn the_vocabulary_tree_downloads() {
-        if env::var_os("MESHROOM_DOWNLOAD_CHECK").is_none() {
-            return;
-        }
+        assert!(
+            env::var_os("MESHROOM_DOWNLOAD_CHECK").is_some(),
+            "set MESHROOM_DOWNLOAD_CHECK=1"
+        );
         let folder = scratch("fetch");
         let received = AtomicU64::new(0);
         let path = VOCABULARY_TREE

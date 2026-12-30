@@ -1,16 +1,7 @@
 //! Alembic files written by older versions of upstream load as the same scene as their `.sfm`
-//! twins. The files are in upstream's sources (`sfmDataIO/compatibilityData`), which are not
-//! part of this repository: the test passes without them.
-
-use std::path::{Path, PathBuf};
+//! twins. The files are upstream's (`sfmDataIO/compatibilityData`).
 
 use av_sfmdata::{SfmData, load};
-
-fn folder() -> Option<PathBuf> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let folder = root.join("tmp/upstream/AliceVision/src/aliceVision/sfmDataIO/compatibilityData");
-    folder.is_dir().then_some(folder)
-}
 
 /// Values the Alembic file keeps in single precision, and the flag upstream's own test does
 /// not compare either.
@@ -83,13 +74,9 @@ fn assert_same(abc: &SfmData, json: &SfmData, version: &str) {
 
 #[test]
 fn old_files_load() {
-    let Some(folder) = folder() else {
-        eprintln!("upstream's compatibility files are not there: skipped");
-        return;
-    };
+    let folder = av_testdata::path("sfm-compatibility");
     for version in [
         "1.2.0", "1.2.1", "1.2.2", "1.2.3", "1.2.4", "1.2.5", "1.2.6", "1.2.8", "1.2.11", "1.2.12",
-        "1.2.14",
     ] {
         let abc = load(&folder.join(format!("scene_v{version}.abc"))).unwrap();
         let json = load(&folder.join(format!("scene_v{version}.json"))).unwrap();

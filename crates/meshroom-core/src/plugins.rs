@@ -626,9 +626,10 @@ mod tests {
     #[ignore]
     fn the_plugins_downloads_work() {
         use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-        if env::var_os("MESHROOM_DOWNLOAD_CHECK").is_none() {
-            return;
-        }
+        assert!(
+            env::var_os("MESHROOM_DOWNLOAD_CHECK").is_some(),
+            "set MESHROOM_DOWNLOAD_CHECK=1"
+        );
         let folder = downloads::folder().unwrap();
         for download in installed().loaded.iter().flat_map(|p| &p.downloads) {
             let received = AtomicU64::new(0);

@@ -2,8 +2,7 @@
 //!
 //!     baseline/meshroom.sh shots project tmp/datasets/monstree/mini6 SfMExpanding
 //!
-//! It is not checked in, as the image paths are part of the ids. Without it the
-//! test says so and passes.
+//! It is not checked in, as the image paths are part of the ids.
 
 use std::{
     collections::HashMap,
@@ -39,12 +38,11 @@ fn argument<'a>(line: &'a str, name: &str) -> &'a str {
 }
 
 #[test]
+#[ignore = "needs a project upstream computed"]
 fn same_ids_and_command_lines() {
     let path = project_path();
-    let Ok(text) = fs::read_to_string(&path) else {
-        eprintln!("skipped: no {}", path.display());
-        return;
-    };
+    let text = fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("{}: {error} (see above how it is made)", path.display()));
     let project = Project::parse(&text).unwrap();
     assert_eq!(project.to_text(), text, "saving changes the file");
 
@@ -124,10 +122,7 @@ fn installed_templates() {
         || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/bundler/data/templates"),
         PathBuf::from,
     );
-    let Ok(entries) = std::fs::read_dir(&folder) else {
-        println!("skipped: no {}", folder.display());
-        return;
-    };
+    let entries = std::fs::read_dir(&folder).unwrap();
     let registry = builtin();
     let mut unknown = std::collections::BTreeSet::new();
     let mut count = 0;

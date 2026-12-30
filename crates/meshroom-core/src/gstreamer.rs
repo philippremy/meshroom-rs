@@ -185,9 +185,10 @@ mod tests {
     #[test]
     #[ignore]
     fn gstreamer_downloads() {
-        if env::var_os("MESHROOM_DOWNLOAD_CHECK").is_none() {
-            return;
-        }
+        assert!(
+            env::var_os("MESHROOM_DOWNLOAD_CHECK").is_some(),
+            "set MESHROOM_DOWNLOAD_CHECK=1"
+        );
         let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../tmp/meshroom-test/downloads/gstreamer");
         let _ = fs::remove_dir_all(&folder);

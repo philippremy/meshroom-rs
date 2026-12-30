@@ -43,6 +43,7 @@ av-sfmdata = { path = "crates/av-sfmdata" }
 av-solver = { path = "crates/av-solver" }
 av-system = { path = "crates/av-system" }
 av-telemetry = { path = "crates/av-telemetry" }
+av-testdata = { path = "crates/av-testdata" }
 av-video = { path = "crates/av-video" }
 meshroom-core = { path = "crates/meshroom-core" }
 meshroom-plugin = { path = "crates/meshroom-plugin" }

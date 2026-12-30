@@ -1,0 +1,10 @@
+[package]
+name = "av-testdata"
+description = "Finds the test data that is not next to the tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]

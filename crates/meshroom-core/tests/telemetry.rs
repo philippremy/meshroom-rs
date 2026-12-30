@@ -1,7 +1,6 @@
 //! Computes the first nodes of the baseline's project with the port's programs, which report
 //! to Meshroom while they run: hello, progress, samples and logs, and the statistics file
-//! they write themselves. Without the project or the port's links the test says so and
-//! passes.
+//! they write themselves.
 
 use std::{collections::HashMap, fs, path::PathBuf, sync::mpsc, time::Duration};
 
@@ -33,15 +32,18 @@ fn port() -> Option<PathBuf> {
 }
 
 #[test]
+#[ignore = "needs a project upstream computed and the port's programs built"]
 fn the_ports_programs_report() {
     let (source, install) = (
         root().join("meshroom/projects/shots/shots.mg"),
         root().join("baseline/install"),
     );
-    let Some(bin) = port().filter(|_| source.exists()) else {
-        eprintln!("skipped: no computed project, or the port is not built");
-        return;
-    };
+    assert!(
+        source.exists(),
+        "needs upstream's project:\n    \
+         baseline/meshroom.sh shots project tmp/datasets/monstree/mini6 SfMExpanding"
+    );
+    let bin = port().expect("the port's programs, which `cargo build` makes");
     let work = root().join("test-telemetry");
     let _ = fs::remove_dir_all(&work);
     fs::create_dir_all(&work).unwrap();

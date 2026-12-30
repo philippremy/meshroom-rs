@@ -125,6 +125,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | Gap | Why | Where |
 | --- | --- | --- |
 | Alembic (`.abc`) is pure Rust and Ogawa only: HDF5 archives and wide-string properties are refused, and object hashes are written as zeros (no reader checks them) | HDF5 is a C library; nothing Meshroom produces uses the rest | `av-alembic`, `av-sfmdata/src/abc/` |
+| Reading older scenes is compared with upstream's files of versions 1.2.0 to 1.2.12, not 1.2.14 | Upstream's own tests write that one, so it is not in its repository | `av-sfmdata/tests/abc.rs` |
 | `exportAnimatedCamera` writes only `--undistortedImageType` jpg, png and exr (not tif and the other types), and skips cameras that are not pinhole-like with a warning | Upstream casts every camera to `Pinhole` unchecked | `programs/export_animated_camera.rs` |
 | `exportMeshroomMaya`'s proxies and thumbnails are checked against upstream only on the six Monstree views: the JPEG files differ by the encoder (mean 0.013 on the proxies) | The resampling is upstream's, the JPEG encoder is not | `programs/export_meshroom_maya.rs` |
 

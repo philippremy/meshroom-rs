@@ -428,13 +428,12 @@ mod tests {
         }
     }
 
-    /// The reconstruction of the project upstream computed, when it is there.
+    /// The reconstruction of the project upstream computed.
     #[test]
+    #[ignore = "needs a project upstream computed"]
     fn a_reconstruction() {
-        let Some(project) = std::env::var_os("MESHROOM_REFERENCE") else {
-            println!("skipped: MESHROOM_REFERENCE is not set");
-            return;
-        };
+        let project =
+            std::env::var_os("MESHROOM_REFERENCE").expect("MESHROOM_REFERENCE, the project's path");
         let document = crate::model::Document::open(Path::new(&project)).unwrap();
         let node = document
             .default_scene_node()

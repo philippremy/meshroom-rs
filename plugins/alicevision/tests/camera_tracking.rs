@@ -296,12 +296,12 @@ fn the_template_with_a_calibration_follows_the_camera() {
 #[test]
 #[ignore = "takes minutes, a GPU, the depth estimation plugin and its model"]
 fn the_template_with_depths_follows_the_camera() {
-    let model = std::env::var(DEPTH_MODEL).ok();
-    if model.is_none() || registry().get("DepthAnything3").is_none() {
-        println!("skipped: no depth estimation plugin or model");
-        return;
-    }
-    follow(Some(&lens()), model);
+    let model = std::env::var(DEPTH_MODEL).expect(DEPTH_MODEL);
+    assert!(
+        registry().get("DepthAnything3").is_some(),
+        "no depth estimation plugin"
+    );
+    follow(Some(&lens()), Some(model));
 }
 
 #[test]

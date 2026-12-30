@@ -1,7 +1,6 @@
 //! Computes the first nodes of the project upstream computed on the baseline
 //! (see `upstream.rs`), in a copy of it, with the baseline's programs, and
-//! compares what was written with what upstream wrote. Without them the test
-//! says so and passes.
+//! compares what was written with what upstream wrote.
 
 use std::{
     collections::HashMap,
@@ -30,15 +29,17 @@ fn status(folder: &Path, file: &str) -> ChunkStatus {
 }
 
 #[test]
+#[ignore = "needs upstream's build and a project it computed"]
 fn computes_as_upstream() {
     let (source, install) = (
         root().join("meshroom/projects/shots/shots.mg"),
         root().join("baseline/install"),
     );
-    if !source.exists() || !install.join("bin/aliceVision_cameraInit").exists() {
-        eprintln!("skipped: no computed project or baseline");
-        return;
-    }
+    assert!(
+        source.exists() && install.join("bin/aliceVision_cameraInit").exists(),
+        "needs upstream's build (baseline/README.md) and its project:\n    \
+         baseline/meshroom.sh shots project tmp/datasets/monstree/mini6 SfMExpanding"
+    );
     let work = root().join("test-compute");
     let _ = fs::remove_dir_all(&work);
     fs::create_dir_all(&work).unwrap();

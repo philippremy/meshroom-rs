@@ -1104,6 +1104,7 @@ dependencies = [
  "av-features",
  "av-image",
  "av-numeric",
+ "av-testdata",
  "nalgebra",
  "openusd",
  "ply-rs-bw",
@@ -1135,6 +1136,10 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
 ]
+
+[[package]]
+name = "av-testdata"
+version = "3.4.0-develop"
 
 [[package]]
 name = "av-video"

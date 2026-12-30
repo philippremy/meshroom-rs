@@ -46,8 +46,6 @@ meshroom_plugin::export!(|program, arguments| run(program_of(program)?, argument
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use super::*;
 
     #[test]
@@ -65,52 +63,17 @@ mod tests {
         assert_eq!(plugin["version"], env!("CARGO_PKG_VERSION"));
     }
 
-    /// Upstream's are read from its repository, as the files need not all be checked out: those of
-    /// the commit the port follows, or of the release 3.4.0 where that is ahead. Without one,
-    /// nothing is compared.
+    /// Upstream's are in a file: those of the commit the port follows, or of the release 3.4.0
+    /// where that is ahead. `baseline/versions.sh` writes it.
     #[test]
     fn versions_are_upstreams() {
-        let upstream = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/upstream/AliceVision");
-        if !upstream.join(".git").exists() {
-            return;
-        }
-        let defines = |revision: &str| {
-            let output = std::process::Command::new("git")
-                .current_dir(&upstream)
-                .args([
-                    "grep",
-                    "-E",
-                    "^#define ALICEVISION_SOFTWARE_VERSION_(MAJOR|MINOR) ",
-                ])
-                .args([revision, "--", "src/software"])
-                .output()
-                .unwrap();
-            assert!(output.status.success(), "{output:?}");
-            String::from_utf8(output.stdout).unwrap()
-        };
-        let version = |lines: &str, name: &str| -> Option<(u32, u32)> {
-            let number = |part: &str| {
-                let start = format!("/main_{name}.cpp:#define ");
-                let define = format!("ALICEVISION_SOFTWARE_VERSION_{part} ");
-                (lines.lines())
-                    .find_map(|line| line.split_once(&start)?.1.strip_prefix(&define))
-                    .and_then(|number| number.trim().parse().ok())
-            };
-            Some((number("MAJOR")?, number("MINOR")?))
-        };
-        let revisions = ["HEAD", "v3.4.0"].map(defines);
+        let upstream: std::collections::HashMap<&str, &str> =
+            (include_str!("../tests/data/upstream_versions.txt").lines())
+                .map(|line| line.split_once(' ').unwrap())
+                .collect();
         for program in PROGRAMS {
-            let newest = (revisions.iter())
-                .filter_map(|lines| version(lines, program.name))
-                .max();
-            let (major, minor) =
-                newest.unwrap_or_else(|| panic!("upstream has no {}", program.name));
-            assert_eq!(
-                program.version,
-                format!("{major}.{minor}"),
-                "{}",
-                program.name
-            );
+            let version = upstream.get(program.name);
+            assert_eq!(Some(&program.version), version, "{}", program.name);
         }
     }
 }

@@ -81,6 +81,7 @@ python3 -I baseline/compare_derivatives.py   # their derivatives in bundle adjus
 python3 -I baseline/compare_hdr.py           # every stage of the LdrToHdr programs; needs no baseline
 python3 -I baseline/compare_panorama.py      # seams and blending of panoramas; needs no baseline
 python3 -I baseline/compare_rotation_averaging.py  # panoramaEstimation's rotations; needs no baseline
+baseline/versions.sh                             # writes the versions of upstream's programs, which a test compares with
 python3 -I baseline/compare_checkerboards.py  # corners of checkerboards, against the release 3.4.0; needs no baseline
 python3 -I baseline/compare_filters.py  # imageProcessing's filters, against OpenImageIO and OpenCV from PyPI; needs no baseline
 python3 -I baseline/compare_color_checkers.py  # finding color checkers and correcting by them, against OpenCV from PyPI; needs no baseline

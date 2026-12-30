@@ -1,7 +1,6 @@
 //! Computes the segmentation plugin's nodes and what uses their masks, through Meshroom's engine.
 //! Needs a GPU, the camera RAW test images in `tmp/datasets/raw`, the port's links, the plugin
 //! as `cargo bundler plugins` makes it and the model: set `RDS_SAM3_MODEL_PATH` to its folder.
-//! Without them the test says so and passes.
 
 use std::{collections::HashMap, fs, path::PathBuf, process::Command, sync::mpsc, time::Duration};
 
@@ -21,6 +20,7 @@ fn port() -> Option<PathBuf> {
 }
 
 #[test]
+#[ignore = "needs a GPU, camera RAW images, and the segmentation plugin with its model"]
 fn the_plugins_masks_are_used() {
     let tmp = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../tmp")
@@ -28,15 +28,10 @@ fn the_plugins_masks_are_used() {
         .unwrap();
     let images = tmp.join("datasets/raw");
     let (built, model) = (tmp.join("bundle/plugins"), "RDS_SAM3_MODEL_PATH");
-    let (Some(bin), Some(model_path), true, true) = (
-        port(),
-        std::env::var(model).ok(),
-        images.is_dir(),
-        built.is_dir(),
-    ) else {
-        eprintln!("skipped: no model, plugin, images or port");
-        return;
-    };
+    let bin = port().expect("the port's programs, which `cargo build` makes");
+    let model_path = std::env::var(model).expect("RDS_SAM3_MODEL_PATH");
+    assert!(images.is_dir(), "no {}", images.display());
+    assert!(built.is_dir(), "no plugin: run `cargo bundler plugins`");
     let work = tmp.join("test-segmentation");
     let _ = fs::remove_dir_all(&work);
     fs::create_dir_all(work.join("images")).unwrap();
