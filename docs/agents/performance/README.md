@@ -2,15 +2,44 @@
 
 Proposals, none of them built. The [short version](../../performance.md) is for people. Rule: what runs on the CPU must give the same bits, whatever the number of threads. The GPU may differ by rounding, no more than upstream does against itself.
 
-**Incomplete.** Measured or prototyped so far: resection, exact descriptor search on the GPU, a GPU crate (all below), and [Meshroom, its engine, writing scenes and the start of programs](meshroom.md). Not yet analysed: matching and its geometric filter, bundle adjustment, images and scenes, panoramas, depth maps within a view, meshing, texturing.
+| Page | About |
+| --- | --- |
+| This one | the order, where the time goes, resection, descriptor search on the GPU, a GPU crate |
+| [geometry.md](geometry.md) | features, matching, reconstruction, calibration, optical flow |
+| [images.md](images.md) | images, scene files, HDR, panoramas, video frames |
+| [dense.md](dense.md) | depth maps, meshing, texturing, scans, networks, stages suited for CubeCL |
+| [meshroom.md](meshroom.md) | Meshroom, its engine, writing USD layers, the start of programs |
+
+Each finding says what is measured and what is estimated. Prototypes compare their results with the present code's in one run. They are in `tmp/analysis/performance` (`1-work`, `2-work`, `3-work`, `acransac`, `gpu-crate`), which git ignores: copy what is to be built before cleaning `tmp`.
+
+**Limits of the measurements.** One M4 Pro; nothing on x86, Linux, Windows or a large graphics card. Changes were measured one by one, never together in the real programs, so times of whole programs are estimates. Large scenes are copies of a small one. What was not read is at the end of each page.
 
 ## Order
 
-1. Buffered writing of USD scenes: three lines, 0.8 s less for each scene with landmarks of 41 photos, over a minute at 3,000 ([meshroom.md](meshroom.md), 1).
-2. Resection (1 below): the largest gain in reconstruction.
-3. Counting views without reading whole scenes in Meshroom's window ([meshroom.md](meshroom.md), 2), and finding images by a map (3 there).
-4. The small ones of [meshroom.md](meshroom.md): 5 to 9.
-5. The GPU crate, with the next kernel.
+By gain for the effort. All of these keep every bit.
+
+| | What | Gain | Effort | Page |
+| --- | --- | --- | --- | --- |
+| 1 | Resection: samples side by side, errors vectorised | `sfmExpanding` 40 to about 11 s | small | 1 below |
+| 2 | USD layers written through a buffer | 0.8 s a scene of 41 photos, over a minute at 3,000 | three lines | [meshroom.md](meshroom.md), 1 |
+| 3 | USD prims made with `define_all` | 8,000 views 6.4 to 0.8 s a scene | small | [images.md](images.md) |
+| 4 | Kd forest, fundamental matrix over plain fields | `featureMatching` 44 to about 24 s | small | [geometry.md](geometry.md) |
+| 5 | SIFT and DSP-SIFT loops vectorised | a photo 1.4 to 1.8 times | small | [geometry.md](geometry.md) |
+| 6 | Color conversion in parallel, sampling, resizing | `exportImages` 1.4 times; texturing, panoramas, HDR too | small | [images.md](images.md) |
+| 7 | Mesh cleaning, weights of the faces | cleaning 65 times and more; both 0.7 of `meshing`'s 3.5 s | small | [dense.md](dense.md) |
+| 8 | Blending panoramas | a part 7 to 12 times | medium | [images.md](images.md) |
+| 9 | Growing checkerboards with a grid | 12 textured photos 112 to about 20 s | small | [geometry.md](geometry.md) |
+| 10 | Large scenes: filters and counts around the solver, Cholesky, choosing views, finding images | hours at 10,000 photos | small to medium | [geometry.md](geometry.md), [dense.md](dense.md), [meshroom.md](meshroom.md), 3 |
+| 11 | Meshroom's window: counting views | half a second at each change with 10,000 photos | small | [meshroom.md](meshroom.md), 2 |
+| 12 | Reading ahead and writing behind (depth maps, texturing, networks) | estimated: depth maps 1.2 times at `--downscale 4`, below 1.1 at 2; texturing 1.25; depth network 1.3 to 1.6 | small to medium | [dense.md](dense.md) |
+
+Then the smaller ones of each page, and the GPU crate with the next kernel.
+
+## For the user to decide
+
+- **One edge for two in the surface's graph** ([dense.md](dense.md), "Not exact"): the maximum flow 2.2 to 2.4 times faster. No cell differs in 17 graphs, but rounding could move one.
+- **`zlib-rs` through `flate2` as a direct dependency** ([images.md](images.md)): EXR files written faster, same pixels, other bytes; `exportImages` about 1.1 times.
+- **GPU kernels that differ by rounding**: the similarity's patch ([dense.md](dense.md)) and the optical flow ([geometry.md](geometry.md)); neither was measured.
 
 ## Where the time goes
 
