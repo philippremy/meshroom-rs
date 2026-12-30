@@ -29,7 +29,8 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 | `av-sfmdata` | sfmData, sfmDataIO | core, image, camera, features |
 | `av-ingest` | cameraInit, dataio, featureEngine, imageProcessing, keyframe | video, sfmdata and below |
 | `av-mvs` | mvsData, mvsUtils, the depth map filter of fuseCut | sfmdata and below |
-| `av-mesh` | mesh, fuseCut, sfmMvsUtils | mvs, graph and below |
+| `av-mesh` | mesh, sfmMvsUtils | mvs and below |
+| `av-fusecut` | fuseCut | mesh, graph and below |
 | `av-depthmap` | depthMap | mvs and below |
 | `av-hdr` | hdr | sfmdata and below, solver |
 | `av-matching` | matching, matchingImageCollection, imageMatching, voctree, track | ingest, multiview, solver and below |
@@ -552,7 +553,7 @@ Steps, each checked against upstream on Monstree's six views before the next:
 
 ### Laser scans
 
-Meshroom's template `lidarMeshing` is ported: `importE57` reads the scans (`av-ingest/src/scans.rs`), thins them out and divides the space into regions of at most `--maxPointsPerBlock` points (`av-mesh/src/scans.rs`); `lidarMeshing` makes a mesh of each region as `meshing` does from landmarks, with the scanner's places as cameras; `lidarDecimating` leaves out points as long as the surface stays within `--errorLimit`; `lidarMerging` puts the regions together. The regions are listed in a JSON file, which is upstream's.
+Meshroom's template `lidarMeshing` is ported: `importE57` reads the scans (`av-ingest/src/scans.rs`), thins them out and divides the space into regions of at most `--maxPointsPerBlock` points (`av-fusecut/src/scans.rs`); `lidarMeshing` makes a mesh of each region as `meshing` does from landmarks, with the scanner's places as cameras; `lidarDecimating` leaves out points as long as the surface stays within `--errorLimit`; `lidarMerging` puts the regions together. The regions are listed in a JSON file, which is upstream's.
 
 `cargo test --release -p alicevision --test laser_scans` scans a made-up room from two places: each wall of the mesh has 97 to 103 % of its area. With `-- --ignored` it runs the template through Meshroom's engine. Two scans of [libE57's examples](http://www.libe57.org/data.html), at 1 cm: `pump` (5 places, 1.2 million valid points) takes 7 s, `manitou` (5 places, 1.1 million) 32 s. `Trimble_StSulpice-Cloud-50mm` (5 places, 8.5 million, no rows and columns), at 5 cm in 25 regions, takes 4 minutes, 9 s of them for the import.
 

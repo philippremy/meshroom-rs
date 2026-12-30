@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
 
-use crate::mesher::Mesh;
+use crate::mesh::Mesh;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

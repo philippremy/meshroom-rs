@@ -5,8 +5,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use anyhow::{Context, ensure};
+use av_fusecut::scans::Merger;
 use av_mesh::Mesh;
-use av_mesh::scans::Merger;
 use clap::{Arg, ArgMatches, Command};
 
 use super::{lidar, mesh_format, mesh_write_options};

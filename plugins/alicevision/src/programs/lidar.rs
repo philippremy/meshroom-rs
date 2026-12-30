@@ -6,7 +6,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
-use av_mesh::scans::Region;
+use av_fusecut::scans::Region;
 use av_system::progress::Progress;
 use clap::{Arg, ArgMatches, value_parser};
 use nalgebra::Vector3;

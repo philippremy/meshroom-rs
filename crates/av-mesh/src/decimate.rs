@@ -3,7 +3,7 @@
 use nalgebra::Vector3;
 
 use crate::clean::remove_free_points;
-use crate::mesher::Mesh;
+use crate::mesh::Mesh;
 
 /// How often the number of triangles is corrected to get the number of points wanted.
 const PASSES: usize = 6;

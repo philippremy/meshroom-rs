@@ -5,7 +5,7 @@
 use nalgebra::Vector3;
 
 use crate::closest::point_triangle;
-use crate::mesher::Mesh;
+use crate::mesh::Mesh;
 
 /// Triangles in a leaf, at most.
 const LEAF: usize = 4;

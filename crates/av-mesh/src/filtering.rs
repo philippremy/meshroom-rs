@@ -10,7 +10,7 @@ use rayon::prelude::*;
 
 use crate::colored::{Look, NONE, byte, read_mtl};
 use crate::formats::{self, MeshFormat, Polygons};
-use crate::mesher::Mesh;
+use crate::mesh::Mesh;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ReadError {

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::filtering::{ReadError, read_polygons};
 use crate::formats::Polygons;
-use crate::mesher::Mesh;
+use crate::mesh::Mesh;
 
 /// No texture coordinate, or no colour, at a corner.
 pub const NONE: u32 = u32::MAX;

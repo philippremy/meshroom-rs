@@ -242,6 +242,7 @@ dependencies = [
  "av-core",
  "av-depthmap",
  "av-features",
+ "av-fusecut",
  "av-hdr",
  "av-image",
  "av-ingest",
@@ -805,6 +806,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "av-fusecut"
+version = "3.4.0-develop"
+dependencies = [
+ "av-graph",
+ "av-image",
+ "av-mesh",
+ "av-mvs",
+ "av-sfmdata",
+ "av-system",
+ "axiolid-core",
+ "axiolid-tetrahedralize",
+ "kiddo",
+ "nalgebra",
+ "rayon",
+ "thiserror 2.0.27",
+ "tracing",
+]
+
+[[package]]
 name = "av-gpu"
 version = "3.4.0-develop"
 dependencies = [
@@ -899,13 +919,10 @@ version = "3.4.0-develop"
 dependencies = [
  "av-camera",
  "av-core",
- "av-graph",
  "av-image",
  "av-mvs",
  "av-sfmdata",
  "av-system",
- "axiolid-core",
- "axiolid-tetrahedralize",
  "fbxcel",
  "fbxcel-dom",
  "gltf",

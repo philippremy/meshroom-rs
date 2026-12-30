@@ -12,7 +12,7 @@ use std::io;
 use std::path::Path;
 
 use crate::colored::Look;
-use crate::mesher::Mesh;
+use crate::mesh::Mesh;
 use crate::textured::{Material, TexturedMesh, format_g9};
 
 mod fbx;

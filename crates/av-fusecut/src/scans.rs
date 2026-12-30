@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use nalgebra::Vector3;
 
-use crate::mesher::Mesh;
+use av_mesh::Mesh;
 
 /// Which points to keep so that no two are closer than `spacing`. Of points too close to each
 /// other the one with the least distance to its scanner stays, as it was measured best.

@@ -8,7 +8,7 @@ use std::path::Path;
 use av_core::format_g;
 use nalgebra::Vector2;
 
-use crate::mesher::Mesh;
+use crate::mesh::Mesh;
 
 /// A number as C++'s `ostream` prints a float with precision 9 (`%.9g`): nine significant
 /// digits, no trailing zeros, and the exponent form only below 1e-4 or from 1e9.

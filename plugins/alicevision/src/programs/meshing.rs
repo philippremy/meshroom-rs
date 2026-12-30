@@ -10,14 +10,15 @@ use std::time::Instant;
 use super::{mesh_format, mesh_write_options};
 use anyhow::{Context, bail};
 use av_features::DescriberType;
-use av_image::ColorConfig;
-use av_mesh::space::{
+use av_fusecut::space::{
     BoundingBox, cameras_intersecting, divide_space_from_depth_maps, divide_space_from_sfm,
 };
-use av_mesh::{
+use av_fusecut::{
     CloudSettings, FuseParams, GraphFiller, GraphSettings, HallucinationFilter, Mesher, PointCloud,
-    Tetrahedralization, post_process,
+    Tetrahedralization,
 };
+use av_image::ColorConfig;
+use av_mesh::post_process;
 use av_mvs::Cameras;
 use av_sfmdata::{Landmark, Observation, Parts, SfmData};
 use clap::{Arg, ArgMatches, Command};

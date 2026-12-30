@@ -9,7 +9,7 @@ use nalgebra::Vector3;
 use rayon::prelude::*;
 
 use crate::bvh::TriangleBvh;
-use crate::mesher::Mesh;
+use crate::mesh::Mesh;
 use av_mvs::Cameras;
 
 /// For each point, the indices of the cameras that see it.
@@ -56,19 +56,23 @@ pub fn reference_points(sfm: &SfmData, cameras: &Cameras) -> (Vec<Vector3<f64>>,
     (points, visibility)
 }
 
+/// The index of the points could not be built.
+#[derive(Debug, thiserror::Error)]
+#[error("cannot build the nearest neighbour index of the points: {0}")]
+pub struct TreeError(String);
+
 /// Nearest neighbours among points.
 pub struct PointTree {
     tree: Option<ImmutableKdTree<f64, 3>>,
 }
 
 impl PointTree {
-    pub fn new(points: &[Vector3<f64>]) -> Result<Self, crate::point_cloud::Error> {
+    pub fn new(points: &[Vector3<f64>]) -> Result<Self, TreeError> {
         if points.is_empty() {
             return Ok(Self { tree: None });
         }
         let array: Vec<[f64; 3]> = points.iter().map(|p| [p.x, p.y, p.z]).collect();
-        let tree = ImmutableKdTree::new_from_slice(&array)
-            .map_err(|e| crate::point_cloud::Error::Tree(e.to_string()))?;
+        let tree = ImmutableKdTree::new_from_slice(&array).map_err(|e| TreeError(e.to_string()))?;
         Ok(Self { tree: Some(tree) })
     }
 
@@ -103,7 +107,7 @@ pub fn pull(
     reference_visibility: &Visibility,
     mesh: &Mesh,
     visibility: &mut Visibility,
-) -> Result<(), crate::point_cloud::Error> {
+) -> Result<(), TreeError> {
     let tree = PointTree::new(reference)?;
     visibility.resize(mesh.points.len(), Vec::new());
     visibility

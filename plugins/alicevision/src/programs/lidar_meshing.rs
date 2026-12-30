@@ -6,11 +6,12 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use anyhow::Context;
-use av_mesh::space::BoundingBox;
-use av_mesh::{
-    CloudSettings, GraphFiller, GraphSettings, HallucinationFilter, Mesh, MeshFormat, Mesher,
-    PointCloud, Tetrahedralization, hexahedron, post_process,
+use av_fusecut::space::BoundingBox;
+use av_fusecut::{
+    CloudSettings, GraphFiller, GraphSettings, HallucinationFilter, Mesher, PointCloud,
+    Tetrahedralization, hexahedron,
 };
+use av_mesh::{Mesh, MeshFormat, post_process};
 use av_mvs::Cameras;
 use av_system::progress::Progress;
 use clap::{Arg, ArgMatches, Command, value_parser};

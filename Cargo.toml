@@ -21,6 +21,7 @@ av-cli = { path = "crates/av-cli" }
 av-core = { path = "crates/av-core" }
 av-depthmap = { path = "crates/av-depthmap", default-features = false }
 av-features = { path = "crates/av-features" }
+av-fusecut = { path = "crates/av-fusecut" }
 av-gpu = { path = "crates/av-gpu" }
 av-graph = { path = "crates/av-graph" }
 av-hdr = { path = "crates/av-hdr" }

@@ -4,6 +4,7 @@
 //! cells that disagree with all their neighbours, thin spikes), then the faces between a full
 //! and an empty cell are the triangles of the mesh.
 
+use av_mesh::Mesh;
 use nalgebra::Vector3;
 use rayon::prelude::*;
 
@@ -29,13 +30,6 @@ impl Default for HallucinationFilter {
             nb_solid_angle_filtering_iterations: 10,
         }
     }
-}
-
-/// The surface: points and triangles through them.
-#[derive(Debug, Clone, Default)]
-pub struct Mesh {
-    pub points: Vec<Vector3<f64>>,
-    pub triangles: Vec<[u32; 3]>,
 }
 
 pub struct Mesher<'a, 'b> {

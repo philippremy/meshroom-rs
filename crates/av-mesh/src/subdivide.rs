@@ -23,7 +23,7 @@ pub fn subdivide(
     mesh: &mut TexturedMesh,
     reference: &[Vector3<f64>],
     ratio: f32,
-) -> Result<usize, crate::point_cloud::Error> {
+) -> Result<usize, crate::TreeError> {
     let target = (reference.len() as f32 * ratio) as i64;
     tracing::info!("nb pts init: {}", mesh.mesh.points.len());
     tracing::info!("nb tris init: {}", mesh.mesh.triangles.len());
@@ -203,7 +203,7 @@ fn split(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mesher::Mesh;
+    use crate::mesh::Mesh;
 
     fn square() -> TexturedMesh {
         TexturedMesh {

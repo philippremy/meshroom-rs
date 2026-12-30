@@ -1,0 +1,23 @@
+[package]
+name = "av-fusecut"
+description = "Meshes from depth maps and laser scans, by a graph cut of tetrahedra"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+av-graph.workspace = true
+av-image.workspace = true
+av-mesh.workspace = true
+av-mvs.workspace = true
+av-sfmdata.workspace = true
+av-system.workspace = true
+axiolid-core.workspace = true
+axiolid-tetrahedralize.workspace = true
+kiddo.workspace = true
+nalgebra.workspace = true
+rayon.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

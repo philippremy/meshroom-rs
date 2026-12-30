@@ -288,7 +288,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | Gap | Why | Where |
 | --- | --- | --- |
 | `--exportDebugTetrahedralization` is ignored; `--partitioning auto` fails as upstream's; smoothing (`meshEnergyOpt`) is off and has no option, as upstream | Not on by default | `programs/meshing.rs` |
-| The Delaunay triangulation (`axiolid-tetrahedralize`) uses one thread: 100 000 points take 0.4 s, 1 million 4 s. The six views of Monstree take 0.1 s | Parallel code would mean vendoring the crate | `av-mesh/src/tetra.rs` |
+| The Delaunay triangulation (`axiolid-tetrahedralize`) uses one thread: 100 000 points take 0.4 s, 1 million 4 s. The six views of Monstree take 0.1 s | Parallel code would mean vendoring the crate | `av-fusecut/src/tetra.rs` |
 | The mesh has no colours | Upstream's meshing has none either (see quirks) | `av-mesh/src/clean.rs` |
 
 ## LiDAR
@@ -300,7 +300,7 @@ The libraries and programs are called 3.4.0-develop, as upstream's `version.hpp`
 | Not compared with upstream | The baseline has no E57Format, and its dependencies are not rebuilt | `programs/import_e57.rs` |
 | Scans far from the origin, as in national grids (millions of metres), lose precision in the mesh | OBJ files are written in single precision, as upstream's | `av-mesh/src/clean.rs` |
 | Clouds merged from several scans, without the scanner's places, are read with a warning, but make bad surfaces; so do the exports of most phone apps | The surface is found by the lines from the scanner to its points | `av-ingest/src/scans.rs` |
-| Where regions reach into each other (0.2 m), the surface is there twice, as upstream's | They are meshed on their own, and only the same points are joined | `av-mesh/src/scans.rs` |
+| Where regions reach into each other (0.2 m), the surface is there twice, as upstream's | They are meshed on their own, and only the same points are joined | `av-fusecut/src/scans.rs` |
 
 ## intrinsicsTransforming
 
