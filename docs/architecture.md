@@ -78,7 +78,7 @@ Each has the modules of upstream that belong together. A crate may use those abo
 
 ## A C API, later
 
-`api/` is reserved for one dynamic library with a C API, and thin C++ targets with upstream's names on top of it. Nothing is built there now. It may use `crates/`; no crate may depend on it.
+`api/` is reserved for one dynamic library with a C API, and thin C++ targets with upstream's names on top of it. Nothing is built there now. It may use `crates/`; no crate may depend on it. What the code needs before that is in [better abstractions](abstraction.md).
 
 ## More
 
