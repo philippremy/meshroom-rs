@@ -21,7 +21,7 @@ baseline/reference_chain.sh          # then Meshroom's chain of programs, as far
 | Logs | `tmp/baseline/logs` |
 | Reference outputs | `tmp/baseline/reference/<set>` |
 
-`meshroom.sh` runs upstream Meshroom on this build (see [docs/meshroom.md](../docs/meshroom.md)).
+`meshroom.sh` runs upstream Meshroom on this build (see [docs/agents/meshroom.md](../docs/agents/meshroom.md)).
 
 `baseline/build_sycl.sh metal|omp|omp-float` also builds `depthMapEstimation` and `depthMapFiltering` with the SYCL backend: on the GPU, on the CPU as upstream wrote it, or on the CPU with the kernels in `float`. The CPU builds need `brew install adaptivecpp` and are slow: one Monstree view at the default settings had not finished after 12 minutes, but `--downscale 8 --maxTCams 1` takes under half a minute. Compare against the CPU build. Metal's depth maps were wrong until patch `0007`; with it, they are as good as the CPU's against the SfM points, though not identical to them.
 

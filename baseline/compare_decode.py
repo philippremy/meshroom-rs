@@ -25,7 +25,7 @@ PHOTOS = ROOT / "tmp/datasets/monstree"
 WORK = ROOT / "tmp/compare_decode"
 CMYK_PROFILE = "/System/Library/ColorSync/Profiles/Generic CMYK Profile.icc"
 
-# Cases where the port is known to differ, as listed in docs/gaps.md.
+# Cases where the port is known to differ, as listed in docs/agents/gaps.md.
 KNOWN = {
     "arithmetic.jpg": "port refuses",
     "palette.tif": "port refuses",

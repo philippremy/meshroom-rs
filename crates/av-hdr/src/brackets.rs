@@ -71,7 +71,7 @@ fn split_monotonic(infos: &[LuminanceInfo]) -> Vec<Vec<LuminanceInfo>> {
 /// Where `smaller`'s exposures appear in a row in `larger`.
 fn find_run(smaller: &[LuminanceInfo], larger: &[LuminanceInfo]) -> Option<usize> {
     // Upstream stops one start short and never finds the run at the end
-    // (docs/upstream-quirks.md).
+    // (docs/agents/upstream-quirks.md).
     (0..=larger.len().checked_sub(smaller.len())?).find(|&start| {
         smaller
             .iter()
@@ -140,7 +140,7 @@ fn divide_groups(infos: &[LuminanceInfo], size: usize) -> Result<Vec<Vec<IndexT>
             return Err(Error::Groups(folder.len(), size));
         }
         for group in folder.chunks(size) {
-            // Upstream leaves them by name (docs/upstream-quirks.md).
+            // Upstream leaves them by name (docs/agents/upstream-quirks.md).
             let mut group = group.to_vec();
             group.sort_by(|a, b| a.exposure.total_cmp(&b.exposure));
             groups.push(group);
@@ -258,7 +258,7 @@ pub fn best_exposed(path: &Path, groups: usize, size: usize, target: f64) -> Res
     while last > 1 && (means[last] < means[last - 1] || means[last] < means[last - 2]) {
         last -= 1;
     }
-    // Upstream never takes the last one (docs/upstream-quirks.md).
+    // Upstream never takes the last one (docs/agents/upstream-quirks.md).
     let mut best = (0, 1000.0);
     for (index, mean) in means[..last].iter().enumerate() {
         let difference = (mean - target).abs();

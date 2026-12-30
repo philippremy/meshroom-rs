@@ -404,7 +404,7 @@ fn bounding_box(a: [f64; 4], t: [f64; 2], extent: f64) -> [f64; 4] {
 /// The pixels `x0..=x1`, `y0..=y1` of a level, repeating its border outside of it.
 ///
 /// Upstream stops copying a column early on the right: a patch that reaches past the
-/// right border repeats the last column but one. Reproduced, see `docs/upstream-quirks.md`.
+/// right border repeats the last column but one. Reproduced, see `docs/agents/upstream-quirks.md`.
 fn pad(level: &[f32], width: usize, height: usize, [x0, x1, y0, y1]: [isize; 4]) -> Vec<f32> {
     let (w, h) = (width as isize, height as isize);
     let patch_width = (x1 - x0 + 1) as usize;

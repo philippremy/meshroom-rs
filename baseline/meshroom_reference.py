@@ -32,7 +32,7 @@ ENVIRONMENT = {
     "ALICEVISION_COLORCHARTDETECTION_MODEL_FOLDER": "/data/charts",
     "ALICEVISION_SPHERE_DETECTION_MODEL": "/data/spheres.onnx",
 }
-# No -0.0: upstream reads it back as a default of 0.0 (docs/upstream-quirks.md).
+# No -0.0: upstream reads it back as a default of 0.0 (docs/agents/upstream-quirks.md).
 FLOATS = [1e-05, 1e+16, -1.5, 0.1 + 0.2, 123456.789, 2.5e-07]
 
 
@@ -74,7 +74,7 @@ class Changer:
         if isinstance(d, desc.File):
             return ["/data/a b//./c/../d%d.sfm", "rel/é%d.json", "", "/data/x%d/"][n % 4].replace("%d", str(n))
         # Braces only in lists: output paths built from a name with them keep an
-        # old value upstream (docs/upstream-quirks.md).
+        # old value upstream (docs/agents/upstream-quirks.md).
         strings = ["x y %d", "it's \"%d\"", "é\n%d", ""]
         if self.in_list:
             strings += ["{no such}%d", "{%d"]

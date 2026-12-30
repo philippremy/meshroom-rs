@@ -3,7 +3,7 @@
 
 Every method and option must move the scene as upstream's does; the largest difference of any
 rotation, centre or point is printed, relative to the size of the scene. The cases where the
-port differs on purpose (see docs/upstream-quirks.md) say so. Colors must be equal.
+port differs on purpose (see docs/agents/upstream-quirks.md) say so. Colors must be equal.
 
 Cases with GPS, markers and depths are made from the scene: GPS positions from its camera
 centres, moved by a known similarity with noise; markers from some of its landmarks.

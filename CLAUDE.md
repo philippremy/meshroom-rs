@@ -12,7 +12,7 @@ A Rust rewrite of [AliceVision](https://github.com/alicevision/AliceVision). A v
 - **Dependencies:** prefer a crate that does the job correctly over writing our own. Ask the user about each dependency individually before choosing.
 - **Upstream bugs** get fixed in the port, not reproduced.
 - **Known gaps** are listed in `docs/gaps.md`, briefly, with why and where. Update it in the same change that opens or closes one.
-- **Upstream bugs and quirks** that can give surprising results are listed in `docs/upstream-quirks.md`, whether fixed or kept. Update it in the same change.
+- **Upstream bugs and quirks** that can give surprising results are listed in `docs/agents/upstream-quirks.md`, whether fixed or kept. Update it in the same change.
 - **One binary** for all programs, run through `aliceVision_<name>` links. In Meshroom's packages the same programs are a library instead, in AliceVision's plugin, run by `MeshroomWorker` (`docs/plugins.md`).
 - **Temporary files** go in `./tmp`, including any scratch space agents use. Never the system temp directory or a session scratchpad: the project needs a lot of space and must stay on the external drive.
 - **Don't rebuild the baseline's dependencies** without asking: it takes very long. Upstream is a reference, not something to fix or polish.

@@ -424,7 +424,7 @@ Found while building upstream's backend as the reference and porting it.
 
 ### tracksBuilding
 
-- **Track forks.** Where a track has two features of one view and `--filterTrackForks` is `False`, as Meshroom passes it, upstream keeps the one its union-find happens to list last. The port keeps the one with the most matches, of equals the one numbered first: see [design.md](design.md), "Track forks".
+- **Track forks.** Where a track has two features of one view and `--filterTrackForks` is `False`, as Meshroom passes it, upstream keeps the one its union-find happens to list last. The port keeps the one with the most matches, of equals the one numbered first: see [features.md](features.md#track-forks).
 - **Match files** are all files whose path contains `matches.txt`, so a folder of that name, or a file left half written under such a name, counts. The port takes files whose name ends with it.
 - **Order of match files** is that in which three threads finish, which changes what `--maxNumberOfMatches` keeps of a pair that several files hold. The port reads them by name.
 - **A match file that ends early** is not noticed: the list is filled up to its declared length with matches of feature 0. The port fails.

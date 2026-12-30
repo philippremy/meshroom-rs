@@ -20,7 +20,7 @@ The main reason for the rewrite is the current state of the upstream build. It d
 
 The project can currently run a full photogrammetry pipeline in pure Rust, with some settings (especially regarding feature extraction types) not being implemented yet.
 
-Check [docs/gaps.md](docs/gaps.md) for information of what is missing.
+[What is missing](docs/gaps.md) has the most important gaps, and links to all of them.
 
 On Windows and Linux, x86-64 processors need AVX2: Intel Core from 2013 on, AMD Ryzen, or newer.
 
@@ -28,7 +28,7 @@ On Windows and Linux, x86-64 processors need AVX2: Intel Core from 2013 on, AMD 
 
 The project aims to be compatible with upstream Meshroom and AliceVision where it is feasable and makes sense. Upstream has some bugs and quirks which are fixed in the port. While upstream AliceVision is machine-, OS- and compiler-dependant, the port aims to be deterministic.
 
-Check [docs/upstream-quirks.md](docs/upstream-quirks.md) for upstream behavior which the port likely will not match.
+[Differences from upstream](docs/differences.md) says where and why results differ.
 
 ## Camera RAW and licences
 
@@ -57,4 +57,4 @@ Then either do it yourself or be patient. The whole thing is largely an experime
 
 ## I want to contribute!
 
-You can tinker with the project as much as you like, but it currently is not really in a state where I will actively review pull requests or foreign code. You can still open them, but I won't promise when (if ever) I will get around to look at it.
+You can tinker with the project as much as you like, but it currently is not really in a state where I will actively review pull requests or foreign code. You can still open them, but I won't promise when (if ever) I will get around to look at it. [Contributing](docs/contributing.md) says how to build and test it, and [architecture](docs/architecture.md) where things are.

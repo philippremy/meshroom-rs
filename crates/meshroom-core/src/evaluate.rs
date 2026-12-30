@@ -697,7 +697,7 @@ impl<'a, 'r> Graph<'a, 'r> {
         };
         let user = find(inputs, "userNbBrackets").map_or(0, |a| a.value().as_i64().unwrap_or(0));
         // Upstream uses a number set by the user only when it is not valid,
-        // and detects it otherwise (docs/upstream-quirks.md).
+        // and detects it otherwise (docs/agents/upstream-quirks.md).
         if user != 0 {
             return user;
         }
@@ -1349,7 +1349,7 @@ fn hdr_exposure(metadata: &Map<String, Value>) -> Option<f64> {
         _ => None,
     };
     let find = |keys: &[&str]| find_metadata(metadata, keys).map(|v| number(v).unwrap_or(-1.0));
-    // Upstream fails on an aperture: it halves the text (docs/upstream-quirks.md).
+    // Upstream fails on an aperture: it halves the text (docs/agents/upstream-quirks.md).
     let fnumber = find(&["FNumber"])
         .or_else(|| {
             find(&["Exif:ApertureValue", "ApertureValue", "Aperture"]).map(|a| 2f64.powf(a / 2.0))

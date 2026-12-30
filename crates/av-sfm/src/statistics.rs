@@ -85,7 +85,7 @@ impl Histogram {
 
     /// Where each bin starts. Upstream's `GetXbinsValue` spreads them from
     /// `start` to `end` itself, which puts every bin but the first after where
-    /// it starts: see `docs/upstream-quirks.md`.
+    /// it starts: see `docs/agents/upstream-quirks.md`.
     pub fn bin_starts(&self) -> Vec<f64> {
         let width = (self.end - self.start) / self.bins.len() as f64;
         (0..self.bins.len())

@@ -8,7 +8,7 @@ resolved (upstream does not rebase them onto the output) and camera centres with
 
 `--nbNeighbors 0` differs on purpose: upstream selects nothing, the port all neighbours.
 
-The vocabulary tree methods differ on purpose too (see docs/upstream-quirks.md), so their pairs
+The vocabulary tree methods differ on purpose too (see docs/agents/upstream-quirks.md), so their pairs
 are checked against upstream's scores instead: upstream's `voctreeQueryUtility` prints how many
 words each pair of images shares, and the port's pairs must be exactly the best of those. Its
 features are extracted by the port, which `compare_features.py` holds to upstream's.

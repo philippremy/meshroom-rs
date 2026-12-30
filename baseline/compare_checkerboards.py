@@ -7,7 +7,7 @@ release 3.4.0, and Eigen's headers: those in tmp/eigen/eigen-3.4.0, or the folde
 OpenImageIO, which only makes the pictures smaller here, has a stand-in.
 
 Upstream misses the board that is turned by about 45 degrees, and its corners are up to 0.7 pixels
-off (docs/upstream-quirks.md). Otherwise both must find the same ones.
+off (docs/agents/upstream-quirks.md). Otherwise both must find the same ones.
 
     cargo build --release -p alicevision
     python3 -I baseline/compare_checkerboards.py

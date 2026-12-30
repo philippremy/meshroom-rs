@@ -3,7 +3,7 @@
 
 Neither the search for neighbours nor the robust estimation is expected to give the same
 matches, so each case prints how much the two agree. Even the exact search does not agree
-entirely: the two duplicate filters keep different matches (see docs/upstream-quirks.md).
+entirely: the two duplicate filters keep different matches (see docs/agents/upstream-quirks.md).
 
 Each case runs once with each program, and then the port's geometric filtering on upstream's
 putative matches, so that both filter the same input. Upstream's output is kept between runs.

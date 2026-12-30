@@ -79,7 +79,7 @@ for (auto& [p, s] : sums) *p = std::fmax(-0.99, std::fmin(0.99, *p - 0.5 * s.sec
 """,
 }
 
-# What the port does otherwise, for upstream's is wrong (docs/upstream-quirks.md). GrossbergCalibrate:
+# What the port does otherwise, for upstream's is wrong (docs/agents/upstream-quirks.md). GrossbergCalibrate:
 # the conditions for a rising response weigh each direction with a first solution, where the weights
 # are what is looked for. LaguerreBACalibration: the table ends one step early. convolution: the
 # mirror at the right border is one pixel off.

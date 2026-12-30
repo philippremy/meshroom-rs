@@ -7,7 +7,7 @@ default-members = ["crates/*", "plugins/alicevision"]
 
 [workspace.package]
 # AliceVision's, of which this is the port, for its libraries and programs: not yet the release
-# (docs/gaps.md). Meshroom's crates and the other plugins have those of theirs upstream.
+# (docs/agents/gaps.md). Meshroom's crates and the other plugins have those of theirs upstream.
 version = "3.4.0-develop"
 edition = "2024"
 # The first with `trim-paths`. rust-toolchain.toml has it, too.

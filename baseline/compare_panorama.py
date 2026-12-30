@@ -133,7 +133,7 @@ class MaxFlow_AdjList
 };
 """
 
-# What the port does otherwise, for upstream's is wrong (docs/upstream-quirks.md). divide: one
+# What the port does otherwise, for upstream's is wrong (docs/agents/upstream-quirks.md). divide: one
 # pixel short. isSource: asked for pixels without a node. weights: not cut as the image is, for
 # alpha. nscaledX: labels are not looked for on the other side of the panorama's border.
 FIXES = {
