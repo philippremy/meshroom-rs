@@ -18,6 +18,7 @@ rocm = ["av-depthmap/rocm"]
 vulkan = ["av-depthmap/vulkan"]
 
 [dependencies]
+av-calibration.workspace = true
 av-fusecut.workspace = true
 av-imageproc.workspace = true
 av-keyframe.workspace = true

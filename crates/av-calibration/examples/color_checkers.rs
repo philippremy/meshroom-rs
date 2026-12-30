@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use av_ingest::color_checker::{Checker, Method, correction, detect, write};
+use av_calibration::color_checker::{Checker, Method, correction, detect, write};
 
 fn numbers<const N: usize, T>(path: &Path, read: impl Fn([u8; N]) -> T) -> Vec<T> {
     let bytes = std::fs::read(path).unwrap();

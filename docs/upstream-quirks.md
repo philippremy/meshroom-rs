@@ -232,8 +232,8 @@ Found while building upstream's backend as the reference and porting it.
 
 | What happens | Cause | Where |
 | --- | --- | --- |
-| The outline of a chart can be off by some percent of a patch; the colors are those of the middle of each patch, so it rarely matters | OpenCV puts the outline around what it found by lines through the patches' corners | `av-ingest/src/color_checker/search.rs` |
-| The mean color of a patch is that of its sRGB values, not of the light | The image is read in sRGB | `av-ingest/src/color_checker/mod.rs` |
+| The outline of a chart can be off by some percent of a patch; the colors are those of the middle of each patch, so it rarely matters | OpenCV puts the outline around what it found by lines through the patches' corners | `av-calibration/src/color_checker/search.rs` |
+| The mean color of a patch is that of its sRGB values, not of the light | The image is read in sRGB | `av-calibration/src/color_checker/mod.rs` |
 
 ## Fixed
 

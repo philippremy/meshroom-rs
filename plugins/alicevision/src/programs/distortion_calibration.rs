@@ -7,10 +7,10 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use anyhow::{Context, bail, ensure};
+use av_calibration::checkerboard::Checkerboards;
+use av_calibration::lens::{Settings, calibrate, equivalent_focal, squeeze};
 use av_camera::UndistortionKind;
 use av_core::IndexT;
-use av_sfm::checkerboard::Checkerboards;
-use av_sfm::lens::{Settings, calibrate, equivalent_focal, squeeze};
 use av_sfmdata::{Parts, SfmData, View};
 use clap::{Arg, ArgMatches, Command, value_parser};
 

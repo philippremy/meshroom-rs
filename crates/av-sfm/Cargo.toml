@@ -1,6 +1,6 @@
 [package]
 name = "av-sfm"
-description = "Structure from motion and calibration"
+description = "Structure from motion"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

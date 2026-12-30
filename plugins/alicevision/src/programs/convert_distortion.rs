@@ -5,8 +5,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use anyhow::Context;
+use av_calibration::undistortion::replace_distortion;
 use av_core::IndexT;
-use av_sfm::undistortion::replace_distortion;
 use av_sfmdata::Parts;
 use clap::{Arg, ArgMatches, Command};
 

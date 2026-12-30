@@ -2,7 +2,6 @@
 //!
 //! Ports the upstream modules: cameraInit, dataio, featureEngine.
 
-pub mod color_checker;
 pub mod features;
 pub mod intrinsics;
 pub mod scans;

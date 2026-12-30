@@ -6,8 +6,8 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anyhow::{Context, bail, ensure};
+use av_calibration::checkerboard::{Checkerboards, Settings};
 use av_image::{ColorConfig, RgbImage, read_rgb, write_rgb8};
-use av_sfm::checkerboard::{Checkerboards, Settings};
 use av_sfmdata::View;
 use clap::{Arg, ArgMatches, Command, value_parser};
 use rayon::prelude::*;

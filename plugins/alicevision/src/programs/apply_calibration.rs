@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use anyhow::Context;
-use av_sfm::calibration::{apply, apply_lens, parse_lens};
+use av_calibration::apply::{apply, apply_lens, parse_lens};
 use av_sfmdata::Parts;
 use clap::{Arg, ArgMatches, Command};
 

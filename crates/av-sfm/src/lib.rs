@@ -1,17 +1,14 @@
-//! Structure from motion and calibration.
+//! Structure from motion.
 //!
-//! Ports the upstream modules: sfm, calibration.
+//! Ports the upstream module sfm.
 
 pub mod align;
 mod area;
 pub mod bootstrap;
 pub mod bundle;
-pub mod calibration;
-pub mod checkerboard;
 pub mod colorize;
 pub mod expand;
 pub mod filters;
-pub mod lens;
 pub mod local;
 pub mod merge;
 pub mod nodal;
@@ -25,7 +22,6 @@ pub mod smoothness;
 pub mod statistics;
 pub mod transfer;
 pub mod triangulation;
-pub mod undistortion;
 
 pub use area::hull_area;
 pub use score::coverage_score;

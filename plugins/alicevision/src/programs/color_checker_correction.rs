@@ -9,11 +9,11 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anyhow::{Context, anyhow, bail, ensure};
+use av_calibration::color_checker::{Checker, Correction, Method, correction, read};
 use av_core::IndexT;
 use av_image::{
     Channels, ColorConfig, Output, Packing, is_heif, is_raw, read_rgba_in, read_spec, write_image,
 };
-use av_ingest::color_checker::{Checker, Correction, Method, correction, read};
 use av_sfmdata::{Parts, SfmData};
 use clap::{Arg, ArgMatches, Command};
 use rayon::prelude::*;

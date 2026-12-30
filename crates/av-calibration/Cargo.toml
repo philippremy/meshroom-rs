@@ -1,0 +1,21 @@
+[package]
+name = "av-calibration"
+description = "Calibrating cameras: checkerboards, lenses and color charts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+av-camera.workspace = true
+av-core.workspace = true
+av-image.workspace = true
+av-sfmdata.workspace = true
+av-solver.workspace = true
+nalgebra.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

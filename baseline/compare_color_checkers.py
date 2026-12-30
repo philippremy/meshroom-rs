@@ -127,7 +127,7 @@ def main():
     cameras = [np.eye(3) * random.uniform(0.3, 1.1, 3) + random.uniform(-0.1, 0.15, (3, 3)) for _ in range(40)]
     colors = [encoded(np.maximum(linear(CLASSIC) @ m, 0) * random.normal(1, 0.02, (24, 3))) for m in cameras]
     np.array(colors, np.float64).tofile(WORK / "colors.in")
-    subprocess.run(["cargo", "run", "--release", "-q", "-p", "av-ingest", "--example", "color_checkers", "--",
+    subprocess.run(["cargo", "run", "--release", "-q", "-p", "av-calibration", "--example", "color_checkers", "--",
                     str(WORK)], cwd=ROOT, check=True)
 
     failed = False

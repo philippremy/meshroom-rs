@@ -8,8 +8,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anyhow::{Context, ensure};
+use av_calibration::color_checker::{ChartKind, Checker, detect, write};
 use av_image::{ColorConfig, RgbaImage, is_raw, read_rgba_in, read_spec, write_rgb8};
-use av_ingest::color_checker::{ChartKind, Checker, detect, write};
 use av_sfmdata::ImageInfo;
 use clap::{Arg, ArgMatches, Command, value_parser};
 

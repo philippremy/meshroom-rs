@@ -237,6 +237,7 @@ name = "alicevision"
 version = "3.4.0-develop"
 dependencies = [
  "anyhow",
+ "av-calibration",
  "av-camera",
  "av-cli",
  "av-core",
@@ -754,6 +755,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "av-calibration"
+version = "3.4.0-develop"
+dependencies = [
+ "av-camera",
+ "av-core",
+ "av-image",
+ "av-sfmdata",
+ "av-solver",
+ "nalgebra",
+ "rayon",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.27",
+ "tracing",
+]
+
+[[package]]
 name = "av-camera"
 version = "3.4.0-develop"
 dependencies = [
@@ -899,9 +917,7 @@ dependencies = [
  "av-system",
  "e57",
  "nalgebra",
- "rayon",
  "regex",
- "serde_json",
  "thiserror 2.0.27",
  "tracing",
 ]
