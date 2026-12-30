@@ -19,5 +19,6 @@ What to know before changing something, by topic. The pages in [docs](..) are th
 | Color charts | [colors.md](colors.md) |
 | Meshroom: engine, interface, packages, command line | [meshroom.md](meshroom.md) |
 | Segmentation, depth estimation, depth map filling, scene preview | [plugins.md](plugins.md) |
+| Proposals for speed-ups, with measurements | [performance.md](performance.md) |
 | Everything that is missing | [gaps.md](gaps.md) |
 | Upstream's bugs and quirks, kept and fixed | [upstream-quirks.md](upstream-quirks.md) |

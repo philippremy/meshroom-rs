@@ -82,4 +82,4 @@ Each has the modules of upstream that belong together. A crate may use those abo
 
 ## More
 
-The details are in [agents](agents/README.md), by topic.
+The details are in [agents](agents/README.md), by topic. [Making it faster](performance.md) lists proposals for speed-ups.
