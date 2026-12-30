@@ -1,6 +1,6 @@
 //! The relative pose of two cameras, from the rays along which each sees common points.
 
-use av_core::svd::svd;
+use av_numeric::svd::svd;
 use nalgebra::{Matrix3, Matrix4, Vector3};
 
 /// The rotation that takes the rays `x` closest to the rays `y`, from three or more.

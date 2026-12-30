@@ -8,7 +8,5 @@ license.workspace = true
 publish = false
 
 [dependencies]
-faer.workspace = true
-nalgebra.workspace = true
 thiserror.workspace = true
 xxhash-rust.workspace = true

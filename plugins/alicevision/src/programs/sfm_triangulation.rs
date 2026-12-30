@@ -10,7 +10,7 @@ use av_core::IndexT;
 use av_image::ColorConfig;
 use av_matching::tracks::{self, Features, Observation, StoredTrack, StoredTracks, Track};
 use av_matching::{matches, matches::PairwiseMatches};
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use av_sfm::colorize::colorize;
 use av_sfm::triangulation::{Options, cameras, triangulate_tracks};
 use av_sfmdata::Parts;

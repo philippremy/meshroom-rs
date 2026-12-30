@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 av-camera.workspace = true
 av-image.workspace = true
+av-numeric.workspace = true
 av-robust.workspace = true
 av-system.workspace = true
 nalgebra.workspace = true

@@ -12,8 +12,9 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use av_camera::{CameraModel, Intrinsic, projection};
+use av_camera::{CameraModel, Intrinsic};
 use av_core::IndexT;
+use av_numeric::projection;
 use nalgebra::{Matrix3, Matrix3x4, Vector2, Vector3};
 
 use crate::{CameraPose, Error, ImageInfo, Pose, SfmData, View};

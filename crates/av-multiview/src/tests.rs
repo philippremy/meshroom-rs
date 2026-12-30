@@ -1,6 +1,6 @@
 //! The solvers on images of known points.
 
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use nalgebra::{Matrix3, Rotation3, Vector2, Vector3};
 
 use crate::*;

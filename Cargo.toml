@@ -29,6 +29,7 @@ av-ingest = { path = "crates/av-ingest" }
 av-matching = { path = "crates/av-matching" }
 av-mesh = { path = "crates/av-mesh" }
 av-multiview = { path = "crates/av-multiview" }
+av-numeric = { path = "crates/av-numeric" }
 av-panorama = { path = "crates/av-panorama" }
 av-robust = { path = "crates/av-robust" }
 av-sfm = { path = "crates/av-sfm" }

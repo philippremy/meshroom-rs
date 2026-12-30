@@ -13,6 +13,7 @@ av-camera.workspace = true
 av-core.workspace = true
 av-features.workspace = true
 av-image.workspace = true
+av-numeric.workspace = true
 nalgebra.workspace = true
 openusd.workspace = true
 ply-rs-bw.workspace = true

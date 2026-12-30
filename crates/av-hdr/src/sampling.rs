@@ -5,7 +5,7 @@ use std::io::Read;
 use std::path::Path;
 
 use av_core::IndexT;
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use rayon::prelude::*;
 
 use crate::{Error, Pixels};

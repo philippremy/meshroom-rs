@@ -12,6 +12,7 @@ av-camera.workspace = true
 av-core.workspace = true
 av-features.workspace = true
 av-multiview.workspace = true
+av-numeric.workspace = true
 av-robust.workspace = true
 av-sfmdata.workspace = true
 av-solver.workspace = true

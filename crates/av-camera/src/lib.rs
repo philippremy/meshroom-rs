@@ -6,7 +6,6 @@ mod distort;
 mod distortion;
 mod intrinsic;
 mod lie;
-pub mod projection;
 mod projector;
 mod resize;
 mod undistort;

@@ -6,8 +6,8 @@ use av_camera::{Intrinsic, rotation_exp, rotation_log};
 use av_core::IndexT;
 use av_multiview::kernels::RayKernel;
 use av_multiview::motion_from_essential;
+use av_numeric::random::Mt19937;
 use av_robust::acransac;
-use av_robust::random::Mt19937;
 use nalgebra::{Matrix3, Vector2, Vector3};
 use serde::{Deserialize, Serialize};
 

@@ -9,7 +9,7 @@ use anyhow::{Context, bail, ensure};
 use av_core::IndexT;
 use av_hdr::brackets::{groups_by_intrinsic, scene_groups};
 use av_image::{ColorConfig, color_space, is_raw, read_rgba_in};
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use av_sfmdata::{SfmData, View};
 use clap::{Arg, ArgMatches, value_parser};
 use rayon::prelude::*;

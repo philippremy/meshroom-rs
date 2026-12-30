@@ -1,7 +1,7 @@
 //! LO-RANSAC: RANSAC which refines each new best model on its inliers.
 
 use crate::LeastSquaresKernel;
-use crate::random::{Mt19937, sample};
+use av_numeric::random::{Mt19937, sample};
 
 struct Scored<'a, K: LeastSquaresKernel> {
     kernel: &'a K,

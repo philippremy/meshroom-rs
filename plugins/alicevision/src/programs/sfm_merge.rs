@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use anyhow::{Context, ensure};
 use av_matching::matches;
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use av_sfm::merge;
 use av_sfmdata::{Parts, SfmData};
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};

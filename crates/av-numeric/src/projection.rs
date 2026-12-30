@@ -1,7 +1,4 @@
 //! Projection matrices.
-//!
-//! Upstream has this in its `numeric` module; it is here to keep `av-core` free of linear
-//! algebra.
 
 use nalgebra::{Matrix3, Matrix3x4, Vector3};
 

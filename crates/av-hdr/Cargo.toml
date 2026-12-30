@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 av-core.workspace = true
-av-robust.workspace = true
+av-numeric.workspace = true
 av-sfmdata.workspace = true
 av-solver.workspace = true
 faer.workspace = true

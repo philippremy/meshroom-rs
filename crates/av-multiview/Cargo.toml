@@ -8,6 +8,6 @@ license.workspace = true
 publish = false
 
 [dependencies]
-av-core.workspace = true
+av-numeric.workspace = true
 av-robust.workspace = true
 nalgebra.workspace = true

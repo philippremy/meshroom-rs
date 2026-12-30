@@ -4,7 +4,6 @@
 
 mod format;
 mod hash;
-pub mod svd;
 
 use std::fmt;
 

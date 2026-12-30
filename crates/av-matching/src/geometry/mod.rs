@@ -10,7 +10,7 @@ use av_features::DescriberType;
 use av_multiview::kernels::{
     EssentialKernel, PlanarKernel, Problem, SphericalKernel, transfer_distance,
 };
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use av_robust::{ContrarioKernel, Kernel, acransac, lo_ransac};
 use av_sfmdata::SfmData;
 use av_system::progress::Progress;

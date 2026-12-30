@@ -1,6 +1,6 @@
 //! A point from its rays in several cameras.
 
-use av_core::svd::svd;
+use av_numeric::svd::svd;
 use nalgebra::{DMatrix, Matrix3x4, Vector3, Vector4};
 
 /// The homogeneous point that lies along the rays `picked`, by the direct linear transform.

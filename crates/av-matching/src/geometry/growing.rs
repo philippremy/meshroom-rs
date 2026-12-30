@@ -2,8 +2,8 @@
 //! from the frame of a single match (Srajer's thesis, as in upstream).
 
 use av_core::IndexT;
-use av_core::svd::svd;
 use av_features::PointFeature;
+use av_numeric::svd::svd;
 use nalgebra::{DMatrix, DVector, Matrix3, Vector2, Vector3};
 use rayon::prelude::*;
 

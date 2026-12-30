@@ -18,7 +18,7 @@ use av_ingest::keyframes::{
     CameraHint, Error, Frames, Media, ScoreOptions, Scores, list_frames, match_masks,
     ordered_views, scenes_from_images, score, select_by_motion, select_evenly, split_scene,
 };
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use av_sfmdata::{Parts, SfmData};
 use av_system::progress::Progress;
 use av_video::Video;

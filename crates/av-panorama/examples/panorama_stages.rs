@@ -6,11 +6,11 @@
 
 use std::path::{Path, PathBuf};
 
+use av_numeric::random::Mt19937;
 use av_panorama::compose::{Images, Layout, Method, Overlay, compose};
 use av_panorama::feather::feather;
 use av_panorama::raster::{Raster, Region, Rgb};
 use av_panorama::seams::{GraphCut, NOBODY, Strongest, distances};
-use av_robust::random::Mt19937;
 
 fn write<T: Copy + Send + Sync, const N: usize>(
     path: &Path,

@@ -3,8 +3,8 @@
 
 use std::f64::consts::PI;
 
-use av_core::svd::svd;
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
+use av_numeric::svd::svd;
 use av_robust::{ContrarioKernel, Kernel, acransac};
 use nalgebra::{Matrix3, Vector3};
 

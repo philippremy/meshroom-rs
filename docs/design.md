@@ -13,14 +13,15 @@ Upstream has about 45 modules. Cargo forbids cycles between crates, so I grouped
 
 | Crate | Upstream modules | Depends on |
 | --- | --- | --- |
-| `av-core` | stl, utils, numeric | |
+| `av-core` | stl, utils | |
+| `av-numeric` | numeric | |
 | `av-system` | system | |
 | `av-solver` | none: what upstream uses Ceres for | |
 | `av-cli` | cmdline (and logging setup) | core, telemetry |
 | `av-telemetry` | none: Meshroom's `core/stats.py`, and the channel described under [Telemetry](#telemetry) | core |
 | `av-image` | image, lensCorrectionProfile, sensorDB, imageMasking | core |
 | `av-video` | none: what upstream reads videos with OpenCV for | |
-| `av-robust` | robustEstimation, graph | core |
+| `av-robust` | robustEstimation, graph | numeric |
 | `av-features` | feature | core, image |
 | `av-camera` | camera, geometry | core, image, robust |
 | `av-multiview` | multiview, linearProgramming | core, robust, camera |
@@ -53,7 +54,7 @@ Each is decided individually. C and C++ libraries are avoided where possible, ev
 | --- | --- |
 | VLFeat SIFT | ported to Rust (`av-features`), with bit-exact results; AliceVision's code around it only has to give the same results |
 | Eigen | `nalgebra`; `faer` may be looked at later |
-| Eigen's `JacobiSVD` | `faer`'s, through `av_core::svd`. `nalgebra`'s SVD is wrong in the sixth digit or later for a few matrices in ten thousand |
+| Eigen's `JacobiSVD` | `faer`'s, through `av_numeric::svd`. `nalgebra`'s SVD is wrong in the sixth digit or later for a few matrices in ten thousand |
 | Boost.ProgramOptions | `clap`. Compatible with upstream's syntax, with improvements such as better help. |
 | USD | `openusd` (pure Rust); upstream reads what it writes, and the reverse |
 | libE57Format | `e57`, pure Rust, with its feature `crc32c` for the processor's checksum instructions |
@@ -281,9 +282,9 @@ On 41 views (298 pairs, 65,600 tracks) it takes 0.4 s and 80 MB, upstream 1.0 s 
 
 Nothing in it is random, and `baseline/compare_bootstrap.py` asks for the same pair and the same scene. Over its cases, and on 41 views, both choose alike, with the same landmarks and observations, and numbers equal to about 1e-14. Upstream's `sfmExpanding` reads the port's `bootstrap.usda` and, on six images, reconstructs the same number of cameras and landmarks as from upstream's. On 41 views it takes 0.1 s and 81 MB, upstream 0.8 s and 405 MB.
 
-Porting it showed that `nalgebra`'s SVD is not accurate enough: three of 2221 points were off by up to 7e-7. All SVDs became `av_core::svd`, at first our own Jacobi rotations. Geometric filtering in `featureMatching` takes 2.4 s instead of 1.9 s on 41 views (the whole program still about half of upstream's time), and its results agree with upstream's as closely as before.
+Porting it showed that `nalgebra`'s SVD is not accurate enough: three of 2221 points were off by up to 7e-7. All SVDs became `av_numeric::svd`, at first our own Jacobi rotations. Geometric filtering in `featureMatching` takes 2.4 s instead of 1.9 s on 41 views (the whole program still about half of upstream's time), and its results agree with upstream's as closely as before.
 
-Once `faer` was in the build for bundle adjustment, `av_core::svd` took its SVD instead. It is as accurate (residuals of about 1e-15), 1.5 to 2 times slower on matrices up to 6x4, about as fast around 9x9, and 2 to 11 times faster on the 5x9 and the tall systems. The programs take as long as before, matching agrees with upstream as before, and `relativePoseEstimating` agrees with it a little better.
+Once `faer` was in the build for bundle adjustment, `av_numeric::svd` took its SVD instead. It is as accurate (residuals of about 1e-15), 1.5 to 2 times slower on matrices up to 6x4, about as fast around 9x9, and 2 to 11 times faster on the 5x9 and the tall systems. The programs take as long as before, matching agrees with upstream as before, and `relativePoseEstimating` agrees with it a little better.
 
 
 ## Bundle adjustment

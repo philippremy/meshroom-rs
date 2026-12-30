@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use anyhow::{Context, ensure};
 use av_core::IndexT;
 use av_matching::tracks;
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use av_sfm::triangulation::{Options, cameras, triangulate_tracks};
 use av_sfmdata::Parts;
 use clap::{Arg, ArgMatches, Command, value_parser};

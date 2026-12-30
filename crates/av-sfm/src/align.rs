@@ -4,10 +4,10 @@
 use std::f64::consts::PI;
 
 use av_core::IndexT;
-use av_core::svd::svd;
 use av_features::DescriberType;
 use av_matching::tracks::StoredTracks;
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
+use av_numeric::svd::svd;
 use av_sfmdata::{BadGps, Pose, SfmData, View};
 use nalgebra::{Matrix3, Quaternion, Rotation3, Unit, UnitQuaternion, Vector3};
 

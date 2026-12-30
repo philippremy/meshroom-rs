@@ -174,7 +174,7 @@ mod tests {
 
     #[test]
     fn quadratic_programs() {
-        let mut generator = av_robust::random::Mt19937::new(3);
+        let mut generator = av_numeric::random::Mt19937::new(3);
         let mut random = || f64::from(generator.next_u32()) / f64::from(u32::MAX) * 2.0 - 1.0;
         let mut bound = 0;
         for _ in 0..300 {

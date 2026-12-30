@@ -6,7 +6,6 @@ mod acransac;
 pub mod graph;
 mod loransac;
 mod max_flow;
-pub mod random;
 
 pub use acransac::{Estimate, acransac};
 pub use loransac::lo_ransac;

@@ -8,7 +8,7 @@
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use rayon::prelude::*;
 
 use super::{Element, Neighbours, Two};

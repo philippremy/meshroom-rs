@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use av_core::IndexT;
 use av_features::DescriberType;
 use av_matching::matches::PairwiseMatches;
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use av_sfmdata::SfmData;
 use nalgebra::Vector3;
 

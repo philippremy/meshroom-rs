@@ -1,6 +1,6 @@
 //! Fundamental matrices from point correspondences.
 
-use av_core::svd::svd;
+use av_numeric::svd::svd;
 use nalgebra::{DMatrix, Matrix3, SMatrix, SVector, Vector2, Vector3};
 
 use crate::linear::right_singular_vectors;

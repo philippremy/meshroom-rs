@@ -247,8 +247,8 @@ dependencies = [
  "av-ingest",
  "av-matching",
  "av-mesh",
+ "av-numeric",
  "av-panorama",
- "av-robust",
  "av-sfm",
  "av-sfmdata",
  "av-system",
@@ -773,8 +773,6 @@ dependencies = [
 name = "av-core"
 version = "3.4.0-develop"
 dependencies = [
- "faer 0.24.4",
- "nalgebra",
  "thiserror 2.0.27",
  "xxhash-rust",
 ]
@@ -817,7 +815,7 @@ name = "av-hdr"
 version = "3.4.0-develop"
 dependencies = [
  "av-core",
- "av-robust",
+ "av-numeric",
  "av-sfmdata",
  "av-solver",
  "faer 0.24.4",
@@ -875,6 +873,7 @@ dependencies = [
  "av-core",
  "av-features",
  "av-multiview",
+ "av-numeric",
  "av-robust",
  "av-sfmdata",
  "av-solver",
@@ -917,8 +916,16 @@ dependencies = [
 name = "av-multiview"
 version = "3.4.0-develop"
 dependencies = [
- "av-core",
+ "av-numeric",
  "av-robust",
+ "nalgebra",
+]
+
+[[package]]
+name = "av-numeric"
+version = "3.4.0-develop"
+dependencies = [
+ "faer 0.24.4",
  "nalgebra",
 ]
 
@@ -928,6 +935,7 @@ version = "3.4.0-develop"
 dependencies = [
  "av-camera",
  "av-image",
+ "av-numeric",
  "av-robust",
  "av-system",
  "nalgebra",
@@ -946,6 +954,7 @@ name = "av-robust"
 version = "3.4.0-develop"
 dependencies = [
  "av-core",
+ "av-numeric",
 ]
 
 [[package]]
@@ -980,6 +989,7 @@ dependencies = [
  "av-matching",
  "av-mesh",
  "av-multiview",
+ "av-numeric",
  "av-robust",
  "av-sfmdata",
  "av-solver",
@@ -1001,6 +1011,7 @@ dependencies = [
  "av-core",
  "av-features",
  "av-image",
+ "av-numeric",
  "nalgebra",
  "openusd",
  "ply-rs-bw",

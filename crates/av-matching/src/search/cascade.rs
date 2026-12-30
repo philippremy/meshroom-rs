@@ -5,7 +5,7 @@
 //! buckets, long ones rank the bucket entries of a query, and only the best ranked are
 //! compared in full.
 
-use av_robust::random::{Mt19937, Normal};
+use av_numeric::random::{Mt19937, Normal};
 use rayon::prelude::*;
 
 use super::{Element, Neighbours, Two};

@@ -12,7 +12,7 @@ use av_features::{DescriberType, Regions};
 use av_matching::geometry::{self, Estimator, FilterKind, Options};
 use av_matching::matches::{self, IndMatch, MatchesPerDesc, PairwiseMatches};
 use av_matching::regions::AllRegions;
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 
 fn read(path: &Path) -> Result<PairwiseMatches, Box<dyn Error>> {
     let text = std::fs::read_to_string(path)?;

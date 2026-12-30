@@ -6,7 +6,7 @@ use av_core::IndexT;
 use av_matching::tracks::{self, StoredTrack, StoredTracks};
 use av_mesh::RayMesh;
 use av_multiview::triangulate_in_front;
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use av_sfmdata::{CameraPose, Landmark, Observation, Pose, SfmData, View};
 use av_system::progress::Progress;
 use nalgebra::{Vector2, Vector3};

@@ -5,7 +5,7 @@ use std::f64::consts::PI;
 use av_camera::Intrinsic;
 use av_features::DescriberType;
 use av_multiview::three_point_poses;
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use av_robust::{ContrarioKernel, Kernel, acransac};
 use av_sfmdata::Pose;
 use nalgebra::{Matrix3x4, Vector2, Vector3};

@@ -1,0 +1,12 @@
+[package]
+name = "av-numeric"
+description = "Numerics: singular values, projection matrices, random numbers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+faer.workspace = true
+nalgebra.workspace = true

@@ -15,6 +15,7 @@ av-image.workspace = true
 av-matching.workspace = true
 av-mesh.workspace = true
 av-multiview.workspace = true
+av-numeric.workspace = true
 av-robust.workspace = true
 av-sfmdata.workspace = true
 av-solver.workspace = true

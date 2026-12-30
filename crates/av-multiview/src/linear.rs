@@ -1,6 +1,6 @@
 //! The decompositions the solvers need.
 
-use av_core::svd::svd;
+use av_numeric::svd::svd;
 use nalgebra::{DMatrix, SMatrix, SVector};
 
 /// The right singular vectors of a matrix with nine columns, for the largest singular value

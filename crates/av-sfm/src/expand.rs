@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use av_core::IndexT;
 use av_matching::tracks::StoredTracks;
 use av_mesh::RayMesh;
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use av_sfmdata::{CameraPose, SfmData};
 use av_system::progress::Progress;
 use nalgebra::Vector2;

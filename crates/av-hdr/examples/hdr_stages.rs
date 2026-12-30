@@ -7,7 +7,7 @@ use std::path::Path;
 
 use av_hdr::sampling::{Bracket, Options, Sample, Selection, extract, write};
 use av_hdr::{Curve, Function, Highlights, MergeOptions, calibration, correct_highlights, merge};
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 
 const QUANTIZATION: usize = 1024;
 

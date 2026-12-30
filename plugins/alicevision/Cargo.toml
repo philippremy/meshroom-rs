@@ -18,6 +18,7 @@ rocm = ["av-depthmap/rocm"]
 vulkan = ["av-depthmap/vulkan"]
 
 [dependencies]
+av-numeric.workspace = true
 av-system.workspace = true
 anyhow.workspace = true
 av-camera.workspace = true
@@ -31,7 +32,6 @@ av-ingest.workspace = true
 av-matching.workspace = true
 av-mesh.workspace = true
 av-panorama.workspace = true
-av-robust.workspace = true
 av-sfm.workspace = true
 av-sfmdata.workspace = true
 av-telemetry.workspace = true

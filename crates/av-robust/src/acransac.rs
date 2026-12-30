@@ -2,7 +2,7 @@
 //! number of false alarms (NFA).
 
 use crate::ContrarioKernel;
-use crate::random::{Mt19937, sample};
+use av_numeric::random::{Mt19937, sample};
 
 /// What [`acransac`] found.
 pub struct Estimate<M> {

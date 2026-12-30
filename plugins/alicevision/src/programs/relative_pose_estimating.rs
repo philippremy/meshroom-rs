@@ -11,7 +11,7 @@ use anyhow::Context;
 use av_core::IndexT;
 use av_matching::pairs::{self, Pairs};
 use av_matching::tracks::{self, StoredTracks};
-use av_robust::random::Mt19937;
+use av_numeric::random::Mt19937;
 use av_sfm::relative_pose::{self, Options, Side};
 use av_sfmdata::SfmData;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
