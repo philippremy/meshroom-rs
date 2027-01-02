@@ -12,7 +12,7 @@ Where the code could be shorter or safer with another structure, and what a C AP
 | Counted in two parts | | -220 |
 | **Together** | | **about 4,700** |
 
-These are estimates from counted lines, for what is marked "do it". Line numbers are those of commit `3c2d9da`. Numbers of bugs (P1, I4) are those of the list of known bugs, `docs/agents/bugs.md` of the branch `bug-sweep`.
+These are estimates from counted lines, for what is marked "do it". Line numbers are those of the code when this page was written. Numbers of bugs (P1, I4) are those of the list of known bugs, `docs/agents/bugs.md` of the branch `bug-sweep`.
 
 ## What was found
 
