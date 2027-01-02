@@ -131,7 +131,7 @@ Ordered by value. In short, all with the same bits unless said:
 ### Compressing EXR with a faster zlib
 - Now: the crate `exr` compresses with `miniz_oxide`, level 4: 85 of the 163 ms that a 12 MP half float image takes on 12 threads (`exp/src/bin/img.rs`), about 1 of 2.2 s of processor time an image in exportImages.
 - Measured on the same prepared lines: `zlib-rs` level 4 65 ms and the same 44 MB, level 2 49 ms and 45 MB, level 1 28 ms and 50 MB.
-- Proposal: `flate2` with `zlib-rs` (both already in Cargo.lock; as a direct dependency of `av-image` it needs the user's consent), the chunk made in `write.rs` instead of by `compress_to_chunk`: separate the bytes, take differences, compress, `CompressedBlock::ScanLine`; about 40 lines.
+- Proposal: `flate2` with `zlib-rs` (both already in Cargo.lock; the user agrees to the direct dependency of `av-image`), the chunk made in `write.rs` instead of by `compress_to_chunk`: separate the bytes, take differences, compress, `CompressedBlock::ScanLine`; about 40 lines.
 - Gain, estimated: writing 163 to 125 ms (level 2), exportImages another 1.1 times. Same pixels, other bytes in the file. Verdict: worth trying
 
 ### Video on Linux and Windows: converting frames

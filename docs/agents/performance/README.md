@@ -35,15 +35,18 @@ By gain for the effort. All of these keep every bit.
 
 Then the smaller ones of each page, and the GPU crate with the next kernel.
 
-## For the user to decide
+## Decided
 
-- **One edge for two in the surface's graph** ([dense.md](dense.md), "Not exact"): the maximum flow 2.2 to 2.4 times faster. No cell differs in 17 graphs, but rounding could move one.
-- **`zlib-rs` through `flate2` as a direct dependency** ([images.md](images.md)): EXR files written faster, same pixels, other bytes; `exportImages` about 1.1 times.
+- **One edge for two in the surface's graph** ([dense.md](dense.md), "Not exact"): the maximum flow 2.2 to 2.4 times faster. No cell differs in 17 graphs. Rounding could move one in theory; the user accepts that.
+- **`zlib-rs` through `flate2` as a direct dependency** ([images.md](images.md)): EXR files written faster, same pixels, other bytes; `exportImages` about 1.1 times. The user agrees; both are in the build already, through `png`.
+
+Still open:
+
 - **GPU kernels that differ by rounding**: the similarity's patch ([dense.md](dense.md)) and the optical flow ([geometry.md](geometry.md)); neither was measured.
 
 ## Where the time goes
 
-M4 Pro, 12 cores, release build of `3c2d9da`, 41 photos of Monstree; meshing and texturing on 6 of them. Other work was running beside it, so these are rough.
+M4 Pro, 12 cores, release build, 41 photos of Monstree; meshing and texturing on 6 of them. Other work was running beside it, so these are rough.
 
 | Program | Seconds | Cores used | |
 | --- | --- | --- | --- |

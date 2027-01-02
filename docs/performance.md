@@ -45,7 +45,7 @@ Some steps are harmless with 41 photos and grow out of proportion with thousands
 - Computing several nodes at once: most templates are one long chain, and the slow steps use all cores already.
 - Other compiler settings: there is nothing left to turn on.
 
-## Open questions
+## Small differences that are accepted
 
-- One change makes a part of meshing more than twice as fast. The result was the same in all 17 tests, but rounding could in theory change it. Is that good enough?
-- A faster compression library (`zlib-rs`) would make writing EXR files quicker. The pixels stay the same, the files' bytes do not. Should it become a dependency?
+- One change makes a part of meshing more than twice as fast. The result was the same in all 17 tests, though rounding could in theory change it.
+- A faster compression library (`zlib-rs`) makes writing EXR files quicker. The pixels stay the same, the files' bytes do not.
